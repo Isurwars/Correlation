@@ -43,6 +43,14 @@ globs: "**/*.hpp, **/*.cpp, **/*.cxx, **/*.h, **/*.cc, **/*.c"
 );
 ```
 
+## 3. Cross-Platform Portability (MSVC / libstdc++ / libc++)
+
+CI builds on Windows (MSVC `/W4`, `/std:c++latest`); a GCC-only build is not proof of portability.
+
+- **No `auto *` on iterators:** Never declare results of `std::find*`, `std::ranges::find*`, `begin()`, or `end()` as `auto *`/`const auto *const`. Iterators are raw pointers only on some standard libraries (e.g. `std::array` on libstdc++), and class types on MSVC.
+- **Restructure, don't annotate:** Treat `readability-qualified-auto` hits on iterators as false positives. Resolve them by replacing the held iterator with a range-for loop, index, or `std::optional` return — never by adding `*`.
+- **Format strings:** Keep `std::format` argument counts and types explicit and verifiable; a compile-time-check failure on MSVC often cascades from an earlier type error.
+
 ## Reference
 
 - **See rule:** [solid-principles](file:///home/isurwars/Projects/Correlation/.agents/rules/solid-principles.md) for C++23 SOLID architectural standards (concepts vs interfaces, Single Responsibility, Dependency Inversion).

@@ -57,6 +57,7 @@
 ## 6. Verification & Quality Gates
 1. **Compilation:** Code must compile cleanly with modern C++23 standards.
 2. **Static Analysis:** Run parallel `run-clang-tidy -p build -j$(nproc)` against `compile_commands.json` on all modified files (or `cmake --build build --target clang-tidy`). Zero `NOLINT` suppressions permitted.
+   - **Portability:** Do not "fix" `readability-qualified-auto` on iterators with `auto *`; see [code-style-guide](file:///home/isurwars/Projects/Correlation/.agents/rules/code-style-guide.md) §3. Changes to shared services must remain MSVC-compatible (CI builds on Windows).
 3. **Cognitive Complexity:** All functions must maintain Cognitive Complexity $\le 25$ (see [refactor-complexity](file:///home/isurwars/Projects/Correlation/.agents/skills/refactor-complexity/SKILL.md)).
 4. **SOLID & Scientific Rigor:** Verify adherence to C++23 SOLID paradigms ([cpp23-scientific](file:///home/isurwars/Projects/Correlation/.agents/skills/cpp23-scientific/SKILL.md)) and physical sum-rule/literature validation ([scientific-validation](file:///home/isurwars/Projects/Correlation/.agents/skills/scientific-validation/SKILL.md)).
 5. **Testing:** Execute `ctest --test-dir build -j$(nproc) --output-on-failure` (or `cmake --build build --target check`) and `pytest tests/test_*.py` (see [testing-standards](file:///home/isurwars/Projects/Correlation/.agents/rules/testing-standards.md) and [tdd](file:///home/isurwars/Projects/Correlation/.agents/skills/tdd/SKILL.md)).
