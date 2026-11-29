@@ -55,12 +55,15 @@ namespace {
       {"XRD θ max", &errs.xrd_theta_max_error},
       {"XRD bin width", &errs.xrd_bin_width_error},
   }};
-  const auto *const found =
-      std::ranges::find_if(fields, [](const auto &field) { return !field.second->empty(); });
-  if (found == fields.end()) {
-    return {};
+  for (const auto &[label, message] : fields) {
+    if (!message->empty()) {
+      std::string result(label);
+      result += ": ";
+      result += std::string_view(message->data(), message->size());
+      return result;
+    }
   }
-  return std::format("{}: {}", found->first, std::string_view(found->second->data()));
+  return {};
 }
 
 void resetAppErrors(AppErrors &errs) {
