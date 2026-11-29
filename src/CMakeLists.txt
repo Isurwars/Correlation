@@ -389,6 +389,7 @@ if(BUILD_GUI)
         app/viewmodel/PlotMarkerManager.cpp
         app/viewmodel/PlotRenderPipeline.cpp
         app/viewmodel/PlotViewportNavigator.cpp
+        app/viewmodel/OnboardingController.cpp
         app/viewmodel/PresetController.cpp
         app/viewmodel/Structure3DController.cpp
         app/viewmodel/Structure3DRenderPipeline.cpp

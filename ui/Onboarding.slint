@@ -1,0 +1,28 @@
+// Correlation - Liquid and Amorphous Solid Analysis Tool
+// Copyright © 2013-2026 Isaías Rodríguez (isurwars@gmail.com)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
+
+/// Shared first-run / workflow state. Populated by the C++ backend so that
+/// onboarding components do not need long property-forwarding chains.
+export global OnboardingState {
+    /// First blocking validation message ("" when the run is allowed).
+    in-out property <string> validation_blocker: "";
+    /// Live progress text while an analysis runs, e.g. "42% · ~12 s left".
+    in-out property <string> eta_text: "";
+    /// One-line species breakdown of the loaded structure.
+    in-out property <string> species_summary: "";
+    /// One-line cell summary (dimensions, density).
+    in-out property <string> box_summary: "";
+    /// Non-fatal load warning ("" when none).
+    in-out property <string> load_warning: "";
+    /// Suggested domain preset id (-1: none) and display name.
+    in-out property <int> preset_suggestion_id: -1;
+    in-out property <string> preset_suggestion_name: "";
+    in-out property <bool> preset_suggestion_dismissed: false;
+
+    callback quick_start(string);
+    callback apply_suggested_preset();
+    callback files_dropped(data-transfer);
+    pure callback can_drop(data-transfer) -> bool;
+}

@@ -8,6 +8,10 @@
 
 #include "app/services/DomainPresetRegistry.hpp"
 
+#include <algorithm>
+#include <initializer_list>
+#include <string_view>
+
 namespace correlation::app {
 namespace {
 
@@ -129,6 +133,44 @@ auto DomainPresetRegistry::applyPreset(DomainPresetId preset_id, ProgramOptions 
   }
 
   return true;
+}
+
+auto DomainPresetRegistry::suggestPreset(std::span<const std::string> symbols) -> DomainPresetId {
+  const auto has_any = [&symbols](std::initializer_list<std::string_view> group) {
+    return std::ranges::any_of(symbols, [&group](const std::string &sym) {
+      return std::ranges::find(group, std::string_view(sym)) != group.end();
+    });
+  };
+  const auto only_from = [&symbols](std::initializer_list<std::string_view> group) {
+    return std::ranges::all_of(symbols, [&group](const std::string &sym) {
+      return std::ranges::find(group, std::string_view(sym)) != group.end();
+    });
+  };
+
+  if (symbols.empty()) {
+    return DomainPresetId::Invalid;
+  }
+  const bool has_oxygen = has_any({"O"});
+  if (has_oxygen && has_any({"H"}) && only_from({"H", "O", "C", "N"})) {
+    return DomainPresetId::AqueousMolecularLiquids;
+  }
+  if (has_oxygen && has_any({"Si", "B", "Ge", "P", "Al"})) {
+    return DomainPresetId::SilicateBorateGlasses;
+  }
+  if (has_any({"F", "Cl", "Br", "I"}) &&
+      has_any({"Li", "Na", "K", "Rb", "Cs", "Mg", "Ca", "Sr", "Ba"})) {
+    return DomainPresetId::MoltenSaltsIonicLiquids;
+  }
+  static constexpr std::initializer_list<std::string_view> NON_METALS = {
+      "H",  "He", "B",  "C",  "N",  "O",  "F",  "Ne", "Si", "P", "S",
+      "Cl", "Ar", "Ge", "As", "Se", "Br", "Kr", "Sb", "Te", "I", "Xe"};
+  const bool has_metal = std::ranges::any_of(symbols, [](const std::string &sym) {
+    return std::ranges::find(NON_METALS, std::string_view(sym)) == NON_METALS.end();
+  });
+  if (has_metal && !has_oxygen && !has_any({"H"})) {
+    return DomainPresetId::MetallicGlassesHEAs;
+  }
+  return DomainPresetId::Invalid;
 }
 
 } // namespace correlation::app

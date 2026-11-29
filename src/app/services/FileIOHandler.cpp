@@ -10,6 +10,7 @@
 #include "AppWindow.h"
 #include "app/core/AppController.hpp"
 #include "app/services/InputValidator.hpp"
+#include "app/viewmodel/OnboardingController.hpp"
 #include "app/viewmodel/PlotController.hpp"
 #include "app/viewmodel/Structure3DController.hpp"
 #include "physics/PhysicalData.hpp"
@@ -464,6 +465,9 @@ void FileIOHandler::onTrajectoryLoadSuccess(const std::string &filepath) {
   }
 
   static_cast<void>(controller_.getInputValidator()->validateInputs());
+  if (controller_.getOnboardingController() != nullptr) {
+    controller_.getOnboardingController()->onLoadSuccess();
+  }
 }
 
 void FileIOHandler::handleReloadFile() {

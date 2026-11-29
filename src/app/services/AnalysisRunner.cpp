@@ -11,6 +11,7 @@
 #include "app/core/AppController.hpp"
 #include "app/services/AnalysisDispatcher.hpp"
 #include "app/services/InputValidator.hpp"
+#include "app/viewmodel/OnboardingController.hpp"
 #include "app/viewmodel/PlotController.hpp"
 #include "app/viewmodel/Structure3DController.hpp"
 #include <algorithm>
@@ -37,6 +38,9 @@ void AnalysisRunner::updateProgress(float progress, const std::string &msg) {
       return;
     }
     window_.set_progress(progress);
+    if (auto *onboarding = controller_.getOnboardingController(); onboarding != nullptr) {
+      onboarding->updateProgress(progress);
+    }
     if (!msg.empty()) {
       window_.set_analysis_status_text(slint::SharedString(msg));
     }
@@ -87,6 +91,9 @@ void AnalysisRunner::handleAnalysisCompletion(const std::string &err) {
   const bool successful = err.empty() && !cancelled;
 
   window_.set_analysis_running(false);
+  if (auto *onboarding = controller_.getOnboardingController(); onboarding != nullptr) {
+    onboarding->endRun();
+  }
   window_.set_analysis_status_text(slint::SharedString(determineStatusMessage(err, cancelled)));
   window_.set_analysis_done(successful);
   if (successful) {
@@ -108,6 +115,10 @@ void AnalysisRunner::handleAnalysisCompletion(const std::string &err) {
     dispatcher_.bindPerFrameTrajectory(traj_shared);
   }
   controller_.getPlotController()->populatePlotList();
+  if (window_.get_selected_plot_index() < 0 && window_.get_plot_items()->row_count() > 0) {
+    window_.set_selected_plot_index(0);
+    window_.invoke_select_plot(0);
+  }
   controller_.populateExportAnalyses();
   if (auto *s3d = controller_.getStructure3DController(); s3d != nullptr) {
     s3d->set3DModeActive(false);
@@ -133,6 +144,9 @@ void AnalysisRunner::handleRunAnalysis() {
   window_.set_results_stale(false);
   window_.set_analysis_running(true);
   window_.set_progress(0.0F);
+  if (auto *onboarding = controller_.getOnboardingController(); onboarding != nullptr) {
+    onboarding->beginRun();
+  }
   window_.set_analysis_status_text(slint::SharedString(AppDefaults::MSG_RUNNING_ANALYSIS));
 
   // Create a ProgramOptions object from the UI properties

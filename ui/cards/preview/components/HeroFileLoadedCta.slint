@@ -11,7 +11,9 @@ import {
     Vertical,
     FilledButton,
     Icons,
+    Chip,
 } from "../../../material/material.slint";
+import { OnboardingState } from "../../../Onboarding.slint";
 
 export component HeroFileLoadedCta inherits Vertical {
     in property <bool> analysis_running: false;
@@ -62,6 +64,74 @@ export component HeroFileLoadedCta inherits Vertical {
         }
     }
 
+    if OnboardingState.species_summary != "" || OnboardingState.box_summary != "": Vertical {
+        spacing: MaterialStyleMetrics.spacing_4;
+
+        if OnboardingState.species_summary != "": MaterialText {
+            text: OnboardingState.species_summary;
+            style: MaterialTypography.body_small;
+            color: MaterialPalette.on_surface_variant;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+
+        if OnboardingState.box_summary != "": MaterialText {
+            text: OnboardingState.box_summary;
+            style: MaterialTypography.body_small;
+            color: MaterialPalette.on_surface_variant;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+    }
+
+    if OnboardingState.load_warning != "": MaterialText {
+        text: "⚠ " + OnboardingState.load_warning;
+        style: MaterialTypography.body_small;
+        color: MaterialPalette.error;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+
+    if OnboardingState.preset_suggestion_id >= 0 && !OnboardingState.preset_suggestion_dismissed: Rectangle {
+        background: MaterialPalette.primary_container.with_alpha(40%);
+        border-radius: MaterialStyleMetrics.border_radius_8;
+        border-width: 1px;
+        border-color: MaterialPalette.primary.with_alpha(40%);
+
+        HorizontalLayout {
+            padding: MaterialStyleMetrics.padding_8;
+            spacing: MaterialStyleMetrics.spacing_12;
+            alignment: center;
+
+            MaterialText {
+                text: "Looks like: " + OnboardingState.preset_suggestion_name;
+                style: MaterialTypography.label_large;
+                color: MaterialPalette.on_surface;
+                vertical-alignment: center;
+            }
+
+            Chip {
+                chip_height: MaterialStyleMetrics.size_28;
+                corner_radius: MaterialStyleMetrics.border_radius_full;
+                icon: Icons.auto_graph;
+                selected: true;
+                label: "Apply template";
+                tooltip_text: "Apply the recommended calculators and parameters for this material class.";
+                clicked => { OnboardingState.apply_suggested_preset(); }
+            }
+
+            Chip {
+                chip_height: MaterialStyleMetrics.size_28;
+                corner_radius: MaterialStyleMetrics.border_radius_full;
+                icon: Icons.close;
+                label: "";
+                accessible_name: "Dismiss template suggestion";
+                tooltip_text: "Dismiss suggestion";
+                clicked => { OnboardingState.preset_suggestion_dismissed = true; }
+            }
+        }
+    }
+
     HorizontalLayout {
         spacing: MaterialStyleMetrics.spacing_12;
         alignment: center;
@@ -70,7 +140,7 @@ export component HeroFileLoadedCta inherits Vertical {
             height: MaterialStyleMetrics.size_40;
             text: root.analysis_running ? "Calculation Running..." : "Run Analysis (Ctrl+R)";
             icon: Icons.play_arrow;
-            enabled: !root.analysis_running;
+            enabled: !root.analysis_running && OnboardingState.validation_blocker == "";
             clicked => { root.run_analysis(); }
         }
 
@@ -81,5 +151,12 @@ export component HeroFileLoadedCta inherits Vertical {
             clicked => { root.open_panel(1); }
         }
     }
-}
 
+    if OnboardingState.validation_blocker != "": MaterialText {
+        text: "Cannot run: " + OnboardingState.validation_blocker;
+        style: MaterialTypography.body_small;
+        color: MaterialPalette.error;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+}

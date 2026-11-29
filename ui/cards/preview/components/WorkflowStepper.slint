@@ -12,6 +12,7 @@ import {
     Icons,
     TooltipTarget,
 } from "../../../material/material.slint";
+import { OnboardingState } from "../../../Onboarding.slint";
 
 export component WorkflowStepper inherits Rectangle {
     in property <bool> file_loaded: false;
@@ -24,6 +25,10 @@ export component WorkflowStepper inherits Rectangle {
     callback cancel_analysis();
     callback dismiss();
 
+    property <bool> configuring: root.file_loaded && !root.analysis_running && !root.analysis_done;
+    property <string> blocker: OnboardingState.validation_blocker;
+    property <bool> run_blocked: root.blocker != "";
+
     height: 28px;
 
     HorizontalLayout {
@@ -34,9 +39,11 @@ export component WorkflowStepper inherits Rectangle {
             chip_height: MaterialStyleMetrics.size_28;
             corner_radius: MaterialStyleMetrics.border_radius_full;
             outlined: false;
-            label: !root.file_loaded ? "1. Load File (Active)" : "1. File Loaded ✓";
+            icon: root.file_loaded ? Icons.check : Icons.folder_open;
+            label: "Load file";
+            accessible_name: root.file_loaded ? "Step 1, load file, done" : "Step 1, load file, current";
             selected: !root.file_loaded;
-            idle_fg: (root.file_loaded) ? MaterialPalette.primary : MaterialPalette.on_surface_variant;
+            idle_fg: root.file_loaded ? MaterialPalette.primary : MaterialPalette.on_surface_variant;
             tooltip_text: !root.file_loaded ? "Open a structure or trajectory file (Ctrl+O)." : "Inspect loaded structure and trajectory diagnostics.";
             clicked => {
                 if (!root.file_loaded) {
@@ -47,67 +54,78 @@ export component WorkflowStepper inherits Rectangle {
             }
         }
 
-        MaterialText {
-            text: "➔";
-            style: MaterialTypography.label_medium;
-            color: MaterialPalette.outline;
-            vertical-alignment: center;
+        Image {
+            width: 14px;
+            height: 14px;
+            y: (parent.height - self.height) / 2;
+            source: Icons.chevron_forward;
+            colorize: MaterialPalette.outline;
         }
 
         Chip {
             chip_height: MaterialStyleMetrics.size_28;
             corner_radius: MaterialStyleMetrics.border_radius_full;
             outlined: false;
-            label: (root.file_loaded && !root.analysis_running && !root.analysis_done) ? "2. Configure Options (Active)" :
-                   (root.analysis_running || root.analysis_done) ? "2. Options Configured ✓" : "2. Configure Options";
-            selected: root.file_loaded && !root.analysis_running && !root.analysis_done;
+            icon: (root.analysis_running || root.analysis_done) ? Icons.check : Icons.tune;
+            label: "Configure";
+            accessible_name: root.configuring ? "Step 2, configure options, current" : "Step 2, configure options";
+            selected: root.configuring;
             idle_fg: (root.analysis_running || root.analysis_done) ? MaterialPalette.primary : MaterialPalette.on_surface_variant;
-            tooltip_text: "Select calculators and tune bond cutoffs or RDF/angular parameters.";
+            enabled: root.file_loaded;
+            tooltip_text: root.file_loaded ? "Select calculators and tune bond cutoffs or RDF/angular parameters." : "Load a file first.";
             clicked => { root.open_panel(1); }
         }
 
-        MaterialText {
-            text: "➔";
-            style: MaterialTypography.label_medium;
-            color: MaterialPalette.outline;
-            vertical-alignment: center;
+        Image {
+            width: 14px;
+            height: 14px;
+            y: (parent.height - self.height) / 2;
+            source: Icons.chevron_forward;
+            colorize: MaterialPalette.outline;
         }
 
         Chip {
             chip_height: MaterialStyleMetrics.size_28;
             corner_radius: MaterialStyleMetrics.border_radius_full;
             outlined: false;
-            label: root.analysis_running ? "3. Calculating... (Cancel)" :
-                   root.analysis_done ? "3. Calculation Complete ✓" : "3. Run Calculation";
+            icon: root.analysis_running ? Icons.stop : (root.analysis_done ? Icons.check : Icons.play_arrow);
+            label: root.analysis_running ? (OnboardingState.eta_text != "" ? "Running " + OnboardingState.eta_text : "Running…") : "Run";
+            accessible_name: root.analysis_running ? "Step 3, running. Activate to cancel" : "Step 3, run calculation";
             selected: root.analysis_running;
-            idle_fg: (root.analysis_done) ? MaterialPalette.primary : MaterialPalette.on_surface_variant;
-            enabled: root.file_loaded || root.analysis_running;
-            tooltip_text: root.analysis_running ? "Cancel the running analysis (Esc)." : "Execute all enabled structural and dynamical calculators (Ctrl+R).";
+            idle_fg: root.analysis_done ? MaterialPalette.primary : MaterialPalette.on_surface_variant;
+            enabled: (root.file_loaded && !root.run_blocked) || root.analysis_running;
+            tooltip_text: root.analysis_running ? "Cancel the running analysis (Esc)."
+                : !root.file_loaded ? "Load a file first."
+                : root.run_blocked ? "Cannot run: " + root.blocker
+                : "Execute all enabled calculators (Ctrl+R).";
             clicked => {
                 if (root.analysis_running) {
                     root.cancel_analysis();
-                } else if (root.file_loaded) {
+                } else if (root.file_loaded && !root.run_blocked) {
                     root.run_analysis();
                 }
             }
         }
 
-        MaterialText {
-            text: "➔";
-            style: MaterialTypography.label_medium;
-            color: MaterialPalette.outline;
-            vertical-alignment: center;
+        Image {
+            width: 14px;
+            height: 14px;
+            y: (parent.height - self.height) / 2;
+            source: Icons.chevron_forward;
+            colorize: MaterialPalette.outline;
         }
 
         Chip {
             chip_height: MaterialStyleMetrics.size_28;
             corner_radius: MaterialStyleMetrics.border_radius_full;
             outlined: false;
-            label: root.analysis_done ? "4. Preview & Export (Active)" : "4. Preview & Export";
+            icon: Icons.download;
+            label: "Preview & Export";
+            accessible_name: "Step 4, preview and export";
             selected: root.analysis_done;
-            idle_fg: (root.analysis_done) ? MaterialPalette.primary : MaterialPalette.on_surface_variant;
+            idle_fg: root.analysis_done ? MaterialPalette.primary : MaterialPalette.on_surface_variant;
             enabled: root.analysis_done;
-            tooltip_text: "Open Export & Presentation panel to export CSV, HDF5, Parquet, or publication figures (Ctrl+S).";
+            tooltip_text: root.analysis_done ? "Open Export & Presentation panel for CSV, HDF5, Parquet, or figures (Ctrl+S)." : "Run a calculation to enable export.";
             clicked => {
                 if (root.analysis_done) {
                     root.open_panel(3);

@@ -19,6 +19,7 @@
 #include "app/services/OptionsSyncService.hpp"
 #include "app/services/UpdateChecker.hpp"
 #include "app/viewmodel/BondCutoffController.hpp"
+#include "app/viewmodel/OnboardingController.hpp"
 #include "app/viewmodel/PlotController.hpp"
 #include "app/viewmodel/PresetController.hpp"
 #include "app/viewmodel/Structure3DController.hpp"
@@ -89,6 +90,7 @@ AppController::AppController(::AppWindow &window, TrajectoryLoader &loader,
   input_validator_ = std::make_unique<InputValidator>(window_, *this);
   plot_controller_ = std::make_unique<PlotController>(window_, dispatcher_, options_);
   preset_controller_ = std::make_unique<PresetController>(window_, options_, *this);
+  onboarding_controller_ = std::make_unique<OnboardingController>(window_, loader_, *this);
   structure_3d_controller_ = std::make_unique<Structure3DController>(window_, options_);
 
   bond_cutoff_controller_.setPlotController(plot_controller_.get());
@@ -107,6 +109,7 @@ AppController::AppController(::AppWindow &window, TrajectoryLoader &loader,
   registerStructure3DCallbacks();
   registerPresetAndOptionCallbacks();
   registerExportCallbacks();
+  onboarding_controller_->registerCallbacks();
 
   // Handle open external URL (e.g. download update from browser)
   window_.on_open_url([](const slint::SharedString &url) {

@@ -10,6 +10,9 @@
 
 #include <gtest/gtest.h>
 
+#include <string>
+#include <vector>
+
 using namespace correlation::app;
 
 TEST(DomainPresetRegistryTests, ReturnsAllFourDomainPresets) {
@@ -111,4 +114,15 @@ TEST(DomainPresetRegistryTests, ReturnsFalseOnInvalidPresetId) {
   ProgramOptions opts;
   const bool applied = DomainPresetRegistry::applyPreset(DomainPresetId::Invalid, opts);
   EXPECT_FALSE(applied);
+}
+
+TEST(DomainPresetRegistryTests, SuggestsPresetFromComposition) {
+  using V = std::vector<std::string>;
+  const auto suggest = [](const V &v) { return DomainPresetRegistry::suggestPreset(v); };
+  EXPECT_EQ(suggest({"H", "O"}), DomainPresetId::AqueousMolecularLiquids);
+  EXPECT_EQ(suggest({"Si", "O"}), DomainPresetId::SilicateBorateGlasses);
+  EXPECT_EQ(suggest({"Na", "Cl"}), DomainPresetId::MoltenSaltsIonicLiquids);
+  EXPECT_EQ(suggest({"Pd", "Si"}), DomainPresetId::MetallicGlassesHEAs);
+  EXPECT_EQ(suggest({"Si"}), DomainPresetId::Invalid);
+  EXPECT_EQ(suggest({}), DomainPresetId::Invalid);
 }

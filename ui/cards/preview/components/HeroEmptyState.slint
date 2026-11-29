@@ -11,6 +11,7 @@ import {
 } from "../../../material/material.slint";
 import { RecentFileItem } from "../../../Types.slint";
 import { HeroFileLoadedCta } from "HeroFileLoadedCta.slint";
+import { OnboardingState } from "../../../Onboarding.slint";
 
 export component HeroEmptyState inherits Rectangle {
     in property <bool> file_loaded: false;
@@ -30,6 +31,19 @@ export component HeroEmptyState inherits Rectangle {
 
     width: 100%;
     height: 100%;
+
+    // Accepts structure/trajectory files dragged from the OS file manager.
+    drop := DropArea {
+        width: 100%;
+        height: 100%;
+        can-drop(event) => {
+            OnboardingState.can_drop(event.data) ? DragAction.copy : DragAction.none
+        }
+        dropped(event) => {
+            OnboardingState.files_dropped(event.data);
+            return event.proposed-action;
+        }
+    }
 
     // Empty State when no analysis has been run yet — Branded Hero View
     if !root.analysis_done: Vertical {
@@ -81,6 +95,23 @@ export component HeroEmptyState inherits Rectangle {
                 text: "Open Trajectory File... (Ctrl+O)";
                 icon: Icons.folder_open;
                 clicked => { root.browse_file(); }
+            }
+
+            Chip {
+                chip_height: MaterialStyleMetrics.size_28;
+                corner_radius: MaterialStyleMetrics.border_radius_full;
+                icon: Icons.play_arrow;
+                selected: true;
+                label: "Quick start: load a-PdSi sample and run";
+                tooltip_text: "Loads the bundled Pd–Si glass and runs the suggested analysis in one step.";
+                clicked => { OnboardingState.quick_start("a-PdSi"); }
+            }
+
+            MaterialText {
+                text: "or drag & drop a structure file anywhere in this area";
+                style: MaterialTypography.body_small;
+                color: MaterialPalette.on_surface_variant;
+                horizontal-alignment: center;
             }
 
             // Quick Demo Samples
@@ -168,13 +199,22 @@ export component HeroEmptyState inherits Rectangle {
             }
 
             HorizontalLayout {
-                spacing: 16px;
+                spacing: 6px;
                 alignment: center;
 
-                Text {
-                    text: "⚡ Shortcuts: [Ctrl+O] Open  •  [Ctrl+R] Run  •  [Ctrl+S] Export  •  [Ctrl+D] Theme";
-                    font-size: MaterialTypography.label_small.font_size;
+                Image {
+                    width: 16px;
+                    height: 16px;
+                    y: (parent.height - self.height) / 2;
+                    source: Icons.keyboard;
+                    colorize: MaterialPalette.outline;
+                }
+
+                MaterialText {
+                    text: "Ctrl+O open  ·  Ctrl+K commands  ·  ? all shortcuts";
+                    style: MaterialTypography.label_small;
                     color: MaterialPalette.outline;
+                    vertical-alignment: center;
                 }
             }
         }
@@ -212,6 +252,23 @@ export component HeroEmptyState inherits Rectangle {
             horizontal-alignment: center;
             vertical-alignment: center;
             wrap: word-wrap;
+        }
+    }
+
+    // Visual feedback while a drag hovers the drop area (does not intercept input).
+    Rectangle {
+        visible: drop.has-drag && drop.current-action != DragAction.none;
+        border-width: 2px;
+        border-color: MaterialPalette.primary;
+        border-radius: MaterialStyleMetrics.border_radius_8;
+        background: MaterialPalette.primary.with_alpha(10%);
+
+        MaterialText {
+            text: "Drop to load file";
+            style: MaterialTypography.title_medium;
+            color: MaterialPalette.primary;
+            horizontal-alignment: center;
+            vertical-alignment: center;
         }
     }
 }

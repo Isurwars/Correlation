@@ -31,6 +31,7 @@ class FileIOHandler;
 class InputValidator;
 class PlotController;
 class PresetController;
+class OnboardingController;
 class Structure3DController;
 
 /**
@@ -188,6 +189,20 @@ public:
     return structure_3d_controller_.get();
   }
 
+  /**
+   * @brief Returns the PresetController instance.
+   */
+  [[nodiscard]] PresetController *getPresetController() noexcept {
+    return preset_controller_.get();
+  }
+
+  /**
+   * @brief Returns the OnboardingController instance.
+   */
+  [[nodiscard]] OnboardingController *getOnboardingController() noexcept {
+    return onboarding_controller_.get();
+  }
+
   ///@}
 
 private:
@@ -203,6 +218,7 @@ private:
   std::unique_ptr<InputValidator> input_validator_;
   std::unique_ptr<PlotController> plot_controller_;
   std::unique_ptr<PresetController> preset_controller_;
+  std::unique_ptr<OnboardingController> onboarding_controller_;
   std::unique_ptr<Structure3DController> structure_3d_controller_;
   std::shared_ptr<std::atomic<bool>> alive_{std::make_shared<std::atomic<bool>>(true)};
   std::atomic<bool> export_3d_busy_{false};

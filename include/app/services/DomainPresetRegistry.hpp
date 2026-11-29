@@ -12,6 +12,7 @@
 #include "math/Precision.hpp"
 
 #include <cstdint>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -79,6 +80,13 @@ public:
    * @return True if preset was applied, false if identifier was invalid.
    */
   static auto applyPreset(DomainPresetId preset_id, ProgramOptions &options) -> bool;
+
+  /**
+   * @brief Suggests a domain preset from the chemical composition of a structure.
+   * @param[in] symbols Unique element symbols present in the structure.
+   * @return Best-matching preset identifier, or DomainPresetId::Invalid if no heuristic matches.
+   */
+  [[nodiscard]] static auto suggestPreset(std::span<const std::string> symbols) -> DomainPresetId;
 };
 
 } // namespace correlation::app

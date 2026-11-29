@@ -16,9 +16,52 @@
 #include "app/services/InputValidator.hpp"
 #include "app/services/ValidationRuleService.hpp"
 
+#include <algorithm>
+#include <array>
+#include <format>
+#include <string>
+#include <string_view>
+
 namespace correlation::app {
 
 namespace {
+
+/// Returns "<field>: <message>" for the first invalid field, or an empty string.
+[[nodiscard]] std::string firstBlockingError(const AppErrors &errs) {
+  const std::array<std::pair<std::string_view, const slint::SharedString *>, 25> fields{{
+      {"R max", &errs.r_max_error},
+      {"R bin width", &errs.r_bin_error},
+      {"Q max", &errs.q_max_error},
+      {"Q bin width", &errs.q_bin_error},
+      {"Integration R max", &errs.r_int_max_error},
+      {"Angle bin width", &errs.angle_bin_error},
+      {"Dihedral bin width", &errs.dihedral_bin_error},
+      {"Max ring size", &errs.max_ring_error},
+      {"Smoothing sigma", &errs.smoothing_sigma_error},
+      {"Min frame", &errs.min_frame_error},
+      {"Max frame", &errs.max_frame_error},
+      {"Time step", &errs.time_step_error},
+      {"Frame stride", &errs.frame_stride_error},
+      {"Export font scale", &errs.export_font_scale_error},
+      {"Export line width", &errs.export_line_width_error},
+      {"Export marker size", &errs.export_marker_size_error},
+      {"LEF cutoff", &errs.lef_cutoff_error},
+      {"LEF sigma", &errs.lef_sigma_error},
+      {"Hyperuniformity samples", &errs.hyper_samples_error},
+      {"VACF max lag", &errs.vacf_max_lag_error},
+      {"VDOS zero padding", &errs.vdos_zero_pad_error},
+      {"XRD wavelength", &errs.xrd_lambda_error},
+      {"XRD θ min", &errs.xrd_theta_min_error},
+      {"XRD θ max", &errs.xrd_theta_max_error},
+      {"XRD bin width", &errs.xrd_bin_width_error},
+  }};
+  const auto *const found =
+      std::ranges::find_if(fields, [](const auto &field) { return !field.second->empty(); });
+  if (found == fields.end()) {
+    return {};
+  }
+  return std::format("{}: {}", found->first, std::string_view(found->second->data()));
+}
 
 void resetAppErrors(AppErrors &errs) {
   errs.r_max_error = "";
@@ -355,6 +398,9 @@ bool InputValidator::validateInputs() {
   if (window_->get_has_validation_errors() != has_errors) {
     window_->set_has_validation_errors(has_errors);
   }
+
+  window_->global<OnboardingState>().set_validation_blocker(
+      slint::SharedString(firstBlockingError(errs)));
 
   const auto current_errs = window_->get_app_errors();
   if (areErrorsDifferent(current_errs, errs)) {
