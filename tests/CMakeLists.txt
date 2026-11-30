@@ -24,7 +24,9 @@ add_executable(correlation_unit_tests
     unit/core/MappedFileTests.cpp
     unit/core/GPUPortabilityTests.cpp
     unit/readers/FileReaderTests.cpp
+    unit/readers/MalformedInputTests.cpp
     unit/writers/WriterTests.cpp
+    unit/writers/RoundTripTests.cpp
     unit/writers/StructureWriterTests.cpp
     unit/readers/VaspReaderTests.cpp
     unit/readers/XdatcarReaderTests.cpp
