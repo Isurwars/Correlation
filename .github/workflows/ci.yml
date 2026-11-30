@@ -35,6 +35,9 @@ jobs:
 
       - name: Configure and build
         uses: ./.github/actions/cmake-build
+        with:
+          # PRs on Windows/macOS skip the Slint (Rust) build; Linux + main keep full GUI coverage.
+          cmake-flags: ${{ github.event_name == 'pull_request' && matrix.os != 'ubuntu-latest' && '-DBUILD_GUI=OFF' || '' }}
 
       - name: Run tests and verifications
         uses: ./.github/actions/run-tests
