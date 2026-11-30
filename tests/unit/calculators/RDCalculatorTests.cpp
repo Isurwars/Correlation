@@ -112,7 +112,8 @@ void adjustOxygenCutoff(correlation::core::Trajectory &traj) {
 TEST_F(RDCalculatorTests, CelluloseRingDistribution) {
   const auto cellulose_path_opt = resolveCellulosePath();
   if (!cellulose_path_opt.has_value()) {
-    CORRELATION_SKIP_OR_FAIL_MISSING_DATA("Cellulose.md example file not found. Skipping test.");
+    correlation::testing::skipOrFailMissingData(
+        "Cellulose.md example file not found. Skipping test.");
     return;
   }
   const std::string &cellulose_path = *cellulose_path_opt;
@@ -121,7 +122,7 @@ TEST_F(RDCalculatorTests, CelluloseRingDistribution) {
       correlation::readers::determineFileType(cellulose_path);
   correlation::core::Trajectory traj = correlation::readers::readTrajectory(cellulose_path, type);
   if (traj.getFrames().empty()) {
-    CORRELATION_SKIP_OR_FAIL_MISSING_DATA("No frames found in Cellulose.md");
+    correlation::testing::skipOrFailMissingData("No frames found in Cellulose.md");
     return;
   }
 

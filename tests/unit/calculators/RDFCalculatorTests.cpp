@@ -807,7 +807,8 @@ void verifyPdSiAlloyPartials(const DistributionFunctions &dist_functions) {
 TEST_F(RDFCalculatorTests, AmorphousPalladiumSingleFrameAsymptotesToOneAt20A) {
   const std::string filepath = resolveExamplePath("examples/a-Pd/a-Pd.car");
   if (filepath.empty()) {
-    CORRELATION_SKIP_OR_FAIL_MISSING_DATA("Example file a-Pd.car not found");
+    correlation::testing::skipOrFailMissingData("Example file a-Pd.car not found");
+    return;
   }
 
   correlation::app::TrajectoryLoader loader;
@@ -835,7 +836,8 @@ TEST_F(RDFCalculatorTests, AmorphousPalladiumSingleFrameAsymptotesToOneAt20A) {
 TEST_F(RDFCalculatorTests, LiquidBismuthLast100FramesMeanAsymptotesToOneAt20A) {
   const std::string filepath = resolveExamplePath("examples/l-Bi/l-Bi.arc");
   if (filepath.empty()) {
-    CORRELATION_SKIP_OR_FAIL_MISSING_DATA("Example file l-Bi.arc not found");
+    correlation::testing::skipOrFailMissingData("Example file l-Bi.arc not found");
+    return;
   }
 
   correlation::app::TrajectoryLoader loader;
@@ -866,7 +868,8 @@ TEST_F(RDFCalculatorTests,
        AmorphousPdSiAlloyPartialsMatchAshcroftWeightsAndTotalAsymptotesToOneAt20A) {
   const std::string filepath = resolveExamplePath("examples/a-PdSi/a-PdSi.car");
   if (filepath.empty()) {
-    CORRELATION_SKIP_OR_FAIL_MISSING_DATA("Example file a-PdSi.car not found");
+    correlation::testing::skipOrFailMissingData("Example file a-PdSi.car not found");
+    return;
   }
 
   correlation::app::TrajectoryLoader loader;

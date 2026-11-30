@@ -307,9 +307,9 @@ TEST_F(StructureFactorCalculatorTests, NaCl_RockSalt_SQ) {
   EXPECT_GT(peak_sq, 1.5);
 }
 
-TEST_F(StructureFactorCalculatorTests, LargeCellUsesHybridDirectAndFourierSQ) {
-  // Large 60x60x60 Å box with 1000 atoms (V = 216,000 Å³) and q_max = 20 Å⁻¹ triggers the
-  // hybrid low-Q direct + high-Q Fourier g(r)->S(Q) path instead of enumerating >14M q-vectors.
+namespace {
+
+correlation::core::Cell buildLargeBinaryGridCell() {
   correlation::core::Cell cell(std::array<real_t, 6>{60.0, 60.0, 60.0, 90.0, 90.0, 90.0});
   for (int ix = 0; ix < 10; ++ix) {
     for (int iy = 0; iy < 10; ++iy) {
@@ -320,6 +320,47 @@ TEST_F(StructureFactorCalculatorTests, LargeCellUsesHybridDirectAndFourierSQ) {
       }
     }
   }
+  return cell;
+}
+
+std::filesystem::path findExampleFile(std::string_view rel_path) {
+  for (const auto &prefix : {"", "../", "../../", "../../../"}) {
+    const auto cand = std::filesystem::path(prefix) / rel_path;
+    if (std::filesystem::exists(cand)) {
+      return std::filesystem::absolute(cand);
+    }
+  }
+  return {};
+}
+
+void verifyLargeCellHybridSQTail(const std::vector<real_t> &total_sq) {
+  const bool all_finite =
+      std::ranges::all_of(total_sq, [](real_t val) { return std::isfinite(val); });
+  EXPECT_TRUE(all_finite);
+  // High-Q Fourier tail must oscillate cleanly around 1.0
+  double tail_sum = 0.0;
+  size_t tail_cnt = 0;
+  for (size_t idx = 300; idx < total_sq.size(); ++idx) {
+    tail_sum += static_cast<double>(total_sq[idx]);
+    ++tail_cnt;
+  }
+  EXPECT_NEAR(tail_sum / static_cast<double>(tail_cnt), 1.0, 0.25);
+}
+
+void verifyLargeCellHybridSQ(const correlation::analysis::Histogram &hist) {
+  ASSERT_EQ(hist.bins.size(), 400U);
+  for (const auto *key : {"Total", "C-C", "O-O", "C-O"}) {
+    ASSERT_TRUE(hist.partials.contains(key)) << "Missing partial " << key;
+  }
+  verifyLargeCellHybridSQTail(hist.partials.at("Total"));
+}
+
+} // namespace
+
+TEST_F(StructureFactorCalculatorTests, LargeCellUsesHybridDirectAndFourierSQ) {
+  // Large 60x60x60 Å box with 1000 atoms (V = 216,000 Å³) and q_max = 20 Å⁻¹ triggers the
+  // hybrid low-Q direct + high-Q Fourier g(r)->S(Q) path instead of enumerating >14M q-vectors.
+  const correlation::core::Cell cell = buildLargeBinaryGridCell();
 
   BondCutoffMatrix const zero_cutoffs(cell.elements().size());
   DistributionFunctions dists(cell, static_cast<real_t>(15.0), zero_cutoffs);
@@ -335,26 +376,7 @@ TEST_F(StructureFactorCalculatorTests, LargeCellUsesHybridDirectAndFourierSQ) {
   settings.r_bin_width = static_cast<real_t>(0.05);
 
   calc.calculateFrame(dists, settings);
-  const auto &hist = dists.getHistogram("S_q");
-
-  ASSERT_EQ(hist.bins.size(), 400u);
-  ASSERT_TRUE(hist.partials.contains("Total"));
-  ASSERT_TRUE(hist.partials.contains("C-C"));
-  ASSERT_TRUE(hist.partials.contains("O-O"));
-  ASSERT_TRUE(hist.partials.contains("C-O"));
-
-  const auto &total_sq = hist.partials.at("Total");
-  for (real_t val : total_sq) {
-    EXPECT_TRUE(std::isfinite(val));
-  }
-  // High-Q Fourier tail must oscillate cleanly around 1.0
-  double tail_sum = 0.0;
-  size_t tail_cnt = 0;
-  for (size_t i = 300; i < total_sq.size(); ++i) {
-    tail_sum += static_cast<double>(total_sq[i]);
-    ++tail_cnt;
-  }
-  EXPECT_NEAR(tail_sum / static_cast<double>(tail_cnt), 1.0, 0.25);
+  verifyLargeCellHybridSQ(dists.getHistogram("S_q"));
 }
 
 namespace {
@@ -431,21 +453,15 @@ buildDistinctOctantSupercell(const correlation::core::Trajectory &traj, size_t b
 } // namespace
 
 TEST_F(StructureFactorCalculatorTests, LiquidBismuthFullVsHybridSQAccuracy) {
-  std::filesystem::path lbi_path;
-  for (const auto &prefix : {"", "../", "../../", "../../../"}) {
-    const auto cand = std::filesystem::path(prefix) / "examples/l-Bi/l-Bi.arc";
-    if (std::filesystem::exists(cand)) {
-      lbi_path = std::filesystem::absolute(cand);
-      break;
-    }
-  }
+  const std::filesystem::path lbi_path = findExampleFile("examples/l-Bi/l-Bi.arc");
   if (lbi_path.empty()) {
-    CORRELATION_SKIP_OR_FAIL_MISSING_DATA("Example file examples/l-Bi/l-Bi.arc not found");
+    correlation::testing::skipOrFailMissingData("Example file examples/l-Bi/l-Bi.arc not found");
+    return;
   }
 
   const auto traj =
       correlation::readers::readTrajectory(lbi_path.string(), correlation::readers::FileType::Arc);
-  ASSERT_GE(traj.getFrameCount(), 20u);
+  ASSERT_GE(traj.getFrameCount(), 20U);
 
   const size_t n_frames = traj.getFrameCount();
   const size_t start_idx = n_frames - 10;

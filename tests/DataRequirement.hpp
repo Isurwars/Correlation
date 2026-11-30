@@ -10,14 +10,24 @@
 #pragma once
 
 #include <cstdlib>
+#include <string_view>
 
 #include <gtest/gtest.h>
 
-/// Skips locally when example data is absent; fails when CORRELATION_REQUIRE_DATA is set (CI).
-#define CORRELATION_SKIP_OR_FAIL_MISSING_DATA(msg)                                                 \
-  do {                                                                                             \
-    if (std::getenv("CORRELATION_REQUIRE_DATA") != nullptr) {                                      \
-      FAIL() << "Required test data missing: " << msg;                                             \
-    }                                                                                              \
-    GTEST_SKIP() << msg;                                                                           \
-  } while (false)
+namespace correlation::testing {
+
+/**
+ * @brief Records a test skip locally, or a test failure when CORRELATION_REQUIRE_DATA is set (CI).
+ *
+ * Callers must immediately `return;` after invoking this helper.
+ *
+ * @param msg Diagnostic message describing the missing example data.
+ */
+inline void skipOrFailMissingData(std::string_view msg) {
+  if (std::getenv("CORRELATION_REQUIRE_DATA") != nullptr) {
+    FAIL() << "Required test data missing: " << msg;
+  }
+  GTEST_SKIP() << msg;
+}
+
+} // namespace correlation::testing

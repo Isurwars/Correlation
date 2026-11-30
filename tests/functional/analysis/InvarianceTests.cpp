@@ -19,12 +19,16 @@
 #include "math/Precision.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstddef>
 #include <gtest/gtest.h>
 #include <map>
 #include <numbers>
 #include <random>
+#include <ranges>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace correlation::testing {
@@ -47,38 +51,54 @@ constexpr double RDF_BIN = 0.02;
 constexpr double PAD_BIN = 1.0;
 constexpr double CUTOFF = 3.2;
 
+struct DisorderedCellParams {
+  unsigned seed = 12345U;
+  std::size_t atom_count = 120U;
+  double min_dist = 1.6;
+};
+
+struct PartialCompareOptions {
+  double abs_tol = 1e-3;
+  bool unit_sum = false;
+  std::string label;
+};
+
+double minimumImageDelta(double delta) { return delta - BOX * std::round(delta / BOX); }
+
+bool hasHardCoreOverlap(const std::vector<std::array<double, 3>> &placed,
+                        const std::array<double, 3> &candidate, double min_dist_sq) {
+  return std::ranges::any_of(placed, [&](const auto &other) {
+    const double delta_x = minimumImageDelta(candidate[0] - other[0]);
+    const double delta_y = minimumImageDelta(candidate[1] - other[1]);
+    const double delta_z = minimumImageDelta(candidate[2] - other[2]);
+    const double dist_sq = delta_x * delta_x + delta_y * delta_y + delta_z * delta_z;
+    return dist_sq < min_dist_sq;
+  });
+}
+
 /// Seeded two-species disordered cell with a hard-core exclusion distance.
-Cell makeDisorderedCell(unsigned seed, int n_atoms = 120, double min_dist = 1.6) {
+Cell makeDisorderedCell(const DisorderedCellParams &params = {}) {
   Cell cell({BOX, BOX, BOX, 90.0, 90.0, 90.0});
-  std::mt19937 gen{seed};
+  std::mt19937 gen{params.seed};
   std::uniform_real_distribution<double> uni(0.0, BOX);
   std::vector<std::array<double, 3>> placed;
-  auto min_image = [](double d) { return d - BOX * std::round(d / BOX); };
-  while (static_cast<int>(placed.size()) < n_atoms) {
-    std::array<double, 3> p{uni(gen), uni(gen), uni(gen)};
-    bool ok = true;
-    for (const auto &q : placed) {
-      double r2 = 0.0;
-      for (int k = 0; k < 3; ++k) {
-        double d = min_image(p[k] - q[k]);
-        r2 += d * d;
-      }
-      if (r2 < min_dist * min_dist) {
-        ok = false;
-        break;
-      }
-    }
-    if (!ok) {
+  placed.reserve(params.atom_count);
+  const double min_dist_sq = params.min_dist * params.min_dist;
+
+  while (placed.size() < params.atom_count) {
+    const std::array<double, 3> pos{uni(gen), uni(gen), uni(gen)};
+    if (hasHardCoreOverlap(placed, pos, min_dist_sq)) {
       continue;
     }
-    cell.addAtom((placed.size() % 3 == 0) ? "O" : "Si",
-                 {static_cast<real_t>(p[0]), static_cast<real_t>(p[1]), static_cast<real_t>(p[2])});
-    placed.push_back(p);
+    cell.addAtom(
+        (placed.size() % 3 == 0) ? "O" : "Si",
+        {static_cast<real_t>(pos[0]), static_cast<real_t>(pos[1]), static_cast<real_t>(pos[2])});
+    placed.push_back(pos);
   }
   return cell;
 }
 
-/// Computes RDF, PAD and returns their histograms keyed by name.
+/// Computes RDF, PAD, S(q), and XRD histograms keyed by name.
 std::map<std::string, Histogram> computeDistributions(const Cell &cell) {
   Trajectory traj;
   traj.addFrame(cell);
@@ -87,12 +107,14 @@ std::map<std::string, Histogram> computeDistributions(const Cell &cell) {
   dists.calculateRDF(
       {.r_max = static_cast<real_t>(R_MAX), .r_bin_width = static_cast<real_t>(RDF_BIN)});
   dists.calculatePAD(static_cast<real_t>(PAD_BIN));
-  std::map<std::string, Histogram> out;
+
   analysis::AnalysisSettings settings;
   settings.q_max = static_cast<real_t>(8.0);
   settings.q_bin_width = static_cast<real_t>(0.05);
   StructureFactorCalculator{}.calculateFrame(dists, settings);
   dists.calculateXRD();
+
+  std::map<std::string, Histogram> out;
   out.emplace("S_q", dists.getHistogram("S_q"));
   out.emplace("XRD", dists.getHistogram("XRD"));
   out.emplace("g_r", dists.getHistogram("g_r"));
@@ -101,16 +123,26 @@ std::map<std::string, Histogram> computeDistributions(const Cell &cell) {
   return out;
 }
 
+/// Per-atom Q6 distribution via Steinhardt calculator.
+Histogram steinhardtQ6(const Cell &cell) {
+  Trajectory traj;
+  traj.addFrame(cell);
+  traj.precomputeBondCutoffs();
+  StructureAnalyzer const analyzer(cell, static_cast<real_t>(CUTOFF), traj.getBondCutoffsSQ());
+  auto hists = SteinhardtCalculator::calculate(cell, &analyzer);
+  return hists.at("Q6");
+}
+
 /// Normalizes a vector to unit sum (no-op for all-zero input).
-std::vector<double> normalized(const std::vector<real_t> &v) {
-  std::vector<double> out(v.begin(), v.end());
+std::vector<double> normalized(const std::vector<real_t> &values) {
+  std::vector<double> out(values.begin(), values.end());
   double sum = 0.0;
-  for (double x : out) {
-    sum += x;
+  for (const double val : out) {
+    sum += val;
   }
   if (sum > 0.0) {
-    for (double &x : out) {
-      x /= sum;
+    for (double &val : out) {
+      val /= sum;
     }
   }
   return out;
@@ -127,63 +159,71 @@ std::string canonicalKey(const std::string &key) {
   }
   parts.push_back(key.substr(start));
   if (parts.size() == 2) {
-    std::sort(parts.begin(), parts.end());
+    std::ranges::sort(parts);
   } else if (parts.size() == 3 && parts[0] > parts[2]) {
     std::swap(parts[0], parts[2]);
   }
   std::string out = parts[0];
-  for (std::size_t i = 1; i < parts.size(); ++i) {
-    out += "-" + parts[i];
+  for (std::size_t idx = 1; idx < parts.size(); ++idx) {
+    out += "-" + parts[idx];
   }
   return out;
 }
 
-std::map<std::string, std::vector<real_t>> canonicalPartials(const Histogram &h) {
+std::map<std::string, std::vector<real_t>> canonicalPartials(const Histogram &hist) {
   std::map<std::string, std::vector<real_t>> out;
-  for (const auto &[key, vals] : h.partials) {
+  for (const auto &[key, vals] : hist.partials) {
     out.emplace(canonicalKey(key), vals);
   }
   return out;
 }
 
-void expectPartialsMatch(const Histogram &a, const Histogram &b, double abs_tol, bool unit_sum,
-                         const std::string &label) {
-  const auto pa = canonicalPartials(a);
-  const auto pb = canonicalPartials(b);
-  ASSERT_EQ(pa.size(), pb.size()) << label << ": partial key sets differ";
-  for (const auto &[key, va] : pa) {
-    ASSERT_TRUE(pb.contains(key)) << label << ": missing partial " << key;
-    const auto &vb = pb.at(key);
-    ASSERT_EQ(va.size(), vb.size()) << label << ": size mismatch for " << key;
-    const auto na = unit_sum ? normalized(va) : std::vector<double>(va.begin(), va.end());
-    const auto nb = unit_sum ? normalized(vb) : std::vector<double>(vb.begin(), vb.end());
-    for (std::size_t i = 0; i < na.size(); ++i) {
-      EXPECT_NEAR(na[i], nb[i], abs_tol) << label << " " << key << " bin " << i;
-    }
+void expectPartialVectorsMatch(const std::vector<real_t> &lhs_vals,
+                               const std::vector<real_t> &rhs_vals, const std::string &key,
+                               const PartialCompareOptions &opts) {
+  ASSERT_EQ(lhs_vals.size(), rhs_vals.size()) << opts.label << ": size mismatch for " << key;
+  const auto lhs_norm =
+      opts.unit_sum ? normalized(lhs_vals) : std::vector<double>(lhs_vals.begin(), lhs_vals.end());
+  const auto rhs_norm =
+      opts.unit_sum ? normalized(rhs_vals) : std::vector<double>(rhs_vals.begin(), rhs_vals.end());
+  for (std::size_t bin = 0; bin < lhs_norm.size(); ++bin) {
+    EXPECT_NEAR(lhs_norm[bin], rhs_norm[bin], opts.abs_tol)
+        << opts.label << " " << key << " bin " << bin;
   }
 }
 
-Cell translated(const Cell &src, double dx, double dy, double dz) {
+void expectPartialsMatch(const Histogram &lhs, const Histogram &rhs,
+                         const PartialCompareOptions &opts) {
+  const auto lhs_partials = canonicalPartials(lhs);
+  const auto rhs_partials = canonicalPartials(rhs);
+  ASSERT_EQ(lhs_partials.size(), rhs_partials.size()) << opts.label << ": partial key sets differ";
+  for (const auto &[key, lhs_vals] : lhs_partials) {
+    ASSERT_TRUE(rhs_partials.contains(key)) << opts.label << ": missing partial " << key;
+    expectPartialVectorsMatch(lhs_vals, rhs_partials.at(key), key, opts);
+  }
+}
+
+Cell translated(const Cell &src, const math::Vector3<double> &shift) {
   Cell out = src;
+  const math::Vector3<real_t> delta{static_cast<real_t>(shift.x()), static_cast<real_t>(shift.y()),
+                                    static_cast<real_t>(shift.z())};
   for (auto &atom : out.atoms()) {
-    atom.setPosition(atom.position() + math::Vector3<real_t>{static_cast<real_t>(dx),
-                                                             static_cast<real_t>(dy),
-                                                             static_cast<real_t>(dz)});
+    atom.setPosition(atom.position() + delta);
   }
   out.wrapPositions();
   return out;
 }
 
 Cell permuted(const Cell &src, unsigned seed) {
-  std::vector<std::size_t> idx(src.atomCount());
-  for (std::size_t i = 0; i < idx.size(); ++i) {
-    idx[i] = i;
+  std::vector<std::size_t> indices(src.atomCount());
+  for (std::size_t idx = 0; idx < indices.size(); ++idx) {
+    indices[idx] = idx;
   }
   std::mt19937 gen{seed};
-  std::shuffle(idx.begin(), idx.end(), gen);
+  std::ranges::shuffle(indices, gen);
   Cell out({BOX, BOX, BOX, 90.0, 90.0, 90.0});
-  for (std::size_t i : idx) {
-    const auto &atom = src.atoms()[i];
+  for (const std::size_t atom_idx : indices) {
+    const auto &atom = src.atoms()[atom_idx];
     out.addAtom(atom.element().symbol, atom.position());
   }
   return out;
@@ -192,110 +232,125 @@ Cell permuted(const Cell &src, unsigned seed) {
 class InvarianceTests : public ::testing::Test {
 protected:
   void SetUp() override {
-    cell_ = makeDisorderedCell(12345U);
+    cell_ = makeDisorderedCell({.seed = 12345U});
     baseline_ = computeDistributions(cell_);
   }
+
+  [[nodiscard]] const Cell &cell() const noexcept { return cell_; }
+  [[nodiscard]] const std::map<std::string, Histogram> &baseline() const noexcept {
+    return baseline_;
+  }
+
+  static constexpr double TOL = 1e-3;
+
+private:
   Cell cell_{{BOX, BOX, BOX, 90.0, 90.0, 90.0}};
   std::map<std::string, Histogram> baseline_;
-  static constexpr double TOL = 1e-3;
 };
 
 } // namespace
 
 TEST_F(InvarianceTests, TranslationInvariance) {
-  const auto moved = computeDistributions(translated(cell_, 3.37, -1.91, 5.02));
-  expectPartialsMatch(baseline_.at("g_r"), moved.at("g_r"), TOL, false, "g_r translate");
-  expectPartialsMatch(baseline_.at("PAD"), moved.at("PAD"), TOL, false, "PAD translate");
-  expectPartialsMatch(baseline_.at("S_q"), moved.at("S_q"), TOL, false, "S_q translate");
-  expectPartialsMatch(baseline_.at("XRD"), moved.at("XRD"), TOL, true, "XRD translate");
+  const auto moved = computeDistributions(translated(cell(), {3.37, -1.91, 5.02}));
+  expectPartialsMatch(baseline().at("g_r"), moved.at("g_r"),
+                      {.abs_tol = TOL, .unit_sum = false, .label = "g_r translate"});
+  expectPartialsMatch(baseline().at("PAD"), moved.at("PAD"),
+                      {.abs_tol = TOL, .unit_sum = false, .label = "PAD translate"});
+  expectPartialsMatch(baseline().at("S_q"), moved.at("S_q"),
+                      {.abs_tol = TOL, .unit_sum = false, .label = "S_q translate"});
+  expectPartialsMatch(baseline().at("XRD"), moved.at("XRD"),
+                      {.abs_tol = TOL, .unit_sum = true, .label = "XRD translate"});
 }
 
 TEST_F(InvarianceTests, AtomPermutationInvariance) {
-  const auto shuffled = computeDistributions(permuted(cell_, 777U));
-  expectPartialsMatch(baseline_.at("g_r"), shuffled.at("g_r"), TOL, false, "g_r permute");
-  expectPartialsMatch(baseline_.at("PAD"), shuffled.at("PAD"), TOL, false, "PAD permute");
-  expectPartialsMatch(baseline_.at("S_q"), shuffled.at("S_q"), TOL, false, "S_q permute");
-  expectPartialsMatch(baseline_.at("XRD"), shuffled.at("XRD"), TOL, true, "XRD permute");
+  const auto shuffled = computeDistributions(permuted(cell(), 777U));
+  expectPartialsMatch(baseline().at("g_r"), shuffled.at("g_r"),
+                      {.abs_tol = TOL, .unit_sum = false, .label = "g_r permute"});
+  expectPartialsMatch(baseline().at("PAD"), shuffled.at("PAD"),
+                      {.abs_tol = TOL, .unit_sum = false, .label = "PAD permute"});
+  expectPartialsMatch(baseline().at("S_q"), shuffled.at("S_q"),
+                      {.abs_tol = TOL, .unit_sum = false, .label = "S_q permute"});
+  expectPartialsMatch(baseline().at("XRD"), shuffled.at("XRD"),
+                      {.abs_tol = TOL, .unit_sum = true, .label = "XRD permute"});
 }
 
 TEST_F(InvarianceTests, SupercellInvariance) {
-  const auto big = computeDistributions(cell_.replicate(2, 2, 2));
-  expectPartialsMatch(baseline_.at("g_r"), big.at("g_r"), 5e-3, false, "g_r supercell");
-  expectPartialsMatch(baseline_.at("PAD"), big.at("PAD"), 5e-3, true, "PAD supercell");
+  const auto big = computeDistributions(cell().replicate(2, 2, 2));
+  expectPartialsMatch(baseline().at("g_r"), big.at("g_r"),
+                      {.abs_tol = 5e-3, .unit_sum = false, .label = "g_r supercell"});
+  expectPartialsMatch(baseline().at("PAD"), big.at("PAD"),
+                      {.abs_tol = 5e-3, .unit_sum = true, .label = "PAD supercell"});
   // KNOWN LIMITATION (excluded): S_q is not supercell-invariant. Suspected cause (not yet
   // confirmed): the direct estimator samples q-vectors tied to the simulation cell, so a 2x2x2
   // replica probes different wavevectors (all 132 bins differ in Total and partials). Use g_r ->
   // S(q) (covered through XRD above) when cell-size independence is required.
-  expectPartialsMatch(baseline_.at("XRD"), big.at("XRD"), 5e-3, true, "XRD supercell");
+  expectPartialsMatch(baseline().at("XRD"), big.at("XRD"),
+                      {.abs_tol = 5e-3, .unit_sum = true, .label = "XRD supercell"});
 }
 
 TEST_F(InvarianceTests, CoordinationDistributionSupercellInvariance) {
-  auto cn_of = [](const Cell &cell) {
+  const auto cn_of = [](const Cell &target) {
     Trajectory traj;
-    traj.addFrame(cell);
+    traj.addFrame(target);
     traj.precomputeBondCutoffs();
-    StructureAnalyzer const analyzer(cell, static_cast<real_t>(CUTOFF), traj.getBondCutoffsSQ());
-    return CNCalculator::calculate(cell, &analyzer);
+    StructureAnalyzer const analyzer(target, static_cast<real_t>(CUTOFF), traj.getBondCutoffsSQ());
+    return CNCalculator::calculate(target, &analyzer);
   };
-  const auto base = cn_of(cell_);
-  const auto big = cn_of(cell_.replicate(2, 2, 2));
-  expectPartialsMatch(base, big, 1e-6, true, "CN supercell");
-}
-
-/// Per-atom Q6 distribution via Steinhardt calculator.
-Histogram steinhardtQ6(const Cell &cell) {
-  Trajectory traj;
-  traj.addFrame(cell);
-  traj.precomputeBondCutoffs();
-  StructureAnalyzer const analyzer(cell, static_cast<real_t>(CUTOFF), traj.getBondCutoffsSQ());
-  auto hists = SteinhardtCalculator::calculate(cell, &analyzer);
-  return hists.at("Q6");
+  const auto base = cn_of(cell());
+  const auto big = cn_of(cell().replicate(2, 2, 2));
+  expectPartialsMatch(base, big, {.abs_tol = 1e-6, .unit_sum = true, .label = "CN supercell"});
 }
 
 TEST_F(InvarianceTests, SteinhardtQ6Invariance) {
-  const auto base = steinhardtQ6(cell_);
-  expectPartialsMatch(base, steinhardtQ6(translated(cell_, 3.37, -1.91, 5.02)), TOL, true,
-                      "Q6 translate");
-  expectPartialsMatch(base, steinhardtQ6(permuted(cell_, 777U)), TOL, true, "Q6 permute");
-  expectPartialsMatch(base, steinhardtQ6(cell_.replicate(2, 2, 2)), 5e-3, true, "Q6 supercell");
+  const auto base = steinhardtQ6(cell());
+  expectPartialsMatch(base, steinhardtQ6(translated(cell(), {3.37, -1.91, 5.02})),
+                      {.abs_tol = TOL, .unit_sum = true, .label = "Q6 translate"});
+  expectPartialsMatch(base, steinhardtQ6(permuted(cell(), 777U)),
+                      {.abs_tol = TOL, .unit_sum = true, .label = "Q6 permute"});
+  expectPartialsMatch(base, steinhardtQ6(cell().replicate(2, 2, 2)),
+                      {.abs_tol = 5e-3, .unit_sum = true, .label = "Q6 supercell"});
 }
 
 /// Sum rule: 4*pi*rho_j * integral g_ij(r) r^2 dr must equal the brute-force neighbour count.
 TEST_F(InvarianceTests, CoordinationIntegralMatchesBruteForceNeighbourCount) {
   // "g_r" partials carry Ashcroft-Langreth weights (c_i*c_j); the sum rule needs the plain g_ij.
-  const auto &hist = baseline_.at("g_r_unweighted");
+  const auto &hist = baseline().at("g_r_unweighted");
   const std::string key = "Si-Si";
   ASSERT_TRUE(hist.partials.contains(key)) << "Si-Si partial missing";
-  const auto &g = hist.partials.at(key);
-  ASSERT_EQ(g.size(), hist.bins.size());
+  const auto &gr_vals = hist.partials.at(key);
+  ASSERT_EQ(gr_vals.size(), hist.bins.size());
 
-  std::vector<std::size_t> si;
-  for (std::size_t i = 0; i < cell_.atomCount(); ++i) {
-    if (cell_.atoms()[i].element().symbol == "Si") {
-      si.push_back(i);
+  std::vector<std::size_t> si_indices;
+  for (std::size_t idx = 0; idx < cell().atomCount(); ++idx) {
+    if (cell().atoms()[idx].element().symbol == "Si") {
+      si_indices.push_back(idx);
     }
   }
-  const double rho_si = static_cast<double>(si.size()) / (BOX * BOX * BOX);
+  const double rho_si = static_cast<double>(si_indices.size()) / (BOX * BOX * BOX);
 
   // Brute-force average number of Si neighbours within R_MAX per Si atom.
   double pairs = 0.0;
-  for (std::size_t a : si) {
-    for (std::size_t b : si) {
-      if (a == b) {
+  for (const std::size_t idx_a : si_indices) {
+    for (const std::size_t idx_b : si_indices) {
+      if (idx_a == idx_b) {
         continue;
       }
-      const auto d = cell_.minimumImage(cell_.atoms()[b].position() - cell_.atoms()[a].position());
-      if (std::sqrt(static_cast<double>(d.x() * d.x() + d.y() * d.y() + d.z() * d.z())) < R_MAX) {
+      const auto disp =
+          cell().minimumImage(cell().atoms()[idx_b].position() - cell().atoms()[idx_a].position());
+      const auto dist_sq =
+          static_cast<double>(disp.x() * disp.x() + disp.y() * disp.y() + disp.z() * disp.z());
+      if (std::sqrt(dist_sq) < R_MAX) {
         pairs += 1.0;
       }
     }
   }
-  const double brute = pairs / static_cast<double>(si.size());
+  const double brute = pairs / static_cast<double>(si_indices.size());
 
   double integral = 0.0;
-  for (std::size_t i = 0; i < g.size(); ++i) {
-    const double r = static_cast<double>(hist.bins[i]);
-    integral += 4.0 * std::numbers::pi * rho_si * r * r * static_cast<double>(g[i]) * RDF_BIN;
+  for (std::size_t bin = 0; bin < gr_vals.size(); ++bin) {
+    const auto r = static_cast<double>(hist.bins[bin]);
+    integral +=
+        4.0 * std::numbers::pi * rho_si * r * r * static_cast<double>(gr_vals[bin]) * RDF_BIN;
   }
   EXPECT_NEAR(integral, brute, 0.03 * brute) << "integral=" << integral << " brute=" << brute;
 }
