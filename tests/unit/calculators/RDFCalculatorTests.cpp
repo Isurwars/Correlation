@@ -17,6 +17,8 @@
 #include <cmath>
 #include <filesystem>
 #include <gtest/gtest.h>
+
+#include "../../DataRequirement.hpp"
 #include <iterator>
 #include <numbers>
 #include <vector>
@@ -805,7 +807,7 @@ void verifyPdSiAlloyPartials(const DistributionFunctions &dist_functions) {
 TEST_F(RDFCalculatorTests, AmorphousPalladiumSingleFrameAsymptotesToOneAt20A) {
   const std::string filepath = resolveExamplePath("examples/a-Pd/a-Pd.car");
   if (filepath.empty()) {
-    GTEST_SKIP() << "Example file a-Pd.car not found";
+    CORRELATION_SKIP_OR_FAIL_MISSING_DATA("Example file a-Pd.car not found");
   }
 
   correlation::app::TrajectoryLoader loader;
@@ -833,7 +835,7 @@ TEST_F(RDFCalculatorTests, AmorphousPalladiumSingleFrameAsymptotesToOneAt20A) {
 TEST_F(RDFCalculatorTests, LiquidBismuthLast100FramesMeanAsymptotesToOneAt20A) {
   const std::string filepath = resolveExamplePath("examples/l-Bi/l-Bi.arc");
   if (filepath.empty()) {
-    GTEST_SKIP() << "Example file l-Bi.arc not found";
+    CORRELATION_SKIP_OR_FAIL_MISSING_DATA("Example file l-Bi.arc not found");
   }
 
   correlation::app::TrajectoryLoader loader;
@@ -864,7 +866,7 @@ TEST_F(RDFCalculatorTests,
        AmorphousPdSiAlloyPartialsMatchAshcroftWeightsAndTotalAsymptotesToOneAt20A) {
   const std::string filepath = resolveExamplePath("examples/a-PdSi/a-PdSi.car");
   if (filepath.empty()) {
-    GTEST_SKIP() << "Example file a-PdSi.car not found";
+    CORRELATION_SKIP_OR_FAIL_MISSING_DATA("Example file a-PdSi.car not found");
   }
 
   correlation::app::TrajectoryLoader loader;

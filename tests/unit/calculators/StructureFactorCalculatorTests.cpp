@@ -15,6 +15,8 @@
 #include <cmath>
 #include <filesystem>
 #include <gtest/gtest.h>
+
+#include "../../DataRequirement.hpp"
 #include <iostream>
 
 using correlation::real_t;
@@ -321,7 +323,8 @@ TEST_F(StructureFactorCalculatorTests, LargeCellUsesHybridDirectAndFourierSQ) {
 
   BondCutoffMatrix const zero_cutoffs(cell.elements().size());
   DistributionFunctions dists(cell, static_cast<real_t>(15.0), zero_cutoffs);
-  dists.calculateRDF({.r_max = static_cast<real_t>(15.0), .r_bin_width = static_cast<real_t>(0.05)});
+  dists.calculateRDF(
+      {.r_max = static_cast<real_t>(15.0), .r_bin_width = static_cast<real_t>(0.05)});
 
   const correlation::calculators::StructureFactorCalculator calc;
   AnalysisSettings settings;
@@ -437,11 +440,11 @@ TEST_F(StructureFactorCalculatorTests, LiquidBismuthFullVsHybridSQAccuracy) {
     }
   }
   if (lbi_path.empty()) {
-    GTEST_SKIP() << "Example file examples/l-Bi/l-Bi.arc not found";
+    CORRELATION_SKIP_OR_FAIL_MISSING_DATA("Example file examples/l-Bi/l-Bi.arc not found");
   }
 
-  const auto traj = correlation::readers::readTrajectory(
-      lbi_path.string(), correlation::readers::FileType::Arc);
+  const auto traj =
+      correlation::readers::readTrajectory(lbi_path.string(), correlation::readers::FileType::Arc);
   ASSERT_GE(traj.getFrameCount(), 20u);
 
   const size_t n_frames = traj.getFrameCount();
@@ -500,8 +503,7 @@ TEST_F(StructureFactorCalculatorTests, LiquidBismuthFullVsHybridSQAccuracy) {
             << '\n';
   std::cout << "[l-Bi Full vs Stratified S(Q)] High-Q [3.7..12 A^-1] (N=" << hi_stats.count
             << "): R^2=" << hi_stats.r_squared << ", chi^2=" << hi_stats.chi_squared
-            << ", red_chi^2=" << hi_stats.reduced_chi_squared << ", RMSE=" << hi_stats.rmse
-            << '\n';
+            << ", red_chi^2=" << hi_stats.reduced_chi_squared << ", RMSE=" << hi_stats.rmse << '\n';
 
   EXPECT_GT(all_stats.r_squared, 0.99);
   EXPECT_LT(all_stats.reduced_chi_squared, 0.002);

@@ -227,6 +227,22 @@ if(ENABLE_COVERAGE)
 endif()
 
 # -----------------------------------------------------------
+# Sanitizers (bug hunting)
+# -----------------------------------------------------------
+# Usage: -DCORRELATION_SANITIZE="address;undefined"  or  -DCORRELATION_SANITIZE=thread
+set(CORRELATION_SANITIZE "" CACHE STRING "Semicolon list of sanitizers: address;undefined;thread")
+if(CORRELATION_SANITIZE)
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        string(REPLACE ";" "," _san_list "${CORRELATION_SANITIZE}")
+        add_compile_options(-fsanitize=${_san_list} -fno-omit-frame-pointer -fno-sanitize-recover=undefined -g)
+        add_link_options(-fsanitize=${_san_list})
+        message(STATUS "Sanitizers enabled: ${_san_list}")
+    else()
+        message(WARNING "CORRELATION_SANITIZE is only supported on GCC and Clang")
+    endif()
+endif()
+
+# -----------------------------------------------------------
 # Static Analysis (clang-tidy)
 # -----------------------------------------------------------
 option(ENABLE_CLANG_TIDY "Run clang-tidy on project targets during compilation" OFF)

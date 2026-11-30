@@ -179,6 +179,7 @@ add_executable(correlation_functional_tests
     functional/analysis/DynamicsAnalyzerTests.cpp
     functional/analysis/NumericalParityTests.cpp
     functional/analysis/ThreadDeterminismTests.cpp
+    functional/analysis/InvarianceTests.cpp
     functional/app/ServiceIntegrationTests.cpp
 )
 

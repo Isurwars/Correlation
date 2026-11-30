@@ -3,10 +3,13 @@ description: "Executes test suite and verifies dynamic linking and library bundl
 
 runs:
   using: "composite"
+  # Missing example data must fail CI instead of silently skipping tests.
   steps:
     - name: Run Test Suite (Windows)
       if: runner.os == 'Windows'
       shell: pwsh
+      env:
+        CORRELATION_REQUIRE_DATA: "1"
       run: |
         Set-Location build
         ctest -C Release --output-on-failure -E PythonBindings
@@ -14,6 +17,8 @@ runs:
     - name: Run Test Suite (POSIX)
       if: runner.os != 'Windows'
       shell: bash
+      env:
+        CORRELATION_REQUIRE_DATA: "1"
       run: |
         cd build
         if [ "${{ runner.os }}" = "Linux" ]; then
