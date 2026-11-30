@@ -184,6 +184,7 @@ add_executable(correlation_functional_tests
     functional/analysis/ThreadDeterminismTests.cpp
     functional/analysis/InvarianceTests.cpp
     functional/analysis/EdgeCaseMatrixTests.cpp
+    functional/analysis/GoldenRegressionTests.cpp
     functional/app/ServiceIntegrationTests.cpp
 )
 
