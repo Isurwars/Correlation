@@ -15,6 +15,7 @@ include(GoogleTest)
 add_executable(correlation_unit_tests
     unit/core/AtomTests.cpp
     unit/core/CellTests.cpp
+    unit/core/CoreEdgeCaseTests.cpp
     unit/core/TrajectoryTests.cpp
     unit/core/BondCutoffEngineTests.cpp
     unit/core/VelocityIntegratorTests.cpp
@@ -180,6 +181,7 @@ add_executable(correlation_functional_tests
     functional/analysis/NumericalParityTests.cpp
     functional/analysis/ThreadDeterminismTests.cpp
     functional/analysis/InvarianceTests.cpp
+    functional/analysis/EdgeCaseMatrixTests.cpp
     functional/app/ServiceIntegrationTests.cpp
 )
 
