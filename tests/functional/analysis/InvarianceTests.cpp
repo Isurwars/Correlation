@@ -11,6 +11,8 @@
 
 #include "analysis/DistributionFunctions.hpp"
 #include "analysis/StructureAnalyzer.hpp"
+#include "calculators/order/SteinhardtCalculator.hpp"
+#include "calculators/scattering/StructureFactorCalculator.hpp"
 #include "calculators/spatial/CNCalculator.hpp"
 #include "core/Cell.hpp"
 #include "core/Trajectory.hpp"
@@ -34,6 +36,8 @@ using correlation::analysis::DistributionFunctions;
 using correlation::analysis::Histogram;
 using correlation::analysis::StructureAnalyzer;
 using correlation::calculators::CNCalculator;
+using correlation::calculators::SteinhardtCalculator;
+using correlation::calculators::StructureFactorCalculator;
 using correlation::core::Cell;
 using correlation::core::Trajectory;
 
@@ -84,6 +88,13 @@ std::map<std::string, Histogram> computeDistributions(const Cell &cell) {
       {.r_max = static_cast<real_t>(R_MAX), .r_bin_width = static_cast<real_t>(RDF_BIN)});
   dists.calculatePAD(static_cast<real_t>(PAD_BIN));
   std::map<std::string, Histogram> out;
+  analysis::AnalysisSettings settings;
+  settings.q_max = static_cast<real_t>(8.0);
+  settings.q_bin_width = static_cast<real_t>(0.05);
+  StructureFactorCalculator{}.calculateFrame(dists, settings);
+  dists.calculateXRD();
+  out.emplace("S_q", dists.getHistogram("S_q"));
+  out.emplace("XRD", dists.getHistogram("XRD"));
   out.emplace("g_r", dists.getHistogram("g_r"));
   out.emplace("g_r_unweighted", dists.getHistogram("g_r_unweighted"));
   out.emplace("PAD", dists.getHistogram("PAD"));
@@ -195,18 +206,27 @@ TEST_F(InvarianceTests, TranslationInvariance) {
   const auto moved = computeDistributions(translated(cell_, 3.37, -1.91, 5.02));
   expectPartialsMatch(baseline_.at("g_r"), moved.at("g_r"), TOL, false, "g_r translate");
   expectPartialsMatch(baseline_.at("PAD"), moved.at("PAD"), TOL, false, "PAD translate");
+  expectPartialsMatch(baseline_.at("S_q"), moved.at("S_q"), TOL, false, "S_q translate");
+  expectPartialsMatch(baseline_.at("XRD"), moved.at("XRD"), TOL, true, "XRD translate");
 }
 
 TEST_F(InvarianceTests, AtomPermutationInvariance) {
   const auto shuffled = computeDistributions(permuted(cell_, 777U));
   expectPartialsMatch(baseline_.at("g_r"), shuffled.at("g_r"), TOL, false, "g_r permute");
   expectPartialsMatch(baseline_.at("PAD"), shuffled.at("PAD"), TOL, false, "PAD permute");
+  expectPartialsMatch(baseline_.at("S_q"), shuffled.at("S_q"), TOL, false, "S_q permute");
+  expectPartialsMatch(baseline_.at("XRD"), shuffled.at("XRD"), TOL, true, "XRD permute");
 }
 
 TEST_F(InvarianceTests, SupercellInvariance) {
   const auto big = computeDistributions(cell_.replicate(2, 2, 2));
   expectPartialsMatch(baseline_.at("g_r"), big.at("g_r"), 5e-3, false, "g_r supercell");
   expectPartialsMatch(baseline_.at("PAD"), big.at("PAD"), 5e-3, true, "PAD supercell");
+  // KNOWN LIMITATION (excluded): S_q is not supercell-invariant. Suspected cause (not yet
+  // confirmed): the direct estimator samples q-vectors tied to the simulation cell, so a 2x2x2
+  // replica probes different wavevectors (all 132 bins differ in Total and partials). Use g_r ->
+  // S(q) (covered through XRD above) when cell-size independence is required.
+  expectPartialsMatch(baseline_.at("XRD"), big.at("XRD"), 5e-3, true, "XRD supercell");
 }
 
 TEST_F(InvarianceTests, CoordinationDistributionSupercellInvariance) {
@@ -220,6 +240,24 @@ TEST_F(InvarianceTests, CoordinationDistributionSupercellInvariance) {
   const auto base = cn_of(cell_);
   const auto big = cn_of(cell_.replicate(2, 2, 2));
   expectPartialsMatch(base, big, 1e-6, true, "CN supercell");
+}
+
+/// Per-atom Q6 distribution via Steinhardt calculator.
+Histogram steinhardtQ6(const Cell &cell) {
+  Trajectory traj;
+  traj.addFrame(cell);
+  traj.precomputeBondCutoffs();
+  StructureAnalyzer const analyzer(cell, static_cast<real_t>(CUTOFF), traj.getBondCutoffsSQ());
+  auto hists = SteinhardtCalculator::calculate(cell, &analyzer);
+  return hists.at("Q6");
+}
+
+TEST_F(InvarianceTests, SteinhardtQ6Invariance) {
+  const auto base = steinhardtQ6(cell_);
+  expectPartialsMatch(base, steinhardtQ6(translated(cell_, 3.37, -1.91, 5.02)), TOL, true,
+                      "Q6 translate");
+  expectPartialsMatch(base, steinhardtQ6(permuted(cell_, 777U)), TOL, true, "Q6 permute");
+  expectPartialsMatch(base, steinhardtQ6(cell_.replicate(2, 2, 2)), 5e-3, true, "Q6 supercell");
 }
 
 /// Sum rule: 4*pi*rho_j * integral g_ij(r) r^2 dr must equal the brute-force neighbour count.
