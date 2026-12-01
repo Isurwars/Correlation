@@ -102,3 +102,56 @@ TEST(ClusterCalculatorTests, EmptyCell) {
   correlation::core::Cell const cell;
   EXPECT_THROW(DistributionFunctions const dists(cell), std::invalid_argument);
 }
+
+TEST(ClusterCalculatorTests, PeriodicBoundaryMergesStraddlingCluster) {
+  correlation::core::Cell cell;
+  cell.setLatticeParameters({10.0, 10.0, 10.0, 90.0, 90.0, 90.0});
+  cell.addAtom("Ar",
+               {static_cast<real_t>(0.4), static_cast<real_t>(5.0), static_cast<real_t>(5.0)});
+  cell.addAtom("Ar", {static_cast<real_t>(9.6), static_cast<real_t>(5.0),
+                      static_cast<real_t>(5.0)}); // 0.8 A apart across PBC
+
+  DistributionFunctions dists(cell);
+  AnalysisSettings const settings;
+  real_t const cutoff = 1.5;
+  StructureAnalyzer const analyzer(
+      cell, cutoff,
+      {{{.min_sq = static_cast<real_t>(0.1), .max_sq = static_cast<real_t>(cutoff * cutoff)}}},
+      false);
+  dists.setStructureAnalyzer(&analyzer);
+
+  ClusterCalculator const calc;
+  calc.calculateFrame(dists, settings);
+
+  const auto &hist = dists.getHistogram("cluster_size");
+  ASSERT_EQ(hist.bins.size(), 2U);
+  const auto &total = hist.partials.at("Total");
+  EXPECT_DOUBLE_EQ(total[0], 0.0);
+  EXPECT_DOUBLE_EQ(total[1], 1.0);
+}
+
+TEST(ClusterCalculatorTests, MultiSpeciesClusterMergedAcrossElements) {
+  correlation::core::Cell cell;
+  cell.setLatticeParameters({12.0, 12.0, 12.0, 90.0, 90.0, 90.0});
+  cell.addAtom("Si", {2.0, 2.0, 2.0});
+  cell.addAtom("O", {3.5, 2.0, 2.0});
+  cell.addAtom("Si", {8.0, 8.0, 8.0});
+
+  DistributionFunctions dists(cell);
+  AnalysisSettings const settings;
+  real_t const cutoff = 2.0;
+  const BondCutoffRange range{.min_sq = static_cast<real_t>(0.1),
+                              .max_sq = static_cast<real_t>(cutoff * cutoff)};
+  const BondCutoffMatrix cutoffs(2, std::vector<BondCutoffRange>(2, range));
+  StructureAnalyzer const analyzer(cell, cutoff, cutoffs, false);
+  dists.setStructureAnalyzer(&analyzer);
+
+  ClusterCalculator const calc;
+  calc.calculateFrame(dists, settings);
+
+  const auto &hist = dists.getHistogram("cluster_size");
+  ASSERT_EQ(hist.bins.size(), 2U);
+  const auto &total = hist.partials.at("Total");
+  EXPECT_DOUBLE_EQ(total[0], 1.0); // Isolated Si
+  EXPECT_DOUBLE_EQ(total[1], 1.0); // Si-O dimer
+}

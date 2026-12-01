@@ -64,3 +64,41 @@ TEST(SDFCalculatorTests, MultiAtomSDFHasNonzeroDensity) {
   }
   EXPECT_GT(ar_sum, 0.0) << "Ar partial SDF should have non-zero density";
 }
+
+TEST(SDFCalculatorTests, MultiSpeciesAndNonCubicGridDimensions) {
+  correlation::core::Cell cell;
+  cell.setLatticeParameters({8.0, 10.0, 12.0, 90.0, 90.0, 90.0});
+  cell.addAtom("Si", {2.0, 3.0, 4.0});
+  cell.addAtom("O", {6.0, 7.0, 8.0});
+
+  DistributionFunctions dists(cell);
+  AnalysisSettings settings;
+  settings.r_bin_width = 2.0;
+
+  SDFCalculator const calc;
+  calc.calculateFrame(dists, settings);
+
+  const auto &hist = dists.getHistogram("SDF");
+  EXPECT_EQ(hist.bins.size(), 4U * 5U * 6U);
+  EXPECT_TRUE(hist.partials.contains("Si"));
+  EXPECT_TRUE(hist.partials.contains("O"));
+  EXPECT_TRUE(hist.partials.contains("Total"));
+}
+
+TEST(SDFCalculatorTests, NonPositiveBinWidthClampsSafelyToDefault) {
+  correlation::core::Cell cell;
+  cell.setLatticeParameters({10.0, 10.0, 10.0, 90.0, 90.0, 90.0});
+  cell.addAtom("Ar", {5.0, 5.0, 5.0});
+
+  DistributionFunctions dists(cell);
+  AnalysisSettings settings;
+  settings.r_bin_width = 0.0;
+
+  SDFCalculator const calc;
+  EXPECT_NO_THROW(calc.calculateFrame(dists, settings));
+  EXPECT_EQ(dists.getHistogram("SDF").bins.size(), 20U * 20U * 20U);
+
+  settings.r_bin_width = -1.0;
+  EXPECT_NO_THROW(calc.calculateFrame(dists, settings));
+  EXPECT_EQ(dists.getHistogram("SDF").bins.size(), 20U * 20U * 20U);
+}

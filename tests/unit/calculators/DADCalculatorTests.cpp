@@ -141,4 +141,40 @@ TEST_F(DADCalculatorTests, NullNeighborsThrows) {
       std::logic_error);
 }
 
+TEST_F(DADCalculatorTests, OrthogonalChainPeaksAt90Degrees) {
+  correlation::core::Cell ortho_cell;
+  ortho_cell.setLatticeParameters({20.0, 20.0, 20.0, 90.0, 90.0, 90.0});
+  ortho_cell.addAtom("C", {0.0, 1.0, 0.0});
+  ortho_cell.addAtom("C", {0.0, 0.0, 0.0});
+  ortho_cell.addAtom("C", {1.0, 0.0, 0.0});
+  ortho_cell.addAtom("C", {1.0, 0.0, 1.0});
+
+  real_t const r_cut = 1.5;
+  BondCutoffMatrix const bond_cutoffs(
+      1, std::vector<BondCutoffRange>(
+             1, BondCutoffRange{.min_sq = static_cast<real_t>(0.36), .max_sq = r_cut * r_cut}));
+  StructureAnalyzer const analyzer(ortho_cell, r_cut, bond_cutoffs, true);
+
+  auto results = correlation::calculators::DADCalculator::calculate(ortho_cell, &analyzer, 5.0);
+  const auto &dad = results.at("DAD");
+  const auto &partial = dad.partials.at("C-C-C-C");
+  const auto max_it = std::ranges::max_element(partial);
+  ASSERT_NE(max_it, partial.end());
+  const auto peak_idx = static_cast<std::size_t>(std::distance(partial.begin(), max_it));
+  EXPECT_NEAR(std::abs(static_cast<double>(dad.bins[peak_idx])), 90.0, 5.0);
+}
+
+TEST_F(DADCalculatorTests, InvalidBinWidthThrows) {
+  real_t const r_cut = 1.5;
+  BondCutoffMatrix const bond_cutoffs(
+      1, std::vector<BondCutoffRange>(
+             1, BondCutoffRange{.min_sq = static_cast<real_t>(0.36), .max_sq = r_cut * r_cut}));
+  StructureAnalyzer const analyzer(cell_, r_cut, bond_cutoffs, true);
+
+  EXPECT_THROW((void)correlation::calculators::DADCalculator::calculate(cell_, &analyzer, 0.0),
+               std::invalid_argument);
+  EXPECT_THROW((void)correlation::calculators::DADCalculator::calculate(cell_, &analyzer, -5.0),
+               std::invalid_argument);
+}
+
 } // namespace correlation::analysis

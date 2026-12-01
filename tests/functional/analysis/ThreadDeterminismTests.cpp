@@ -11,6 +11,8 @@
 
 #include "analysis/DistributionFunctions.hpp"
 #include "analysis/StructureAnalyzer.hpp"
+#include "calculators/BaseCalculator.hpp"
+#include "calculators/CalculatorFactory.hpp"
 #include "calculators/order/SteinhardtCalculator.hpp"
 #include "calculators/scattering/StructureFactorCalculator.hpp"
 #include "calculators/spatial/CNCalculator.hpp"
@@ -25,6 +27,7 @@
 #include <gtest/gtest.h>
 #include <map>
 #include <string>
+#include <string_view>
 #include <tbb/task_arena.h>
 #include <utility>
 #include <vector>
@@ -227,6 +230,164 @@ TEST_F(ThreadDeterminismTests, SteinhardtOrderParametersDeterminismAcrossThreads
       baseline_q6 = q6_data;
     } else {
       assertHistogramsMatch(baseline_q6, q6_data, REDUCTION_REL_TOL);
+    }
+  }
+}
+
+namespace {
+
+struct FrameDeterminismSpec {
+  std::string_view calc_name;
+  std::string_view hist_name;
+  std::string_view partial_key;
+  real_t cutoff;
+};
+
+void verifyFrameDeterminism(const Cell &cell, const FrameDeterminismSpec &spec,
+                            const std::vector<int> &thread_counts, double rel_tol) {
+  const auto *calc = calculators::CalculatorFactory::instance().getCalculator(spec.calc_name);
+  ASSERT_NE(calc, nullptr) << "Calculator not found: " << spec.calc_name;
+
+  Trajectory traj;
+  traj.addFrame(cell);
+  traj.precomputeBondCutoffs();
+
+  analysis::AnalysisSettings settings;
+  settings.r_max = static_cast<real_t>(5.0);
+  settings.r_bin_width = static_cast<real_t>(0.05);
+  settings.q_max = static_cast<real_t>(6.0);
+  settings.q_bin_width = static_cast<real_t>(0.1);
+  settings.lef_cutoff = spec.cutoff;
+
+  std::vector<real_t> baseline;
+  for (const int threads : thread_counts) {
+    DistributionFunctions dists(cell, spec.cutoff, traj.getBondCutoffsSQ());
+    runInArena(threads, [&] { calc->calculateFrame(dists, settings); });
+
+    const auto &hist = dists.getHistogram(std::string(spec.hist_name));
+    ASSERT_TRUE(hist.partials.contains(std::string(spec.partial_key)))
+        << spec.calc_name << " missing partial " << spec.partial_key;
+    const auto &vals = hist.partials.at(std::string(spec.partial_key));
+    if (baseline.empty()) {
+      baseline = vals;
+    } else {
+      assertHistogramsMatch(baseline, vals, rel_tol);
+    }
+  }
+}
+
+Trajectory makeSyntheticDynamicsTrajectory() {
+  Trajectory traj;
+  traj.setTimeStep(static_cast<real_t>(1.0));
+  const Cell base = crystals::createFCCCell(static_cast<real_t>(3.615), "Cu", 2, 2, 2);
+  for (int frame_idx = 0; frame_idx < 12; ++frame_idx) {
+    Cell frame = base;
+    const auto t_val = static_cast<double>(frame_idx);
+    for (std::size_t atom_idx = 0; atom_idx < frame.atomCount(); ++atom_idx) {
+      const double phase = 0.3 * t_val + 0.2 * static_cast<double>(atom_idx);
+      frame.atoms()[atom_idx].setPosition(
+          frame.atoms()[atom_idx].position() +
+          math::Vector3<real_t>{static_cast<real_t>(0.04 * t_val + 0.02 * std::sin(phase)),
+                                static_cast<real_t>(0.02 * std::cos(phase)),
+                                static_cast<real_t>(-0.01 * t_val)});
+    }
+    traj.addFrame(frame);
+  }
+  traj.calculateVelocities();
+  traj.precomputeBondCutoffs();
+  return traj;
+}
+
+void verifyTrajectoryDeterminism(const Trajectory &traj, std::string_view calc_name,
+                                 std::string_view hist_name, const std::vector<int> &thread_counts,
+                                 double rel_tol) {
+  const auto *calc = calculators::CalculatorFactory::instance().getCalculator(calc_name);
+  ASSERT_NE(calc, nullptr) << "Calculator not found: " << calc_name;
+  const analysis::AnalysisSettings settings;
+
+  std::vector<real_t> baseline;
+  for (const int threads : thread_counts) {
+    DistributionFunctions dists(traj.getFrame(0), static_cast<real_t>(3.0),
+                                traj.getBondCutoffsSQ());
+    runInArena(threads, [&] { calc->calculateTrajectory(dists, traj, settings); });
+    const auto &hist = dists.getHistogram(std::string(hist_name));
+    ASSERT_TRUE(hist.partials.contains("Total")) << calc_name << " missing Total";
+    const auto &vals = hist.partials.at("Total");
+    if (baseline.empty()) {
+      baseline = vals;
+    } else {
+      assertHistogramsMatch(baseline, vals, rel_tol);
+    }
+  }
+}
+
+} // namespace
+
+TEST_F(ThreadDeterminismTests, ExtendedFrameCalculatorsDeterminismAcrossThreads) {
+  const Cell cu_fcc = crystals::createFCCCell(static_cast<real_t>(3.615), "Cu", 3, 3, 3);
+  const Cell si_dia = crystals::createDiamondCell(static_cast<real_t>(5.43), "Si", 2, 2, 2);
+
+  verifyFrameDeterminism(cu_fcc,
+                         {.calc_name = "CNA",
+                          .hist_name = "CNA",
+                          .partial_key = "Total",
+                          .cutoff = static_cast<real_t>(3.1)},
+                         thread_counts_, REDUCTION_REL_TOL);
+  verifyFrameDeterminism(cu_fcc,
+                         {.calc_name = "Voronoi",
+                          .hist_name = "voronoi_volume",
+                          .partial_key = "Total",
+                          .cutoff = static_cast<real_t>(3.1)},
+                         thread_counts_, REDUCTION_REL_TOL);
+  verifyFrameDeterminism(cu_fcc,
+                         {.calc_name = "XRD",
+                          .hist_name = "XRD",
+                          .partial_key = "Total",
+                          .cutoff = static_cast<real_t>(5.0)},
+                         thread_counts_, REDUCTION_REL_TOL);
+  verifyFrameDeterminism(cu_fcc,
+                         {.calc_name = "LEF",
+                          .hist_name = "LEF",
+                          .partial_key = "Total",
+                          .cutoff = static_cast<real_t>(4.5)},
+                         thread_counts_, REDUCTION_REL_TOL);
+  verifyFrameDeterminism(si_dia,
+                         {.calc_name = "q_tet",
+                          .hist_name = "Q_tet",
+                          .partial_key = "Total",
+                          .cutoff = static_cast<real_t>(2.6)},
+                         thread_counts_, REDUCTION_REL_TOL);
+  verifyFrameDeterminism(si_dia,
+                         {.calc_name = "RD",
+                          .hist_name = "RD",
+                          .partial_key = "Total",
+                          .cutoff = static_cast<real_t>(2.6)},
+                         thread_counts_, REDUCTION_REL_TOL);
+}
+
+TEST_F(ThreadDeterminismTests, TemporalCalculatorsDeterminismAcrossThreads) {
+  const Trajectory traj = makeSyntheticDynamicsTrajectory();
+  verifyTrajectoryDeterminism(traj, "MSD", "MSD", thread_counts_, REDUCTION_REL_TOL);
+  verifyTrajectoryDeterminism(traj, "VACF", "VACF", thread_counts_, REDUCTION_REL_TOL);
+
+  const auto *vacf_calc = calculators::CalculatorFactory::instance().getCalculator("VACF");
+  const auto *vdos_calc = calculators::CalculatorFactory::instance().getCalculator("VDOS");
+  ASSERT_NE(vacf_calc, nullptr);
+  ASSERT_NE(vdos_calc, nullptr);
+  const analysis::AnalysisSettings settings;
+  std::vector<real_t> baseline_vdos;
+  for (const int threads : thread_counts_) {
+    DistributionFunctions dists(traj.getFrame(0), static_cast<real_t>(3.0),
+                                traj.getBondCutoffsSQ());
+    runInArena(threads, [&] {
+      vacf_calc->calculateTrajectory(dists, traj, settings);
+      vdos_calc->calculateTrajectory(dists, traj, settings);
+    });
+    const auto &vals = dists.getHistogram("VDOS").partials.at("Total");
+    if (baseline_vdos.empty()) {
+      baseline_vdos = vals;
+    } else {
+      assertHistogramsMatch(baseline_vdos, vals, REDUCTION_REL_TOL);
     }
   }
 }
