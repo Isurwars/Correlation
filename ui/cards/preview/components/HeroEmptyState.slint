@@ -34,8 +34,6 @@ export component HeroEmptyState inherits Rectangle {
 
     // Accepts structure/trajectory files dragged from the OS file manager.
     drop := DropArea {
-        width: 100%;
-        height: 100%;
         can-drop(event) => {
             OnboardingState.can_drop(event.data) ? DragAction.copy : DragAction.none
         }
