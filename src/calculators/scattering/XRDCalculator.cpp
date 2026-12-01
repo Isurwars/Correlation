@@ -9,11 +9,15 @@
 #include "calculators/scattering/XRDCalculator.hpp"
 #include "calculators/CalculatorFactory.hpp"
 #include "math/Constants.hpp"
+#include "math/FFTUtils.hpp"
 #include "math/Precision.hpp"
 #include "math/SIMDUtils.hpp"
 #include "physics/PhysicalData.hpp"
 
+#include <algorithm>
 #include <cmath>
+#include <complex>
+#include <span>
 #include <stdexcept>
 #include <tbb/enumerable_thread_specific.h>
 #include <tbb/parallel_for.h>
@@ -219,17 +223,159 @@ void XRDCalculator::calculateFrame(correlation::analysis::DistributionFunctions 
     }
   }
   if (dists.getAllHistograms().contains("g_r")) {
-    dists.addHistogram("XRD", calculate(dists.getHistogram("g_r"), dists.cell(),
-                                        dists.getAshcroftWeights(), wavelength, min_theta,
-                                        max_theta, bin_width));
+    dists.addHistogram("XRD",
+                       calculate(dists.getHistogram("g_r"), dists.cell(),
+                                 dists.getAshcroftWeights(), wavelength, min_theta, max_theta,
+                                 bin_width, settings.xrd_params.use_lorch_modification));
   }
 }
 
-correlation::analysis::Histogram
-XRDCalculator::calculate(const correlation::analysis::Histogram &g_r_hist,
-                         const correlation::core::Cell &cell,
-                         const std::map<std::string, real_t> &ashcroft_weights, Wavelength lambda,
-                         MinTheta theta_min, MaxTheta theta_max, BinWidth bin_width) {
+namespace {
+
+[[nodiscard]] bool isUniformGrid(std::span<const real_t> r_bins, double delta_r) noexcept {
+  if (r_bins.size() < 2 || delta_r <= 1e-12) {
+    return false;
+  }
+  const double tol = std::max(1e-5, 1e-3 * delta_r);
+  const auto r_start = static_cast<double>(r_bins[0]);
+  for (size_t j = 1; j < r_bins.size(); ++j) {
+    const double expected = r_start + static_cast<double>(j) * delta_r;
+    if (std::abs(static_cast<double>(r_bins[j]) - expected) > tol) {
+      return false;
+    }
+  }
+  return true;
+}
+
+[[nodiscard]] std::vector<double> computeFftSineTransform(std::span<const real_t> integrand,
+                                                          std::span<const real_t> r_bins,
+                                                          double delta_r, size_t fft_len,
+                                                          bool use_lorch) {
+  const size_t r_count = std::min(integrand.size(), r_bins.size());
+  const double r_max = (r_count > 0) ? static_cast<double>(r_bins[r_count - 1]) : 1.0;
+
+  std::vector<std::complex<double>> buf(fft_len, std::complex<double>{0.0, 0.0});
+  for (size_t j = 0; j < r_count; ++j) {
+    auto val = static_cast<double>(integrand[j]);
+    if (use_lorch && r_max > 1e-12) {
+      const double arg = correlation::math::PI * static_cast<double>(r_bins[j]) / r_max;
+      val *= (arg > 1e-12) ? (std::sin(arg) / arg) : 1.0;
+    }
+    buf[j] = std::complex<double>{val, 0.0};
+  }
+
+  correlation::math::computeFFT(buf, false);
+
+  const size_t q_bins = (fft_len / 2U) + 1U;
+  const double d_q = correlation::math::TWO_PI / (static_cast<double>(fft_len) * delta_r);
+  const auto r_0 = static_cast<double>(r_bins[0]);
+#if defined(CORRELATION_USE_FFTW3) || defined(CORRELATION_USE_MKL)
+  constexpr double K_IMAG_SIGN = -1.0; // Forward DFT uses exp(-i 2pi k j / N)
+#else
+  constexpr double K_IMAG_SIGN = 1.0; // Built-in Cooley-Tukey uses exp(+i 2pi k j / N)
+#endif
+  std::vector<double> sine_table(q_bins, 0.0);
+  for (size_t k = 0; k < q_bins; ++k) {
+    const double q_k = static_cast<double>(k) * d_q;
+    // sum f_j sin(q_k (r_0 + j dr)) = sin(q_k r_0) * Re(F_k) + sgn * cos(q_k r_0) * Im(F_k)
+    const double phase = q_k * r_0;
+    sine_table[k] = std::sin(phase) * buf[k].real() + K_IMAG_SIGN * std::cos(phase) * buf[k].imag();
+  }
+  return sine_table;
+}
+
+[[nodiscard]] double sampleCubicSineTable(std::span<const double> table, double pos) noexcept {
+  if (table.empty()) {
+    return 0.0;
+  }
+  if (pos <= 0.0) {
+    return table.front();
+  }
+  const auto max_idx = static_cast<double>(table.size() - 1U);
+  if (pos >= max_idx) {
+    return table.back();
+  }
+  const auto idx = static_cast<size_t>(pos);
+  const double frac = pos - static_cast<double>(idx);
+  if (idx == 0U || idx + 2U >= table.size()) {
+    return table[idx] + frac * (table[idx + 1U] - table[idx]);
+  }
+  // 4-point Catmull-Rom cubic interpolation on fine uniform Q-grid
+  const double y_m1 = table[idx - 1U];
+  const double y_0 = table[idx];
+  const double y_1 = table[idx + 1U];
+  const double y_2 = table[idx + 2U];
+  const double a_0 = -0.5 * y_m1 + 1.5 * y_0 - 1.5 * y_1 + 0.5 * y_2;
+  const double a_1 = y_m1 - 2.5 * y_0 + 2.0 * y_1 - 0.5 * y_2;
+  const double a_2 = -0.5 * y_m1 + 0.5 * y_1;
+  return ((a_0 * frac + a_1) * frac + a_2) * frac + y_0;
+}
+
+struct XrdFftContext {
+  real_t lambda_val;
+  real_t theta_min_val;
+  real_t bin_width_val;
+  real_t total_rho;
+  double inv_dq;
+  size_t num_bins;
+};
+
+void evaluateFftXrdPattern(const XrdFftContext &ctx,
+                           const std::vector<std::string> &species_symbols,
+                           const std::vector<real_t> &species_concs,
+                           const std::vector<PartialXRD> &xrd_partials,
+                           const std::vector<std::vector<double>> &partial_sine_tables,
+                           std::vector<real_t> &bins_out, std::vector<real_t> &intensities) {
+  const size_t num_species = species_symbols.size();
+  const size_t num_xrd_partials = xrd_partials.size();
+  tbb::enumerable_thread_specific<std::vector<real_t>> ff_ets(
+      [num_species] { return std::vector<real_t>(num_species, static_cast<real_t>(0.0)); });
+
+  tbb::parallel_for(
+      tbb::blocked_range<size_t>(0, ctx.num_bins), [&](const tbb::blocked_range<size_t> &range) {
+        auto &form_factors = ff_ets.local();
+        for (size_t i = range.begin(); i != range.end(); ++i) {
+          auto const two_theta = ctx.theta_min_val + static_cast<real_t>(i) * ctx.bin_width_val;
+          bins_out[i] = two_theta;
+
+          auto const theta_rad =
+              static_cast<real_t>((two_theta / 2.0) * correlation::math::DEG_TO_RAD);
+          auto const q_value = static_cast<real_t>(correlation::math::FOUR_PI *
+                                                   std::sin(theta_rad) / ctx.lambda_val);
+
+          if (q_value < static_cast<real_t>(1e-6)) {
+            intensities[i] = static_cast<real_t>(0.0);
+            continue;
+          }
+
+          correlation::KahanAccumulator<real_t> intensity_q;
+          for (size_t s_idx = 0; s_idx < num_species; ++s_idx) {
+            const real_t form_factor =
+                XRDCalculator::getAtomicFormFactor(species_symbols[s_idx], q_value);
+            form_factors[s_idx] = form_factor;
+            intensity_q.add(species_concs[s_idx] * form_factor * form_factor);
+          }
+
+          const double q_pos = static_cast<double>(q_value) * ctx.inv_dq;
+          const real_t rho_prefactor = correlation::math::FOUR_PI * ctx.total_rho / q_value;
+          for (size_t partial_idx = 0; partial_idx < num_xrd_partials; ++partial_idx) {
+            const PartialXRD &partial_xrd = xrd_partials[partial_idx];
+            const auto integral =
+                static_cast<real_t>(sampleCubicSineTable(partial_sine_tables[partial_idx], q_pos));
+            intensity_q.add(form_factors[partial_xrd.idx1] * form_factors[partial_xrd.idx2] *
+                            rho_prefactor * integral);
+          }
+          intensities[i] = intensity_q.value();
+        }
+      });
+}
+
+} // namespace
+
+correlation::analysis::Histogram XRDCalculator::calculate(
+    const correlation::analysis::Histogram &g_r_hist, const correlation::core::Cell &cell,
+    const std::map<std::string, real_t> &ashcroft_weights, Wavelength lambda, MinTheta theta_min,
+    MaxTheta theta_max, BinWidth bin_width, bool use_lorch_modification) {
   real_t const lambda_val = lambda.value;
   real_t const theta_min_val = theta_min.value;
   real_t const theta_max_val = theta_max.value;
@@ -276,8 +422,42 @@ XRDCalculator::calculate(const correlation::analysis::Histogram &g_r_hist,
   const size_t num_xrd_partials = xrd_partials.size();
   const size_t num_species = species_symbols.size();
 
-  // Thread-local sin(Q*r) and cached f_i(Q) scratch buffers
   const size_t r_count = r_bins.size();
+  const auto delta_r_d = static_cast<double>(delta_r);
+  const double q_max_theta =
+      static_cast<double>(correlation::math::FOUR_PI) / static_cast<double>(lambda_val);
+  const double q_nyquist = (delta_r_d > 1e-12) ? (correlation::math::PI / delta_r_d) : 0.0;
+  const bool use_fft_path = isUniformGrid(r_bins, delta_r_d) && (q_max_theta < 0.95 * q_nyquist);
+
+  if (use_fft_path) {
+    // Zero-padded O(N_r log N_r) FFT sine transform per partial + O(1) cubic interpolation per 2θ
+    const size_t fft_len =
+        correlation::math::findNextGoodFFTSize(std::max<size_t>(16384U, r_count * 8U));
+    const double inv_dq = (static_cast<double>(fft_len) * delta_r_d) / correlation::math::TWO_PI;
+
+    std::vector<std::vector<double>> partial_sine_tables(num_xrd_partials);
+    tbb::parallel_for(static_cast<size_t>(0), num_xrd_partials, [&](size_t partial_idx) {
+      partial_sine_tables[partial_idx] = computeFftSineTransform(
+          *xrd_partials[partial_idx].integrand, r_bins, delta_r_d, fft_len, use_lorch_modification);
+    });
+
+    evaluateFftXrdPattern(
+        XrdFftContext{
+            .lambda_val = lambda_val,
+            .theta_min_val = theta_min_val,
+            .bin_width_val = bin_width_val,
+            .total_rho = total_rho,
+            .inv_dq = inv_dq,
+            .num_bins = num_bins,
+        },
+        species_symbols, species_concs, xrd_partials, partial_sine_tables, xrd_hist.bins,
+        intensities);
+
+    xrd_hist.partials["Total"] = std::move(intensities);
+    return xrd_hist;
+  }
+
+  // Fallback direct SIMD path for non-uniform grids or extreme Q > Q_nyquist
   struct XrdThreadScratch {
     std::vector<real_t> sinqr;
     std::vector<real_t> form_factors;

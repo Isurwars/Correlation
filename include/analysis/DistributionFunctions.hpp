@@ -98,6 +98,7 @@ struct XRDParams {
   real_t theta_min = static_cast<real_t>(5.0);  ///< Minimum 2-theta angle in degrees.
   real_t theta_max = static_cast<real_t>(90.0); ///< Maximum 2-theta angle in degrees.
   real_t bin_width = static_cast<real_t>(1.0);  ///< Bin width for 2-theta in degrees.
+  bool use_lorch_modification = false; ///< Apply Lorch sinc(pi*r/r_max) damping to g(r)->I(Q).
 };
 
 /**
@@ -111,6 +112,7 @@ struct AnalysisSettings {
   real_t q_bin_width = static_cast<real_t>(0.02); ///< Bin width for S(Q) (Angstroms^-1).
   real_t r_int_max = static_cast<real_t>(10.0);   ///< Cutoff for integration-based properties.
   bool sq_exact_direct = false; ///< Force full direct reciprocal-space S(Q) for large cells (>= 1000 atoms).
+  bool use_radical_voronoi = false; ///< Use polydisperse Radical (Laguerre) Voronoi tessellation.
   real_t angle_bin_width =
       static_cast<real_t>(1.0); ///< Bin width for bond angle distributions (degrees).
   real_t dihedral_bin_width =

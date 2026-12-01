@@ -8,16 +8,15 @@
 
 #include "calculators/order/HyperuniformityCalculator.hpp"
 #include "calculators/CalculatorFactory.hpp"
+#include "calculators/spatial/DistanceCalculator.hpp"
+#include "math/Constants.hpp"
 #include "math/LinearAlgebra.hpp"
 #include "math/Precision.hpp"
 
 #include <algorithm>
 #include <cmath>
-#include <random>
 #include <stdexcept>
-#include <tbb/blocked_range.h>
 #include <tbb/enumerable_thread_specific.h>
-#include <tbb/parallel_for.h>
 #include <vector>
 
 namespace correlation::calculators {
@@ -27,135 +26,44 @@ namespace {
 const bool REGISTERED =
     CalculatorFactory::registerTypeSafe<HyperuniformityCalculator>("HyperuniformityCalculator");
 
-/**
- * @brief Portable 53-bit uniform generator in [0, 1) to guarantee bit-for-bit reproducible random
- * sampling across compilers and platforms.
- */
-[[nodiscard]] real_t generateCanonicalPortable(std::mt19937_64 &rng) noexcept {
-  return static_cast<real_t>(rng() >> 11U) * static_cast<real_t>(1.0 / 9007199254740992.0);
-}
-
-struct ThreadLocalWelford {
-  std::vector<double> mean;
-  std::vector<double> m2;
-  std::vector<size_t> bin_counts;
-  size_t count{0};
+struct alignas(64) PairMomentAccum {
+  std::vector<double> sum_c0;
+  std::vector<double> sum_r1;
+  std::vector<double> sum_r3;
 };
-
-struct HyperuniformityGrid {
-  real_t r_min;
-  real_t r_bin_width;
-  real_t inv_dr;
-  real_t max_edge_sq;
-  size_t num_bins;
-};
-
-[[nodiscard]] std::vector<math::Vector3<real_t>>
-generateSamplePoints(const correlation::core::Cell &cell, size_t num_samples) {
-  std::seed_seq seed{12345};
-  std::mt19937_64 rng(seed);
-  const auto &lattice = cell.latticeVectors();
-  std::vector<math::Vector3<real_t>> sample_points;
-  sample_points.reserve(num_samples);
-  for (size_t sample_idx = 0; sample_idx < num_samples; ++sample_idx) {
-    const auto f_x = generateCanonicalPortable(rng);
-    const auto f_y = generateCanonicalPortable(rng);
-    const auto f_z = generateCanonicalPortable(rng);
-    sample_points.push_back(lattice * math::Vector3<real_t>(f_x, f_y, f_z));
-  }
-  return sample_points;
-}
-
-void accumulateSampleWelford(const correlation::core::Cell &cell,
-                             std::span<const math::Vector3<real_t>> positions,
-                             const math::Vector3<real_t> &sample_point,
-                             const HyperuniformityGrid &grid, ThreadLocalWelford &local) {
-  std::ranges::fill(local.bin_counts, 0U);
-
-  // Direct O(N_atoms) binning instead of O(N log N) sort
-  for (const auto &pos : positions) {
-    const math::Vector3<real_t> mic = cell.minimumImage(pos - sample_point);
-    const real_t d_sq = math::normSq(mic);
-    if (d_sq > grid.max_edge_sq) {
-      continue;
-    }
-    const real_t dist = std::sqrt(d_sq);
-    size_t bin = 0;
-    if (dist > grid.r_min) {
-      bin = static_cast<size_t>((dist - grid.r_min) * grid.inv_dr);
-      if (bin > 0 && dist <= grid.r_min + static_cast<real_t>(bin) * grid.r_bin_width) {
-        --bin;
-      }
-    }
-    if (bin < grid.num_bins) {
-      ++local.bin_counts[bin];
-    }
-  }
-
-  ++local.count;
-  const auto count_d = static_cast<double>(local.count);
-  size_t running_atoms = 0;
-  for (size_t k = 0; k < grid.num_bins; ++k) {
-    running_atoms += local.bin_counts[k];
-    const auto val = static_cast<double>(running_atoms);
-    const double delta = val - local.mean[k];
-    local.mean[k] += delta / count_d;
-    const double delta2 = val - local.mean[k];
-    local.m2[k] += delta * delta2;
-  }
-}
-
-struct MergedWelford {
-  std::vector<double> mean;
-  std::vector<double> m2;
-  size_t count{0};
-};
-
-[[nodiscard]] MergedWelford
-mergeWelfordStatistics(const tbb::enumerable_thread_specific<ThreadLocalWelford> &ets,
-                       size_t num_bins) {
-  MergedWelford merged{
-      .mean = std::vector<double>(num_bins, 0.0),
-      .m2 = std::vector<double>(num_bins, 0.0),
-      .count = 0U,
-  };
-  for (const auto &local : ets) {
-    if (local.count == 0) {
-      continue;
-    }
-    const size_t combined_count = merged.count + local.count;
-    const auto n_a = static_cast<double>(merged.count);
-    const auto n_b = static_cast<double>(local.count);
-    const auto n_ab = static_cast<double>(combined_count);
-    for (size_t k = 0; k < num_bins; ++k) {
-      const double delta = local.mean[k] - merged.mean[k];
-      merged.mean[k] += delta * (n_b / n_ab);
-      merged.m2[k] += local.m2[k] + delta * delta * (n_a * n_b / n_ab);
-    }
-    merged.count = combined_count;
-  }
-  return merged;
-}
 
 [[nodiscard]] std::map<std::string, correlation::analysis::Histogram>
-buildHyperuniformityHistograms(const std::vector<real_t> &radii, const MergedWelford &merged) {
+buildExactPairHyperuniformityHistograms(std::span<const real_t> radii, double volume,
+                                        size_t num_atoms,
+                                        const tbb::enumerable_thread_specific<PairMomentAccum> &ets) {
   const size_t num_bins = radii.size();
+  std::vector<double> total_c0(num_bins, 0.0);
+  std::vector<double> total_r1(num_bins, 0.0);
+  std::vector<double> total_r3(num_bins, 0.0);
+
+  for (const auto &local : ets) {
+    for (size_t k = 0; k < num_bins; ++k) {
+      total_c0[k] += local.sum_c0[k];
+      total_r1[k] += local.sum_r1[k];
+      total_r3[k] += local.sum_r3[k];
+    }
+  }
 
   correlation::analysis::Histogram sigma2_hist;
-  sigma2_hist.bins = radii;
+  sigma2_hist.bins.assign(radii.begin(), radii.end());
   sigma2_hist.x_label = "R";
   sigma2_hist.title = "σ²_N(R) — Local Number Variance";
   sigma2_hist.y_label = "σ²_N(R)";
   sigma2_hist.x_unit = "Å";
   sigma2_hist.y_unit = "";
-  sigma2_hist.description = "Local Number Variance";
+  sigma2_hist.description = "Local Number Variance (Exact Torquato-Stillinger Pair Estimator)";
   sigma2_hist.file_suffix = "_sigma2_N";
 
   auto &sigma2_total = sigma2_hist.partials["Total"];
   sigma2_total.resize(num_bins);
 
   correlation::analysis::Histogram chi_hist;
-  chi_hist.bins = radii;
+  chi_hist.bins.assign(radii.begin(), radii.end());
   chi_hist.x_label = "R";
   chi_hist.title = "χ_H(R) — Hyperuniformity Index";
   chi_hist.y_label = "χ_H(R)";
@@ -167,11 +75,32 @@ buildHyperuniformityHistograms(const std::vector<real_t> &radii, const MergedWel
   auto &chi_total = chi_hist.partials["Total"];
   chi_total.resize(num_bins);
 
-  const double inv_total_count =
-      (merged.count > 0) ? (1.0 / static_cast<double>(merged.count)) : 0.0;
+  const double rho = static_cast<double>(num_atoms) / volume;
+  const double two_over_vol = 2.0 / volume;
+  constexpr double PI_D = correlation::math::PI;
+  constexpr double FOUR_THIRDS_PI = (4.0 / 3.0) * PI_D;
+  constexpr double PI_OVER_12 = PI_D / 12.0;
+
+  double pref_c0 = 0.0;
+  double pref_r1 = 0.0;
+  double pref_r3 = 0.0;
   for (size_t k = 0; k < num_bins; ++k) {
-    const double mean_n = merged.mean[k];
-    const double raw_var = merged.m2[k] * inv_total_count;
+    pref_c0 += total_c0[k];
+    pref_r1 += total_r1[k];
+    pref_r3 += total_r3[k];
+
+    const auto radius = static_cast<double>(radii[k]);
+    const double r_sq = radius * radius;
+    const double r_cu = r_sq * radius;
+    const double v1_r = FOUR_THIRDS_PI * r_cu;
+    const double mean_n = rho * v1_r;
+
+    // Exact Torquato-Stillinger variance:
+    // sigma_N^2(R) = <N> + (2/V) * sum_{r < 2R} v2_int(r; R) - <N>^2
+    // where v2_int(r; R) = (4/3)*pi*R^3 - pi*R^2*r + (pi/12)*r^3
+    const double pair_contrib =
+        two_over_vol * (v1_r * pref_c0 - (PI_D * r_sq) * pref_r1 + PI_OVER_12 * pref_r3);
+    const double raw_var = mean_n + pair_contrib - (mean_n * mean_n);
     const auto variance =
         (raw_var > 1e-12) ? static_cast<real_t>(raw_var) : static_cast<real_t>(0.0);
 
@@ -212,14 +141,13 @@ HyperuniformityCalculator::calculate(const correlation::core::Cell &cell,
     throw std::invalid_argument("Number of samples must be positive.");
   }
 
-  // Half the minimum perpendicular cell width prevents sphere self-overlap in triclinic boxes
   const auto widths = cell.perpendicularWidths();
   const real_t l_min = std::min({widths[0], widths[1], widths[2]});
-  if (l_min <= static_cast<real_t>(0.0)) {
+  const double volume = std::abs(static_cast<double>(cell.volume()));
+  if (l_min <= static_cast<real_t>(0.0) || volume <= 1e-12) {
     return {};
   }
-  // Cap at L_min / 4 (v_1/V <= pi/48 ~ 6.5%) to avoid finite-size fixed-N variance suppression
-  // that otherwise biases an uncorrelated Poisson gas toward beta ~ 2.0 near L_min / 2.
+  // Cap at L_min / 4 (v_1/V <= pi/48 ~ 6.5%) to avoid finite-size fixed-N variance suppression.
   const auto r_max = (l_min / static_cast<real_t>(4.0));
   constexpr auto R_MIN = static_cast<real_t>(2.0); // Minimum window radius in Angstroms
 
@@ -237,47 +165,50 @@ HyperuniformityCalculator::calculate(const correlation::core::Cell &cell,
     return {};
   }
 
-  // Cumulative counts running_atoms[k] include all atoms with dist <= R_MIN + (k + 1) * dr.
   std::vector<real_t> radii(num_bins);
   for (size_t k = 0; k < num_bins; ++k) {
     radii[k] = (R_MIN + static_cast<real_t>(k + 1) * r_bin_width);
   }
-  const real_t max_edge = R_MIN + static_cast<real_t>(num_bins) * r_bin_width;
-  const HyperuniformityGrid grid{
-      .r_min = R_MIN,
-      .r_bin_width = r_bin_width,
-      .inv_dr = static_cast<real_t>(1.0) / r_bin_width,
-      .max_edge_sq = max_edge * max_edge,
-      .num_bins = num_bins,
-  };
 
-  std::vector<math::Vector3<real_t>> positions;
-  positions.reserve(atoms.size());
-  for (const auto &atom : atoms) {
-    positions.push_back(atom.position());
-  }
+  const real_t max_radius = radii.back();
+  const real_t pair_cutoff = static_cast<real_t>(2.0) * max_radius;
+  const auto r_min_d = static_cast<double>(R_MIN);
+  const double inv_dr_d = 1.0 / static_cast<double>(r_bin_width);
 
-  const auto sample_points = generateSamplePoints(cell, num_samples);
-
-  tbb::enumerable_thread_specific<ThreadLocalWelford> ets([num_bins] {
-    return ThreadLocalWelford{
-        .mean = std::vector<double>(num_bins, 0.0),
-        .m2 = std::vector<double>(num_bins, 0.0),
-        .bin_counts = std::vector<size_t>(num_bins, 0U),
-        .count = 0U,
+  tbb::enumerable_thread_specific<PairMomentAccum> ets([num_bins] {
+    return PairMomentAccum{
+        .sum_c0 = std::vector<double>(num_bins, 0.0),
+        .sum_r1 = std::vector<double>(num_bins, 0.0),
+        .sum_r3 = std::vector<double>(num_bins, 0.0),
     };
   });
 
-  tbb::parallel_for(
-      tbb::blocked_range<size_t>(0, num_samples), [&](const tbb::blocked_range<size_t> &range) {
-        auto &local = ets.local();
-        for (size_t sample_idx = range.begin(); sample_idx != range.end(); ++sample_idx) {
-          accumulateSampleWelford(cell, positions, sample_points[sample_idx], grid, local);
+  // Exact Torquato-Stillinger O(N_pairs + N_R) prefix-sum pair accumulation via cell list.
+  DistanceCalculator::forEachPairWithin(
+      cell, pair_cutoff, false,
+      [&](size_t /*atom_a*/, size_t /*atom_b*/, real_t d_sq,
+          const math::Vector3<real_t> & /*r_ij*/) {
+        if (d_sq <= static_cast<real_t>(0.0)) {
+          return;
+        }
+        const double dist = std::sqrt(static_cast<double>(d_sq));
+        const double half_r = 0.5 * dist;
+        if (half_r >= static_cast<double>(max_radius)) {
+          return;
+        }
+        size_t bin_idx = 0U;
+        if (half_r > r_min_d) {
+          bin_idx = static_cast<size_t>(std::floor((half_r - r_min_d) * inv_dr_d));
+        }
+        if (bin_idx < num_bins) {
+          auto &local = ets.local();
+          local.sum_c0[bin_idx] += 1.0;
+          local.sum_r1[bin_idx] += dist;
+          local.sum_r3[bin_idx] += dist * dist * dist;
         }
       });
 
-  const auto merged = mergeWelfordStatistics(ets, num_bins);
-  return buildHyperuniformityHistograms(radii, merged);
+  return buildExactPairHyperuniformityHistograms(radii, volume, atoms.size(), ets);
 }
 
 namespace {

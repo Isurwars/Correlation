@@ -56,7 +56,8 @@ public:
    */
   static std::map<std::string, correlation::analysis::Histogram>
   calculate(const correlation::core::Cell &cell,
-            const correlation::analysis::StructureAnalyzer *neighbors = nullptr);
+            const correlation::analysis::StructureAnalyzer *neighbors = nullptr,
+            bool use_radical = false);
 
 private:
   /**
@@ -82,7 +83,8 @@ private:
   };
 
   /// Build the Voronoi tessellation and extract per-atom cell data.
-  [[nodiscard]] static CellData computeVoronoiCells(const correlation::core::Cell &cell);
+  [[nodiscard]] static CellData computeVoronoiCells(const correlation::core::Cell &cell,
+                                                    bool use_radical = false);
 
   /// Build the signature frequency map and return sorted signatures + description.
   [[nodiscard]] static std::pair<std::vector<std::pair<std::string, int>>, std::string>

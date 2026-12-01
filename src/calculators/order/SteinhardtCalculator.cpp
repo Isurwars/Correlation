@@ -54,14 +54,21 @@ struct HistogramConfigs {
   real_t step_w6{static_cast<real_t>(0.004)};
 };
 
+struct WignerEntry {
+  uint8_t idx_one;
+  uint8_t idx_two;
+  uint8_t idx_three;
+  real_t w3j;
+};
+
 struct Wigner4Table {
-  std::array<std::array<real_t, 9>, 9> table{};
+  std::vector<WignerEntry> entries;
   Wigner4Table() {
     for (int m_one = -4; m_one <= 4; ++m_one) {
       for (int m_two = -4; m_two <= 4; ++m_two) {
         int const m_three = -(m_one + m_two);
         if (m_three >= -4 && m_three <= 4) {
-          table.at(m_one + 4).at(m_two + 4) = SteinhardtCalculator::wigner3j({
+          const real_t val = SteinhardtCalculator::wigner3j({
               .j_one = 4,
               .j_two = 4,
               .j_three = 4,
@@ -69,8 +76,14 @@ struct Wigner4Table {
               .m_two = m_two,
               .m_three = m_three,
           });
-        } else {
-          table.at(m_one + 4).at(m_two + 4) = static_cast<real_t>(0.0);
+          if (val != static_cast<real_t>(0.0)) {
+            entries.push_back(WignerEntry{
+                .idx_one = static_cast<uint8_t>(m_one + 4),
+                .idx_two = static_cast<uint8_t>(m_two + 4),
+                .idx_three = static_cast<uint8_t>(m_three + 4),
+                .w3j = val,
+            });
+          }
         }
       }
     }
@@ -78,13 +91,13 @@ struct Wigner4Table {
 };
 
 struct Wigner6Table {
-  std::array<std::array<real_t, 13>, 13> table{};
+  std::vector<WignerEntry> entries;
   Wigner6Table() {
     for (int m_one = -6; m_one <= 6; ++m_one) {
       for (int m_two = -6; m_two <= 6; ++m_two) {
         int const m_three = -(m_one + m_two);
         if (m_three >= -6 && m_three <= 6) {
-          table.at(m_one + 6).at(m_two + 6) = SteinhardtCalculator::wigner3j({
+          const real_t val = SteinhardtCalculator::wigner3j({
               .j_one = 6,
               .j_two = 6,
               .j_three = 6,
@@ -92,8 +105,14 @@ struct Wigner6Table {
               .m_two = m_two,
               .m_three = m_three,
           });
-        } else {
-          table.at(m_one + 6).at(m_two + 6) = static_cast<real_t>(0.0);
+          if (val != static_cast<real_t>(0.0)) {
+            entries.push_back(WignerEntry{
+                .idx_one = static_cast<uint8_t>(m_one + 6),
+                .idx_two = static_cast<uint8_t>(m_two + 6),
+                .idx_three = static_cast<uint8_t>(m_three + 6),
+                .w3j = val,
+            });
+          }
         }
       }
     }
@@ -103,20 +122,9 @@ struct Wigner6Table {
 real_t computeW4(const std::array<std::complex<real_t>, 9> &q4m) {
   static const Wigner4Table WIGNER4;
   auto w4_val = static_cast<real_t>(0.0);
-  for (size_t idx_one = 0; idx_one < 9; ++idx_one) {
-    for (size_t idx_two = 0; idx_two < 9; ++idx_two) {
-      if (idx_one + idx_two < 4 || idx_one + idx_two > 12) {
-        continue;
-      }
-      size_t const idx_three = 12 - (idx_one + idx_two);
-      real_t const w3j = WIGNER4.table.at(idx_one).at(idx_two);
-      if (w3j == static_cast<real_t>(0.0)) {
-        continue;
-      }
-
-      std::complex<real_t> const prod = q4m.at(idx_one) * q4m.at(idx_two) * q4m.at(idx_three);
-      w4_val += w3j * prod.real();
-    }
+  for (const auto &entry : WIGNER4.entries) {
+    const auto prod = q4m.at(entry.idx_one) * q4m.at(entry.idx_two) * q4m.at(entry.idx_three);
+    w4_val += entry.w3j * prod.real();
   }
   return w4_val;
 }
@@ -124,20 +132,9 @@ real_t computeW4(const std::array<std::complex<real_t>, 9> &q4m) {
 real_t computeW6(const std::array<std::complex<real_t>, 13> &q6m) {
   static const Wigner6Table WIGNER6;
   auto w6_val = static_cast<real_t>(0.0);
-  for (size_t idx_one = 0; idx_one < 13; ++idx_one) {
-    for (size_t idx_two = 0; idx_two < 13; ++idx_two) {
-      if (idx_one + idx_two < 6 || idx_one + idx_two > 18) {
-        continue;
-      }
-      size_t const idx_three = 18 - (idx_one + idx_two);
-      real_t const w3j = WIGNER6.table.at(idx_one).at(idx_two);
-      if (w3j == static_cast<real_t>(0.0)) {
-        continue;
-      }
-
-      std::complex<real_t> const prod = q6m.at(idx_one) * q6m.at(idx_two) * q6m.at(idx_three);
-      w6_val += w3j * prod.real();
-    }
+  for (const auto &entry : WIGNER6.entries) {
+    const auto prod = q6m.at(entry.idx_one) * q6m.at(entry.idx_two) * q6m.at(entry.idx_three);
+    w6_val += entry.w3j * prod.real();
   }
   return w6_val;
 }
@@ -167,29 +164,81 @@ AtomHarmonicVectors computeHarmonicVectors(size_t atom_idx,
     }
     ++valid_neighbors;
 
-    real_t const theta = std::acos(
-        std::clamp(r_ij.z() / distance, static_cast<real_t>(-1.0), static_cast<real_t>(1.0)));
-    real_t const phi = std::atan2(r_ij.y(), r_ij.x());
+    // Pure Cartesian Y_4^m and Y_6^m evaluation via unit vector (unit_x, unit_y, unit_z) and powers
+    // of xy1 = (unit_x + i*unit_y) = sin(theta)*exp(i*phi) — eliminates all trig/polar calls.
+    const real_t inv_dist = static_cast<real_t>(1.0) / distance;
+    const real_t unit_x = r_ij.x() * inv_dist;
+    const real_t unit_y = r_ij.y() * inv_dist;
+    const real_t unit_z = r_ij.z() * inv_dist;
+    const real_t uz2 = unit_z * unit_z;
+    const real_t uz4 = uz2 * uz2;
+    const real_t uz6 = uz4 * uz2;
 
-    const SteinhardtCalculator::SphericalAngles angles{.theta = theta, .phi = phi};
-    // Exploit conjugate symmetry Y_l^{-m} = (-1)^m * conj(Y_l^m) to halve sphericalHarmonic calls.
-    vecs.q4m[4] += SteinhardtCalculator::sphericalHarmonic(4, 0, angles);
-    for (size_t m_idx = 1; m_idx <= 4; ++m_idx) {
-      const auto y_pos =
-          SteinhardtCalculator::sphericalHarmonic(4, static_cast<int>(m_idx), angles);
-      vecs.q4m.at(4U + m_idx) += y_pos;
-      const auto y_neg = ((m_idx % 2U) != 0U) ? -std::conj(y_pos) : std::conj(y_pos);
-      vecs.q4m.at(4U - m_idx) += y_neg;
-    }
+    const std::complex<real_t> xy1(unit_x, unit_y);
+    const std::complex<real_t> xy2 = xy1 * xy1;
+    const std::complex<real_t> xy3 = xy2 * xy1;
+    const std::complex<real_t> xy4 = xy2 * xy2;
+    const std::complex<real_t> xy5 = xy4 * xy1;
+    const std::complex<real_t> xy6 = xy3 * xy3;
 
-    vecs.q6m[6] += SteinhardtCalculator::sphericalHarmonic(6, 0, angles);
-    for (size_t m_idx = 1; m_idx <= 6; ++m_idx) {
-      const auto y_pos =
-          SteinhardtCalculator::sphericalHarmonic(6, static_cast<int>(m_idx), angles);
-      vecs.q6m.at(6U + m_idx) += y_pos;
-      const auto y_neg = ((m_idx % 2U) != 0U) ? -std::conj(y_pos) : std::conj(y_pos);
-      vecs.q6m.at(6U - m_idx) += y_neg;
-    }
+    // l = 4 Cartesian spherical harmonics (positive sphLegendre convention)
+    constexpr auto C40 = static_cast<real_t>(0.10578554691520431);
+    constexpr auto C41 = static_cast<real_t>(0.47308734787878004);
+    constexpr auto C42 = static_cast<real_t>(0.33452327177864455);
+    constexpr auto C43 = static_cast<real_t>(1.2516714708983523);
+    constexpr auto C44 = static_cast<real_t>(0.44253269244498267);
+
+    vecs.q4m[4] += C40 * (static_cast<real_t>(35.0) * uz4 - static_cast<real_t>(30.0) * uz2 +
+                          static_cast<real_t>(3.0));
+    const auto y41 =
+        (C41 * unit_z * (static_cast<real_t>(7.0) * uz2 - static_cast<real_t>(3.0))) * xy1;
+    const auto y42 = (C42 * (static_cast<real_t>(7.0) * uz2 - static_cast<real_t>(1.0))) * xy2;
+    const auto y43 = (C43 * unit_z) * xy3;
+    const auto y44 = C44 * xy4;
+    vecs.q4m[5] += y41;
+    vecs.q4m[3] -= std::conj(y41);
+    vecs.q4m[6] += y42;
+    vecs.q4m[2] += std::conj(y42);
+    vecs.q4m[7] += y43;
+    vecs.q4m[1] -= std::conj(y43);
+    vecs.q4m[8] += y44;
+    vecs.q4m[0] += std::conj(y44);
+
+    // l = 6 Cartesian spherical harmonics
+    constexpr auto C60 = static_cast<real_t>(0.063569202267628425);
+    constexpr auto C61 = static_cast<real_t>(0.41197551630114077);
+    constexpr auto C62 = static_cast<real_t>(0.32569524293385782);
+    constexpr auto C63 = static_cast<real_t>(0.65139048586771575);
+    constexpr auto C64 = static_cast<real_t>(0.35678126285399797);
+    constexpr auto C65 = static_cast<real_t>(1.6734524581000978);
+    constexpr auto C66 = static_cast<real_t>(0.48308411358006625);
+
+    vecs.q6m[6] += C60 * (static_cast<real_t>(231.0) * uz6 - static_cast<real_t>(315.0) * uz4 +
+                          static_cast<real_t>(105.0) * uz2 - static_cast<real_t>(5.0));
+    const auto y61 = (C61 * unit_z *
+                      (static_cast<real_t>(33.0) * uz4 - static_cast<real_t>(30.0) * uz2 +
+                       static_cast<real_t>(5.0))) *
+                     xy1;
+    const auto y62 = (C62 * (static_cast<real_t>(33.0) * uz4 - static_cast<real_t>(18.0) * uz2 +
+                             static_cast<real_t>(1.0))) *
+                     xy2;
+    const auto y63 =
+        (C63 * unit_z * (static_cast<real_t>(11.0) * uz2 - static_cast<real_t>(3.0))) * xy3;
+    const auto y64 = (C64 * (static_cast<real_t>(11.0) * uz2 - static_cast<real_t>(1.0))) * xy4;
+    const auto y65 = (C65 * unit_z) * xy5;
+    const auto y66 = C66 * xy6;
+    vecs.q6m[7] += y61;
+    vecs.q6m[5] -= std::conj(y61);
+    vecs.q6m[8] += y62;
+    vecs.q6m[4] += std::conj(y62);
+    vecs.q6m[9] += y63;
+    vecs.q6m[3] -= std::conj(y63);
+    vecs.q6m[10] += y64;
+    vecs.q6m[2] += std::conj(y64);
+    vecs.q6m[11] += y65;
+    vecs.q6m[1] -= std::conj(y65);
+    vecs.q6m[12] += y66;
+    vecs.q6m[0] += std::conj(y66);
   }
 
   if (valid_neighbors < 2) {
@@ -217,24 +266,26 @@ SingleAtomSteinhardt computeSingleAtomInvariants(const AtomHarmonicVectors &vecs
   for (const auto &val : vecs.q4m) {
     sum_sq_4 += std::norm(val);
   }
-  real_t const q4_val = factors.global_q4_factor * std::sqrt(sum_sq_4);
+  const real_t sqrt_sq_4 = std::sqrt(sum_sq_4);
+  real_t const q4_val = factors.global_q4_factor * sqrt_sq_4;
 
   auto sum_sq_6 = static_cast<real_t>(0.0);
   for (const auto &val : vecs.q6m) {
     sum_sq_6 += std::norm(val);
   }
-  real_t const q6_val = factors.global_q6_factor * std::sqrt(sum_sq_6);
+  const real_t sqrt_sq_6 = std::sqrt(sum_sq_6);
+  real_t const q6_val = factors.global_q6_factor * sqrt_sq_6;
 
   real_t const w4_val = computeW4(vecs.q4m);
   auto w4_hat_val = static_cast<real_t>(0.0);
   if (sum_sq_4 > static_cast<real_t>(1e-12)) {
-    w4_hat_val = w4_val / std::pow(sum_sq_4, static_cast<real_t>(1.5));
+    w4_hat_val = w4_val / (sum_sq_4 * sqrt_sq_4);
   }
 
   real_t const w6_val = computeW6(vecs.q6m);
   auto w6_hat_val = static_cast<real_t>(0.0);
   if (sum_sq_6 > static_cast<real_t>(1e-12)) {
-    w6_hat_val = w6_val / std::pow(sum_sq_6, static_cast<real_t>(1.5));
+    w6_hat_val = w6_val / (sum_sq_6 * sqrt_sq_6);
   }
 
   return {

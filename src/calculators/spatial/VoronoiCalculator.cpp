@@ -13,6 +13,7 @@
 #include "container_prd.hh"
 #include "math/Constants.hpp"
 #include "math/Precision.hpp"
+#include "physics/PhysicalData.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -21,6 +22,8 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <tbb/blocked_range.h>
+#include <tbb/parallel_for.h>
 #include <utility>
 #include <vector>
 
@@ -139,8 +142,7 @@ extractAlignedBoxParameters(const correlation::math::Matrix3<real_t> &lattice) {
   // Gram-Schmidt QR alignment in double precision into Voro++ upper-triangular periodic box.
   const double box_x = correlation::math::norm(vec_a);
   if (box_x <= K_EPS) {
-    throw std::runtime_error(
-        "Invalid or degenerate lattice vector a for Voronoi calculation.");
+    throw std::runtime_error("Invalid or degenerate lattice vector a for Voronoi calculation.");
   }
   const auto q_1 = vec_a / box_x;
 
@@ -148,8 +150,7 @@ extractAlignedBoxParameters(const correlation::math::Matrix3<real_t> &lattice) {
   const auto b_perp = vec_b - (q_1 * box_xy);
   const double box_y = correlation::math::norm(b_perp);
   if (box_y <= K_EPS) {
-    throw std::runtime_error(
-        "Invalid or degenerate lattice vector b for Voronoi calculation.");
+    throw std::runtime_error("Invalid or degenerate lattice vector b for Voronoi calculation.");
   }
   const auto q_2 = b_perp / box_y;
 
@@ -158,8 +159,7 @@ extractAlignedBoxParameters(const correlation::math::Matrix3<real_t> &lattice) {
   const double box_yz = correlation::math::dot(vec_c, q_2);
   const double box_z = std::abs(correlation::math::dot(vec_c, q_3));
   if (box_z <= K_EPS) {
-    throw std::runtime_error(
-        "Invalid or degenerate lattice vector c for Voronoi calculation.");
+    throw std::runtime_error("Invalid or degenerate lattice vector c for Voronoi calculation.");
   }
 
   return AlignedBoxParameters{
@@ -224,49 +224,88 @@ computeAlignedPositions(std::span<const correlation::core::Atom> atoms,
   return aligned_positions;
 }
 
-void extractVoronoiCellData(voro::container_periodic &con, voro::particle_order &order,
-                            size_t num_atoms, std::vector<real_t> &volumes,
-                            std::vector<real_t> &sphericities, std::vector<int> &coordinations,
-                            std::vector<std::string> &signatures) {
-  voro::voronoicell voro_cell;
-  voro::c_loop_order_periodic voro_loop(con, order);
-  if (!voro_loop.start()) {
-    return;
+struct VoronoiParticleSlot {
+  int ijk;
+  int q_idx;
+  int bx;
+  int by;
+  int bz;
+};
+
+template <typename ContainerT>
+void extractVoronoiCellDataParallel(ContainerT &con, size_t num_atoms, std::vector<real_t> &volumes,
+                                    std::vector<real_t> &sphericities,
+                                    std::vector<int> &coordinations,
+                                    std::vector<std::string> &signatures) {
+  // Materialize all periodic image blocks upfront so parallel voro_compute workers are strictly
+  // read-only on the container.
+  con.create_all_images();
+
+  std::vector<VoronoiParticleSlot> slots;
+  slots.reserve(num_atoms);
+  voro::c_loop_all_periodic loop(con);
+  if (loop.start()) {
+    for (bool first = true; first || loop.inc(); first = false) {
+      slots.push_back(VoronoiParticleSlot{
+          .ijk = loop.ijk,
+          .q_idx = loop.q,
+          .bx = loop.i,
+          .by = loop.j,
+          .bz = loop.k,
+      });
+    }
   }
 
-  for (bool first = true; first || voro_loop.inc(); first = false) {
-    if (!con.compute_cell(voro_cell, voro_loop)) {
-      continue;
-    }
+  // Each TBB worker owns its own voro_compute<ContainerT> and voronoicell, writing only to
+  // disjoint pid slots.
+  tbb::parallel_for(
+      tbb::blocked_range<size_t>(0, slots.size()), [&](const tbb::blocked_range<size_t> &range) {
+        voro::voro_compute<ContainerT> local_vc(con, 2 * con.nx + 1, 2 * con.ey + 1,
+                                                2 * con.ez + 1);
+        voro::voronoicell voro_cell;
+        for (size_t idx = range.begin(); idx != range.end(); ++idx) {
+          const auto &slot = slots[idx];
+          if (!local_vc.compute_cell(voro_cell, slot.ijk, slot.q_idx, slot.bx, slot.by, slot.bz)) {
+            continue;
+          }
+          const int pid = con.id[slot.ijk][slot.q_idx];
+          if (pid < 0 || std::cmp_greater_equal(pid, num_atoms)) {
+            continue;
+          }
 
-    int const pid = voro_loop.pid();
-    if (pid < 0 || std::cmp_greater_equal(pid, num_atoms)) {
-      continue;
-    }
+          const auto vol = static_cast<real_t>(voro_cell.volume());
+          const auto area = static_cast<real_t>(voro_cell.surface_area());
+          const real_t sphericity =
+              (area > static_cast<real_t>(1e-9))
+                  ? static_cast<real_t>(std::pow(correlation::math::PI, 1.0 / 3.0) *
+                                        std::pow(6.0 * vol, 2.0 / 3.0)) /
+                        area
+                  : static_cast<real_t>(0.0);
 
-    const auto vol = static_cast<real_t>(voro_cell.volume());
-    const auto area = static_cast<real_t>(voro_cell.surface_area());
-    real_t const sphericity = (area > static_cast<real_t>(1e-9))
-                                  ? static_cast<real_t>(std::pow(correlation::math::PI, 1.0 / 3.0) *
-                                                        std::pow(6.0 * vol, 2.0 / 3.0)) /
-                                        area
-                                  : static_cast<real_t>(0.0);
+          auto [significant_faces, signature] = processCellTopology(voro_cell);
 
-    auto [significant_faces, signature] = processCellTopology(voro_cell);
+          volumes[pid] = vol;
+          sphericities[pid] = sphericity;
+          coordinations[pid] = significant_faces;
+          signatures[pid] = std::move(signature);
+        }
+      });
+}
 
-    volumes[pid] = vol;
-    sphericities[pid] = sphericity;
-    coordinations[pid] = significant_faces;
-    signatures[pid] = std::move(signature);
+[[nodiscard]] double lookupAtomicRadius(std::string_view symbol) noexcept {
+  if (const auto *elem = correlation::physics::detail::find(symbol);
+      elem != nullptr && elem->radius > static_cast<real_t>(0.0)) {
+    return static_cast<double>(elem->radius);
   }
+  return 1.0;
 }
 
 } // namespace
 
 void VoronoiCalculator::calculateFrame(
     correlation::analysis::DistributionFunctions &dists,
-    const correlation::analysis::AnalysisSettings & /*settings*/) const {
-  auto hists = calculate(dists.cell(), dists.neighbors());
+    const correlation::analysis::AnalysisSettings &settings) const {
+  auto hists = calculate(dists.cell(), dists.neighbors(), settings.use_radical_voronoi);
   for (auto &[name, hist] : hists) {
     dists.addHistogram(name, std::move(hist));
   }
@@ -276,7 +315,7 @@ void VoronoiCalculator::calculateFrame(
 // computeVoronoiCells — validation, coordinate mapping, voro++ computation
 // ---------------------------------------------------------------------------
 VoronoiCalculator::CellData
-VoronoiCalculator::computeVoronoiCells(const correlation::core::Cell &cell) {
+VoronoiCalculator::computeVoronoiCells(const correlation::core::Cell &cell, bool use_radical) {
   const auto &atoms = cell.atoms();
   size_t const num_atoms = atoms.size();
   if (num_atoms == 0) {
@@ -300,26 +339,35 @@ VoronoiCalculator::computeVoronoiCells(const correlation::core::Cell &cell) {
   int const block_ny = std::max(1, static_cast<int>(std::round(box.box_y / block_side)));
   int const block_nz = std::max(1, static_cast<int>(std::round(box.box_z / block_side)));
 
-  // Setup periodic container and particle order tracker
-  voro::container_periodic con(box.box_x, box.box_xy, box.box_y, box.box_xz, box.box_yz, box.box_z,
-                               block_nx, block_ny, block_nz, 8);
-  voro::particle_order order(static_cast<int>(num_atoms));
-
-  // Put atoms into container
-  for (size_t i = 0; i < num_atoms; ++i) {
-    con.put(order, static_cast<int>(i), aligned_positions[i][0], aligned_positions[i][1],
-            aligned_positions[i][2]);
-  }
-
-  // Compute Voronoi cells
   CellData data;
   data.volumes.assign(num_atoms, 0.0);
   data.sphericities.assign(num_atoms, 0.0);
   data.coordination_numbers.assign(num_atoms, 0);
   data.signatures.assign(num_atoms, "");
 
-  extractVoronoiCellData(con, order, num_atoms, data.volumes, data.sphericities,
-                         data.coordination_numbers, data.signatures);
+  if (use_radical) {
+    // Polydisperse Radical (Laguerre / Power) Voronoi weighted by covalent radii.
+    voro::container_periodic_poly con(box.box_x, box.box_xy, box.box_y, box.box_xz, box.box_yz,
+                                      box.box_z, block_nx, block_ny, block_nz, 8);
+    voro::particle_order order(static_cast<int>(num_atoms));
+    for (size_t i = 0; i < num_atoms; ++i) {
+      const double radius = lookupAtomicRadius(atoms[i].element().symbol);
+      con.put(order, static_cast<int>(i), aligned_positions[i][0], aligned_positions[i][1],
+              aligned_positions[i][2], radius);
+    }
+    extractVoronoiCellDataParallel(con, num_atoms, data.volumes, data.sphericities,
+                                   data.coordination_numbers, data.signatures);
+  } else {
+    voro::container_periodic con(box.box_x, box.box_xy, box.box_y, box.box_xz, box.box_yz,
+                                 box.box_z, block_nx, block_ny, block_nz, 8);
+    voro::particle_order order(static_cast<int>(num_atoms));
+    for (size_t i = 0; i < num_atoms; ++i) {
+      con.put(order, static_cast<int>(i), aligned_positions[i][0], aligned_positions[i][1],
+              aligned_positions[i][2]);
+    }
+    extractVoronoiCellDataParallel(con, num_atoms, data.volumes, data.sphericities,
+                                   data.coordination_numbers, data.signatures);
+  }
 
   return data;
 }
@@ -412,9 +460,10 @@ void VoronoiCalculator::populateHistogram(correlation::analysis::Histogram &hist
 // ---------------------------------------------------------------------------
 std::map<std::string, correlation::analysis::Histogram>
 VoronoiCalculator::calculate(const correlation::core::Cell &cell,
-                             const correlation::analysis::StructureAnalyzer * /*neighbors*/) {
+                             const correlation::analysis::StructureAnalyzer * /*neighbors*/,
+                             bool use_radical) {
   // 1. Compute Voronoi tessellation
-  CellData data = computeVoronoiCells(cell);
+  CellData data = computeVoronoiCells(cell, use_radical);
   size_t const num_atoms = cell.atoms().size();
 
   // Unique chemical elements

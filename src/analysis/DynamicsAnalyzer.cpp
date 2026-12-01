@@ -58,25 +58,11 @@ namespace {
   return fft_len;
 }
 
-/// Contiguous Structure-of-Arrays trajectory buffer in double precision: [atom * num_frames + t].
-struct TrajectorySoA {
+/// Per-frame center-of-mass track (position drift or velocity) in O(T) memory.
+struct ComTrack {
   std::vector<double> x;
   std::vector<double> y;
   std::vector<double> z;
-  size_t num_atoms{0};
-  size_t num_frames{0};
-
-  [[nodiscard]] bool empty() const noexcept { return num_atoms == 0 || num_frames == 0; }
-
-  [[nodiscard]] std::span<const double> atomX(size_t atom_idx) const noexcept {
-    return {x.data() + (atom_idx * num_frames), num_frames};
-  }
-  [[nodiscard]] std::span<const double> atomY(size_t atom_idx) const noexcept {
-    return {y.data() + (atom_idx * num_frames), num_frames};
-  }
-  [[nodiscard]] std::span<const double> atomZ(size_t atom_idx) const noexcept {
-    return {z.data() + (atom_idx * num_frames), num_frames};
-  }
 };
 
 struct ElementMassLayout {
@@ -143,131 +129,101 @@ void autocorrelateAccumulate(std::span<const double> signal,
   }
 }
 
-void subtractComDrift(TrajectorySoA &unwrapped, const ElementMassLayout &layout) {
-  if (unwrapped.num_atoms <= 1 || layout.total_mass <= 0.0) {
-    return;
-  }
-  const size_t num_atoms = unwrapped.num_atoms;
-  const size_t num_frames = unwrapped.num_frames;
-  const double inv_total_mass = 1.0 / layout.total_mass;
+struct FrameWindow {
+  size_t start_frame;
+  size_t num_frames;
+  size_t num_atoms;
+};
 
-  // Use grain_size >= 64 (8+ 64-byte cache lines of double) to prevent false sharing across frames
+[[nodiscard]] ComTrack computeComDriftTrack(const std::vector<correlation::core::Cell> &frames,
+                                            FrameWindow window, const ElementMassLayout &layout) {
+  ComTrack com{
+      .x = std::vector<double>(window.num_frames, 0.0),
+      .y = std::vector<double>(window.num_frames, 0.0),
+      .z = std::vector<double>(window.num_frames, 0.0),
+  };
+  if (window.num_atoms <= 1 || layout.total_mass <= 0.0) {
+    return com;
+  }
+
+  const double inv_total_mass = 1.0 / layout.total_mass;
+  std::vector<double> step_x(window.num_frames, 0.0);
+  std::vector<double> step_y(window.num_frames, 0.0);
+  std::vector<double> step_z(window.num_frames, 0.0);
+
   constexpr size_t K_FRAME_GRAIN_SIZE = 64;
   tbb::parallel_for(
-      tbb::blocked_range<size_t>(1, num_frames, K_FRAME_GRAIN_SIZE),
+      tbb::blocked_range<size_t>(1, window.num_frames, K_FRAME_GRAIN_SIZE),
       [&](const tbb::blocked_range<size_t> &range) {
         for (size_t frame_idx = range.begin(); frame_idx != range.end(); ++frame_idx) {
-          double com_x = 0.0;
-          double com_y = 0.0;
-          double com_z = 0.0;
-          for (size_t atom_idx = 0; atom_idx < num_atoms; ++atom_idx) {
-            const double mass = layout.masses[layout.atom_elem_idx[atom_idx]];
-            const size_t offset = (atom_idx * num_frames) + frame_idx;
-            com_x += unwrapped.x[offset] * mass;
-            com_y += unwrapped.y[offset] * mass;
-            com_z += unwrapped.z[offset] * mass;
-          }
-          com_x *= inv_total_mass;
-          com_y *= inv_total_mass;
-          com_z *= inv_total_mass;
+          const size_t traj_frame = window.start_frame + frame_idx;
+          const auto &curr_frame = frames[traj_frame];
+          const auto &curr_atoms = curr_frame.atoms();
+          const auto &prev_atoms = frames[traj_frame - 1].atoms();
+          const bool use_pbc = (curr_frame.volume() > static_cast<real_t>(1e-9));
 
-          for (size_t atom_idx = 0; atom_idx < num_atoms; ++atom_idx) {
-            const size_t offset = (atom_idx * num_frames) + frame_idx;
-            unwrapped.x[offset] -= com_x;
-            unwrapped.y[offset] -= com_y;
-            unwrapped.z[offset] -= com_z;
+          double dx_sum = 0.0;
+          double dy_sum = 0.0;
+          double dz_sum = 0.0;
+          for (size_t atom_idx = 0; atom_idx < window.num_atoms; ++atom_idx) {
+            const double mass = layout.masses[layout.atom_elem_idx[atom_idx]];
+            const auto raw_delta =
+                curr_atoms[atom_idx].position() - prev_atoms[atom_idx].position();
+            const auto min_delta = use_pbc ? curr_frame.minimumImage(raw_delta) : raw_delta;
+            dx_sum += static_cast<double>(min_delta.x()) * mass;
+            dy_sum += static_cast<double>(min_delta.y()) * mass;
+            dz_sum += static_cast<double>(min_delta.z()) * mass;
           }
+          step_x[frame_idx] = dx_sum * inv_total_mass;
+          step_y[frame_idx] = dy_sum * inv_total_mass;
+          step_z[frame_idx] = dz_sum * inv_total_mass;
         }
       });
+
+  for (size_t frame_idx = 1; frame_idx < window.num_frames; ++frame_idx) {
+    com.x[frame_idx] = com.x[frame_idx - 1] + step_x[frame_idx];
+    com.y[frame_idx] = com.y[frame_idx - 1] + step_y[frame_idx];
+    com.z[frame_idx] = com.z[frame_idx - 1] + step_z[frame_idx];
+  }
+  return com;
 }
 
-[[nodiscard]] TrajectorySoA
-computeUnwrappedTrajectories(const std::vector<correlation::core::Cell> &frames, size_t start_frame,
-                             size_t num_frames, size_t num_atoms, const ElementMassLayout &layout,
-                             bool remove_com_drift) {
-  TrajectorySoA unwrapped;
-  unwrapped.num_atoms = num_atoms;
-  unwrapped.num_frames = num_frames;
-  const size_t total_elems = num_atoms * num_frames;
-  unwrapped.x.assign(total_elems, 0.0);
-  unwrapped.y.assign(total_elems, 0.0);
-  unwrapped.z.assign(total_elems, 0.0);
-
-  for (size_t frame_idx = 1; frame_idx < num_frames; ++frame_idx) {
-    const size_t traj_frame = start_frame + frame_idx;
-    const size_t traj_frame_prev = start_frame + frame_idx - 1;
-    const bool use_pbc = (frames[traj_frame].volume() > static_cast<real_t>(1e-9));
-
-    const auto &curr_atoms = frames[traj_frame].atoms();
-    const auto &prev_atoms = frames[traj_frame_prev].atoms();
-
-    for (size_t atom_idx = 0; atom_idx < num_atoms; ++atom_idx) {
-      const math::Vector3<real_t> delta_r =
-          curr_atoms[atom_idx].position() - prev_atoms[atom_idx].position();
-      const math::Vector3<real_t> min_delta_r =
-          use_pbc ? frames[traj_frame].minimumImage(delta_r) : delta_r;
-
-      const size_t offset = (atom_idx * num_frames) + frame_idx;
-      unwrapped.x[offset] = unwrapped.x[offset - 1] + static_cast<double>(min_delta_r.x());
-      unwrapped.y[offset] = unwrapped.y[offset - 1] + static_cast<double>(min_delta_r.y());
-      unwrapped.z[offset] = unwrapped.z[offset - 1] + static_cast<double>(min_delta_r.z());
-    }
-  }
-
-  if (remove_com_drift) {
-    subtractComDrift(unwrapped, layout);
-  }
-  return unwrapped;
-}
-
-[[nodiscard]] TrajectorySoA
-computeCorrectedVelocities(const std::vector<correlation::core::Cell> &frames, size_t start_frame,
-                           size_t num_frames, size_t num_atoms, const ElementMassLayout &layout) {
+[[nodiscard]] ComTrack computeComVelocityTrack(const std::vector<correlation::core::Cell> &frames,
+                                               FrameWindow window,
+                                               const ElementMassLayout &layout) {
+  ComTrack com{
+      .x = std::vector<double>(window.num_frames, 0.0),
+      .y = std::vector<double>(window.num_frames, 0.0),
+      .z = std::vector<double>(window.num_frames, 0.0),
+  };
   if (layout.total_mass <= 0.0) {
-    return {};
+    return com;
   }
 
-  TrajectorySoA velocities;
-  velocities.num_atoms = num_atoms;
-  velocities.num_frames = num_frames;
-  const size_t total_elems = num_atoms * num_frames;
-  velocities.x.resize(total_elems);
-  velocities.y.resize(total_elems);
-  velocities.z.resize(total_elems);
-
   const double inv_total_mass = 1.0 / layout.total_mass;
-
   constexpr size_t K_FRAME_GRAIN_SIZE = 64;
-  tbb::parallel_for(
-      tbb::blocked_range<size_t>(0, num_frames, K_FRAME_GRAIN_SIZE),
-      [&](const tbb::blocked_range<size_t> &range) {
-        for (size_t frame_idx = range.begin(); frame_idx != range.end(); ++frame_idx) {
-          const auto &frame = frames[start_frame + frame_idx];
-          double mom_x = 0.0;
-          double mom_y = 0.0;
-          double mom_z = 0.0;
-          for (size_t atom_idx = 0; atom_idx < num_atoms; ++atom_idx) {
-            const double mass = layout.masses[layout.atom_elem_idx[atom_idx]];
-            const auto vel = frame.atomVelocity(atom_idx);
-            mom_x += static_cast<double>(vel.x()) * mass;
-            mom_y += static_cast<double>(vel.y()) * mass;
-            mom_z += static_cast<double>(vel.z()) * mass;
-          }
-          const double com_vx = mom_x * inv_total_mass;
-          const double com_vy = mom_y * inv_total_mass;
-          const double com_vz = mom_z * inv_total_mass;
+  tbb::parallel_for(tbb::blocked_range<size_t>(0, window.num_frames, K_FRAME_GRAIN_SIZE),
+                    [&](const tbb::blocked_range<size_t> &range) {
+                      for (size_t frame_idx = range.begin(); frame_idx != range.end();
+                           ++frame_idx) {
+                        const auto &frame = frames[window.start_frame + frame_idx];
+                        double mom_x = 0.0;
+                        double mom_y = 0.0;
+                        double mom_z = 0.0;
+                        for (size_t atom_idx = 0; atom_idx < window.num_atoms; ++atom_idx) {
+                          const double mass = layout.masses[layout.atom_elem_idx[atom_idx]];
+                          const auto vel = frame.atomVelocity(atom_idx);
+                          mom_x += static_cast<double>(vel.x()) * mass;
+                          mom_y += static_cast<double>(vel.y()) * mass;
+                          mom_z += static_cast<double>(vel.z()) * mass;
+                        }
+                        com.x[frame_idx] = mom_x * inv_total_mass;
+                        com.y[frame_idx] = mom_y * inv_total_mass;
+                        com.z[frame_idx] = mom_z * inv_total_mass;
+                      }
+                    });
 
-          for (size_t atom_idx = 0; atom_idx < num_atoms; ++atom_idx) {
-            const auto vel = frame.atomVelocity(atom_idx);
-            const size_t offset = (atom_idx * num_frames) + frame_idx;
-            velocities.x[offset] = static_cast<double>(vel.x()) - com_vx;
-            velocities.y[offset] = static_cast<double>(vel.y()) - com_vy;
-            velocities.z[offset] = static_cast<double>(vel.z()) - com_vz;
-          }
-        }
-      });
-
-  return velocities;
+  return com;
 }
 
 [[nodiscard]] PartialVACFResult
@@ -333,11 +289,94 @@ assemblePartialMSDResult(const std::vector<std::vector<double>> &elem_sums,
   return result;
 }
 
-struct MSDThreadScratch {
+struct alignas(64) MSDThreadScratch {
+  std::vector<double> pos_x;
+  std::vector<double> pos_y;
+  std::vector<double> pos_z;
   std::vector<std::complex<double>> fft_ws;
   std::vector<double> r_sq;
   std::vector<double> s2_sum;
 };
+
+struct MsdStreamContext {
+  const std::vector<correlation::core::Cell> *frames;
+  const ComTrack *com_drift;
+  const std::vector<uint8_t> *frame_use_pbc;
+  size_t start_frame;
+  size_t num_frames;
+  size_t lag_len;
+};
+
+void accumulateAtomMsd(const MsdStreamContext &ctx, size_t atom_idx, MSDThreadScratch &scratch,
+                       std::vector<double> &local_elem) {
+  const auto &frames = *ctx.frames;
+  const auto &com_drift = *ctx.com_drift;
+  const auto &frame_use_pbc = *ctx.frame_use_pbc;
+
+  scratch.pos_x.assign(ctx.num_frames, 0.0);
+  scratch.pos_y.assign(ctx.num_frames, 0.0);
+  scratch.pos_z.assign(ctx.num_frames, 0.0);
+
+  double unwrapped_x = 0.0;
+  double unwrapped_y = 0.0;
+  double unwrapped_z = 0.0;
+  double mean_x = 0.0;
+  double mean_y = 0.0;
+  double mean_z = 0.0;
+
+  for (size_t frame_idx = 1; frame_idx < ctx.num_frames; ++frame_idx) {
+    const size_t traj_frame = ctx.start_frame + frame_idx;
+    const auto &curr_frame = frames[traj_frame];
+    const auto raw_delta = curr_frame.atoms()[atom_idx].position() -
+                           frames[traj_frame - 1].atoms()[atom_idx].position();
+    const auto min_delta =
+        (frame_use_pbc[frame_idx] != 0U) ? curr_frame.minimumImage(raw_delta) : raw_delta;
+    unwrapped_x += static_cast<double>(min_delta.x());
+    unwrapped_y += static_cast<double>(min_delta.y());
+    unwrapped_z += static_cast<double>(min_delta.z());
+    const double rel_x = unwrapped_x - com_drift.x[frame_idx];
+    const double rel_y = unwrapped_y - com_drift.y[frame_idx];
+    const double rel_z = unwrapped_z - com_drift.z[frame_idx];
+    scratch.pos_x[frame_idx] = rel_x;
+    scratch.pos_y[frame_idx] = rel_y;
+    scratch.pos_z[frame_idx] = rel_z;
+    mean_x += rel_x;
+    mean_y += rel_y;
+    mean_z += rel_z;
+  }
+
+  const double inv_frames = 1.0 / static_cast<double>(ctx.num_frames);
+  mean_x *= inv_frames;
+  mean_y *= inv_frames;
+  mean_z *= inv_frames;
+
+  scratch.r_sq.resize(ctx.num_frames);
+  double sum_r_sq = 0.0;
+  for (size_t frame_idx = 0; frame_idx < ctx.num_frames; ++frame_idx) {
+    scratch.pos_x[frame_idx] -= mean_x;
+    scratch.pos_y[frame_idx] -= mean_y;
+    scratch.pos_z[frame_idx] -= mean_z;
+    const double pos_x_val = scratch.pos_x[frame_idx];
+    const double pos_y_val = scratch.pos_y[frame_idx];
+    const double pos_z_val = scratch.pos_z[frame_idx];
+    const double r2_val =
+        (pos_x_val * pos_x_val) + (pos_y_val * pos_y_val) + (pos_z_val * pos_z_val);
+    scratch.r_sq[frame_idx] = r2_val;
+    sum_r_sq += r2_val;
+  }
+
+  scratch.s2_sum.assign(ctx.lag_len, 0.0);
+  const std::span<double> s2_span(scratch.s2_sum.data(), ctx.lag_len);
+  autocorrelateAccumulate(scratch.pos_x, scratch.fft_ws, s2_span);
+  autocorrelateAccumulate(scratch.pos_y, scratch.fft_ws, s2_span);
+  autocorrelateAccumulate(scratch.pos_z, scratch.fft_ws, s2_span);
+
+  double s1_running = 2.0 * sum_r_sq;
+  for (size_t lag = 1; lag < ctx.lag_len; ++lag) {
+    s1_running -= scratch.r_sq[lag - 1] + scratch.r_sq[ctx.num_frames - lag];
+    local_elem[lag] += std::max(0.0, s1_running - (2.0 * scratch.s2_sum[lag]));
+  }
+}
 
 } // namespace
 
@@ -351,7 +390,7 @@ PartialVACFResult DynamicsAnalyzer::calculatePartialVACF(const correlation::core
   }
   const auto &frames = traj.getFrames();
   const size_t total_frames = frames.size();
-  if (total_frames < 2 || frames[0].atoms().empty()) {
+  if (total_frames < 2) {
     return {};
   }
 
@@ -385,27 +424,50 @@ PartialVACFResult DynamicsAnalyzer::calculatePartialVACF(const correlation::core
   }
 
   const ElementMassLayout layout = buildElementMassLayout(frames[start_frame].atoms());
-  const TrajectorySoA atom_velocities =
-      computeCorrectedVelocities(frames, start_frame, num_frames, num_atoms, layout);
-  if (atom_velocities.empty()) {
+  if (layout.total_mass <= 0.0) {
     return {};
   }
+  const ComTrack com_vel = computeComVelocityTrack(
+      frames,
+      FrameWindow{.start_frame = start_frame, .num_frames = num_frames, .num_atoms = num_atoms},
+      layout);
 
   const size_t num_elems = layout.symbols.size();
   const size_t lag_len = static_cast<size_t>(max_correlation_frames) + 1;
 
+  struct alignas(64) VacfThreadScratch {
+    std::vector<double> vel_x;
+    std::vector<double> vel_y;
+    std::vector<double> vel_z;
+    std::vector<std::complex<double>> workspace;
+  };
+
   tbb::enumerable_thread_specific<std::vector<std::vector<double>>> ets_elem_vacf([&] {
     return std::vector<std::vector<double>>(num_elems, std::vector<double>(lag_len, 0.0));
   });
-  tbb::enumerable_thread_specific<std::vector<std::complex<double>>> ets_ws;
+  tbb::enumerable_thread_specific<VacfThreadScratch> ets_ws([num_frames] {
+    return VacfThreadScratch{
+        .vel_x = std::vector<double>(num_frames, 0.0),
+        .vel_y = std::vector<double>(num_frames, 0.0),
+        .vel_z = std::vector<double>(num_frames, 0.0),
+        .workspace = {},
+    };
+  });
 
+  // Stream atoms in cache-resident thread-local tracks: O(N_threads * T) RAM instead of O(N * T).
   tbb::parallel_for(static_cast<size_t>(0), num_atoms, [&](size_t atom_idx) {
     auto &local_elem = ets_elem_vacf.local()[layout.atom_elem_idx[atom_idx]];
-    auto &workspace = ets_ws.local();
+    auto &scratch = ets_ws.local();
+    for (size_t frame_idx = 0; frame_idx < num_frames; ++frame_idx) {
+      const auto vel = frames[start_frame + frame_idx].atomVelocity(atom_idx);
+      scratch.vel_x[frame_idx] = static_cast<double>(vel.x()) - com_vel.x[frame_idx];
+      scratch.vel_y[frame_idx] = static_cast<double>(vel.y()) - com_vel.y[frame_idx];
+      scratch.vel_z[frame_idx] = static_cast<double>(vel.z()) - com_vel.z[frame_idx];
+    }
     const std::span<double> accum_span(local_elem.data(), lag_len);
-    autocorrelateAccumulate(atom_velocities.atomX(atom_idx), workspace, accum_span);
-    autocorrelateAccumulate(atom_velocities.atomY(atom_idx), workspace, accum_span);
-    autocorrelateAccumulate(atom_velocities.atomZ(atom_idx), workspace, accum_span);
+    autocorrelateAccumulate(scratch.vel_x, scratch.workspace, accum_span);
+    autocorrelateAccumulate(scratch.vel_y, scratch.workspace, accum_span);
+    autocorrelateAccumulate(scratch.vel_z, scratch.workspace, accum_span);
   });
 
   std::vector<std::vector<double>> elem_sums(num_elems, std::vector<double>(lag_len, 0.0));
@@ -472,8 +534,23 @@ PartialMSDResult DynamicsAnalyzer::calculatePartialMSD(const correlation::core::
   }
 
   const ElementMassLayout layout = buildElementMassLayout(frames[start_frame].atoms());
-  const TrajectorySoA unwrapped = computeUnwrappedTrajectories(frames, start_frame, num_frames,
-                                                               num_atoms, layout, remove_com_drift);
+  const ComTrack com_drift = remove_com_drift
+                                 ? computeComDriftTrack(frames,
+                                                        FrameWindow{.start_frame = start_frame,
+                                                                    .num_frames = num_frames,
+                                                                    .num_atoms = num_atoms},
+                                                        layout)
+                                 : ComTrack{
+                                       .x = std::vector<double>(num_frames, 0.0),
+                                       .y = std::vector<double>(num_frames, 0.0),
+                                       .z = std::vector<double>(num_frames, 0.0),
+                                   };
+
+  std::vector<uint8_t> frame_use_pbc(num_frames, 0U);
+  for (size_t frame_idx = 1; frame_idx < num_frames; ++frame_idx) {
+    frame_use_pbc[frame_idx] =
+        (frames[start_frame + frame_idx].volume() > static_cast<real_t>(1e-9)) ? 1U : 0U;
+  }
 
   const size_t num_elems = layout.symbols.size();
   const size_t lag_len = static_cast<size_t>(max_correlation_frames) + 1;
@@ -483,56 +560,19 @@ PartialMSDResult DynamicsAnalyzer::calculatePartialMSD(const correlation::core::
   });
   tbb::enumerable_thread_specific<MSDThreadScratch> ets_scratch;
 
+  const MsdStreamContext stream_ctx{
+      .frames = &frames,
+      .com_drift = &com_drift,
+      .frame_use_pbc = &frame_use_pbc,
+      .start_frame = start_frame,
+      .num_frames = num_frames,
+      .lag_len = lag_len,
+  };
+
+  // Stream atoms in cache-resident thread-local tracks: O(N_threads * T) RAM instead of O(N * T).
   tbb::parallel_for(static_cast<size_t>(0), num_atoms, [&](size_t atom_idx) {
     auto &local_elem = ets_elem_msd.local()[layout.atom_elem_idx[atom_idx]];
-    auto &scratch = ets_scratch.local();
-    const auto pos_x = unwrapped.atomX(atom_idx);
-    const auto pos_y = unwrapped.atomY(atom_idx);
-    const auto pos_z = unwrapped.atomZ(atom_idx);
-
-    // Subtract per-atom mean position before Calandrini FFT MSD to prevent catastrophic
-    // cancellation in (s1_running - 2 * s2_sum[lag]) at small lags for large displacements.
-    double mean_x = 0.0;
-    double mean_y = 0.0;
-    double mean_z = 0.0;
-    for (size_t frame_idx = 0; frame_idx < num_frames; ++frame_idx) {
-      mean_x += pos_x[frame_idx];
-      mean_y += pos_y[frame_idx];
-      mean_z += pos_z[frame_idx];
-    }
-    const double inv_frames = 1.0 / static_cast<double>(num_frames);
-    mean_x *= inv_frames;
-    mean_y *= inv_frames;
-    mean_z *= inv_frames;
-
-    std::vector<double> centered_x(num_frames);
-    std::vector<double> centered_y(num_frames);
-    std::vector<double> centered_z(num_frames);
-    scratch.r_sq.resize(num_frames);
-    double sum_r_sq = 0.0;
-    for (size_t frame_idx = 0; frame_idx < num_frames; ++frame_idx) {
-      const double rel_x = pos_x[frame_idx] - mean_x;
-      const double rel_y = pos_y[frame_idx] - mean_y;
-      const double rel_z = pos_z[frame_idx] - mean_z;
-      centered_x[frame_idx] = rel_x;
-      centered_y[frame_idx] = rel_y;
-      centered_z[frame_idx] = rel_z;
-      const double r2_val = (rel_x * rel_x) + (rel_y * rel_y) + (rel_z * rel_z);
-      scratch.r_sq[frame_idx] = r2_val;
-      sum_r_sq += r2_val;
-    }
-
-    scratch.s2_sum.assign(lag_len, 0.0);
-    const std::span<double> s2_span(scratch.s2_sum.data(), lag_len);
-    autocorrelateAccumulate(centered_x, scratch.fft_ws, s2_span);
-    autocorrelateAccumulate(centered_y, scratch.fft_ws, s2_span);
-    autocorrelateAccumulate(centered_z, scratch.fft_ws, s2_span);
-
-    double s1_running = 2.0 * sum_r_sq;
-    for (size_t lag = 1; lag < lag_len; ++lag) {
-      s1_running -= scratch.r_sq[lag - 1] + scratch.r_sq[num_frames - lag];
-      local_elem[lag] += std::max(0.0, s1_running - (2.0 * scratch.s2_sum[lag]));
-    }
+    accumulateAtomMsd(stream_ctx, atom_idx, ets_scratch.local(), local_elem);
   });
 
   std::vector<std::vector<double>> elem_sums(num_elems, std::vector<double>(lag_len, 0.0));

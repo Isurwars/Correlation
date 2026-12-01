@@ -85,7 +85,8 @@ public:
   static correlation::analysis::Histogram
   calculate(const correlation::analysis::Histogram &g_r_hist, const correlation::core::Cell &cell,
             const std::map<std::string, real_t> &ashcroft_weights, Wavelength lambda,
-            MinTheta theta_min, MaxTheta theta_max, BinWidth bin_width);
+            MinTheta theta_min, MaxTheta theta_max, BinWidth bin_width,
+            bool use_lorch_modification = false);
 
   /**
    * @brief Direct reciprocal-space calculation of XRD pattern from partial structure factors S(Q).
