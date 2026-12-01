@@ -1,6 +1,44 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+## [4.11.0] - 2026-11-30
+
+### 🚀 Features & Architecture
+- **Opt-In Lorch Modification for XRD & Radical (Laguerre/Power) Voronoi (`XRDCalculator`, `VoronoiCalculator`, `DistributionFunctions`)**:
+  - Added opt-in `XRDParams::use_lorch_modification` (default `false`) to damp finite-$r_{\max}$ Fourier termination ripples in $g(r)$-derived XRD patterns, and opt-in `AnalysisSettings::use_radical_voronoi` (default `false`) using `voro::container_periodic_poly` weighted by covalent atomic radii (`d63858dd`).
+- **Unified GPU Backend Architecture (`GPUBackend`, `GPUDistanceCalculator`, `GPUXRDCalculator`, `GPUSQCalculator`, `GPUSteinhardtCalculator`)**:
+  - Replaced legacy per-calculator SYCL/GPU wrapper classes with a unified `GPUBackend` abstraction across CUDA, HIP, and CPU fallback targets (`da43c9a2`).
+- **First-Run Onboarding Controller & Preset Suggestions (`OnboardingController`, `AppWindow.slint`)**:
+  - Implemented an interactive onboarding controller with automatic material preset suggestions for first-run workflows (`026b9f39`).
+- **Python Bindings & Developer Tooling (`src/bindings/`, `CMakeLists.txt`)**:
+  - Enabled Python bindings build integration and updated `clangd` include path configuration (`38485187`).
+
+### ⚡ Performance Improvements
+- **3-Tier Type-1 3D NUFFT Structure Factor $S(Q)$ (`StructureFactorCalculator`)**:
+  - Implemented a pruned real-input FINUFFT Exponential-of-Semicircle (ES) Type-1 3D NUFFT (`1.5×` oversampling, $7^3$ stencil, conjugate symmetry on $l < 0$, thread-local pencil scratch buffers, species-parallel gridding) with a 3-tier dispatch hierarchy: Direct Full for `< 1000` atoms, exact full-sphere 3D NUFFT when grid $\le 4\text{M}$ cells and $N \cdot N_q > 20 N_s M^3$ (`~3.9×` faster than Direct Full and `20,000×` more accurate than Hybrid on 16k-atom cells), and Hybrid Stratified strictly as a memory-cap fallback (`d63858dd`).
+- **Zero-Padded FFT/DST-I XRD, Cartesian $Y_{lm}$ Steinhardt, Exact Hyperuniformity, TBB Voronoi & Streaming Dynamics (`XRDCalculator`, `SteinhardtCalculator`, `HyperuniformityCalculator`, `VoronoiCalculator`, `DynamicsAnalyzer`)**:
+  - Accelerated uniform-grid XRD via $O(N_r \log N_r)$ zero-padded FFT sine transforms with 4-point Catmull-Rom cubic interpolation (`d63858dd`).
+  - Replaced trig/polar `sphericalHarmonic` loops in `SteinhardtCalculator` with pure algebraic Cartesian $Y_4^m / Y_6^m$ polynomials and compact sparse Wigner-3j tables (`d63858dd`).
+  - Replaced Monte Carlo sphere sampling in `HyperuniformityCalculator` with an exact zero-variance Torquato–Stillinger $O(N_{\text{pairs}} + N_R)$ pair-distance prefix-sum estimator (`d63858dd`).
+  - Parallelized periodic Voronoi cell extraction across TBB workers using materialized periodic images and thread-local `voro::voro_compute` instances (`d63858dd`).
+  - Replaced $O(3NT)$ `TrajectorySoA` allocation in `DynamicsAnalyzer` with $O(T)$ `ComTrack` + streaming `alignas(64)` thread-local atom workspaces ($O(N_{\text{threads}} \cdot T)$ RAM) (`d63858dd`).
+
+### 🐛 Bug Fixes
+- **Thread Safety, Physics Invariants & Precision Hardening (`FFTUtils`, `DistributionFunctions`, `CellListTraversal`, `RDFCalculator`, `CNACalculator`, `HBondCalculator`, `MotifFinder`, `DADCalculator`, `PADCalculator`, `TetrahedralCalculator`, `LocalEntropyCalculator`, `LDOSPostProcessor`, `VDOSCalculator`, `ChargeCorrelationCalculator`, `SpinCorrelationCalculator`, `EliashbergCalculator`)**:
+  - Fixed `~FFTWPlanCache` teardown data race, `DistributionFunctions` Tier-1/Tier-2 dependency scheduling & neighbor-build mutex, and `CellListTraversal` degenerate-cell 27× wrap and integer overflow guards (`061ef21d`).
+  - Fixed `RDFCalculator` $H(r)$ cross-species 2× undercount, `DADCalculator`/`PADCalculator` `±inf` and `+180.5°` bin boundaries, `CNACalculator` duplicate-image/key-collision bugs, `HBondCalculator` covalent D–H cutoff, `MotifFinder` Franzblau non-antipodal geodesics, `LDOSPostProcessor` analytical piecewise-linear Fermi-Dirac integration, `VDOSCalculator` per-species 2PT normalization, `ChargeCorrelationCalculator` $1/N$ Stillinger–Lovett scaling, and `SpinCorrelationCalculator` separate magnetic pair counts (`061ef21d`).
+  - Updated `EliashbergCalculator` to use PBC-unwrapped displacements and per-axis OLS gradients (`188be5c6`).
+  - Promoted count accumulators to `uint64_t` and hot-loop reductions to `double` across pair, angular, order-parameter, and dynamics calculators (`da43c9a2`).
+
+### ♻️ Code Refactoring
+- **Cell-List Deduplication, Validation & Portability (`DistanceCalculator`, `InputValidator`, `docs/`)**:
+  - Deduplicated `DistanceCalculator` onto shared `CellListTraversal` utilities (`da43c9a2`), refined input validation error iteration (`42b47102`), modularized test/invariance helpers (`b304beb3`), and documented cross-platform MSVC iterator-`auto` guidelines (`4d3a9c25`).
+
+### 🧪 Testing & CI
+- **Comprehensive Verification, Fuzzing, Sanitizers & Automated AUR Publishing (`tests/`, `.github/workflows/`)**:
+  - Added Golden regression baselines, invariance tests (`S(Q)`, XRD, Steinhardt $Q_6$), edge-case matrices, malformed reader & round-trip writer suites, thread-determinism tests, and fuzz testing harnesses (`e31d5144`, `b346a832`, `bf8703fa`, `4732ffb8`, `e04cffc8`, `c00524e1`).
+  - Added CI workflows for ASan/UBSan/TSan sanitizers, code coverage, nightly validation, `sccache` caching, and automated AUR publishing (`9bb2e099`, `f58d28ab`, `c00524e1`).
+
 ## [4.10.0] - 2026-11-27
 
 ### 🚀 Features & UI / Scattering Enhancements
