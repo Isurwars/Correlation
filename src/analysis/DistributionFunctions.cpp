@@ -189,6 +189,7 @@ Histogram &DistributionFunctions::getMutableHistogram(const std::string &name) {
 }
 
 void DistributionFunctions::ensureNeighborsComputed(real_t r_max) {
+  const std::scoped_lock lock(histogram_mutex_);
   // If we have an external reference, we assume it's valid and sufficient.
   if (neighbors_ref_ != nullptr) {
     return;
@@ -485,21 +486,29 @@ std::unique_ptr<DistributionFunctions> DistributionFunctions::processSingleFrame
       std::make_unique<DistributionFunctions>(*frame_ptr, static_cast<real_t>(0.0), bond_cutoffs);
   frame_df->setStructureAnalyzerOwned(analyzer.createAnalyzer(std::move(frame_ptr)));
 
-  // Dispatch independent frame-based calculators from the factory
+  // Dispatch independent frame-based calculators in Tier 1, deferring calculators that
+  // consume base histograms (e.g. XRD consumes g_r/S_q, Hyperuniformity consumes S_q).
+  const auto is_dependent_calc = [](const ::correlation::calculators::BaseCalculator &calc) {
+    const auto name = calc.getName();
+    const auto short_name = calc.getShortName();
+    return name == "XRD" || short_name == "XRD" || name == "X-Ray Diffraction" ||
+           name == "X-Ray Diffraction (GPU)" || name == "Hyperuniformity Diagnostics" ||
+           short_name == "Hyperuniformity";
+  };
+
   const auto &factory_calcs =
       ::correlation::calculators::CalculatorFactory::instance().getCalculators();
+  std::vector<const ::correlation::calculators::BaseCalculator *> dependent_calcs;
   tbb::task_group calc_group;
   for (const auto &calc : factory_calcs) {
-    if (!calc->isFrameCalculator()) {
+    if (!calc->isFrameCalculator() || !calc->isConfigured()) {
       continue;
-    }
-    if (!calc->isConfigured()) {
-      continue;
-    }
-    if (calc->getName() == "XRD" || calc->getShortName() == "XRD") {
-      continue; // Run XRD after base calculators finish so g_r and S_q are available
     }
     if (!settings.isActive(calc->getName()) && !settings.isActive(calc->getShortName())) {
+      continue;
+    }
+    if (is_dependent_calc(*calc)) {
+      dependent_calcs.push_back(calc.get());
       continue;
     }
     calc_group.run([calc = calc.get(), df_ptr = frame_df.get(), &settings] {
@@ -508,12 +517,9 @@ std::unique_ptr<DistributionFunctions> DistributionFunctions::processSingleFrame
   }
   calc_group.wait();
 
-  // Run dependent frame calculators (e.g. XRD) after g_r and S_q are computed
-  const auto *xrd_calc =
-      ::correlation::calculators::CalculatorFactory::instance().getCalculator("XRD");
-  if (xrd_calc != nullptr && xrd_calc->isConfigured() &&
-      (settings.isActive(xrd_calc->getName()) || settings.isActive(xrd_calc->getShortName()))) {
-    xrd_calc->calculateFrame(*frame_df, settings);
+  // Tier 2: Run dependent frame calculators after base histograms (g_r, S_q) are populated.
+  for (const auto *dep_calc : dependent_calcs) {
+    dep_calc->calculateFrame(*frame_df, settings);
   }
 
   // Release heavy StructureAnalyzer (NeighborGraph, angle/dihedral tensors) immediately

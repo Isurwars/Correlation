@@ -53,32 +53,6 @@ bool isElectronegative(const std::string &symbol) {
   return matches;
 }
 
-void findHydrogenBondsSmallBox(const correlation::core::Cell &cell,
-                               const std::vector<size_t> &en_indices,
-                               const std::vector<std::vector<DonorBond>> &donor_bonds,
-                               const HBondCriteria &criteria, std::vector<int> &hbond_counts) {
-  const auto &atoms = cell.atoms();
-  for (const size_t donor_idx : en_indices) {
-    if (donor_bonds[donor_idx].empty()) {
-      continue;
-    }
-    const auto &pos_d = atoms[donor_idx].position();
-    for (const size_t acc_idx : en_indices) {
-      if (donor_idx == acc_idx) {
-        continue;
-      }
-      const auto v_da = cell.minimumImage(atoms[acc_idx].position() - pos_d);
-      const real_t d_da_sq = correlation::math::normSq(v_da);
-      if (d_da_sq < criteria.r_cut_sq && d_da_sq >= static_cast<real_t>(1e-12)) {
-        const int matches =
-            countDirectedHBonds(donor_bonds[donor_idx], v_da, d_da_sq, criteria.cos_cut_sq);
-        hbond_counts[donor_idx] += matches;
-        hbond_counts[acc_idx] += matches;
-      }
-    }
-  }
-}
-
 void findHydrogenBondsCellList(const correlation::core::Cell &cell,
                                const std::vector<uint8_t> &is_en,
                                const std::vector<std::vector<DonorBond>> &donor_bonds,
@@ -88,7 +62,7 @@ void findHydrogenBondsCellList(const correlation::core::Cell &cell,
       [num_atoms] { return std::vector<int>(num_atoms, 0); });
 
   DistanceCalculator::forEachPairWithin(
-      cell, criteria.r_cut, true,
+      cell, criteria.r_cut, false,
       [&](size_t atom_a, size_t atom_b, real_t d_sq,
           const correlation::math::Vector3<real_t> &r_ij) {
         if (atom_a >= num_atoms || atom_b >= num_atoms || is_en[atom_a] == 0U ||
@@ -153,31 +127,29 @@ HBondCalculator::calculate(const correlation::core::Cell &cell,
   en_indices.reserve(num_atoms / 4);
   std::vector<std::vector<DonorBond>> donor_bonds(num_atoms);
 
+  // Maximum covalent D-H bond length (1.45 A) to prevent H-bonded hydrogens in
+  // wide neighbor graphs from being misclassified as covalent donors.
+  constexpr auto K_MAX_COVALENT_DH_SQ = static_cast<real_t>(1.45 * 1.45);
   for (size_t i = 0; i < num_atoms; ++i) {
     if (!isElectronegative(atoms[i].element().symbol)) {
       continue;
     }
     is_en[i] = 1U;
     en_indices.push_back(i);
-    const auto &pos_d = atoms[i].position();
     for (const auto &nb_graph : neighbor_graph.getNeighbors(i)) {
       if (atoms[nb_graph.index].element().symbol == "H") {
-        const auto v_dh = cell.minimumImage(atoms[nb_graph.index].position() - pos_d);
+        const auto &v_dh = nb_graph.r_ij;
         const real_t d_dh_sq = correlation::math::normSq(v_dh);
-        if (d_dh_sq >= static_cast<real_t>(1e-12)) {
+        if (d_dh_sq >= static_cast<real_t>(1e-12) && d_dh_sq <= K_MAX_COVALENT_DH_SQ) {
           donor_bonds[i].push_back(DonorBond{.v_dh = v_dh, .d_dh_sq = d_dh_sq});
         }
       }
     }
   }
 
-  const auto widths = cell.perpendicularWidths();
-  const real_t min_width = std::min({widths[0], widths[1], widths[2]});
-  if (min_width >= static_cast<real_t>(2.0) * criteria.r_cut) {
-    findHydrogenBondsCellList(cell, is_en, donor_bonds, criteria, hbond_counts);
-  } else {
-    findHydrogenBondsSmallBox(cell, en_indices, donor_bonds, criteria, hbond_counts);
-  }
+  // DistanceCalculator::forEachPairWithin handles both large cells and multi-image
+  // small periodic boxes consistently (including self-image H-bonds).
+  findHydrogenBondsCellList(cell, is_en, donor_bonds, criteria, hbond_counts);
 
   // Use pre-filtered en_indices for the final distribution loop.
   std::map<int, real_t> distribution;

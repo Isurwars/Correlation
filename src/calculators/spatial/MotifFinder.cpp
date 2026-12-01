@@ -193,7 +193,8 @@ void runRingBFS(const correlation::core::NeighborGraph &graph, BFSScratch::KingB
         q_king.push_back(neighbor_node);
         visited_nodes.push_back(neighbor_node);
       } else if (count_paths && dist_king[neighbor_node] == current_dist + 1) {
-        path_counts[neighbor_node] += current_paths;
+        // Saturate at 3 to prevent uint32_t wrap-around in dense graphs (only 1, 2, >=3 matter).
+        path_counts[neighbor_node] = std::min(3U, path_counts[neighbor_node] + current_paths);
       }
     }
   }
@@ -213,17 +214,18 @@ bool checkCyclePairDistances(const std::vector<correlation::core::AtomID> &cycle
     size_t const dist_in_cycle = std::min(diff, size - diff);
     int const d_g = dist_king[target_node];
 
-    // 1. King chordless criterion: no shortcut path strictly shorter than cycle perimeter
+    // 1. Shortest-path chordless criterion: no shortcut strictly shorter than cycle perimeter.
     if (d_g != -1 && std::cmp_less(d_g, dist_in_cycle)) {
       return false;
     }
 
-    // 2. Franzblau unique-geodesic condition: sub-path must be unique shortest path
-    if (count_paths && std::cmp_equal(dist_in_cycle, d_g)) {
-      uint32_t const expected_paths = (size % 2 == 0 && dist_in_cycle == size / 2) ? 2U : 1U;
-      if (path_counts[target_node] != expected_paths) {
-        return false;
-      }
+    // 2. Franzblau unique-geodesic condition for non-antipodal pairs (dist < size/2).
+    // Antipodal pairs in symmetric cages (e.g. diamond/Si/cubic ice 6-rings) legitimately have
+    // >= 2 geodesics across the cage, so only require uniqueness for strictly non-antipodal pairs.
+    const bool is_antipodal = (size % 2 == 0 && dist_in_cycle == size / 2);
+    if (count_paths && !is_antipodal && std::cmp_equal(dist_in_cycle, d_g) &&
+        path_counts[target_node] != 1U) {
+      return false;
     }
   }
   return true;

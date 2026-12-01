@@ -218,14 +218,16 @@ HyperuniformityCalculator::calculate(const correlation::core::Cell &cell,
   if (l_min <= static_cast<real_t>(0.0)) {
     return {};
   }
-  const auto r_max = (l_min / static_cast<real_t>(2.0));
+  // Cap at L_min / 4 (v_1/V <= pi/48 ~ 6.5%) to avoid finite-size fixed-N variance suppression
+  // that otherwise biases an uncorrelated Poisson gas toward beta ~ 2.0 near L_min / 2.
+  const auto r_max = (l_min / static_cast<real_t>(4.0));
   constexpr auto R_MIN = static_cast<real_t>(2.0); // Minimum window radius in Angstroms
 
   if (r_max <= R_MIN) {
     return {}; // Box too small for meaningful hyperuniformity analysis
   }
 
-  const auto num_bins = static_cast<size_t>(std::ceil((r_max - R_MIN) / r_bin_width));
+  const auto num_bins = static_cast<size_t>(std::floor((r_max - R_MIN) / r_bin_width));
   if (num_bins == 0) {
     return {};
   }
@@ -235,9 +237,10 @@ HyperuniformityCalculator::calculate(const correlation::core::Cell &cell,
     return {};
   }
 
+  // Cumulative counts running_atoms[k] include all atoms with dist <= R_MIN + (k + 1) * dr.
   std::vector<real_t> radii(num_bins);
   for (size_t k = 0; k < num_bins; ++k) {
-    radii[k] = (R_MIN + (static_cast<real_t>(k) + static_cast<real_t>(0.5)) * r_bin_width);
+    radii[k] = (R_MIN + static_cast<real_t>(k + 1) * r_bin_width);
   }
   const real_t max_edge = R_MIN + static_cast<real_t>(num_bins) * r_bin_width;
   const HyperuniformityGrid grid{
@@ -333,10 +336,7 @@ namespace {
   }
   const double slope = (var_x > 1e-18) ? (cov_xy / var_x) : 0.0;
   const double intercept = mean_y - slope * mean_x;
-  if (intercept > 0.0) {
-    return intercept;
-  }
-  return std::max(0.0, y_vals[0]);
+  return std::max(0.0, intercept);
 }
 
 } // namespace
@@ -419,32 +419,35 @@ HyperuniformityCalculator::computeReciprocalDiagnostics(std::span<const real_t> 
     return diag;
   }
 
-  // Gather positive low-q points below 0.5 * q_peak (with fallback to lowest pre-peak points).
+  // Gather non-negative low-q points below 0.5 * q_peak (with fallback to lowest pre-peak points).
   const double q_cutoff = 0.5 * q_peak;
-  std::vector<double> low_q;
+  std::vector<double> low_q_sq;
   std::vector<double> low_s;
   std::vector<double> log_q;
   std::vector<double> log_s;
   for (size_t i = 0; i < peak_idx; ++i) {
     const auto q_val = static_cast<double>(q_bins[i]);
     const auto s_val = static_cast<double>(sq_total[i]);
-    if (q_val <= 0.0 || !std::isfinite(s_val) || s_val <= 0.0) {
+    if (q_val <= 0.0 || !std::isfinite(s_val) || s_val < 0.0) {
       continue;
     }
-    if (q_val <= q_cutoff || low_q.size() < 4U) {
-      low_q.push_back(q_val);
+    if (q_val <= q_cutoff || low_q_sq.size() < 4U) {
+      low_q_sq.push_back(q_val * q_val);
       low_s.push_back(s_val);
-      log_q.push_back(std::log(q_val));
-      log_s.push_back(std::log(s_val));
+      if (s_val > 0.0) {
+        log_q.push_back(std::log(q_val));
+        log_s.push_back(std::log(s_val));
+      }
     }
   }
 
-  if (low_q.empty()) {
+  if (low_q_sq.empty()) {
     return diag;
   }
 
-  const size_t extrap_n = std::min<size_t>(low_q.size(), 5U);
-  const double s_zero = extrapolateZeroIntercept(std::span<const double>(low_q).first(extrap_n),
+  // Isotropic Ornstein-Zernike low-q expansion: S(q) = S(0+) + c_2 * q^2 + ...
+  const size_t extrap_n = std::min<size_t>(low_q_sq.size(), 5U);
+  const double s_zero = extrapolateZeroIntercept(std::span<const double>(low_q_sq).first(extrap_n),
                                                  std::span<const double>(low_s).first(extrap_n));
   diag.torquato_h_index = static_cast<real_t>(s_zero / s_peak);
   if (log_q.size() >= 3U) {

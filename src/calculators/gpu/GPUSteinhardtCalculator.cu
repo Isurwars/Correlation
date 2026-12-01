@@ -10,6 +10,7 @@
 #include "calculators/CalculatorFactory.hpp"
 #include "calculators/gpu/GPUSteinhardtCalculator.hpp"
 #include "calculators/order/SteinhardtCalculator.hpp"
+#include "core/DeviceBuffer.hpp"
 #include "core/GPUPortability.hpp"
 #include "math/Constants.hpp"
 #include "math/Precision.hpp"
@@ -96,11 +97,11 @@ CORRELATION_DEVICE void computeY4m(SphericalHarmonicInput<T> input,
   T const p43 = static_cast<T>(-105.0) * costheta * sintheta * sin2;
   T const p44 = static_cast<T>(105.0) * sin2 * sin2;
 
-  T const norm0 = static_cast<T>(0.1057855469369004);
-  T const norm1 = static_cast<T>(0.0528927734684502);
-  T const norm2 = static_cast<T>(0.0152687588147426);
-  T const norm3 = static_cast<T>(0.0044077109282582);
-  T const norm4 = static_cast<T>(0.0015583606622822);
+  T const norm0 = static_cast<T>(0.8462843753216345);
+  T const norm1 = static_cast<T>(0.1892349391515120);
+  T const norm2 = static_cast<T>(0.0446031029038193);
+  T const norm3 = static_cast<T>(0.0119206806752224);
+  T const norm4 = static_cast<T>(0.0042145970709046);
 
   std::array<T, 5> const poly = {p40 * norm0, p41 * norm1, p42 * norm2, p43 * norm3, p44 * norm4};
 
@@ -143,20 +144,20 @@ CORRELATION_DEVICE void computeY6m(SphericalHarmonicInput<T> input,
   T const p62 = static_cast<T>(13.125) *
                 (static_cast<T>(33.0) * cos4 - static_cast<T>(18.0) * cos2 + static_cast<T>(1.0)) *
                 sin2;
-  T const p63 = static_cast<T>(-492.1875) * costheta *
+  T const p63 = static_cast<T>(-472.5) * costheta *
                 (static_cast<T>(11.0) * cos2 - static_cast<T>(3.0)) * sintheta * sin2;
   T const p64 =
-      static_cast<T>(492.1875) * (static_cast<T>(11.0) * cos2 - static_cast<T>(1.0)) * sin2 * sin2;
-  T const p65 = static_cast<T>(-10335.9375) * costheta * sintheta * sin2 * sin2;
-  T const p66 = static_cast<T>(10335.9375) * sin2 * sin2 * sin2;
+      static_cast<T>(472.5) * (static_cast<T>(11.0) * cos2 - static_cast<T>(1.0)) * sin2 * sin2;
+  T const p65 = static_cast<T>(-10395.0) * costheta * sintheta * sin2 * sin2;
+  T const p66 = static_cast<T>(10395.0) * sin2 * sin2 * sin2;
 
-  T const norm0 = static_cast<T>(0.0906208035179047);
-  T const norm1 = static_cast<T>(0.0453104017589523);
-  T const norm2 = static_cast<T>(0.0101317187214731);
-  T const norm3 = static_cast<T>(0.0022655200879476);
-  T const norm4 = static_cast<T>(0.0006540003056029);
-  T const norm5 = static_cast<T>(0.0002480962451000);
-  T const norm6 = static_cast<T>(0.0001012848529241);
+  T const norm0 = static_cast<T>(1.0171072362820548);
+  T const norm1 = static_cast<T>(0.1569430538290060);
+  T const norm2 = static_cast<T>(0.0248148756521035);
+  T const norm3 = static_cast<T>(0.0041358126086839);
+  T const norm4 = static_cast<T>(0.0007550926197968);
+  T const norm5 = static_cast<T>(0.0001609862874555);
+  T const norm6 = static_cast<T>(0.0000464727381991);
 
   std::array<T, 7> const poly = {
       p60 * norm0, p61 * norm1, p62 * norm2, p63 * norm3, p64 * norm4, p65 * norm5, p66 * norm6,
@@ -194,26 +195,24 @@ CORRELATION_GLOBAL void steinhardtKernel(GPUPoint<T> const *CORRELATION_RESTRICT
   int const end = *(graph.offsets + atom_idx + 1);
   int const num_neighbors = end - start;
 
-  if (num_neighbors == 0) {
+  if (num_neighbors < 2) {
     *(outputs.q4_out + atom_idx) = static_cast<T>(0.0);
     *(outputs.q6_out + atom_idx) = static_cast<T>(0.0);
     return;
   }
 
-  GPUPoint<T> const central_atom = *(atoms + atom_idx);
-
   std::array<T, 9> q4_real{};
   std::array<T, 9> q4_imag{};
   std::array<T, 13> q6_real{};
   std::array<T, 13> q6_imag{};
+  int valid_neighbors = 0;
 
   for (int n_idx = start; n_idx < end; ++n_idx) {
-    int const neighbor_idx = *(graph.indices + n_idx);
-    GPUPoint<T> const neighbor_atom = *(atoms + neighbor_idx);
-
-    T const delta_x = neighbor_atom.x - central_atom.x;
-    T const delta_y = neighbor_atom.y - central_atom.y;
-    T const delta_z = neighbor_atom.z - central_atom.z;
+    // atoms buffer holds exact PBC-resolved neighbor displacement vectors r_ij for each CSR edge.
+    GPUPoint<T> const r_vec = *(atoms + n_idx);
+    T const delta_x = r_vec.x;
+    T const delta_y = r_vec.y;
+    T const delta_z = r_vec.z;
 
     T const r_sq = delta_x * delta_x + delta_y * delta_y + delta_z * delta_z;
     T const r_val = std::sqrt(r_sq);
@@ -221,6 +220,7 @@ CORRELATION_GLOBAL void steinhardtKernel(GPUPoint<T> const *CORRELATION_RESTRICT
     if (r_val <= static_cast<T>(1e-12)) {
       continue;
     }
+    ++valid_neighbors;
 
     T const costheta = delta_z / r_val;
     T const phi = std::atan2(delta_y, delta_x);
@@ -259,7 +259,13 @@ CORRELATION_GLOBAL void steinhardtKernel(GPUPoint<T> const *CORRELATION_RESTRICT
     }
   }
 
-  T const inv_n = static_cast<T>(1.0) / static_cast<T>(num_neighbors);
+  if (valid_neighbors < 2) {
+    *(outputs.q4_out + atom_idx) = static_cast<T>(0.0);
+    *(outputs.q6_out + atom_idx) = static_cast<T>(0.0);
+    return;
+  }
+
+  T const inv_n = static_cast<T>(1.0) / static_cast<T>(valid_neighbors);
   T sum_sq4 = static_cast<T>(0.0);
   for (int m_idx = 0; m_idx < 9; ++m_idx) {
     *(q4_real.data() + m_idx) *= inv_n;
@@ -321,28 +327,23 @@ void GPUSteinhardtCalculator::calculateFrame(
     return;
   }
 
-  std::vector<GPUPoint<T>> h_atoms(num_atoms);
-  for (size_t i = 0; i < num_atoms; ++i) {
-    h_atoms[i] = GPUPoint<T>{
-        .x = static_cast<T>(atoms[i].position().x()),
-        .y = static_cast<T>(atoms[i].position().y()),
-        .z = static_cast<T>(atoms[i].position().z()),
-    };
-  }
-
   std::vector<int> h_offsets(num_atoms + 1, 0);
-  std::vector<int> h_indices;
+  std::vector<GPUPoint<T>> h_bond_vecs;
 
   for (size_t i = 0; i < num_atoms; ++i) {
     const auto &neighbors = graph.getNeighbors(i);
-    h_offsets[i] = static_cast<int>(h_indices.size());
+    h_offsets[i] = static_cast<int>(h_bond_vecs.size());
     for (const auto &neighbor : neighbors) {
-      h_indices.push_back(static_cast<int>(neighbor.index));
+      h_bond_vecs.push_back(GPUPoint<T>{
+          .x = static_cast<T>(neighbor.r_ij.x()),
+          .y = static_cast<T>(neighbor.r_ij.y()),
+          .z = static_cast<T>(neighbor.r_ij.z()),
+      });
     }
   }
-  h_offsets[num_atoms] = static_cast<int>(h_indices.size());
+  h_offsets[num_atoms] = static_cast<int>(h_bond_vecs.size());
 
-  if (h_indices.empty()) {
+  if (h_bond_vecs.empty()) {
     auto histograms = SteinhardtCalculator::calculate(dists.cell(), dists.neighbors());
     for (auto &[name, hist] : histograms) {
       dists.addHistogram(name, std::move(hist));
@@ -350,40 +351,26 @@ void GPUSteinhardtCalculator::calculateFrame(
     return;
   }
 
-  GPUPoint<T> *d_atoms = nullptr;
-  int *d_offsets = nullptr;
-  int *d_indices = nullptr;
-  T *d_q4 = nullptr;
-  T *d_q6 = nullptr;
+  correlation::core::gpu::DeviceBuffer<GPUPoint<T>> d_bonds(h_bond_vecs.size());
+  correlation::core::gpu::DeviceBuffer<int> d_offsets(num_atoms + 1);
+  correlation::core::gpu::DeviceBuffer<T> d_q4(num_atoms);
+  correlation::core::gpu::DeviceBuffer<T> d_q6(num_atoms);
 
-  hipMalloc(&d_atoms, num_atoms * sizeof(GPUPoint<T>));
-  hipMalloc(&d_offsets, (num_atoms + 1) * sizeof(int));
-  hipMalloc(&d_indices, h_indices.size() * sizeof(int));
-  hipMalloc(&d_q4, num_atoms * sizeof(T));
-  hipMalloc(&d_q6, num_atoms * sizeof(T));
-
-  hipMemcpy(d_atoms, h_atoms.data(), num_atoms * sizeof(GPUPoint<T>), hipMemcpyHostToDevice);
-  hipMemcpy(d_offsets, h_offsets.data(), (num_atoms + 1) * sizeof(int), hipMemcpyHostToDevice);
-  hipMemcpy(d_indices, h_indices.data(), h_indices.size() * sizeof(int), hipMemcpyHostToDevice);
+  d_bonds.copyFromHost(h_bond_vecs.data(), h_bond_vecs.size());
+  d_offsets.copyFromHost(h_offsets.data(), num_atoms + 1);
 
   int const block_size = 256;
   int const grid_size = (static_cast<int>(num_atoms) + block_size - 1) / block_size;
-  hipLaunchKernelGGL(steinhardtKernel<T>, grid_size, block_size, 0, nullptr, d_atoms,
-                     NeighborGraphPointers{.offsets = d_offsets, .indices = d_indices},
+  hipLaunchKernelGGL(steinhardtKernel<T>, grid_size, block_size, 0, nullptr, d_bonds.get(),
+                     NeighborGraphPointers{.offsets = d_offsets.get(), .indices = nullptr},
                      static_cast<int>(num_atoms),
-                     SteinhardtOutputPointers<T>{.q4_out = d_q4, .q6_out = d_q6});
-  hipDeviceSynchronize();
+                     SteinhardtOutputPointers<T>{.q4_out = d_q4.get(), .q6_out = d_q6.get()});
+  correlation::core::gpu::hipCheck(hipDeviceSynchronize());
 
   std::vector<T> h_q4(num_atoms, static_cast<T>(0.0));
   std::vector<T> h_q6(num_atoms, static_cast<T>(0.0));
-  hipMemcpy(h_q4.data(), d_q4, num_atoms * sizeof(T), hipMemcpyDeviceToHost);
-  hipMemcpy(h_q6.data(), d_q6, num_atoms * sizeof(T), hipMemcpyDeviceToHost);
-
-  hipFree(d_atoms);
-  hipFree(d_offsets);
-  hipFree(d_indices);
-  hipFree(d_q4);
-  hipFree(d_q6);
+  d_q4.copyToHost(h_q4.data(), num_atoms);
+  d_q6.copyToHost(h_q6.data(), num_atoms);
 
   size_t const bins_q = 100;
   T const q_max = static_cast<T>(1.0);

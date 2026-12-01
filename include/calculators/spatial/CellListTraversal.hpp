@@ -302,7 +302,17 @@ inline SearchGridConfig buildSearchGridConfig(const correlation::core::Cell &cel
   const real_t volume = std::abs(cell.volume());
 
   if (cutoff_sq <= K_ZERO || volume <= K_ZERO) {
-    return SearchGridConfig{};
+    return SearchGridConfig{
+        .k_x = 1,
+        .k_y = 1,
+        .k_z = 1,
+        .max_dx = 0,
+        .max_dy = 0,
+        .max_dz = 0,
+        .is_small_cell = true,
+        .small_cell_shifts = {},
+        .interior_bin_deltas = {},
+    };
   }
 
   const auto &lattice = cell.latticeVectors();
@@ -349,9 +359,10 @@ inline SearchGridConfig buildSearchGridConfig(const correlation::core::Cell &cel
     };
   }
 
-  const int k_x = std::max(3, static_cast<int>(std::floor(width_x / cutoff)));
-  const int k_y = std::max(3, static_cast<int>(std::floor(width_y / cutoff)));
-  const int k_z = std::max(3, static_cast<int>(std::floor(width_z / cutoff)));
+  constexpr int K_MAX_GRID_DIM = 256;
+  const int k_x = std::clamp(static_cast<int>(std::floor(width_x / cutoff)), 3, K_MAX_GRID_DIM);
+  const int k_y = std::clamp(static_cast<int>(std::floor(width_y / cutoff)), 3, K_MAX_GRID_DIM);
+  const int k_z = std::clamp(static_cast<int>(std::floor(width_z / cutoff)), 3, K_MAX_GRID_DIM);
 
   const real_t d_x = width_x / static_cast<real_t>(k_x);
   const real_t d_y = width_y / static_cast<real_t>(k_y);
@@ -395,7 +406,9 @@ inline BinSortedPositions buildBinSortedPositions(const correlation::core::Cell 
   std::vector<real_t> wrapped_z(atom_count);
   std::vector<int> atom_bin(atom_count);
 
-  const size_t num_bins = static_cast<size_t>(grid_config.k_x * grid_config.k_y * grid_config.k_z);
+  const size_t num_bins = static_cast<size_t>(grid_config.k_x) *
+                          static_cast<size_t>(grid_config.k_y) *
+                          static_cast<size_t>(grid_config.k_z);
   std::vector<size_t> bin_counts(num_bins, 0);
 
   const real_t k_x_f = static_cast<real_t>(grid_config.k_x);

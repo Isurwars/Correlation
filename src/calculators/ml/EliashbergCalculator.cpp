@@ -102,6 +102,7 @@ struct TrajectorySamples {
   samples.pos_frames.reserve(indices.size());
 
   std::vector<real_t> energies;
+  std::vector<math::Vector3<real_t>> prev_raw_positions;
   for (const size_t f_idx : indices) {
     if (cancel_flag != nullptr && cancel_flag->load()) {
       return {};
@@ -121,11 +122,24 @@ struct TrajectorySamples {
         extractFrameFermiDos(cell, out, energies, params.electronic_temp_k));
 
     std::vector<math::Vector3<double>> frame_pos(n_atoms);
+    std::vector<math::Vector3<real_t>> curr_raw_positions(n_atoms);
+    const bool use_pbc = (std::abs(cell.volume()) > static_cast<real_t>(1e-9));
     for (size_t i = 0; i < n_atoms; ++i) {
       const auto &pos = cell.atoms()[i].position();
-      frame_pos[i] = {static_cast<double>(pos.x()), static_cast<double>(pos.y()),
-                      static_cast<double>(pos.z())};
+      curr_raw_positions[i] = pos;
+      if (samples.pos_frames.empty()) {
+        frame_pos[i] = {static_cast<double>(pos.x()), static_cast<double>(pos.y()),
+                        static_cast<double>(pos.z())};
+      } else {
+        const auto &prev_u = samples.pos_frames.back()[i];
+        const auto delta =
+            use_pbc ? cell.minimumImage(pos - prev_raw_positions[i]) : (pos - prev_raw_positions[i]);
+        frame_pos[i] = {prev_u.x() + static_cast<double>(delta.x()),
+                        prev_u.y() + static_cast<double>(delta.y()),
+                        prev_u.z() + static_cast<double>(delta.z())};
+      }
     }
+    prev_raw_positions = std::move(curr_raw_positions);
     samples.pos_frames.push_back(std::move(frame_pos));
   }
   return samples;
@@ -158,7 +172,9 @@ struct TrajectorySamples {
     sum_dn2 += delta_n * delta_n;
     sum_dr2 += delta_x * delta_x + delta_y * delta_y + delta_z * delta_z;
   }
-  return (sum_dr2 > 1e-10) ? (sum_dn2 / sum_dr2) : -1.0;
+  // For isotropic 3D atomic motion, Var(dN) / Var(|dr|) = (1/3) |grad N|^2; multiply by 3
+  // to match FiniteDisplacementCouplingEstimator's full |grad N|^2 = sum_alpha (dN/dr_alpha)^2.
+  return (sum_dr2 > 1e-10) ? (3.0 * sum_dn2 / sum_dr2) : -1.0;
 }
 
 [[nodiscard]] double evaluateAtomFiniteGradientSq(const core::Cell &ref_cell, size_t atom_idx,
@@ -313,10 +329,15 @@ void computeEliashbergMoments(std::span<const real_t> omega_mev, std::span<const
     if (omega_hi <= w_cut || omega_hi <= omega_lo) {
       continue;
     }
-    const double spec_lo = (omega_lo >= w_cut) ? std::max(0.0, static_cast<double>(a2f[i])) : 0.0;
+    double eff_w0 = omega_lo;
+    double spec_lo = std::max(0.0, static_cast<double>(a2f[i]));
     const double spec_hi = std::max(0.0, static_cast<double>(a2f[i + 1]));
-    const double delta_omega = omega_hi - omega_lo;
-    const double eff_w0 = std::max(omega_lo, w_cut);
+    if (omega_lo < w_cut) {
+      const double frac = (w_cut - omega_lo) / (omega_hi - omega_lo);
+      spec_lo = std::max(0.0, spec_lo + frac * (spec_hi - spec_lo));
+      eff_w0 = w_cut;
+    }
+    const double delta_omega = omega_hi - eff_w0;
 
     int_inv_w += 0.5 * ((spec_lo / eff_w0) + (spec_hi / omega_hi)) * delta_omega;
     int_ln_w +=

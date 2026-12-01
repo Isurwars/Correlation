@@ -102,28 +102,37 @@ real_t computeSumSquaredCharges(std::span<const real_t> charges) noexcept {
 void finalizeChargeNormalization(const correlation::core::Cell &cell,
                                  std::span<const real_t> charges, size_t num_bins,
                                  real_t r_bin_width, ChargeCorrelationResult &result) noexcept {
+  const size_t n_atoms = charges.size();
   const real_t sum_q2 = computeSumSquaredCharges(charges);
   real_t volume = cell.volume();
   if (volume <= static_cast<real_t>(1e-6)) {
     volume = static_cast<real_t>(1000.0);
   }
 
-  auto running_integral = static_cast<real_t>(0.0);
-  constexpr real_t FOUR_PI_VAL = correlation::math::FOUR_PI;
+  double running_integral = 0.0;
+  constexpr double FOUR_THIRDS_PI = static_cast<double>(correlation::math::FOUR_PI) / 3.0;
+  const double inv_n_sum_q2 =
+      (n_atoms > 0 && sum_q2 > static_cast<real_t>(1e-9))
+          ? (1.0 / (static_cast<double>(n_atoms) * static_cast<double>(sum_q2)))
+          : 0.0;
 
   for (size_t bin_idx = 0; bin_idx < num_bins; ++bin_idx) {
-    const real_t r = (static_cast<real_t>(bin_idx) + static_cast<real_t>(0.5)) * r_bin_width;
-    result.r_bins[bin_idx] = r;
+    const double r_lo = static_cast<double>(bin_idx) * static_cast<double>(r_bin_width);
+    const double r_hi = static_cast<double>(bin_idx + 1) * static_cast<double>(r_bin_width);
+    result.r_bins[bin_idx] = static_cast<real_t>(0.5 * (r_lo + r_hi));
 
-    // Shell volume: dV = 4 * pi * r^2 * dr
-    const real_t shell_vol = FOUR_PI_VAL * r * r * r_bin_width;
+    // Exact spherical shell volume: (4/3) * pi * (r_hi^3 - r_lo^3)
+    const double shell_vol = FOUR_THIRDS_PI * (r_hi * r_hi * r_hi - r_lo * r_lo * r_lo);
 
-    if (shell_vol > static_cast<real_t>(0.0) && sum_q2 > static_cast<real_t>(1e-9)) {
-      // 2.0 factor because pair sum runs over i < j
-      const real_t raw_prod_sum = static_cast<real_t>(2.0) * result.g_qq[bin_idx];
-      result.g_qq[bin_idx] = (volume * raw_prod_sum) / (shell_vol * sum_q2);
+    if (shell_vol > 0.0 && inv_n_sum_q2 > 0.0) {
+      // 2.0 factor because pair sum runs over i < j; Stillinger-Lovett normalization divides by N * sum(q_i^2)
+      const double raw_prod_sum = 2.0 * static_cast<double>(result.g_qq[bin_idx]);
+      result.g_qq[bin_idx] =
+          static_cast<real_t>((static_cast<double>(volume) * raw_prod_sum * inv_n_sum_q2) /
+                              shell_vol);
       running_integral += raw_prod_sum;
-      result.charge_integral[bin_idx] = running_integral;
+      result.charge_integral[bin_idx] =
+          static_cast<real_t>(running_integral / static_cast<double>(sum_q2));
     } else {
       result.g_qq[bin_idx] = static_cast<real_t>(0.0);
       result.charge_integral[bin_idx] = static_cast<real_t>(0.0);

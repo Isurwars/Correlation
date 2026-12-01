@@ -222,15 +222,17 @@ real_t computeSingleAtomEntropy(const std::vector<real_t> &atom_distances,
   real_t const cutoff = params.cutoff;
   real_t const sigma = params.sigma;
 
-  real_t const vol = cell.volume();
+  real_t const vol = std::abs(cell.volume());
   if (vol <= 0.0 || cutoff <= 0.0 || sigma <= 0.0) {
     return 0.0;
   }
   real_t const density = static_cast<real_t>(cell.atomCount()) / vol;
 
-  // We integrate from r = dr to Rc with step size dr
-  auto const dr_val = static_cast<real_t>(0.02);
-  auto const num_steps = static_cast<size_t>(std::ceil(cutoff / dr_val));
+  // Choose grid step <= min(0.02, sigma/5) dividing cutoff evenly so trapezoidal endpoint is exact.
+  const real_t target_dr = std::min(static_cast<real_t>(0.02), sigma / static_cast<real_t>(5.0));
+  const auto num_steps =
+      std::max<size_t>(100U, static_cast<size_t>(std::ceil(cutoff / target_dr)));
+  const real_t dr_val = cutoff / static_cast<real_t>(num_steps);
 
   real_t integral = 0.0;
 
@@ -312,10 +314,13 @@ void initHistogramMap(std::map<std::string, std::vector<real_t>> &partials,
 
 void addValueToHistogram(std::map<std::string, std::vector<real_t>> &partials,
                          const std::string &symbol, real_t val, BinningConfig config) {
-  if (val >= config.min_val && val < config.max_val) {
-    auto const bin_idx = static_cast<size_t>((val - config.min_val) / config.d_val);
+  if (val >= config.min_val && val <= config.max_val) {
+    auto bin_idx = static_cast<size_t>((val - config.min_val) / config.d_val);
     auto &sym_vec = partials[symbol];
     auto &tot_vec = partials["Total"];
+    if (bin_idx == sym_vec.size() && !sym_vec.empty()) {
+      bin_idx = sym_vec.size() - 1;
+    }
     if (bin_idx < sym_vec.size()) {
       sym_vec[bin_idx] += static_cast<real_t>(1.0);
     }
@@ -379,8 +384,10 @@ LocalEntropyCalculator::calculatePerAtom(const correlation::core::Cell &cell,
   bool const ignore_self_periodic =
       (neighbors != nullptr) ? neighbors->getIgnorePeriodicSelfInteractions() : false;
 
+  // Query neighbors out to R_c + 5*sigma so Gaussian tails near r = R_c are not truncated.
+  const real_t query_cutoff = params.cutoff + static_cast<real_t>(5.0) * params.sigma;
   MetricNeighborGrid grid;
-  grid.build(cell, params.cutoff);
+  grid.build(cell, query_cutoff);
 
   struct ThreadLocalScratch {
     std::vector<real_t> distances;
@@ -394,7 +401,7 @@ LocalEntropyCalculator::calculatePerAtom(const correlation::core::Cell &cell,
       tbb::blocked_range<size_t>(0, num_atoms), [&](const tbb::blocked_range<size_t> &range) {
         auto &scratch = thread_scratch.local();
         for (size_t i = range.begin(); i != range.end(); ++i) {
-          grid.queryDistances(i, cell, params.cutoff, scratch.distances, ignore_self_periodic);
+          grid.queryDistances(i, cell, query_cutoff, scratch.distances, ignore_self_periodic);
           entropies[i] = computeSingleAtomEntropy(scratch.distances, cell, params, scratch.g_accum);
         }
       });
@@ -417,9 +424,11 @@ LocalEntropyCalculator::calculate(const correlation::core::Cell &cell,
     return {};
   }
 
-  // Setup histogram configuration
+  // Setup histogram configuration (expand lower bound for highly ordered crystals with s_i < -15)
   size_t const bins = 150;
-  real_t const min_val = -15.0;
+  const real_t min_entropy = *std::ranges::min_element(entropies);
+  real_t const min_val =
+      std::min(static_cast<real_t>(-15.0), std::floor(min_entropy) - static_cast<real_t>(1.0));
   real_t const max_val = 0.0;
   real_t const d_val = (max_val - min_val) / static_cast<real_t>(bins);
 

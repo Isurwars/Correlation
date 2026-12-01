@@ -120,18 +120,21 @@ real_t calculateIntensityAtQ(real_t q_value, const std::map<std::string, real_t>
 
   // 2. Inter-atomic interference term from partial S_ij(Q):
   // sum_{i <= j} (2 - delta_ij) * sqrt(c_i * c_j) * f_i(Q) * f_j(Q) * (S_ij(Q) - delta_ij)
-  for (const auto &p_sq : partial_sq_list) {
-    const real_t sq_val = sampleSq(q_grid, *p_sq.data, q_value);
-    const real_t f_1 = XRDCalculator::getAtomicFormFactor(p_sq.sym1, q_value);
-    const real_t f_2 = XRDCalculator::getAtomicFormFactor(p_sq.sym2, q_value);
-    const real_t factor = p_sq.is_identical ? static_cast<real_t>(1.0) : static_cast<real_t>(2.0);
-    const real_t delta_ij = p_sq.is_identical ? static_cast<real_t>(1.0) : static_cast<real_t>(0.0);
-    const real_t weight = factor * std::sqrt(p_sq.c_i * p_sq.c_j);
+  if (q_value >= q_grid.min && q_value <= q_grid.max) {
+    for (const auto &p_sq : partial_sq_list) {
+      const real_t sq_val = sampleSq(q_grid, *p_sq.data, q_value);
+      const real_t f_1 = XRDCalculator::getAtomicFormFactor(p_sq.sym1, q_value);
+      const real_t f_2 = XRDCalculator::getAtomicFormFactor(p_sq.sym2, q_value);
+      const real_t factor = p_sq.is_identical ? static_cast<real_t>(1.0) : static_cast<real_t>(2.0);
+      const real_t delta_ij =
+          p_sq.is_identical ? static_cast<real_t>(1.0) : static_cast<real_t>(0.0);
+      const real_t weight = factor * std::sqrt(p_sq.c_i * p_sq.c_j);
 
-    intensity_q.add(weight * f_1 * f_2 * (sq_val - delta_ij));
+      intensity_q.add(weight * f_1 * f_2 * (sq_val - delta_ij));
+    }
   }
 
-  return intensity_q.value();
+  return std::max(static_cast<real_t>(0.0), intensity_q.value());
 }
 struct PartialXRD {
   const std::string *key;
@@ -205,21 +208,7 @@ void XRDCalculator::calculateFrame(correlation::analysis::DistributionFunctions 
   const MaxTheta max_theta{max_theta_val};
   const BinWidth bin_width{bin_width_val};
 
-#if defined(CORRELATION_USE_CUDA) || defined(CORRELATION_USE_HIP)
-  if (!dists.getAllHistograms().contains("S_q") && !dists.getAllHistograms().contains("g_r") &&
-      gpu::hasGpuDevice()) {
-    const GPUXRDParams gpu_params{
-        .lambda = wavelength_val,
-        .theta_min = min_theta_val,
-        .theta_max = max_theta_val,
-        .bin_width = bin_width_val,
-    };
-    dists.addHistogram("XRD", gpu::compute_xrd_gpu(dists.cell(), gpu_params));
-    return;
-  }
-#endif
-
-  // Primary path: Use S(Q) if available
+  // Primary path: Use periodic S(Q) if available (avoid auto-dispatching finite-cluster GPU Debye)
   if (dists.getAllHistograms().contains("S_q")) {
     dists.addHistogram("XRD", calculateFromSq(dists.getHistogram("S_q"), dists.cell(),
                                               dists.getAshcroftWeights(), wavelength, min_theta,

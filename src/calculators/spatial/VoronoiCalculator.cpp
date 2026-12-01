@@ -67,8 +67,6 @@ std::pair<int, std::string> processCellTopology(voro::voronoicell &voro_cell) {
       continue;
     }
 
-    significant_faces++;
-
     // Count non-parasitic edges
     int parasitic_edges = 0;
     for (int edge_idx = 0; edge_idx < num_face_vertices; ++edge_idx) {
@@ -84,6 +82,9 @@ std::pair<int, std::string> processCellTopology(voro::voronoicell &voro_cell) {
     }
 
     int const clean_order = num_face_vertices - parasitic_edges;
+    if (clean_order >= 3) {
+      significant_faces++;
+    }
     switch (clean_order) {
     case 3:
       ++n_3;
@@ -359,12 +360,18 @@ VoronoiCalculator::makeHistogram(const std::string &title, const std::string &x_
 void VoronoiCalculator::populateHistogram(correlation::analysis::Histogram &hist,
                                           const BinRange &range, const std::vector<real_t> &values,
                                           const std::vector<correlation::core::Atom> &atoms) {
+  if (range.num_bins == 0 || range.bin_width <= static_cast<real_t>(0.0)) {
+    return;
+  }
   for (size_t i = 0; i < values.size(); ++i) {
     real_t const val = values[i];
-    if (val < range.range_min || val >= range.range_max) {
+    if (!std::isfinite(val) || val < range.range_min || val > range.range_max) {
       continue;
     }
-    auto const idx = static_cast<size_t>(val / range.bin_width);
+    auto idx = static_cast<size_t>((val - range.range_min) / range.bin_width);
+    if (idx == range.num_bins) {
+      idx = range.num_bins - 1;
+    }
     if (idx >= range.num_bins) {
       continue;
     }

@@ -9,6 +9,7 @@
 #include "calculators/ml/SpinCorrelationCalculator.hpp"
 #include "math/Constants.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 #include <tbb/enumerable_thread_specific.h>
@@ -22,10 +23,11 @@ struct alignas(64) LocalSpinHistograms {
   std::vector<real_t> spin_dot;
   std::vector<real_t> mag_dot;
   std::vector<uint64_t> counts;
+  std::vector<uint64_t> magnetic_counts;
 
   explicit LocalSpinHistograms(size_t num_bins)
       : spin_dot(num_bins, static_cast<real_t>(0.0)), mag_dot(num_bins, static_cast<real_t>(0.0)),
-        counts(num_bins, 0) {}
+        counts(num_bins, 0), magnetic_counts(num_bins, 0) {}
 };
 
 [[nodiscard]] size_t computeBinIndex(real_t distance, real_t r_bin_width,
@@ -63,21 +65,21 @@ void processAtomPair(const correlation::math::Vector3<real_t> &pos_i,
   const real_t mag_j_len = correlation::math::norm(m_j);
   const real_t dot_m = m_i.x() * m_j.x() + m_i.y() * m_j.y() + m_i.z() * m_j.z();
 
-  auto dot_s = static_cast<real_t>(0.0);
   if (mag_i_len > static_cast<real_t>(1e-6) && mag_j_len > static_cast<real_t>(1e-6)) {
-    dot_s = dot_m / (mag_i_len * mag_j_len);
-    dot_s = std::min(dot_s, static_cast<real_t>(1.0));
-    dot_s = std::max(dot_s, static_cast<real_t>(-1.0));
+    real_t dot_s = dot_m / (mag_i_len * mag_j_len);
+    dot_s = std::clamp(dot_s, static_cast<real_t>(-1.0), static_cast<real_t>(1.0));
+    local_hist.spin_dot[bin] += dot_s;
+    local_hist.magnetic_counts[bin] += 1;
   }
 
-  local_hist.spin_dot[bin] += dot_s;
   local_hist.mag_dot[bin] += dot_m;
   local_hist.counts[bin] += 1;
 }
 
 void accumulateAllPairs(const correlation::core::Cell &cell,
                         std::span<const correlation::math::Vector3<real_t>> magmoms, real_t r_max,
-                        real_t r_bin_width, size_t num_bins, SpinCorrelationResult &result) {
+                        real_t r_bin_width, size_t num_bins, SpinCorrelationResult &result,
+                        std::vector<uint64_t> &magnetic_pair_counts) {
   const size_t n_atoms = cell.atoms().size();
   const bool is_periodic = (cell.volume() > static_cast<real_t>(1e-6));
 
@@ -104,19 +106,25 @@ void accumulateAllPairs(const correlation::core::Cell &cell,
       result.spin_correlation[bin_idx] += local_hist.spin_dot[bin_idx];
       result.magnetic_moment_corr[bin_idx] += local_hist.mag_dot[bin_idx];
       result.pair_counts[bin_idx] += local_hist.counts[bin_idx];
+      magnetic_pair_counts[bin_idx] += local_hist.magnetic_counts[bin_idx];
     }
   }
 }
 
-void finalizeAverages(size_t num_bins, real_t r_bin_width, SpinCorrelationResult &result) noexcept {
+void finalizeAverages(size_t num_bins, real_t r_bin_width,
+                      std::span<const uint64_t> magnetic_pair_counts,
+                      SpinCorrelationResult &result) noexcept {
   for (size_t bin_idx = 0; bin_idx < num_bins; ++bin_idx) {
     result.r_bins[bin_idx] =
         (static_cast<real_t>(bin_idx) + static_cast<real_t>(0.5)) * r_bin_width;
-    if (result.pair_counts[bin_idx] > 0) {
-      result.spin_correlation[bin_idx] /= static_cast<real_t>(result.pair_counts[bin_idx]);
-      result.magnetic_moment_corr[bin_idx] /= static_cast<real_t>(result.pair_counts[bin_idx]);
+    if (magnetic_pair_counts[bin_idx] > 0) {
+      result.spin_correlation[bin_idx] /= static_cast<real_t>(magnetic_pair_counts[bin_idx]);
     } else {
       result.spin_correlation[bin_idx] = static_cast<real_t>(0.0);
+    }
+    if (result.pair_counts[bin_idx] > 0) {
+      result.magnetic_moment_corr[bin_idx] /= static_cast<real_t>(result.pair_counts[bin_idx]);
+    } else {
       result.magnetic_moment_corr[bin_idx] = static_cast<real_t>(0.0);
     }
   }
@@ -151,13 +159,14 @@ SpinCorrelationCalculator::calculate(const correlation::core::Cell &cell,
       .pair_counts = std::vector<uint64_t>(num_bins, 0),
   };
 
+  std::vector<uint64_t> magnetic_pair_counts(num_bins, 0);
   if (n_atoms < 2) {
-    finalizeAverages(num_bins, r_bin_width, result);
+    finalizeAverages(num_bins, r_bin_width, magnetic_pair_counts, result);
     return result;
   }
 
-  accumulateAllPairs(cell, magmoms, r_max, r_bin_width, num_bins, result);
-  finalizeAverages(num_bins, r_bin_width, result);
+  accumulateAllPairs(cell, magmoms, r_max, r_bin_width, num_bins, result, magnetic_pair_counts);
+  finalizeAverages(num_bins, r_bin_width, magnetic_pair_counts, result);
   return result;
 }
 

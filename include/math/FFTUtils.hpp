@@ -69,6 +69,14 @@ namespace correlation::math {
 #ifdef CORRELATION_USE_FFTW3
 
 /**
+ * @brief Returns the global mutex serializing non-thread-safe FFTW3 planner/destroy calls.
+ */
+inline std::mutex &getFFTWPlannerMutex() {
+  static std::mutex planner_mutex;
+  return planner_mutex;
+}
+
+/**
  * @struct FFTWPlanCache
  * @brief Thread-local cache for reusing FFTW execution plans across transform sizes.
  */
@@ -84,6 +92,10 @@ struct FFTWPlanCache {
   FFTWPlanCache &operator=(FFTWPlanCache &&) = delete;
 
   ~FFTWPlanCache() {
+    if (forward_plans.empty() && backward_plans.empty()) {
+      return;
+    }
+    const std::scoped_lock lock(getFFTWPlannerMutex());
     for (auto &[key, plan] : forward_plans) {
       fftw_destroy_plan(plan);
     }
@@ -108,8 +120,7 @@ inline void computeFFT(std::vector<std::complex<double>> &data, bool invert) {
   if (iterator != plans.end()) {
     plan = iterator->second;
   } else {
-    static std::mutex planner_mutex;
-    const std::scoped_lock lock(planner_mutex);
+    const std::scoped_lock lock(getFFTWPlannerMutex());
 
     plan = fftw_plan_dft_1d(static_cast<int>(size), fftw_data, fftw_data,
                             invert ? FFTW_BACKWARD : FFTW_FORWARD, FFTW_ESTIMATE);

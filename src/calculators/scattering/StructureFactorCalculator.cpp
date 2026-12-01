@@ -21,6 +21,7 @@
 #include <stdexcept>
 #include <tbb/enumerable_thread_specific.h>
 #include <tbb/parallel_for.h>
+#include <unordered_set>
 
 namespace correlation::calculators {
 
@@ -219,13 +220,15 @@ struct FibonacciShellParams {
                                             const ReciprocalBasis &full_basis,
                                             QVector &out_vec) noexcept {
   constexpr double GOLDEN_ANGLE = 2.39996322972865332; // pi * (3 - sqrt(5))
+  constexpr double PLASTIC_INV = 0.75487766624669276;  // 1 / plastic constant (decouples q from θ)
   const double inv_two_pi = 1.0 / correlation::math::TWO_PI;
   const double frac = (static_cast<double>(sample_idx) + 0.5) /
                       static_cast<double>(K_STRATIFIED_QVECTORS_PER_BIN);
   const double cos_theta = frac;
   const double sin_theta = std::sqrt(std::max(0.0, 1.0 - cos_theta * cos_theta));
   const double phi = params.phi_offset + static_cast<double>(sample_idx) * GOLDEN_ANGLE;
-  const double q_target = params.q_lo + frac * (params.q_hi - params.q_lo);
+  const double q_frac = std::fmod(0.5 + static_cast<double>(sample_idx) * PLASTIC_INV, 1.0);
+  const double q_target = params.q_lo + q_frac * (params.q_hi - params.q_lo);
 
   const double qx_t = q_target * sin_theta * std::cos(phi);
   const double qy_t = q_target * sin_theta * std::sin(phi);
@@ -267,7 +270,9 @@ struct FibonacciShellParams {
                      static_cast<real_t>(k_idx) * full_basis.b2.z +
                      static_cast<real_t>(l_idx) * full_basis.b3.z;
   const real_t qmag = std::sqrt(q_x * q_x + q_y * q_y + q_z * q_z);
-  if (qmag <= params.q_exact_max || static_cast<double>(qmag) > params.q_max_d) {
+  const auto qmag_d = static_cast<double>(qmag);
+  if (qmag <= params.q_exact_max || qmag_d > params.q_max_d || qmag_d < params.q_lo ||
+      qmag_d >= params.q_hi) {
     return false;
   }
 
@@ -292,11 +297,10 @@ std::vector<QVector> generateStratifiedQVectors(const correlation::core::Cell &c
   q_vectors.reserve(q_vectors.size() +
                     (binning.num_bins - start_bin) * K_STRATIFIED_QVECTORS_PER_BIN);
 
-  std::vector<uint64_t> seen_keys;
-  seen_keys.reserve(K_STRATIFIED_QVECTORS_PER_BIN);
+  std::unordered_set<uint64_t> seen_keys;
+  seen_keys.reserve((binning.num_bins - start_bin) * K_STRATIFIED_QVECTORS_PER_BIN);
 
   for (size_t bin_idx = start_bin; bin_idx < binning.num_bins; ++bin_idx) {
-    seen_keys.clear();
     const double q_lo = static_cast<double>(bin_idx) * static_cast<double>(binning.width);
     const FibonacciShellParams shell_params{
         .phi_offset = cell_phase + static_cast<double>(bin_idx) * 1.6180339887498948,
@@ -312,10 +316,9 @@ std::vector<QVector> generateStratifiedQVectors(const correlation::core::Cell &c
         continue;
       }
       const uint64_t key = packMillerKey(cand.h, cand.k, cand.l);
-      if (std::ranges::find(seen_keys, key) != seen_keys.end()) {
+      if (!seen_keys.insert(key).second) {
         continue;
       }
-      seen_keys.push_back(key);
       q_vectors.push_back(cand);
     }
   }

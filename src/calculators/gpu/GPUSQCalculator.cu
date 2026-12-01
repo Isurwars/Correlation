@@ -12,6 +12,7 @@
 #include "calculators/CalculatorFactory.hpp"
 #include "calculators/gpu/GPUSQCalculator.hpp"
 #include "calculators/scattering/StructureFactorCalculator.hpp"
+#include "core/DeviceBuffer.hpp"
 #include "core/GPUPortability.hpp"
 #include "math/Constants.hpp"
 #include "math/Precision.hpp"
@@ -79,7 +80,7 @@ template <>
 [[maybe_unused]] CORRELATION_DEVICE CORRELATION_HOST inline void
 gpuSincos<double>(double val, double *sin_val, double *cos_val) {
 #ifdef __CUDA_ARCH__
-  __sincos(val, sin_val, cos_val);
+  ::sincos(val, sin_val, cos_val);
 #elifdef __HIP_DEVICE_COMPILE__
   ::sincos(val, sin_val, cos_val);
 #elif defined(_GNU_SOURCE) || defined(__USE_GNU)
@@ -104,16 +105,16 @@ QVectorsData<T> generateQVectors(const correlation::core::Cell &cell, T q_max) {
   const T bz_y = two_pi * static_cast<T>(inv(2, 1));
   const T bz_z = two_pi * static_cast<T>(inv(2, 2));
 
-  const T b1_norm = std::sqrt(bx_x * bx_x + bx_y * bx_y + bx_z * bx_z);
-  const T b2_norm = std::sqrt(by_x * by_x + by_y * by_y + by_z * by_z);
-  const T b3_norm = std::sqrt(bz_x * bz_x + bz_y * bz_y + bz_z * bz_z);
+  // Exact bounding box for arbitrary triclinic cells: |h| <= |a| * q_max / (2*pi)
+  const auto &lat = cell.latticeVectors();
+  const T inv_two_pi = static_cast<T>(1.0) / two_pi;
+  const T a1_norm = static_cast<T>(correlation::math::norm(lat[0]));
+  const T a2_norm = static_cast<T>(correlation::math::norm(lat[1]));
+  const T a3_norm = static_cast<T>(correlation::math::norm(lat[2]));
 
-  const int hmax =
-      (b1_norm > static_cast<T>(1e-10)) ? static_cast<int>(std::ceil(q_max / b1_norm)) : 0;
-  const int kmax =
-      (b2_norm > static_cast<T>(1e-10)) ? static_cast<int>(std::ceil(q_max / b2_norm)) : 0;
-  const int lmax =
-      (b3_norm > static_cast<T>(1e-10)) ? static_cast<int>(std::ceil(q_max / b3_norm)) : 0;
+  const int hmax = static_cast<int>(std::ceil(q_max * a1_norm * inv_two_pi));
+  const int kmax = static_cast<int>(std::ceil(q_max * a2_norm * inv_two_pi));
+  const int lmax = static_cast<int>(std::ceil(q_max * a3_norm * inv_two_pi));
 
   const T q_max_sq = q_max * q_max;
   QVectorsData<T> q_data;
@@ -259,56 +260,38 @@ void GPUSQCalculator::calculateFrame(
     h_z[i] = static_cast<T>(atoms[i].position().z());
   }
 
-  T *d_x = nullptr;
-  T *d_y = nullptr;
-  T *d_z = nullptr;
-  T *d_qx = nullptr;
-  T *d_qy = nullptr;
-  T *d_qz = nullptr;
-  T *d_rho_cos = nullptr;
-  T *d_rho_sin = nullptr;
+  correlation::core::gpu::DeviceBuffer<T> d_x(num_atoms);
+  correlation::core::gpu::DeviceBuffer<T> d_y(num_atoms);
+  correlation::core::gpu::DeviceBuffer<T> d_z(num_atoms);
+  correlation::core::gpu::DeviceBuffer<T> d_qx(num_q);
+  correlation::core::gpu::DeviceBuffer<T> d_qy(num_q);
+  correlation::core::gpu::DeviceBuffer<T> d_qz(num_q);
+  correlation::core::gpu::DeviceBuffer<T> d_rho_cos(num_q);
+  correlation::core::gpu::DeviceBuffer<T> d_rho_sin(num_q);
 
-  hipMalloc(&d_x, num_atoms * sizeof(T));
-  hipMalloc(&d_y, num_atoms * sizeof(T));
-  hipMalloc(&d_z, num_atoms * sizeof(T));
-  hipMalloc(&d_qx, num_q * sizeof(T));
-  hipMalloc(&d_qy, num_q * sizeof(T));
-  hipMalloc(&d_qz, num_q * sizeof(T));
-  hipMalloc(&d_rho_cos, num_q * sizeof(T));
-  hipMalloc(&d_rho_sin, num_q * sizeof(T));
-
-  hipMemcpy(d_x, h_x.data(), num_atoms * sizeof(T), hipMemcpyHostToDevice);
-  hipMemcpy(d_y, h_y.data(), num_atoms * sizeof(T), hipMemcpyHostToDevice);
-  hipMemcpy(d_z, h_z.data(), num_atoms * sizeof(T), hipMemcpyHostToDevice);
-  hipMemcpy(d_qx, q_data.qx.data(), num_q * sizeof(T), hipMemcpyHostToDevice);
-  hipMemcpy(d_qy, q_data.qy.data(), num_q * sizeof(T), hipMemcpyHostToDevice);
-  hipMemcpy(d_qz, q_data.qz.data(), num_q * sizeof(T), hipMemcpyHostToDevice);
+  d_x.copyFromHost(h_x.data(), num_atoms);
+  d_y.copyFromHost(h_y.data(), num_atoms);
+  d_z.copyFromHost(h_z.data(), num_atoms);
+  d_qx.copyFromHost(q_data.qx.data(), num_q);
+  d_qy.copyFromHost(q_data.qy.data(), num_q);
+  d_qz.copyFromHost(q_data.qz.data(), num_q);
 
   const int block_size = 256;
   const int grid_size = (static_cast<int>(num_q) + block_size - 1) / block_size;
 
-  const DeviceAtoms<T> dev_atoms{.x = d_x, .y = d_y, .z = d_z};
-  const DeviceQVectors<T> dev_qvecs{.qx = d_qx, .qy = d_qy, .qz = d_qz};
-  const DeviceResults<T> dev_results{.rho_cos = d_rho_cos, .rho_sin = d_rho_sin};
+  const DeviceAtoms<T> dev_atoms{.x = d_x.get(), .y = d_y.get(), .z = d_z.get()};
+  const DeviceQVectors<T> dev_qvecs{.qx = d_qx.get(), .qy = d_qy.get(), .qz = d_qz.get()};
+  const DeviceResults<T> dev_results{.rho_cos = d_rho_cos.get(), .rho_sin = d_rho_sin.get()};
 
   hipLaunchKernelGGL(sqKernel<T>, grid_size, block_size, 0, nullptr, dev_atoms,
                      static_cast<int>(num_atoms), dev_qvecs, static_cast<int>(num_q), dev_results);
-  hipDeviceSynchronize();
+  correlation::core::gpu::hipCheck(hipDeviceSynchronize());
 
   std::vector<T> h_rho_cos(num_q);
   std::vector<T> h_rho_sin(num_q);
 
-  hipMemcpy(h_rho_cos.data(), d_rho_cos, num_q * sizeof(T), hipMemcpyDeviceToHost);
-  hipMemcpy(h_rho_sin.data(), d_rho_sin, num_q * sizeof(T), hipMemcpyDeviceToHost);
-
-  hipFree(d_x);
-  hipFree(d_y);
-  hipFree(d_z);
-  hipFree(d_qx);
-  hipFree(d_qy);
-  hipFree(d_qz);
-  hipFree(d_rho_cos);
-  hipFree(d_rho_sin);
+  d_rho_cos.copyToHost(h_rho_cos.data(), num_q);
+  d_rho_sin.copyToHost(h_rho_sin.data(), num_q);
 
   const std::vector<real_t> s_q =
       averageBinnedSQ<T>(h_rho_cos, num_q_bins, h_rho_sin, q_bin_width, q_data.qmag, num_atoms);

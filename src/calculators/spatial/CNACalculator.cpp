@@ -204,7 +204,7 @@ void processAtomCNAPairs(size_t atom_i, size_t num_atoms,
     local.epoch = 1U;
   }
   for (const auto &neighbor : neighbors_i) {
-    if (neighbor.index < num_atoms) {
+    if (neighbor.index < num_atoms && neighbor.index != atom_i) {
       local.mark[neighbor.index] = local.epoch;
     }
   }
@@ -217,7 +217,9 @@ void processAtomCNAPairs(size_t atom_i, size_t num_atoms,
 
     local.common.clear();
     for (const auto &nb_j : neighbor_graph.getNeighbors(atom_j)) {
-      if (nb_j.index < num_atoms && local.mark[nb_j.index] == local.epoch) {
+      if (nb_j.index < num_atoms && nb_j.index != atom_i && nb_j.index != atom_j &&
+          local.mark[nb_j.index] == local.epoch &&
+          std::ranges::find(local.common, nb_j.index) == local.common.end()) {
         local.common.push_back(nb_j.index);
       }
     }
@@ -231,8 +233,12 @@ void processAtomCNAPairs(size_t atom_i, size_t num_atoms,
                       : longestPathBitmaskDFS(local.common.size(), adj_mask);
     }
 
-    std::string const index = "1" + std::to_string(local.common.size()) +
-                              std::to_string(n_bonds) + std::to_string(n_longest);
+    const size_t n_common = local.common.size();
+    std::string const index =
+        (n_common < 10 && n_bonds < 10 && n_longest < 10)
+            ? ("1" + std::to_string(n_common) + std::to_string(n_bonds) + std::to_string(n_longest))
+            : ("1-" + std::to_string(n_common) + "-" + std::to_string(n_bonds) + "-" +
+               std::to_string(n_longest));
     local.counts[index]++;
     local.total_pairs++;
   }

@@ -54,7 +54,7 @@ computeTetrahedrality(const std::array<math::Vector3<real_t>, 4> &displacements)
 
   const real_t q_tet =
       static_cast<real_t>(1.0) - (static_cast<real_t>(3.0) / static_cast<real_t>(8.0)) * term_sum;
-  return std::clamp(q_tet, static_cast<real_t>(0.0), static_cast<real_t>(1.0));
+  return std::clamp(q_tet, static_cast<real_t>(-3.0), static_cast<real_t>(1.0));
 }
 
 /**
@@ -62,19 +62,25 @@ computeTetrahedrality(const std::array<math::Vector3<real_t>, 4> &displacements)
  */
 [[nodiscard]] std::optional<std::array<math::Vector3<real_t>, 4>>
 extractNearestFromGraph(std::span<const core::Neighbor> neighbors) {
-  if (neighbors.size() < 4) {
+  std::vector<core::Neighbor> valid_neighbors;
+  valid_neighbors.reserve(neighbors.size());
+  for (const auto &neighbor : neighbors) {
+    if (neighbor.distance > static_cast<real_t>(1e-8)) {
+      valid_neighbors.push_back(neighbor);
+    }
+  }
+  if (valid_neighbors.size() < 4) {
     return std::nullopt;
   }
 
-  std::vector<core::Neighbor> sorted_neighbors(neighbors.begin(), neighbors.end());
-  std::partial_sort(sorted_neighbors.begin(), sorted_neighbors.begin() + 4, sorted_neighbors.end(),
+  std::partial_sort(valid_neighbors.begin(), valid_neighbors.begin() + 4, valid_neighbors.end(),
                     [](const core::Neighbor &lhs, const core::Neighbor &rhs) noexcept {
                       return lhs.distance < rhs.distance;
                     });
 
   std::array<math::Vector3<real_t>, 4> displacements{};
   for (size_t k = 0; k < 4; ++k) {
-    displacements.at(k) = sorted_neighbors.at(k).r_ij;
+    displacements.at(k) = valid_neighbors.at(k).r_ij;
   }
   return displacements;
 }
@@ -156,7 +162,7 @@ TetrahedralCalculator::calculatePerAtom(const correlation::core::Cell &cell,
                                         TetrahedralParams /*params*/) {
   const auto &atoms = cell.atoms();
   const size_t num_atoms = atoms.size();
-  if (num_atoms < 5) {
+  if (num_atoms == 0 || (neighbors == nullptr && num_atoms < 5)) {
     return std::vector<real_t>(num_atoms, static_cast<real_t>(0.0));
   }
 

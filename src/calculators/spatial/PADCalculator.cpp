@@ -73,7 +73,8 @@ PADCalculator::calculate(const correlation::core::Cell &cell,
     return {};
   }
 
-  const auto num_bins = static_cast<size_t>((theta_cut / bin_width) + 1);
+  const auto num_bins =
+      std::max<size_t>(1, static_cast<size_t>(std::ceil(theta_cut / bin_width)));
 
   correlation::analysis::Histogram f_theta_raw;
   f_theta_raw.x_label = "θ";

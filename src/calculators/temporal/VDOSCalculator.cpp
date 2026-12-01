@@ -219,16 +219,33 @@ struct SplitSpectra {
   std::map<std::string, std::vector<double>> trans_partials;
 };
 
-[[nodiscard]] SplitSpectra decomposeSpectra(const FullRawSpectra &raw, double fluidicity,
-                                            bool normalize) {
+[[nodiscard]] SplitSpectra decomposeSpectra(const FullRawSpectra &raw,
+                                            const correlation::analysis::Histogram &vacf_hist,
+                                            const correlation::core::Cell *cell,
+                                            double fallback_fluidicity, bool normalize) {
   SplitSpectra split;
   if (!raw.partials.empty()) {
     split.vib_total.assign(raw.omega_rad_ps.size(), 0.0);
     split.trans_total.assign(raw.omega_rad_ps.size(), 0.0);
     for (const auto &[sym, partial_dos] : raw.partials) {
+      double species_f = fallback_fluidicity;
+      const double species_area = computeTrapezoidalArea(raw.omega_rad_ps, partial_dos);
+      if (const auto it_vacf = vacf_hist.partials.find(sym);
+          it_vacf != vacf_hist.partials.end() && !it_vacf->second.empty() && !partial_dos.empty() &&
+          species_area > 1e-12) {
+        // Normalize partial DOS to unit area before computing per-species 2PT fluidicity f_alpha
+        // so mass-weight scaling w_alpha does not bias delta_alpha.
+        std::vector<double> norm_dos(partial_dos.size());
+        const double inv_area = 1.0 / species_area;
+        for (size_t i = 0; i < partial_dos.size(); ++i) {
+          norm_dos[i] = partial_dos[i] * inv_area;
+        }
+        species_f = computeFluidicity(norm_dos[0], static_cast<double>(it_vacf->second[0]),
+                                      raw.omega_rad_ps, norm_dos, cell);
+      }
       std::vector<double> vib_p;
       std::vector<double> trans_p;
-      splitSingleSpectrum(raw.omega_rad_ps, partial_dos, fluidicity, vib_p, trans_p);
+      splitSingleSpectrum(raw.omega_rad_ps, partial_dos, species_f, vib_p, trans_p);
       for (size_t i = 0; i < raw.omega_rad_ps.size(); ++i) {
         split.vib_total[i] += vib_p[i];
         split.trans_total[i] += trans_p[i];
@@ -237,7 +254,7 @@ struct SplitSpectra {
       split.trans_partials[sym] = std::move(trans_p);
     }
   } else {
-    splitSingleSpectrum(raw.omega_rad_ps, raw.total, fluidicity, split.vib_total,
+    splitSingleSpectrum(raw.omega_rad_ps, raw.total, fallback_fluidicity, split.vib_total,
                         split.trans_total);
   }
   if (normalize) {
@@ -349,7 +366,7 @@ VDOSDecomposition
 VDOSCalculator::calculateDecomposed(const correlation::analysis::Histogram &vacf_hist,
                                     const VDOSParams &params, const correlation::core::Cell *cell) {
   const auto &vacf_total = vacf_hist.partials.at("Total");
-  if (vacf_total.size() < 2) {
+  if (vacf_total.size() < 2 || vacf_hist.bins.size() < 2) {
     throw std::logic_error("VACF data is too short for VDOS calculation.");
   }
 
@@ -357,7 +374,8 @@ VDOSCalculator::calculateDecomposed(const correlation::analysis::Histogram &vacf
   const double g0_omega = raw.total.empty() ? 0.0 : raw.total[0];
   const double fluidicity = computeFluidicity(g0_omega, static_cast<double>(vacf_total[0]),
                                               raw.omega_rad_ps, raw.total, cell);
-  const SplitSpectra split = decomposeSpectra(raw, fluidicity, params.normalize);
+  const SplitSpectra split =
+      decomposeSpectra(raw, vacf_hist, cell, fluidicity, params.normalize);
 
   size_t keep_count = 0;
   const auto max_freq_d = static_cast<double>(params.max_real_freq);

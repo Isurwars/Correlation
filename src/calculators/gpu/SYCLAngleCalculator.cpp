@@ -7,6 +7,7 @@
  */
 
 #include "calculators/gpu/SYCLAngleCalculator.hpp"
+#include "calculators/gpu/SYCLUtils.hpp"
 
 #include <numbers>
 #include <vector>

@@ -264,8 +264,12 @@ void computeTotalDistributions(correlation::analysis::Histogram &h_r,
     if (key == "Total") {
       continue;
     }
+    const auto dash = key.find('-');
+    const bool is_cross_species =
+        (dash != std::string::npos) && (key.substr(0, dash) != key.substr(dash + 1));
+    const auto pair_mult = is_cross_species ? static_cast<real_t>(2.0) : static_cast<real_t>(1.0);
     for (size_t k = 0; k < num_bins; ++k) {
-      total_h[k] += h_partial[k];
+      total_h[k] += pair_mult * h_partial[k];
     }
   }
 

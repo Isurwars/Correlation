@@ -78,14 +78,13 @@ void processDihedralAngles(DihedralProcessParameters const &params) {
     return;
   }
   for (const auto &angle_rad : params.angles_rad) {
-    real_t angle_deg = angle_rad * static_cast<real_t>(correlation::math::RAD_TO_DEG);
-
-    // clamp angle into [-180, 180]
-    while (angle_deg <= static_cast<real_t>(-180.0)) {
-      angle_deg += static_cast<real_t>(360.0);
+    if (!std::isfinite(angle_rad)) {
+      continue;
     }
-    while (angle_deg > static_cast<real_t>(180.0)) {
-      angle_deg -= static_cast<real_t>(360.0);
+    real_t angle_deg = std::remainder(angle_rad * static_cast<real_t>(correlation::math::RAD_TO_DEG),
+                                      static_cast<real_t>(360.0));
+    if (angle_deg <= static_cast<real_t>(-180.0)) {
+      angle_deg = static_cast<real_t>(180.0);
     }
 
     if (angle_deg >= params.theta_min && angle_deg <= params.theta_max) {
@@ -209,7 +208,8 @@ DADCalculator::calculate(const correlation::core::Cell &cell,
     return {};
   }
 
-  const auto num_bins = static_cast<size_t>((theta_range / bin_width) + 1);
+  const auto num_bins =
+      std::max<size_t>(1, static_cast<size_t>(std::ceil(theta_range / bin_width)));
   correlation::analysis::Histogram f_dihedral_raw = initializeHistogram({
       .num_bins = num_bins,
       .theta_min = theta_min,

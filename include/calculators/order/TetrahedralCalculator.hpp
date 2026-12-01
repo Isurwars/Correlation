@@ -21,9 +21,9 @@ namespace correlation::calculators {
  * @brief Configuration parameters for tetrahedral order parameter calculation.
  */
 struct TetrahedralParams {
-  size_t num_bins = 50;                         ///< Number of bins for 1D histogram.
-  real_t min_domain = static_cast<real_t>(0.0); ///< Lower domain boundary.
-  real_t max_domain = static_cast<real_t>(1.0); ///< Upper domain boundary.
+  size_t num_bins = 50;                          ///< Number of bins for 1D histogram.
+  real_t min_domain = static_cast<real_t>(-3.0); ///< Lower domain boundary (Errington-Debenedetti).
+  real_t max_domain = static_cast<real_t>(1.0);  ///< Upper domain boundary.
 };
 
 /**

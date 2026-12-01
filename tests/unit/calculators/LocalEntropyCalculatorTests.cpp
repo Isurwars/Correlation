@@ -117,7 +117,8 @@ TEST_F(LocalEntropyCalculatorTests, FaceCenteredCubic) {
           .sigma = static_cast<real_t>(0.2),
       });
   real_t const entropy_fcc = getPeakEntropy(hist_fcc);
-  EXPECT_NEAR(entropy_fcc, -10.85, 1e-4);
+  // With R_c + 5*sigma neighbor query (no Gaussian tail truncation at R_c), FCC Ar peak is -8.95.
+  EXPECT_NEAR(entropy_fcc, -8.95, 1e-4);
 }
 
 TEST_F(LocalEntropyCalculatorTests, Random) {

@@ -86,15 +86,6 @@ evaluateKernelWeight(double delta_e, double sigma,
          static_cast<double>(values[idx]) * frac;
 }
 
-[[nodiscard]] double evaluateFermiDiracDerivativeWeight(double energy_ev, double kbt_ev) noexcept {
-  const double arg = 0.5 * energy_ev / kbt_ev;
-  if (std::abs(arg) > 35.0) {
-    return 0.0;
-  }
-  const double cosh_val = std::cosh(arg);
-  return 1.0 / (4.0 * kbt_ev * cosh_val * cosh_val);
-}
-
 } // namespace
 
 std::vector<real_t>
@@ -180,14 +171,53 @@ real_t LDOSPostProcessor::evaluateFermiDos(std::span<const real_t> energies,
     return static_cast<real_t>(std::max(0.0, interpolateLinearAt(energies, dos, 0.0)));
   }
 
+  // Exact analytical integration of (-df/dE) * D(E) over piecewise-linear intervals [E_i, E_{i+1}],
+  // accurate even when k_B * T << delta_E (e.g. T = 300 K on coarse MLIP energy grids).
+  auto fermi = [kbt_ev](double energy) noexcept -> double {
+    const double x = energy / kbt_ev;
+    if (x > 60.0) {
+      return 0.0;
+    }
+    if (x < -60.0) {
+      return 1.0;
+    }
+    return 1.0 / (1.0 + std::exp(x));
+  };
+  auto softplus_neg = [kbt_ev](double energy) noexcept -> double {
+    const double neg_x = -energy / kbt_ev;
+    if (neg_x > 60.0) {
+      return neg_x;
+    }
+    if (neg_x < -60.0) {
+      return 0.0;
+    }
+    return (neg_x > 0.0) ? (neg_x + std::log1p(std::exp(-neg_x))) : std::log1p(std::exp(neg_x));
+  };
+
   double weighted_sum = 0.0;
   double weight_norm = 0.0;
-  for (size_t i = 0; i < count; ++i) {
-    const double d_e = std::max(0.0, computeBinWidth(energies, i));
-    const double weight =
-        evaluateFermiDiracDerivativeWeight(static_cast<double>(energies[i]), kbt_ev) * d_e;
-    weighted_sum += static_cast<double>(dos[i]) * weight;
-    weight_norm += weight;
+  for (size_t i = 0; i + 1 < count; ++i) {
+    const auto e_0 = static_cast<double>(energies[i]);
+    const auto e_1 = static_cast<double>(energies[i + 1]);
+    const double d_e = e_1 - e_0;
+    if (d_e <= K_MIN_POSITIVE) {
+      continue;
+    }
+    const double f_0 = fermi(e_0);
+    const double f_1 = fermi(e_1);
+    const double m_0 = f_0 - f_1; // integral of (-df/dE) over [e_0, e_1]
+    if (m_0 <= 0.0) {
+      continue;
+    }
+    // integral of E * (-df/dE) = [-E*f(E)]_{e_0}^{e_1} + integral(f(E) dE)
+    const double int_f = kbt_ev * (softplus_neg(e_0) - softplus_neg(e_1));
+    const double m_1 = (e_0 * f_0 - e_1 * f_1) + int_f;
+
+    const auto d_0 = static_cast<double>(dos[i]);
+    const auto d_1 = static_cast<double>(dos[i + 1]);
+    const double slope = (d_1 - d_0) / d_e;
+    weighted_sum += (d_0 - slope * e_0) * m_0 + slope * m_1;
+    weight_norm += m_0;
   }
 
   if (weight_norm <= K_MIN_POSITIVE) {
@@ -202,6 +232,9 @@ BandGapInfo LDOSPostProcessor::detectBandGap(std::span<const real_t> energies,
   BandGapInfo info{};
   const size_t count = energies.size();
   if (count < 2 || dos.size() != count) {
+    return info;
+  }
+  if (static_cast<double>(energies.front()) > 0.0 || static_cast<double>(energies.back()) < 0.0) {
     return info;
   }
 

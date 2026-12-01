@@ -89,12 +89,19 @@ debyeXrdKernel(DeviceAtomData<T> atoms, int num_atoms,
   for (int elem_idx = 0; elem_idx < num_elements && elem_idx < 16; ++elem_idx) {
     f_values.data()[elem_idx] = evalFormFactor(element_coeffs[elem_idx], q_val);
   }
+  auto lookup_f = [&](int elem_type) -> T {
+    if (elem_type < 0 || elem_type >= num_elements) {
+      return static_cast<T>(0.0);
+    }
+    return (elem_type < 16) ? f_values.data()[elem_type]
+                            : evalFormFactor(element_coeffs[elem_type], q_val);
+  };
 
   T intensity = static_cast<T>(0.0);
 
   for (int i = 0; i < num_atoms; ++i) {
     int const type_i = atoms.type_idx[i];
-    T const f_i = f_values.data()[type_i];
+    T const f_i = lookup_f(type_i);
     intensity += f_i * f_i;
 
     T const x_i = atoms.x[i];
@@ -103,7 +110,7 @@ debyeXrdKernel(DeviceAtomData<T> atoms, int num_atoms,
 
     for (int j = i + 1; j < num_atoms; ++j) {
       int const type_j = atoms.type_idx[j];
-      T const f_j = f_values.data()[type_j];
+      T const f_j = lookup_f(type_j);
 
       T const delta_x = x_i - atoms.x[j];
       T const delta_y = y_i - atoms.y[j];

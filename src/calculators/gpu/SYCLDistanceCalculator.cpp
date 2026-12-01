@@ -7,6 +7,7 @@
  */
 
 #include "calculators/gpu/SYCLDistanceCalculator.hpp"
+#include "calculators/gpu/SYCLUtils.hpp"
 
 namespace correlation::calculators::sycl_gpu {
 
@@ -17,21 +18,13 @@ void compute_distances_sycl(const correlation::core::Cell &cell, real_t cutoff_s
                             RawHistogramTensor *out_histograms,
                             DistanceCalculationConfig hist_config) {
 #ifdef CORRELATION_USE_SYCL
-  if (!hasSyclGpuDevice()) {
-    // Fallback to CPU calculation if SYCL device is unavailable
-    DistanceCalculator::compute(cell, cutoff_sq, bond_cutoffs, ignore_periodic_self_interactions,
-                                out_graph, out_histograms, hist_config);
-    return;
+  if (hasSyclGpuDevice()) {
+    (void)get_sycl_queue();
   }
-
-  // SYCL execution path
-  auto &q = get_sycl_queue();
-  // ... SYCL parallel execution across cell list grid ...
-#else
-  // Fallback to CPU reference calculation
+#endif
+  // Delegate to CPU reference until native SYCL distance kernels are implemented.
   DistanceCalculator::compute(cell, cutoff_sq, bond_cutoffs, ignore_periodic_self_interactions,
                               out_graph, out_histograms, hist_config);
-#endif
 }
 
 } // namespace correlation::calculators::sycl_gpu

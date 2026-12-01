@@ -157,14 +157,15 @@ AtomHarmonicVectors computeHarmonicVectors(size_t atom_idx,
   }
 
   AtomHarmonicVectors vecs;
-  vecs.has_neighbors = true;
+  size_t valid_neighbors = 0;
 
   for (const auto &neighbor : atom_neighbors) {
     correlation::math::Vector3<real_t> const r_ij = neighbor.r_ij;
     real_t const distance = neighbor.distance;
-    if (distance == static_cast<real_t>(0.0)) {
+    if (distance <= static_cast<real_t>(1e-12)) {
       continue;
     }
+    ++valid_neighbors;
 
     real_t const theta = std::acos(
         std::clamp(r_ij.z() / distance, static_cast<real_t>(-1.0), static_cast<real_t>(1.0)));
@@ -191,11 +192,17 @@ AtomHarmonicVectors computeHarmonicVectors(size_t atom_idx,
     }
   }
 
+  if (valid_neighbors < 2) {
+    return {};
+  }
+  vecs.has_neighbors = true;
+
+  const auto inv_valid = static_cast<real_t>(1.0) / static_cast<real_t>(valid_neighbors);
   for (auto &val : vecs.q4m) {
-    val /= static_cast<real_t>(num_neighbors);
+    val *= inv_valid;
   }
   for (auto &val : vecs.q6m) {
-    val /= static_cast<real_t>(num_neighbors);
+    val *= inv_valid;
   }
   return vecs;
 }
@@ -258,8 +265,13 @@ std::pair<real_t, real_t> computeLechnerDellagoAveraged(
     q6m_bar.at(m_idx) = all_vecs[atom_idx].q6m.at(m_idx);
   }
 
+  size_t valid_count = 1;
   for (const auto &neighbor : atom_neighbors) {
     size_t const neighbor_idx = neighbor.index;
+    if (neighbor_idx >= all_vecs.size() || !all_vecs[neighbor_idx].has_neighbors) {
+      continue;
+    }
+    ++valid_count;
     for (size_t m_idx = 0; m_idx < 9; ++m_idx) {
       q4m_bar.at(m_idx) += all_vecs[neighbor_idx].q4m.at(m_idx);
     }
@@ -268,8 +280,7 @@ std::pair<real_t, real_t> computeLechnerDellagoAveraged(
     }
   }
 
-  real_t const inv_count =
-      static_cast<real_t>(1.0) / static_cast<real_t>(atom_neighbors.size() + 1);
+  real_t const inv_count = static_cast<real_t>(1.0) / static_cast<real_t>(valid_count);
 
   auto sum_sq_4_bar = static_cast<real_t>(0.0);
   for (size_t m_idx = 0; m_idx < 9; ++m_idx) {
@@ -522,42 +533,38 @@ real_t SteinhardtCalculator::wigner3j(Wigner3jParams params) {
   if (j_three < std::abs(j_one - j_two) || j_three > j_one + j_two) {
     return 0.0;
   }
-  if (std::abs(m_one) > j_one || std::abs(m_two) > j_two || std::abs(m_three) > j_three) {
+  if (j_one < 0 || j_two < 0 || j_three < 0 || std::abs(m_one) > j_one || std::abs(m_two) > j_two ||
+      std::abs(m_three) > j_three) {
     return 0.0;
   }
 
-  real_t delta = (correlation::math::factorial(j_one + j_two - j_three) *
-                  correlation::math::factorial(j_one - j_two + j_three) *
-                  correlation::math::factorial(-j_one + j_two + j_three) /
-                  correlation::math::factorial(j_one + j_two + j_three + 1));
-  delta = std::sqrt(delta);
+  const auto fact_d = [](int n_val) noexcept -> double {
+    return std::tgamma(static_cast<double>(n_val + 1));
+  };
 
-  real_t comp =
-      (correlation::math::factorial(j_one - m_one) * correlation::math::factorial(j_one + m_one) *
-       correlation::math::factorial(j_two - m_two) * correlation::math::factorial(j_two + m_two) *
-       correlation::math::factorial(j_three - m_three) *
-       correlation::math::factorial(j_three + m_three));
-  comp = std::sqrt(comp);
+  const double delta = std::sqrt(fact_d(j_one + j_two - j_three) * fact_d(j_one - j_two + j_three) *
+                                 fact_d(-j_one + j_two + j_three) /
+                                 fact_d(j_one + j_two + j_three + 1));
 
-  auto const phase1 =
-      ((j_one - j_two - m_three) % 2 != 0) ? static_cast<real_t>(-1.0) : static_cast<real_t>(1.0);
+  const double comp = std::sqrt(fact_d(j_one - m_one) * fact_d(j_one + m_one) *
+                                fact_d(j_two - m_two) * fact_d(j_two + m_two) *
+                                fact_d(j_three - m_three) * fact_d(j_three + m_three));
+
+  const double phase1 = ((j_one - j_two - m_three) % 2 != 0) ? -1.0 : 1.0;
 
   int const k_min = std::max({0, j_two - j_three - m_one, j_one - j_three + m_two});
   int const k_max = std::min({j_one + j_two - j_three, j_one - m_one, j_two + m_two});
 
-  real_t sum = 0.0;
+  double sum = 0.0;
   for (int k = k_min; k <= k_max; ++k) {
-    auto const k_phase = (k % 2 != 0) ? static_cast<real_t>(-1.0) : static_cast<real_t>(1.0);
-    real_t const denom = (correlation::math::factorial(k) *
-                          correlation::math::factorial(j_one + j_two - j_three - k) *
-                          correlation::math::factorial(j_one - m_one - k) *
-                          correlation::math::factorial(j_two + m_two - k) *
-                          correlation::math::factorial(j_three - j_two + m_one + k) *
-                          correlation::math::factorial(j_three - j_one - m_two + k));
+    const double k_phase = (k % 2 != 0) ? -1.0 : 1.0;
+    const double denom = fact_d(k) * fact_d(j_one + j_two - j_three - k) *
+                         fact_d(j_one - m_one - k) * fact_d(j_two + m_two - k) *
+                         fact_d(j_three - j_two + m_one + k) * fact_d(j_three - j_one - m_two + k);
     sum += k_phase / denom;
   }
 
-  return phase1 * delta * comp * sum;
+  return static_cast<real_t>(phase1 * delta * comp * sum);
 }
 
 void SteinhardtCalculator::calculateFrame(
