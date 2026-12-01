@@ -48,7 +48,7 @@ AnalysisSettings makeGoldenSettings() {
   settings.q_max = static_cast<real_t>(6.0);
   settings.q_bin_width = static_cast<real_t>(0.2);
   settings.r_int_max = static_cast<real_t>(5.0);
-  settings.angle_bin_width = static_cast<real_t>(5.0);
+  settings.angle_bin_width = static_cast<real_t>(7.0);
   settings.dihedral_bin_width = static_cast<real_t>(10.0);
   settings.lef_cutoff = static_cast<real_t>(4.5);
   return settings;

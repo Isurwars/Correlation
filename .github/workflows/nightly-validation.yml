@@ -1,0 +1,89 @@
+name: Nightly Validation (Double Precision & Coverage)
+
+on:
+  schedule:
+    - cron: "0 4 * * *"
+  workflow_dispatch:
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  double-precision:
+    name: Double Precision (USE_SINGLE_PRECISION=OFF)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Set up sccache
+        uses: ./.github/actions/setup-sccache
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libtbb-dev libhdf5-dev build-essential cmake pkg-config libfftw3-dev
+
+      - name: Configure (Double Precision)
+        run: |
+          cmake -B build-double -S . -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_GUI=OFF -DBUILD_BENCHMARKS=OFF -DBUILD_WITH_HDF5=ON \
+            -DUSE_SINGLE_PRECISION=OFF \
+            -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
+
+      - name: Build
+        run: cmake --build build-double --parallel
+
+      - name: Run Tests
+        env:
+          CORRELATION_REQUIRE_DATA: "1"
+        run: |
+          cd build-double
+          ctest --output-on-failure --timeout 900 -E "Vulkan|GPU|SYCL|PythonBindings"
+
+  coverage:
+    name: Code Coverage (gcovr)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libtbb-dev libhdf5-dev build-essential cmake pkg-config libfftw3-dev gcovr
+
+      - name: Configure (Coverage)
+        run: |
+          cmake -B build-cov -S . -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+            -DBUILD_GUI=OFF -DBUILD_BENCHMARKS=OFF -DBUILD_WITH_HDF5=ON \
+            -DENABLE_COVERAGE=ON
+
+      - name: Build
+        run: cmake --build build-cov --parallel
+
+      - name: Run Tests
+        env:
+          CORRELATION_REQUIRE_DATA: "1"
+        run: |
+          cd build-cov
+          ctest --output-on-failure --timeout 900 -E "Vulkan|GPU|SYCL|PythonBindings"
+
+      - name: Generate Coverage Report
+        run: |
+          mkdir -p coverage-report
+          gcovr -r . build-cov \
+            --filter 'src/' --filter 'include/' \
+            --exclude 'src/ui/' --exclude 'src/render3d/' \
+            --txt coverage-report/summary.txt \
+            --html-details coverage-report/index.html
+          cat coverage-report/summary.txt
+
+      - name: Upload Coverage Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage-report/
+          retention-days: 14

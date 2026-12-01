@@ -306,6 +306,10 @@ inline std::string serializeGoldenSnapshot(const GoldenSnapshot &snapshot) {
 }
 
 inline std::filesystem::path resolveGoldenPath(std::string_view filename) {
+  const auto header_dir = std::filesystem::path(__FILE__).parent_path();
+  if (!header_dir.empty() && std::filesystem::exists(header_dir / "GoldenTestHelper.hpp")) {
+    return std::filesystem::absolute(header_dir / "data" / "golden" / filename);
+  }
   for (const auto *prefix : {"", "../", "../../", "../../../"}) {
     const auto anchor = std::filesystem::path(prefix) / "tests" / "GoldenTestHelper.hpp";
     if (std::filesystem::exists(anchor)) {

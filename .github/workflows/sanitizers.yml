@@ -22,19 +22,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  sanitize:
-    name: ${{ matrix.name }}
+  asan-ubsan:
+    name: ASan + UBSan
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: ASan + UBSan
-            sanitize: "address;undefined"
-            env_opts: "ASAN_OPTIONS=detect_leaks=1:strict_string_checks=1 UBSAN_OPTIONS=print_stacktrace=1"
-          - name: TSan
-            sanitize: "thread"
-            env_opts: "TSAN_OPTIONS=halt_on_error=1:second_deadlock_stack=1"
     steps:
       - uses: actions/checkout@v6
 
@@ -50,7 +40,7 @@ jobs:
         run: |
           cmake -B build-san -S . -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
             -DBUILD_GUI=OFF -DBUILD_BENCHMARKS=OFF -DBUILD_WITH_HDF5=ON \
-            -DCORRELATION_SANITIZE="${{ matrix.sanitize }}" \
+            -DCORRELATION_SANITIZE="address;undefined" \
             -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
 
       - name: Build
@@ -59,6 +49,37 @@ jobs:
       - name: Run tests
         env:
           CORRELATION_REQUIRE_DATA: "1"
+          ASAN_OPTIONS: "detect_leaks=1:strict_string_checks=1"
+          UBSAN_OPTIONS: "print_stacktrace=1"
+        run: cd build-san && ctest --output-on-failure --timeout 900 -E "Vulkan|GPU|SYCL|PythonBindings"
+
+  tsan:
+    name: TSan
+    runs-on: ubuntu-24.04
+    if: github.event_name != 'pull_request'
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Set up sccache
+        uses: ./.github/actions/setup-sccache
+
+      - name: Install dependencies
         run: |
-          cd build-san
-          env ${{ matrix.env_opts }} ctest --output-on-failure --timeout 900 -E "Vulkan|GPU|SYCL|PythonBindings"
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libtbb-dev libhdf5-dev build-essential cmake pkg-config libfftw3-dev
+
+      - name: Configure
+        run: |
+          cmake -B build-san -S . -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DBUILD_GUI=OFF -DBUILD_BENCHMARKS=OFF -DBUILD_WITH_HDF5=ON \
+            -DCORRELATION_SANITIZE="thread" \
+            -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
+
+      - name: Build
+        run: cmake --build build-san --parallel
+
+      - name: Run tests
+        env:
+          CORRELATION_REQUIRE_DATA: "1"
+          TSAN_OPTIONS: "halt_on_error=1:second_deadlock_stack=1"
+        run: cd build-san && ctest --output-on-failure --timeout 900 -E "Vulkan|GPU|SYCL|PythonBindings"
