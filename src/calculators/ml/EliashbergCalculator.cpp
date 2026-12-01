@@ -162,19 +162,43 @@ struct TrajectorySamples {
     return -1.0;
   }
 
-  double sum_dn2 = 0.0;
-  double sum_dr2 = 0.0;
+  double cov_x = 0.0;
+  double cov_y = 0.0;
+  double cov_z = 0.0;
+  double var_x = 0.0;
+  double var_y = 0.0;
+  double var_z = 0.0;
   for (size_t sample_idx = 0; sample_idx < n_samples; ++sample_idx) {
     const double delta_n = samples.fermi_frames[sample_idx][atom_idx] - mean_n;
     const double delta_x = samples.pos_frames[sample_idx][atom_idx].x() - mean_r.x();
     const double delta_y = samples.pos_frames[sample_idx][atom_idx].y() - mean_r.y();
     const double delta_z = samples.pos_frames[sample_idx][atom_idx].z() - mean_r.z();
-    sum_dn2 += delta_n * delta_n;
-    sum_dr2 += delta_x * delta_x + delta_y * delta_y + delta_z * delta_z;
+    cov_x += delta_n * delta_x;
+    cov_y += delta_n * delta_y;
+    cov_z += delta_n * delta_z;
+    var_x += delta_x * delta_x;
+    var_y += delta_y * delta_y;
+    var_z += delta_z * delta_z;
   }
-  // For isotropic 3D atomic motion, Var(dN) / Var(|dr|) = (1/3) |grad N|^2; multiply by 3
-  // to match FiniteDisplacementCouplingEstimator's full |grad N|^2 = sum_alpha (dN/dr_alpha)^2.
-  return (sum_dr2 > 1e-10) ? (3.0 * sum_dn2 / sum_dr2) : -1.0;
+  const double total_var = var_x + var_y + var_z;
+  if (total_var <= 1e-10) {
+    return -1.0;
+  }
+  // Per-axis OLS projection: exact for both 1D oscillations and isotropic 3D thermal motion.
+  double grad_sq = 0.0;
+  if (var_x > 1e-10) {
+    const double grad_x = cov_x / var_x;
+    grad_sq += grad_x * grad_x;
+  }
+  if (var_y > 1e-10) {
+    const double grad_y = cov_y / var_y;
+    grad_sq += grad_y * grad_y;
+  }
+  if (var_z > 1e-10) {
+    const double grad_z = cov_z / var_z;
+    grad_sq += grad_z * grad_z;
+  }
+  return grad_sq;
 }
 
 [[nodiscard]] double evaluateAtomFiniteGradientSq(const core::Cell &ref_cell, size_t atom_idx,
