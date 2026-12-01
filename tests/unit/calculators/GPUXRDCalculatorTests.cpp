@@ -1,6 +1,6 @@
 /**
  * @file GPUXRDCalculatorTests.cpp
- * @brief Unit tests for GPUXRDCalculator direct Debye diffraction and CPU fallback.
+ * @brief Unit tests for GPUXRDCalculator and unified GPUBackend XRD dispatch.
  * @copyright Copyright © 2013-2026 Isaías Rodríguez (isurwars@gmail.com)
  * @par License
  * SPDX-License-Identifier: AGPL-3.0-only
@@ -8,6 +8,7 @@
 
 #include "analysis/DistributionFunctions.hpp"
 #include "calculators/CalculatorFactory.hpp"
+#include "calculators/gpu/GPUBackend.hpp"
 #include "calculators/gpu/GPUXRDCalculator.hpp"
 #include "core/Cell.hpp"
 
@@ -45,20 +46,21 @@ TEST(GPUXRDCalculatorTests, FallbackOrGPUExecution) {
               dists.getAllHistograms().contains("XRD"));
 }
 
-TEST(GPUXRDCalculatorTests, ComputeXRDDirectFunction) {
+TEST(GPUXRDCalculatorTests, ComputeXRDViaUnifiedBackend) {
   correlation::core::Cell cell({10.0, 10.0, 10.0, 90.0, 90.0, 90.0});
   cell.addAtom("Si", {0.0, 0.0, 0.0});
   cell.addAtom("Si",
                {static_cast<real_t>(2.35), static_cast<real_t>(2.35), static_cast<real_t>(2.35)});
 
-  GPUXRDParams const params{
+  const gpu::GPUXRDRequest req{
       .lambda = static_cast<real_t>(1.5406),
       .theta_min = static_cast<real_t>(10.0),
       .theta_max = static_cast<real_t>(80.0),
       .bin_width = static_cast<real_t>(0.5),
   };
 
-  correlation::analysis::Histogram const hist = gpu::compute_xrd_gpu(cell, params);
+  const correlation::analysis::Histogram hist =
+      gpu::GPUBackendFactory::get(gpu::GPUBackendKind::CudaHip).computeXRD(cell, req);
   EXPECT_FALSE(hist.bins.empty());
   EXPECT_EQ(hist.x_label, "2θ");
   EXPECT_TRUE(hist.partials.contains("Total"));
@@ -67,14 +69,15 @@ TEST(GPUXRDCalculatorTests, ComputeXRDDirectFunction) {
 
 TEST(GPUXRDCalculatorTests, HandlesEmptyCellGracefully) {
   correlation::core::Cell const empty_cell;
-  GPUXRDParams const params{
+  const gpu::GPUXRDRequest req{
       .lambda = static_cast<real_t>(1.5406),
       .theta_min = static_cast<real_t>(10.0),
       .theta_max = static_cast<real_t>(80.0),
       .bin_width = static_cast<real_t>(1.0),
   };
 
-  correlation::analysis::Histogram const hist = gpu::compute_xrd_gpu(empty_cell, params);
+  const correlation::analysis::Histogram hist =
+      gpu::GPUBackendFactory::get(gpu::GPUBackendKind::CudaHip).computeXRD(empty_cell, req);
   EXPECT_FALSE(hist.bins.empty());
   EXPECT_TRUE(hist.partials.contains("Total"));
 }
@@ -83,15 +86,11 @@ TEST(GPUXRDCalculatorTests, ThrowsOnInvalidParams) {
   correlation::core::Cell cell({10.0, 10.0, 10.0, 90.0, 90.0, 90.0});
   cell.addAtom("Si", {0.0, 0.0, 0.0});
 
-  // Invalid lambda
-  EXPECT_THROW((void)gpu::compute_xrd_gpu(cell, {.lambda = -1.0}), std::invalid_argument);
-
-  // Invalid theta bounds
-  EXPECT_THROW((void)gpu::compute_xrd_gpu(cell, {.theta_min = 80.0, .theta_max = 10.0}),
+  const auto &backend = gpu::GPUBackendFactory::get(gpu::GPUBackendKind::CudaHip);
+  EXPECT_THROW((void)backend.computeXRD(cell, {.lambda = -1.0}), std::invalid_argument);
+  EXPECT_THROW((void)backend.computeXRD(cell, {.theta_min = 80.0, .theta_max = 10.0}),
                std::invalid_argument);
-
-  // Invalid bin width
-  EXPECT_THROW((void)gpu::compute_xrd_gpu(cell, {.bin_width = 0.0}), std::invalid_argument);
+  EXPECT_THROW((void)backend.computeXRD(cell, {.bin_width = 0.0}), std::invalid_argument);
 }
 
 } // namespace correlation::calculators

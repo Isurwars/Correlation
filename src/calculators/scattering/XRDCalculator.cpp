@@ -13,11 +13,6 @@
 #include "math/SIMDUtils.hpp"
 #include "physics/PhysicalData.hpp"
 
-#if defined(CORRELATION_USE_CUDA) || defined(CORRELATION_USE_HIP)
-#include "calculators/gpu/GPUDistanceCalculator.hpp"
-#include "calculators/gpu/GPUXRDCalculator.hpp"
-#endif
-
 #include <cmath>
 #include <stdexcept>
 #include <tbb/enumerable_thread_specific.h>

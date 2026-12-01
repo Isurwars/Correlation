@@ -145,8 +145,8 @@ buildCommonNeighborMasks(const std::vector<size_t> &common_neighbors,
 /**
  * @brief Helper to build the final CNA histogram from counted configurations.
  */
-correlation::analysis::Histogram buildCNAHistogram(const std::map<std::string, real_t> &cna_counts,
-                                                   real_t total_pairs) {
+correlation::analysis::Histogram
+buildCNAHistogram(const std::map<std::string, uint64_t> &cna_counts, uint64_t total_pairs) {
   correlation::analysis::Histogram hist;
   hist.x_label = "CNA Index";
   hist.title = "Common Neighbor Analysis";
@@ -156,7 +156,8 @@ correlation::analysis::Histogram buildCNAHistogram(const std::map<std::string, r
   hist.description = "Local structure classification via CNA.";
   hist.file_suffix = "_CNA";
 
-  if (total_pairs > 0) {
+  if (total_pairs > 0U) {
+    const auto inv_total = 1.0 / static_cast<double>(total_pairs);
     std::vector<std::string> keys;
     keys.reserve(cna_counts.size());
     for (const auto &[key, val] : cna_counts) {
@@ -172,13 +173,13 @@ correlation::analysis::Histogram buildCNAHistogram(const std::map<std::string, r
 
     for (size_t idx = 0; idx < n_bins; ++idx) {
       std::vector<real_t> values(n_bins, 0.0);
-      values[idx] = cna_counts.at(keys[idx]) / total_pairs;
+      values[idx] = static_cast<real_t>(static_cast<double>(cna_counts.at(keys[idx])) * inv_total);
       hist.partials[keys[idx]] = std::move(values);
     }
 
     std::vector<real_t> total(n_bins, 0.0);
     for (size_t idx = 0; idx < n_bins; ++idx) {
-      total[idx] = cna_counts.at(keys[idx]) / total_pairs;
+      total[idx] = static_cast<real_t>(static_cast<double>(cna_counts.at(keys[idx])) * inv_total);
     }
     hist.partials["Total"] = std::move(total);
   }
@@ -186,12 +187,12 @@ correlation::analysis::Histogram buildCNAHistogram(const std::map<std::string, r
   return hist;
 }
 struct ThreadLocalCNA {
-  std::map<std::string, real_t> counts;
+  std::map<std::string, uint64_t> counts;
   std::vector<uint32_t> mark;
   std::vector<size_t> common;
   std::vector<uint32_t> dp_reach;
   uint32_t epoch{0};
-  real_t total_pairs{0.0};
+  uint64_t total_pairs{0U};
 };
 
 void processAtomCNAPairs(size_t atom_i, size_t num_atoms,
@@ -278,8 +279,8 @@ CNACalculator::calculate(const correlation::core::Cell &cell,
       });
 
   // Reduce thread-local results
-  std::map<std::string, real_t> cna_counts;
-  real_t total_pairs = 0.0;
+  std::map<std::string, uint64_t> cna_counts;
+  uint64_t total_pairs = 0U;
   for (const auto &local : ets) {
     for (const auto &[key, val] : local.counts) {
       cna_counts[key] += val;

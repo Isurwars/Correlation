@@ -10,6 +10,7 @@
  */
 
 #include "calculators/CalculatorFactory.hpp"
+#include "calculators/gpu/GPUBackend.hpp"
 #include "calculators/gpu/GPUSQCalculator.hpp"
 #include "calculators/scattering/StructureFactorCalculator.hpp"
 #include "core/DeviceBuffer.hpp"
@@ -118,12 +119,11 @@ QVectorsData<T> generateQVectors(const correlation::core::Cell &cell, T q_max) {
 
   const T q_max_sq = q_max * q_max;
   QVectorsData<T> q_data;
-  for (int h_idx = -hmax; h_idx <= hmax; ++h_idx) {
-    for (int k_idx = -kmax; k_idx <= kmax; ++k_idx) {
-      for (int l_idx = -lmax; l_idx <= lmax; ++l_idx) {
-        if (h_idx == 0 && k_idx == 0 && l_idx == 0) {
-          continue;
-        }
+  // Friedel half-space (h > 0 || (h == 0 && k > 0) || (h == 0 && k == 0 && l > 0)):
+  // S(-q) == S(q), halving GPU memory and kernel work.
+  for (int h_idx = 0; h_idx <= hmax; ++h_idx) {
+    for (int k_idx = (h_idx == 0 ? 0 : -kmax); k_idx <= kmax; ++k_idx) {
+      for (int l_idx = (h_idx == 0 && k_idx == 0 ? 1 : -lmax); l_idx <= lmax; ++l_idx) {
         T q_x = static_cast<T>(h_idx) * bx_x + static_cast<T>(k_idx) * by_x +
                 static_cast<T>(l_idx) * bz_x;
         T q_y = static_cast<T>(h_idx) * bx_y + static_cast<T>(k_idx) * by_y +
@@ -301,7 +301,7 @@ void GPUSQCalculator::calculateFrame(
   hist.title = "Structure Factor S(Q) (GPU)";
   hist.y_label = "S(Q)";
   hist.x_unit = "1/Å";
-  hist.y_unit = "Å";
+  hist.y_unit = "";
   hist.description = "Static Structure Factor S(Q) computed on GPU";
   hist.file_suffix = "_sq_gpu";
   hist.bins.resize(num_q_bins);
@@ -321,5 +321,19 @@ void GPUSQCalculator::calculateFrame(
   dists.addHistogram("S_q", std::move(s_q_copy));
   dists.addHistogram("S_Q_gpu", std::move(hist));
 }
+
+namespace gpu::detail {
+
+analysis::Histogram computeSQCudaHip(const core::Cell &cell, const GPUSQRequest &params) {
+  analysis::DistributionFunctions dists(cell);
+  analysis::AnalysisSettings settings{};
+  settings.q_max = params.q_max;
+  settings.q_bin_width = params.q_bin_width;
+  const GPUSQCalculator calc;
+  calc.calculateFrame(dists, settings);
+  return dists.getHistogram("S_q");
+}
+
+} // namespace gpu::detail
 
 } // namespace correlation::calculators

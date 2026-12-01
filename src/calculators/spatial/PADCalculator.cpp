@@ -44,6 +44,41 @@ void populateTripletHistogram(const std::vector<real_t> &angles, PADSettings set
     }
   }
 }
+void normalizePadHistograms(correlation::analysis::Histogram &f_theta_raw,
+                            correlation::analysis::Histogram &f_theta, size_t num_bins,
+                            real_t bin_width) {
+  std::vector<double> total_raw_d(num_bins, 0.0);
+  double total_counts = 0.0;
+
+  for (const auto &[key, partial] : f_theta_raw.partials) {
+    if (key == "Total") {
+      continue;
+    }
+    for (size_t i = 0; i < num_bins; ++i) {
+      const auto val_d = static_cast<double>(partial[i]);
+      total_raw_d[i] += val_d;
+      total_counts += val_d;
+    }
+  }
+
+  auto &total_raw = f_theta_raw.partials["Total"];
+  total_raw.resize(num_bins);
+  for (size_t i = 0; i < num_bins; ++i) {
+    total_raw[i] = static_cast<real_t>(total_raw_d[i]);
+  }
+
+  f_theta.partials = f_theta_raw.partials;
+
+  if (total_counts > 0.0) {
+    const double normalization_factor = 1.0 / (total_counts * static_cast<double>(bin_width));
+    for (auto &[key, partial] : f_theta.partials) {
+      for (auto &val : partial) {
+        val = static_cast<real_t>(static_cast<double>(val) * normalization_factor);
+      }
+    }
+  }
+}
+
 } // namespace
 
 void PADCalculator::calculateFrame(correlation::analysis::DistributionFunctions &dists,
@@ -102,6 +137,7 @@ PADCalculator::calculate(const correlation::core::Cell &cell,
     f_theta.bins[i] = bin_val;
   }
 
+  const auto &angle_tensor = neighbors->angles();
   for (size_t i = 0; i < num_elements; ++i) {
     for (size_t j = 0; j < num_elements; ++j) {
       for (size_t k = j; k < num_elements; ++k) {
@@ -110,40 +146,21 @@ PADCalculator::calculate(const correlation::core::Cell &cell,
         auto &partial_hist = f_theta_raw.partials[key];
         partial_hist.assign(num_bins, 0.0);
 
-        populateTripletHistogram(neighbors->angles()[j][i][k],
-                                 {
-                                     .bin_width = bin_width,
-                                     .num_bins = num_bins,
-                                     .theta_cut = theta_cut,
-                                 },
-                                 partial_hist);
+        if (j < angle_tensor.size() && i < angle_tensor[j].size() &&
+            k < angle_tensor[j][i].size()) {
+          populateTripletHistogram(angle_tensor[j][i][k],
+                                   {
+                                       .bin_width = bin_width,
+                                       .num_bins = num_bins,
+                                       .theta_cut = theta_cut,
+                                   },
+                                   partial_hist);
+        }
       }
     }
   }
 
-  auto &total_raw = f_theta_raw.partials["Total"];
-  total_raw.assign(num_bins, 0.0);
-  real_t total_counts = 0;
-
-  for (const auto &[key, partial] : f_theta_raw.partials) {
-    if (key != "Total") {
-      for (size_t i = 0; i < num_bins; ++i) {
-        total_raw[i] += partial[i];
-        total_counts += partial[i];
-      }
-    }
-  }
-
-  f_theta.partials = f_theta_raw.partials;
-
-  if (total_counts > static_cast<real_t>(0.0)) {
-    const auto normalization_factor = static_cast<real_t>(1.0 / (total_counts * bin_width));
-    for (auto &[key, partial] : f_theta.partials) {
-      for (auto &val : partial) {
-        val *= normalization_factor;
-      }
-    }
-  }
+  normalizePadHistograms(f_theta_raw, f_theta, num_bins, bin_width);
 
   std::map<std::string, correlation::analysis::Histogram> results;
   results["PAD"] = std::move(f_theta);

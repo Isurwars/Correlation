@@ -85,7 +85,9 @@ void ClusterCalculator::calculateFrame(
   // Traverse the graph and union connected atoms
   for (size_t i = 0; i < n_atoms; ++i) {
     for (const auto neighbor_idx : graph.getNeighborIndices(i)) {
-      union_find.unite(i, neighbor_idx);
+      if (neighbor_idx < n_atoms && i < neighbor_idx) {
+        union_find.unite(i, neighbor_idx);
+      }
     }
   }
 
@@ -122,14 +124,18 @@ void ClusterCalculator::calculateFrame(
   hist.description = "Distribution of connected cluster sizes.";
   hist.file_suffix = "_clusters";
 
-  auto &partial = hist.partials["Total"];
-  partial.assign(max_size, 0.0);
-
+  std::vector<uint64_t> cluster_counts(max_size, 0U);
   for (size_t const size : root_sizes) {
     if (size > 0) {
       // Cluster size 's' corresponds to bin index 's - 1'
-      partial[size - 1] += static_cast<real_t>(1.0);
+      ++cluster_counts[size - 1];
     }
+  }
+
+  auto &partial = hist.partials["Total"];
+  partial.resize(max_size);
+  for (size_t i = 0; i < max_size; ++i) {
+    partial[i] = static_cast<real_t>(cluster_counts[i]);
   }
 
   // Add the result safely to the distribution functions manager

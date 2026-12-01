@@ -318,9 +318,12 @@ struct BinningConfig {
 
 void addValueToHistogram(std::map<std::string, std::vector<real_t>> &partials,
                          const std::string &symbol, real_t val, BinningConfig config) {
-  if (val >= config.min_val && val < config.max_val) {
-    auto const bin_idx = static_cast<size_t>((val - config.min_val) / config.d_val);
+  if (val >= config.min_val && val <= config.max_val) {
+    auto bin_idx = static_cast<size_t>((val - config.min_val) / config.d_val);
     auto &symbol_vec = partials[symbol];
+    if (bin_idx == symbol_vec.size() && !symbol_vec.empty()) {
+      bin_idx = symbol_vec.size() - 1;
+    }
     if (bin_idx < symbol_vec.size()) {
       symbol_vec[bin_idx] += static_cast<real_t>(1.0);
       partials["Total"][bin_idx] += static_cast<real_t>(1.0);
@@ -542,13 +545,13 @@ real_t SteinhardtCalculator::wigner3j(Wigner3jParams params) {
     return std::tgamma(static_cast<double>(n_val + 1));
   };
 
-  const double delta = std::sqrt(fact_d(j_one + j_two - j_three) * fact_d(j_one - j_two + j_three) *
-                                 fact_d(-j_one + j_two + j_three) /
-                                 fact_d(j_one + j_two + j_three + 1));
+  const double delta =
+      std::sqrt(fact_d(j_one + j_two - j_three) * fact_d(j_one - j_two + j_three) *
+                fact_d(-j_one + j_two + j_three) / fact_d(j_one + j_two + j_three + 1));
 
-  const double comp = std::sqrt(fact_d(j_one - m_one) * fact_d(j_one + m_one) *
-                                fact_d(j_two - m_two) * fact_d(j_two + m_two) *
-                                fact_d(j_three - m_three) * fact_d(j_three + m_three));
+  const double comp =
+      std::sqrt(fact_d(j_one - m_one) * fact_d(j_one + m_one) * fact_d(j_two - m_two) *
+                fact_d(j_two + m_two) * fact_d(j_three - m_three) * fact_d(j_three + m_three));
 
   const double phase1 = ((j_one - j_two - m_three) % 2 != 0) ? -1.0 : 1.0;
 

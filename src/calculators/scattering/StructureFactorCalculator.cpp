@@ -149,10 +149,9 @@ constexpr size_t K_STRATIFIED_QVECTORS_PER_BIN = 512;
   }
   const auto &pos0 = atoms.front().position();
   const auto &pos_last = atoms.back().position();
-  const double mix = static_cast<double>(pos0.x()) * 12.9898 +
-                     static_cast<double>(pos0.y()) * 78.233 +
-                     static_cast<double>(pos0.z()) * 37.719 +
-                     static_cast<double>(pos_last.x()) * 45.164;
+  const double mix =
+      static_cast<double>(pos0.x()) * 12.9898 + static_cast<double>(pos0.y()) * 78.233 +
+      static_cast<double>(pos0.z()) * 37.719 + static_cast<double>(pos_last.x()) * 45.164;
   const double frac = std::abs(std::sin(mix) * 43758.5453);
   return (frac - std::floor(frac)) * correlation::math::TWO_PI;
 }
@@ -222,8 +221,8 @@ struct FibonacciShellParams {
   constexpr double GOLDEN_ANGLE = 2.39996322972865332; // pi * (3 - sqrt(5))
   constexpr double PLASTIC_INV = 0.75487766624669276;  // 1 / plastic constant (decouples q from θ)
   const double inv_two_pi = 1.0 / correlation::math::TWO_PI;
-  const double frac = (static_cast<double>(sample_idx) + 0.5) /
-                      static_cast<double>(K_STRATIFIED_QVECTORS_PER_BIN);
+  const double frac =
+      (static_cast<double>(sample_idx) + 0.5) / static_cast<double>(K_STRATIFIED_QVECTORS_PER_BIN);
   const double cos_theta = frac;
   const double sin_theta = std::sqrt(std::max(0.0, 1.0 - cos_theta * cos_theta));
   const double phi = params.phi_offset + static_cast<double>(sample_idx) * GOLDEN_ANGLE;
@@ -234,18 +233,18 @@ struct FibonacciShellParams {
   const double qy_t = q_target * sin_theta * std::sin(phi);
   const double qz_t = q_target * cos_theta;
 
-  int h_idx = static_cast<int>(std::llround(
-      (static_cast<double>(lattice[0].x()) * qx_t + static_cast<double>(lattice[0].y()) * qy_t +
-       static_cast<double>(lattice[0].z()) * qz_t) *
-      inv_two_pi));
-  int k_idx = static_cast<int>(std::llround(
-      (static_cast<double>(lattice[1].x()) * qx_t + static_cast<double>(lattice[1].y()) * qy_t +
-       static_cast<double>(lattice[1].z()) * qz_t) *
-      inv_two_pi));
-  int l_idx = static_cast<int>(std::llround(
-      (static_cast<double>(lattice[2].x()) * qx_t + static_cast<double>(lattice[2].y()) * qy_t +
-       static_cast<double>(lattice[2].z()) * qz_t) *
-      inv_two_pi));
+  int h_idx = static_cast<int>(std::llround((static_cast<double>(lattice[0].x()) * qx_t +
+                                             static_cast<double>(lattice[0].y()) * qy_t +
+                                             static_cast<double>(lattice[0].z()) * qz_t) *
+                                            inv_two_pi));
+  int k_idx = static_cast<int>(std::llround((static_cast<double>(lattice[1].x()) * qx_t +
+                                             static_cast<double>(lattice[1].y()) * qy_t +
+                                             static_cast<double>(lattice[1].z()) * qz_t) *
+                                            inv_two_pi));
+  int l_idx = static_cast<int>(std::llround((static_cast<double>(lattice[2].x()) * qx_t +
+                                             static_cast<double>(lattice[2].y()) * qy_t +
+                                             static_cast<double>(lattice[2].z()) * qz_t) *
+                                            inv_two_pi));
 
   if (h_idx == 0 && k_idx == 0 && l_idx == 0) {
     return false;
@@ -399,37 +398,36 @@ void precomputePhases(int max_idx, const ReciprocalVector &rec_vec, size_t num_a
     return;
   }
 
-  std::vector<real_t> cosine(num_atoms);
-  std::vector<real_t> sine(num_atoms);
-  for (size_t j = 0; j < num_atoms; ++j) {
-    real_t const phase =
-        rec_vec.x * coords.x[j] + rec_vec.y * coords.y[j] + rec_vec.z * coords.z[j];
-    cosine[j] = std::cos(phase);
-    sine[j] = std::sin(phase);
-  }
-
-  real_t *cos_one = &(*phases.cos)[(1 + max_idx) * num_atoms];
-  real_t *sin_one = &(*phases.sin)[(1 + max_idx) * num_atoms];
-  std::ranges::copy(cosine, cos_one);
-  std::ranges::copy(sine, sin_one);
-
-  real_t *cos_neg_one = &(*phases.cos)[(-1 + max_idx) * num_atoms];
-  real_t *sin_neg_one = &(*phases.sin)[(-1 + max_idx) * num_atoms];
-  std::ranges::copy(cosine, cos_neg_one);
-  for (size_t j = 0; j < num_atoms; ++j) {
-    sin_neg_one[j] = -sine[j];
-  }
-
-  // Run angle-addition recurrence in double precision to prevent O(hmax * eps) drift in float mode
+  // Compute initial phase and recurrence in double precision to prevent float quantization drift.
   std::vector<double> prev_cos_d(num_atoms);
   std::vector<double> prev_sin_d(num_atoms);
   std::vector<double> base_cos_d(num_atoms);
   std::vector<double> base_sin_d(num_atoms);
+
+  real_t *cos_one = &(*phases.cos)[(1 + max_idx) * num_atoms];
+  real_t *sin_one = &(*phases.sin)[(1 + max_idx) * num_atoms];
+  real_t *cos_neg_one = &(*phases.cos)[(-1 + max_idx) * num_atoms];
+  real_t *sin_neg_one = &(*phases.sin)[(-1 + max_idx) * num_atoms];
+
+  const auto rx_d = static_cast<double>(rec_vec.x);
+  const auto ry_d = static_cast<double>(rec_vec.y);
+  const auto rz_d = static_cast<double>(rec_vec.z);
   for (size_t j = 0; j < num_atoms; ++j) {
-    base_cos_d[j] = static_cast<double>(cosine[j]);
-    base_sin_d[j] = static_cast<double>(sine[j]);
-    prev_cos_d[j] = base_cos_d[j];
-    prev_sin_d[j] = base_sin_d[j];
+    const double phase = rx_d * static_cast<double>(coords.x[j]) +
+                         ry_d * static_cast<double>(coords.y[j]) +
+                         rz_d * static_cast<double>(coords.z[j]);
+    const double c_val = std::cos(phase);
+    const double s_val = std::sin(phase);
+    base_cos_d[j] = c_val;
+    base_sin_d[j] = s_val;
+    prev_cos_d[j] = c_val;
+    prev_sin_d[j] = s_val;
+    const auto c_out = static_cast<real_t>(c_val);
+    const auto s_out = static_cast<real_t>(s_val);
+    cos_one[j] = c_out;
+    sin_one[j] = s_out;
+    cos_neg_one[j] = c_out;
+    sin_neg_one[j] = -s_out;
   }
 
   for (int h_idx = 2; h_idx <= max_idx; ++h_idx) {
@@ -459,7 +457,10 @@ inline void processSingleQVector(const QVector &q_vec, QBinning binning, size_t 
                                  const std::vector<PartialInfo> &partials_info,
                                  const PrecomputedPhases &phases, ThreadAccumulators accum,
                                  std::vector<real_t> &type_cos, std::vector<real_t> &type_sin) {
-  const auto bin = static_cast<size_t>(q_vec.qmag / binning.width);
+  auto bin = static_cast<size_t>(q_vec.qmag / binning.width);
+  if (bin == binning.num_bins && binning.num_bins > 0) {
+    bin = binning.num_bins - 1;
+  }
   if (bin >= binning.num_bins) {
     return;
   }

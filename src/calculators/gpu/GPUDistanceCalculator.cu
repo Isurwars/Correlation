@@ -6,6 +6,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+#include "calculators/gpu/GPUBackend.hpp"
 #include "calculators/gpu/GPUDistanceCalculator.hpp"
 #include "calculators/spatial/DistanceCalculator.hpp"
 #include "core/DeviceBuffer.hpp"
@@ -248,7 +249,12 @@ distanceKernel(GPUAtomData<T> atoms, GPUBinData bins, GPULattice<T> lattice, GPU
                          static_cast<T>(shift_y) * lattice.v1_z +
                          static_cast<T>(shift_x) * lattice.v0_z;
 
-        bool const zero_disp = (shift_x == 0 && shift_y == 0 && shift_z == 0);
+        // Enforce half-space for self-image pairs (i == j) to prevent double-counting +shift/-shift
+        // in small cells (K == 1).
+        bool const is_neg_or_zero_shift =
+            (shift_x < 0) || (shift_x == 0 && shift_y < 0) ||
+            (shift_x == 0 && shift_y == 0 && shift_z <= 0);
+        bool const zero_disp = is_neg_or_zero_shift;
 
         processBin<WriteBonds, T>(i_val,
                                   GPUPosition<T>{
@@ -346,10 +352,7 @@ SpatialPartitionData<T> buildSpatialPartition(const correlation::core::Cell &cel
   int const max_dy = (k_y == 1) ? static_cast<int>(std::ceil(cutoff / width_y)) : 1;
   int const max_dz = (k_z == 1) ? static_cast<int>(std::ceil(cutoff / width_z)) : 1;
 
-  bool ignore_self = ignore_periodic_self_interactions;
-  if (max_dx + max_dy + max_dz > 8) {
-    ignore_self = false;
-  }
+  bool const ignore_self = ignore_periodic_self_interactions;
 
   size_t const num_bins =
       static_cast<size_t>(k_x) * static_cast<size_t>(k_y) * static_cast<size_t>(k_z);
@@ -656,5 +659,39 @@ template void computeDistancesGpu<double>(const correlation::core::Cell &cell, d
                                           RawHistogramTensor *out_histograms,
                                           DistanceCalculationConfig hist_config,
                                           correlation::core::NeighborGraph &out_graph);
+
+namespace detail {
+
+bool hasCudaHipDevice() noexcept { return hasGpuDevice(); }
+
+void computeDistancesCudaHip(const core::Cell &cell, real_t cutoff_sq,
+                             const analysis::BondCutoffMatrix &bond_cutoffs,
+                             bool ignore_periodic_self_interactions, core::NeighborGraph &out_graph,
+                             RawHistogramTensor *out_histograms,
+                             DistanceCalculationConfig hist_config) {
+  const size_t num_elements = cell.elements().size();
+  std::vector<std::vector<real_t>> max_sq_matrix(num_elements,
+                                                 std::vector<real_t>(num_elements, 0.0));
+  bool has_nonzero_min_sq = false;
+  for (size_t i = 0; i < num_elements && i < bond_cutoffs.size(); ++i) {
+    for (size_t j = 0; j < num_elements && j < bond_cutoffs[i].size(); ++j) {
+      max_sq_matrix[i][j] = bond_cutoffs[i][j].max_sq;
+      if (bond_cutoffs[i][j].min_sq > static_cast<real_t>(0.0)) {
+        has_nonzero_min_sq = true;
+      }
+    }
+  }
+  if (has_nonzero_min_sq) {
+    // Preserve exact min_sq lower-bound bond cutoff parity via CPU engine until device kernel
+    // supports lower bounds directly.
+    DistanceCalculator::compute(cell, cutoff_sq, bond_cutoffs, ignore_periodic_self_interactions,
+                                out_graph, out_histograms, hist_config);
+    return;
+  }
+  computeDistancesGpu<real_t>(cell, cutoff_sq, max_sq_matrix, ignore_periodic_self_interactions,
+                              out_histograms, hist_config, out_graph);
+}
+
+} // namespace detail
 
 } // namespace correlation::calculators::gpu

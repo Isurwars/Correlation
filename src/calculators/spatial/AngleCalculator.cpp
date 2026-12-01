@@ -55,7 +55,7 @@ void computeTriadAngles(int type_central, const std::vector<correlation::core::A
 
     const int type1 = atoms[neighbors[j_idx].index].elementId();
     const real_t dist1 = scratch.nb_dist[j_idx];
-    if (dist1 < 1e-6) {
+    if (!(dist1 >= static_cast<real_t>(1e-6))) {
       continue;
     }
     if (type1 < 0 || std::cmp_greater_equal(type1, num_elements)) {
@@ -65,7 +65,7 @@ void computeTriadAngles(int type_central, const std::vector<correlation::core::A
     for (size_t m_idx = 0; m_idx < k_count; ++m_idx) {
       const size_t k_idx = j_idx + 1 + m_idx;
       const real_t dist2 = scratch.nb_dist[k_idx];
-      if (dist2 < 1e-6) {
+      if (!(dist2 >= static_cast<real_t>(1e-6))) {
         continue;
       }
 
@@ -74,8 +74,12 @@ void computeTriadAngles(int type_central, const std::vector<correlation::core::A
         continue;
       }
 
-      const real_t cos_theta = std::clamp(scratch.dots[m_idx] / (dist1 * dist2),
-                                          static_cast<real_t>(-1.0), static_cast<real_t>(1.0));
+      const real_t raw_cos = scratch.dots[m_idx] / (dist1 * dist2);
+      if (!std::isfinite(raw_cos)) {
+        continue;
+      }
+      const real_t cos_theta =
+          std::clamp(raw_cos, static_cast<real_t>(-1.0), static_cast<real_t>(1.0));
       const real_t angle_rad = std::acos(cos_theta);
 
       local_tensor[type1][type_central][type2].push_back(angle_rad);
@@ -124,11 +128,9 @@ void AngleCalculator::compute(const correlation::core::Cell &cell,
   const size_t atom_count = atoms.size();
   const size_t num_elements = cell.elements().size();
 
-  if (out_angles.size() < num_elements) {
-    out_angles = AngleTensor(num_elements,
-                             std::vector<std::vector<std::vector<real_t>>>(
-                                 num_elements, std::vector<std::vector<real_t>>(num_elements)));
-  }
+  out_angles.assign(num_elements,
+                    std::vector<std::vector<std::vector<real_t>>>(
+                        num_elements, std::vector<std::vector<real_t>>(num_elements)));
 
   // Thread-local AngleTensor accumulator
   tbb::enumerable_thread_specific<AngleTensor> ets([&] {

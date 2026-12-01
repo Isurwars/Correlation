@@ -8,6 +8,7 @@
  */
 
 #include "calculators/CalculatorFactory.hpp"
+#include "calculators/gpu/GPUBackend.hpp"
 #include "calculators/gpu/GPUSteinhardtCalculator.hpp"
 #include "calculators/order/SteinhardtCalculator.hpp"
 #include "core/DeviceBuffer.hpp"
@@ -435,5 +436,15 @@ void GPUSteinhardtCalculator::calculateFrame(
   dists.addHistogram("Q6", std::move(q6_copy));
   dists.addHistogram("Q6_gpu", std::move(hist_q6));
 }
+
+namespace gpu::detail {
+
+void computeSteinhardtCudaHip(analysis::DistributionFunctions &dists,
+                              const analysis::AnalysisSettings &settings) {
+  const GPUSteinhardtCalculator calc;
+  calc.calculateFrame(dists, settings);
+}
+
+} // namespace gpu::detail
 
 } // namespace correlation::calculators

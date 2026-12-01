@@ -133,8 +133,9 @@ real_t ChiralityCalculator::computeSingleAtomChirality(
   // Calculate scalar triple product: (r1 x r2) . r3
   real_t const triple_product = correlation::math::dot(correlation::math::cross(r_1, r_2), r_3);
 
-  // Normalize by lengths of the vectors
-  return triple_product / (d_1 * d_2 * d_3);
+  // Normalize by lengths of the vectors and clamp to [-1, 1] against float rounding overshoot.
+  return std::clamp(triple_product / (d_1 * d_2 * d_3), static_cast<real_t>(-1.0),
+                    static_cast<real_t>(1.0));
 }
 
 correlation::analysis::Histogram

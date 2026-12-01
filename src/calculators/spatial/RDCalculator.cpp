@@ -10,11 +10,9 @@
 #include "calculators/CalculatorFactory.hpp"
 #include "calculators/spatial/MotifFinder.hpp"
 
-#include <cmath>
 #include <cstddef>
 #include <stdexcept>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 namespace correlation::calculators {
@@ -94,6 +92,9 @@ accumulateRingStats(const std::vector<std::vector<correlation::core::AtomID>> &c
       .fraction = std::vector<real_t>(config.num_bins, 0.0),
   };
 
+  std::vector<uint64_t> raw_counts_u64(config.num_bins, 0U);
+  std::vector<uint64_t> node_freq_u64(config.num_bins, 0U);
+
   const auto &atoms = cell.atoms();
   const size_t num_atoms = atoms.size();
 
@@ -109,8 +110,8 @@ accumulateRingStats(const std::vector<std::vector<correlation::core::AtomID>> &c
     }
 
     size_t const bin = eff_size - config.min_ring_size;
-    acc.raw_counts[bin] += static_cast<real_t>(1.0);
-    acc.total_counts++;
+    ++raw_counts_u64[bin];
+    ++acc.total_counts;
 
     size_t former_in_ring = 0;
     for (auto const atom_id : cycle) {
@@ -119,21 +120,23 @@ accumulateRingStats(const std::vector<std::vector<correlation::core::AtomID>> &c
         former_in_ring++;
       }
     }
-    if (former_in_ring == 0) {
+    if (former_in_ring == 0 && params.network_former.empty()) {
       former_in_ring = eff_size;
     }
-    acc.node_frequency[bin] += static_cast<real_t>(former_in_ring);
+    node_freq_u64[bin] += static_cast<uint64_t>(former_in_ring);
   }
 
-  auto const n_former_f = static_cast<real_t>(config.total_former_atoms);
-  auto const total_counts_f = static_cast<real_t>(acc.total_counts);
+  const auto n_former_d = static_cast<double>(config.total_former_atoms);
+  const auto total_counts_d = static_cast<double>(acc.total_counts);
 
   for (size_t i = 0; i < config.num_bins; ++i) {
+    const auto raw_d = static_cast<double>(raw_counts_u64[i]);
+    acc.raw_counts[i] = static_cast<real_t>(raw_d);
     if (acc.total_counts > 0) {
-      acc.fraction[i] = acc.raw_counts[i] / total_counts_f;
+      acc.fraction[i] = static_cast<real_t>(raw_d / total_counts_d);
     }
-    acc.rings_per_former[i] = acc.raw_counts[i] / n_former_f;
-    acc.node_frequency[i] /= n_former_f;
+    acc.rings_per_former[i] = static_cast<real_t>(raw_d / n_former_d);
+    acc.node_frequency[i] = static_cast<real_t>(static_cast<double>(node_freq_u64[i]) / n_former_d);
   }
 
   return acc;

@@ -8,6 +8,7 @@
  */
 
 #include "calculators/CalculatorFactory.hpp"
+#include "calculators/gpu/GPUBackend.hpp"
 #include "calculators/gpu/GPUXRDCalculator.hpp"
 #include "calculators/scattering/XRDCalculator.hpp"
 #include "core/DeviceBuffer.hpp"
@@ -276,16 +277,13 @@ correlation::analysis::Histogram compute_xrd_gpu(const correlation::core::Cell &
   }
 
   if (!hasGpuDevice()) {
-    // Fallback to CPU calculation via S(Q) / XRDCalculator
-    XRDCalculator const cpu_calc;
-    correlation::analysis::DistributionFunctions dists(cell);
-    correlation::analysis::AnalysisSettings const settings{};
-    cpu_calc.calculateFrame(dists, settings);
-    if (dists.getAllHistograms().contains("XRD")) {
-      return dists.getHistogram("XRD");
-    }
-    std::vector<real_t> const fallback_intensity(num_bins, static_cast<real_t>(0.0));
-    return assembleHistogram(fallback_intensity, params);
+    return GPUBackendFactory::get(GPUBackendKind::CpuFallback)
+        .computeXRD(cell, GPUXRDRequest{
+                              .lambda = params.lambda,
+                              .theta_min = params.theta_min,
+                              .theta_max = params.theta_max,
+                              .bin_width = params.bin_width,
+                          });
   }
 
   XRDGridConfig<real_t> const grid_cfg{
@@ -300,21 +298,47 @@ correlation::analysis::Histogram compute_xrd_gpu(const correlation::core::Cell &
   return assembleHistogram(intensities, params);
 }
 
+namespace detail {
+
+analysis::Histogram computeXRDCudaHip(const core::Cell &cell, const GPUXRDRequest &params) {
+  return compute_xrd_gpu(cell, GPUXRDParams{
+                                   .lambda = params.lambda,
+                                   .theta_min = params.theta_min,
+                                   .theta_max = params.theta_max,
+                                   .bin_width = params.bin_width,
+                               });
+}
+
+} // namespace detail
+
 } // namespace gpu
 
 GPUXRDCalculator::GPUXRDCalculator() : has_gpu_(hasGpuDevice()) {}
 
 void GPUXRDCalculator::calculateFrame(
     correlation::analysis::DistributionFunctions &dists,
-    const correlation::analysis::AnalysisSettings & /*settings*/) const {
-  GPUXRDParams const params{
-      .lambda = static_cast<real_t>(1.5406),
-      .theta_min = static_cast<real_t>(10.0),
-      .theta_max = static_cast<real_t>(80.0),
-      .bin_width = static_cast<real_t>(0.1),
+    const correlation::analysis::AnalysisSettings &settings) const {
+  const real_t wavelength = (settings.xrd_params.lambda > static_cast<real_t>(0.0))
+                                ? settings.xrd_params.lambda
+                                : static_cast<real_t>(1.5406);
+  const real_t theta_min = (settings.xrd_params.theta_min >= static_cast<real_t>(0.0))
+                               ? settings.xrd_params.theta_min
+                               : static_cast<real_t>(10.0);
+  const real_t theta_max = (settings.xrd_params.theta_max > theta_min)
+                               ? settings.xrd_params.theta_max
+                               : static_cast<real_t>(80.0);
+  const real_t bin_width = (settings.xrd_params.bin_width > static_cast<real_t>(0.0))
+                               ? settings.xrd_params.bin_width
+                               : static_cast<real_t>(0.1);
+  const gpu::GPUXRDRequest req{
+      .lambda = wavelength,
+      .theta_min = theta_min,
+      .theta_max = theta_max,
+      .bin_width = bin_width,
   };
 
-  correlation::analysis::Histogram hist = gpu::compute_xrd_gpu(dists.cell(), params);
+  correlation::analysis::Histogram hist =
+      gpu::GPUBackendFactory::get(gpu::GPUBackendKind::CudaHip).computeXRD(dists.cell(), req);
   dists.addHistogram("XRD_gpu", std::move(hist));
 }
 

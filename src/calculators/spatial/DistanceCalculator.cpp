@@ -8,12 +8,13 @@
 
 #include "calculators/spatial/DistanceCalculator.hpp"
 #include "analysis/DistributionFunctions.hpp"
+#include "calculators/spatial/CellListTraversal.hpp"
 #include "math/LinearAlgebra.hpp"
 #include "math/Precision.hpp"
 #include "math/SIMDUtils.hpp"
 
 #if defined(CORRELATION_USE_CUDA) || defined(CORRELATION_USE_HIP)
-#include "calculators/gpu/GPUDistanceCalculator.hpp"
+#include "calculators/gpu/GPUBackend.hpp"
 #endif
 
 #include <cmath>
@@ -29,32 +30,16 @@ void DistanceCalculator::calculateFrame(
     const correlation::analysis::AnalysisSettings & /*settings*/) const {}
 
 namespace {
+using detail::BinSortedPositions;
+using detail::buildBinSortedPositions;
+using detail::buildSearchGridConfig;
+using detail::SearchGridConfig;
+using detail::SoACoordinates;
+
 enum class CandidateGatherMode : uint8_t {
   PARTITIONED,
   PrimaryCellOnly,
   PeriodicImageShift,
-};
-
-struct SearchGridConfig {
-  int k_x;
-  int k_y;
-  int k_z;
-  int max_dx;
-  int max_dy;
-  int max_dz;
-  bool is_small_cell;
-  std::vector<correlation::math::Vector3<real_t>> small_cell_shifts;
-  std::array<int, 27> interior_bin_deltas;
-};
-
-/**
- * @struct SoACoordinates
- * @brief Structure of Arrays (SoA) view of Cartesian positions.
- */
-struct SoACoordinates {
-  const real_t *x;
-  const real_t *y;
-  const real_t *z;
 };
 
 /**
@@ -133,7 +118,7 @@ struct ThreadLocalConfig {
  * @brief Thread-local storage for parallel distance calculations and inline histogramming.
  */
 struct ThreadLocalDistances {
-  std::vector<real_t>
+  std::vector<uint64_t>
       flat_histograms; ///< Flat raw histogram bins [(e1 * num_elements + e2) * num_bins + bin].
   std::vector<ThreadLocalBond> bonds; ///< Local flat bond/neighbor lists.
   real_t r_max = 0.0;
@@ -169,9 +154,9 @@ struct ThreadLocalDistances {
 
     const size_t total_bins = num_elements * num_elements * num_bins;
     if (flat_histograms.size() != total_bins) {
-      flat_histograms.assign(total_bins, static_cast<real_t>(0.0));
+      flat_histograms.assign(total_bins, 0U);
     } else {
-      std::ranges::fill(flat_histograms, static_cast<real_t>(0.0));
+      std::ranges::fill(flat_histograms, 0U);
     }
   }
 
@@ -395,13 +380,13 @@ void ThreadLocalDistances::updateHistogram(const BondCandidate &cand) {
         (static_cast<size_t>(cand.type_a) * num_elements + static_cast<size_t>(cand.type_b)) *
             num_bins +
         bin_idx;
-    flat_histograms[offset_ab] += static_cast<real_t>(1.0);
+    ++flat_histograms[offset_ab];
     if (cand.atom_idx != cand.j_idx && cand.type_a != cand.type_b) {
       const size_t offset_ba =
           (static_cast<size_t>(cand.type_b) * num_elements + static_cast<size_t>(cand.type_a)) *
               num_bins +
           bin_idx;
-      flat_histograms[offset_ba] += static_cast<real_t>(1.0);
+      ++flat_histograms[offset_ba];
     }
   }
 }
@@ -532,159 +517,6 @@ void validateInputs(real_t cutoff_sq, const correlation::analysis::BondCutoffMat
     }
   }
 }
-struct ShiftBounds {
-  int max_dx;
-  int max_dy;
-  int max_dz;
-  real_t width_x;
-  real_t width_y;
-  real_t width_z;
-  real_t cutoff;
-};
-
-std::vector<correlation::math::Vector3<real_t>>
-computeSmallCellShifts(const correlation::math::Matrix3<real_t> &lattice,
-                       const ShiftBounds &bounds) {
-  std::vector<correlation::math::Vector3<real_t>> shifts;
-  for (int dx = -bounds.max_dx; dx <= bounds.max_dx; ++dx) {
-    for (int dy = -bounds.max_dy; dy <= bounds.max_dy; ++dy) {
-      for (int dz = -bounds.max_dz; dz <= bounds.max_dz; ++dz) {
-        const bool is_positive_shift =
-            (dx > 0) || (dx == 0 && dy > 0) || (dx == 0 && dy == 0 && dz > 0);
-        if (!is_positive_shift) {
-          continue;
-        }
-
-        const real_t gap_x = static_cast<real_t>(std::max(0, std::abs(dx) - 1)) * bounds.width_x;
-        const real_t gap_y = static_cast<real_t>(std::max(0, std::abs(dy) - 1)) * bounds.width_y;
-        const real_t gap_z = static_cast<real_t>(std::max(0, std::abs(dz) - 1)) * bounds.width_z;
-        if (std::max({gap_x, gap_y, gap_z}) > bounds.cutoff) {
-          continue;
-        }
-
-        const real_t disp_x = std::fma(static_cast<real_t>(dz), lattice[2].x(),
-                                       std::fma(static_cast<real_t>(dy), lattice[1].x(),
-                                                static_cast<real_t>(dx) * lattice[0].x()));
-        const real_t disp_y = std::fma(static_cast<real_t>(dz), lattice[2].y(),
-                                       std::fma(static_cast<real_t>(dy), lattice[1].y(),
-                                                static_cast<real_t>(dx) * lattice[0].y()));
-        const real_t disp_z = std::fma(static_cast<real_t>(dz), lattice[2].z(),
-                                       std::fma(static_cast<real_t>(dy), lattice[1].z(),
-                                                static_cast<real_t>(dx) * lattice[0].z()));
-        shifts.emplace_back(disp_x, disp_y, disp_z);
-      }
-    }
-  }
-  return shifts;
-}
-
-/**
- * @brief Computes search grid dimensions and cutoff parameters with numerical degeneracy guards.
- */
-SearchGridConfig buildSearchGridConfig(const correlation::core::Cell &cell, real_t cutoff_sq) {
-  constexpr auto K_ZERO = static_cast<real_t>(0.0);
-  const real_t volume = std::abs(cell.volume());
-
-  if (cutoff_sq <= K_ZERO || volume <= K_ZERO) {
-    return SearchGridConfig{
-        .k_x = 1,
-        .k_y = 1,
-        .k_z = 1,
-        .max_dx = 1,
-        .max_dy = 1,
-        .max_dz = 1,
-        .is_small_cell = true,
-        .small_cell_shifts = {},
-        .interior_bin_deltas = {},
-    };
-  }
-
-  const auto &lattice = cell.latticeVectors();
-  const math::Vector3<real_t> lattice_a = lattice[0];
-  const math::Vector3<real_t> lattice_b = lattice[1];
-  const math::Vector3<real_t> lattice_c = lattice[2];
-
-  const math::Vector3<real_t> cross_bc = math::cross(lattice_b, lattice_c);
-  const math::Vector3<real_t> cross_ca = math::cross(lattice_c, lattice_a);
-  const math::Vector3<real_t> cross_ab = math::cross(lattice_a, lattice_b);
-
-  const real_t norm_bc = math::norm(cross_bc);
-  const real_t norm_ca = math::norm(cross_ca);
-  const real_t norm_ab = math::norm(cross_ab);
-
-  if (norm_bc <= K_ZERO || norm_ca <= K_ZERO || norm_ab <= K_ZERO) {
-    return SearchGridConfig{
-        .k_x = 1,
-        .k_y = 1,
-        .k_z = 1,
-        .max_dx = 1,
-        .max_dy = 1,
-        .max_dz = 1,
-        .is_small_cell = true,
-        .small_cell_shifts = {},
-        .interior_bin_deltas = {},
-    };
-  }
-
-  const real_t width_x = volume / norm_bc;
-  const real_t width_y = volume / norm_ca;
-  const real_t width_z = volume / norm_ab;
-
-  const real_t cutoff = std::sqrt(cutoff_sq);
-
-  const int raw_k_x = std::max(1, static_cast<int>(std::floor(width_x / cutoff)));
-  const int raw_k_y = std::max(1, static_cast<int>(std::floor(width_y / cutoff)));
-  const int raw_k_z = std::max(1, static_cast<int>(std::floor(width_z / cutoff)));
-
-  const bool is_small_cell = (raw_k_x == 1 || raw_k_y == 1 || raw_k_z == 1);
-  const int k_x = is_small_cell ? 1 : raw_k_x;
-  const int k_y = is_small_cell ? 1 : raw_k_y;
-  const int k_z = is_small_cell ? 1 : raw_k_z;
-
-  const int max_dx =
-      (raw_k_x == 1) ? std::max(1, static_cast<int>(std::ceil(cutoff / width_x))) : 1;
-  const int max_dy =
-      (raw_k_y == 1) ? std::max(1, static_cast<int>(std::ceil(cutoff / width_y))) : 1;
-  const int max_dz =
-      (raw_k_z == 1) ? std::max(1, static_cast<int>(std::ceil(cutoff / width_z))) : 1;
-
-  std::vector<correlation::math::Vector3<real_t>> small_cell_shifts;
-  if (is_small_cell) {
-    small_cell_shifts = computeSmallCellShifts(lattice, ShiftBounds{
-                                                            .max_dx = max_dx,
-                                                            .max_dy = max_dy,
-                                                            .max_dz = max_dz,
-                                                            .width_x = width_x,
-                                                            .width_y = width_y,
-                                                            .width_z = width_z,
-                                                            .cutoff = cutoff,
-                                                        });
-  }
-
-  std::array<int, 27> interior_bin_deltas{};
-  if (!is_small_cell) {
-    size_t d_idx = 0;
-    for (int dx = -1; dx <= 1; ++dx) {
-      for (int dy = -1; dy <= 1; ++dy) {
-        for (int dz = -1; dz <= 1; ++dz) {
-          interior_bin_deltas.at(d_idx++) = dx * (k_y * k_z) + dy * k_z + dz;
-        }
-      }
-    }
-  }
-
-  return SearchGridConfig{
-      .k_x = k_x,
-      .k_y = k_y,
-      .k_z = k_z,
-      .max_dx = max_dx,
-      .max_dy = max_dy,
-      .max_dz = max_dz,
-      .is_small_cell = is_small_cell,
-      .small_cell_shifts = std::move(small_cell_shifts),
-      .interior_bin_deltas = interior_bin_deltas,
-  };
-}
 
 #if defined(CORRELATION_USE_CUDA) || defined(CORRELATION_USE_HIP)
 /**
@@ -706,16 +538,10 @@ bool tryComputeGpu(const correlation::core::Cell &cell, real_t cutoff_sq,
       }
     }
   }
-  if (gpu::has_gpu_device()) {
-    std::vector<std::vector<real_t>> max_cutoffs_sq(bond_cutoffs.size());
-    for (size_t i = 0; i < bond_cutoffs.size(); ++i) {
-      max_cutoffs_sq[i].resize(bond_cutoffs[i].size());
-      for (size_t j = 0; j < bond_cutoffs[i].size(); ++j) {
-        max_cutoffs_sq[i][j] = bond_cutoffs[i][j].max_sq;
-      }
-    }
-    gpu::compute_distances_gpu(cell, cutoff_sq, max_cutoffs_sq, ignore_periodic_self_interactions,
-                               out_histograms, hist_config, out_graph);
+  if (const auto &backend = gpu::GPUBackendFactory::get(gpu::GPUBackendKind::CudaHip);
+      backend.isAvailable()) {
+    backend.computeDistances(cell, cutoff_sq, bond_cutoffs, ignore_periodic_self_interactions,
+                             out_graph, out_histograms, hist_config);
     return true;
   }
   return false;
@@ -723,141 +549,25 @@ bool tryComputeGpu(const correlation::core::Cell &cell, real_t cutoff_sq,
 #endif
 
 /**
- * @brief Computes wrapped Cartesian coordinates and 3D grid bin for a single atom.
- */
-inline void wrapAtomCoordinates(const correlation::math::Vector3<real_t> &pos,
-                                const correlation::math::Matrix3<real_t> &inv_lattice,
-                                const correlation::math::Matrix3<real_t> &lattice,
-                                const SearchGridConfig &grid_config, real_t &wrapped_x,
-                                real_t &wrapped_y, real_t &wrapped_z, int &bin_idx) noexcept {
-  const correlation::math::Vector3<real_t> frac = inv_lattice * pos;
-  const real_t f_x = frac.x() - std::floor(frac.x());
-  const real_t f_y = frac.y() - std::floor(frac.y());
-  const real_t f_z = frac.z() - std::floor(frac.z());
-
-  wrapped_x = std::fma(f_z, lattice[2].x(), std::fma(f_y, lattice[1].x(), f_x * lattice[0].x()));
-  wrapped_y = std::fma(f_z, lattice[2].y(), std::fma(f_y, lattice[1].y(), f_x * lattice[0].y()));
-  wrapped_z = std::fma(f_z, lattice[2].z(), std::fma(f_y, lattice[1].z(), f_x * lattice[0].z()));
-
-  const int c_x =
-      std::clamp(static_cast<int>(std::floor(f_x * static_cast<real_t>(grid_config.k_x))), 0,
-                 grid_config.k_x - 1);
-  const int c_y =
-      std::clamp(static_cast<int>(std::floor(f_y * static_cast<real_t>(grid_config.k_y))), 0,
-                 grid_config.k_y - 1);
-  const int c_z =
-      std::clamp(static_cast<int>(std::floor(f_z * static_cast<real_t>(grid_config.k_z))), 0,
-                 grid_config.k_z - 1);
-
-  bin_idx = c_x * (grid_config.k_y * grid_config.k_z) + c_y * grid_config.k_z + c_z;
-}
-
-/**
- * @struct BinSortedPositions
- * @brief Contiguous SoA coordinates, atom mapping, and bin slices sorted by spatial bin.
- */
-struct BinSortedPositions {
-  std::vector<real_t> x_sorted;     ///< Contiguous bin-sorted x coordinates.
-  std::vector<real_t> y_sorted;     ///< Contiguous bin-sorted y coordinates.
-  std::vector<real_t> z_sorted;     ///< Contiguous bin-sorted z coordinates.
-  std::vector<size_t> orig_indices; ///< Maps sorted slot to original atom index.
-  std::vector<int> sorted_atom_bin; ///< Spatial bin index for each sorted atom slot.
-  std::vector<size_t> bin_offsets;  ///< Slices [bin_offsets[b], bin_offsets[b+1]) per bin.
-};
-
-/**
- * @brief Constructs bin-sorted SoA positions and bin slice offsets.
- */
-BinSortedPositions buildBinSortedPositions(const correlation::core::Cell &cell,
-                                           const SearchGridConfig &grid_config) {
-  const auto &atoms = cell.atoms();
-  const size_t atom_count = atoms.size();
-  const auto &lattice = cell.latticeVectors();
-  const auto &inv_lattice = cell.inverseLatticeVectors();
-  const auto num_bins = static_cast<size_t>(grid_config.k_x) *
-                        static_cast<size_t>(grid_config.k_y) * static_cast<size_t>(grid_config.k_z);
-
-  std::vector<real_t> wrapped_x(atom_count);
-  std::vector<real_t> wrapped_y(atom_count);
-  std::vector<real_t> wrapped_z(atom_count);
-  std::vector<int> atom_bin(atom_count);
-  std::vector<size_t> bin_counts(num_bins, 0);
-
-  if (atom_count < 2048) {
-    for (size_t i = 0; i < atom_count; ++i) {
-      wrapAtomCoordinates(atoms[i].position(), inv_lattice, lattice, grid_config, wrapped_x[i],
-                          wrapped_y[i], wrapped_z[i], atom_bin[i]);
-      bin_counts[atom_bin[i]]++;
-    }
-  } else {
-    tbb::enumerable_thread_specific<std::vector<size_t>> local_counts(
-        [num_bins] { return std::vector<size_t>(num_bins, 0); });
-
-    tbb::parallel_for(
-        tbb::blocked_range<size_t>(0, atom_count), [&](const tbb::blocked_range<size_t> &range) {
-          auto &counts = local_counts.local();
-          for (size_t i = range.begin(); i != range.end(); ++i) {
-            wrapAtomCoordinates(atoms[i].position(), inv_lattice, lattice, grid_config,
-                                wrapped_x[i], wrapped_y[i], wrapped_z[i], atom_bin[i]);
-            counts[atom_bin[i]]++;
-          }
-        });
-
-    for (const auto &local_thread_counts : local_counts) {
-      for (size_t bin_idx = 0; bin_idx < num_bins; ++bin_idx) {
-        bin_counts[bin_idx] += local_thread_counts[bin_idx];
-      }
-    }
-  }
-
-  std::vector<size_t> bin_offsets(num_bins + 1, 0);
-  for (size_t bin_idx = 0; bin_idx < num_bins; ++bin_idx) {
-    bin_offsets[bin_idx + 1] = bin_offsets[bin_idx] + bin_counts[bin_idx];
-  }
-
-  std::vector<real_t> x_sorted(atom_count);
-  std::vector<real_t> y_sorted(atom_count);
-  std::vector<real_t> z_sorted(atom_count);
-  std::vector<size_t> orig_indices(atom_count);
-  std::vector<int> sorted_atom_bin(atom_count);
-
-  std::vector<size_t> cursors = bin_offsets;
-  for (size_t i = 0; i < atom_count; ++i) {
-    const int bin_idx = atom_bin[i];
-    const size_t slot = cursors[bin_idx]++;
-    x_sorted[slot] = wrapped_x[i];
-    y_sorted[slot] = wrapped_y[i];
-    z_sorted[slot] = wrapped_z[i];
-    orig_indices[slot] = i;
-    sorted_atom_bin[slot] = bin_idx;
-  }
-
-  return BinSortedPositions{
-      .x_sorted = std::move(x_sorted),
-      .y_sorted = std::move(y_sorted),
-      .z_sorted = std::move(z_sorted),
-      .orig_indices = std::move(orig_indices),
-      .sorted_atom_bin = std::move(sorted_atom_bin),
-      .bin_offsets = std::move(bin_offsets),
-  };
-}
-
-/**
- * @brief Merges thread-local distance histograms into the output tensor.
+ * @brief Merges thread-local distance histograms into the output tensor using uint64 accumulation.
  */
 void mergeHistograms(const tbb::enumerable_thread_specific<ThreadLocalDistances> &ets,
                      uint64_t current_epoch, size_t num_elements, size_t num_bins,
                      RawHistogramTensor &out_histograms) {
+  std::vector<uint64_t> totals(num_elements * num_elements * num_bins, 0U);
   for (const auto &local_results : ets) {
     if (local_results.last_epoch != current_epoch || local_results.flat_histograms.empty()) {
       continue;
     }
-    for (size_t i = 0; i < num_elements; ++i) {
-      for (size_t j_idx = 0; j_idx < num_elements; ++j_idx) {
-        const size_t base_offset = (i * num_elements + j_idx) * num_bins;
-        for (size_t bin_idx = 0; bin_idx < num_bins; ++bin_idx) {
-          out_histograms[i][j_idx][bin_idx] += local_results.flat_histograms[base_offset + bin_idx];
-        }
+    for (size_t idx = 0; idx < totals.size(); ++idx) {
+      totals[idx] += local_results.flat_histograms[idx];
+    }
+  }
+  for (size_t i = 0; i < num_elements; ++i) {
+    for (size_t j_idx = 0; j_idx < num_elements; ++j_idx) {
+      const size_t base_offset = (i * num_elements + j_idx) * num_bins;
+      for (size_t bin_idx = 0; bin_idx < num_bins; ++bin_idx) {
+        out_histograms[i][j_idx][bin_idx] = static_cast<real_t>(totals[base_offset + bin_idx]);
       }
     }
   }

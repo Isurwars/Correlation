@@ -490,21 +490,43 @@ PartialMSDResult DynamicsAnalyzer::calculatePartialMSD(const correlation::core::
     const auto pos_y = unwrapped.atomY(atom_idx);
     const auto pos_z = unwrapped.atomZ(atom_idx);
 
+    // Subtract per-atom mean position before Calandrini FFT MSD to prevent catastrophic
+    // cancellation in (s1_running - 2 * s2_sum[lag]) at small lags for large displacements.
+    double mean_x = 0.0;
+    double mean_y = 0.0;
+    double mean_z = 0.0;
+    for (size_t frame_idx = 0; frame_idx < num_frames; ++frame_idx) {
+      mean_x += pos_x[frame_idx];
+      mean_y += pos_y[frame_idx];
+      mean_z += pos_z[frame_idx];
+    }
+    const double inv_frames = 1.0 / static_cast<double>(num_frames);
+    mean_x *= inv_frames;
+    mean_y *= inv_frames;
+    mean_z *= inv_frames;
+
+    std::vector<double> centered_x(num_frames);
+    std::vector<double> centered_y(num_frames);
+    std::vector<double> centered_z(num_frames);
     scratch.r_sq.resize(num_frames);
     double sum_r_sq = 0.0;
     for (size_t frame_idx = 0; frame_idx < num_frames; ++frame_idx) {
-      const double r2_val = (pos_x[frame_idx] * pos_x[frame_idx]) +
-                            (pos_y[frame_idx] * pos_y[frame_idx]) +
-                            (pos_z[frame_idx] * pos_z[frame_idx]);
+      const double rel_x = pos_x[frame_idx] - mean_x;
+      const double rel_y = pos_y[frame_idx] - mean_y;
+      const double rel_z = pos_z[frame_idx] - mean_z;
+      centered_x[frame_idx] = rel_x;
+      centered_y[frame_idx] = rel_y;
+      centered_z[frame_idx] = rel_z;
+      const double r2_val = (rel_x * rel_x) + (rel_y * rel_y) + (rel_z * rel_z);
       scratch.r_sq[frame_idx] = r2_val;
       sum_r_sq += r2_val;
     }
 
     scratch.s2_sum.assign(lag_len, 0.0);
     const std::span<double> s2_span(scratch.s2_sum.data(), lag_len);
-    autocorrelateAccumulate(pos_x, scratch.fft_ws, s2_span);
-    autocorrelateAccumulate(pos_y, scratch.fft_ws, s2_span);
-    autocorrelateAccumulate(pos_z, scratch.fft_ws, s2_span);
+    autocorrelateAccumulate(centered_x, scratch.fft_ws, s2_span);
+    autocorrelateAccumulate(centered_y, scratch.fft_ws, s2_span);
+    autocorrelateAccumulate(centered_z, scratch.fft_ws, s2_span);
 
     double s1_running = 2.0 * sum_r_sq;
     for (size_t lag = 1; lag < lag_len; ++lag) {

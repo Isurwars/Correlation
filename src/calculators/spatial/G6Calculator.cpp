@@ -14,7 +14,6 @@
 #include <cmath>
 #include <format>
 #include <limits>
-#include <numeric>
 #include <stdexcept>
 #include <vector>
 
@@ -41,41 +40,48 @@ struct RegressionResult {
     return result;
   }
 
-  real_t sum_x = 0.0;
-  real_t sum_y = 0.0;
-  real_t sum_xx = 0.0;
-  real_t sum_xy = 0.0;
+  // Centered two-pass OLS in double precision to avoid catastrophic cancellation in float mode.
+  double sum_x = 0.0;
+  double sum_y = 0.0;
   for (size_t pt_idx = 0; pt_idx < num_pts; ++pt_idx) {
-    sum_x += x_coords[pt_idx];
-    sum_y += y_coords[pt_idx];
-    sum_xx += x_coords[pt_idx] * x_coords[pt_idx];
-    sum_xy += x_coords[pt_idx] * y_coords[pt_idx];
+    sum_x += static_cast<double>(x_coords[pt_idx]);
+    sum_y += static_cast<double>(y_coords[pt_idx]);
+  }
+  const auto num_pts_d = static_cast<double>(num_pts);
+  const double mean_x = sum_x / num_pts_d;
+  const double mean_y = sum_y / num_pts_d;
+
+  double var_x = 0.0;
+  double cov_xy = 0.0;
+  for (size_t pt_idx = 0; pt_idx < num_pts; ++pt_idx) {
+    const double delta_x = static_cast<double>(x_coords[pt_idx]) - mean_x;
+    const double delta_y = static_cast<double>(y_coords[pt_idx]) - mean_y;
+    var_x += delta_x * delta_x;
+    cov_xy += delta_x * delta_y;
   }
 
-  const auto num_pts_f = static_cast<real_t>(num_pts);
-  const real_t denom = num_pts_f * sum_xx - sum_x * sum_x;
-  if (std::abs(denom) < static_cast<real_t>(1e-12)) {
+  if (var_x <= 1e-12) {
     return result;
   }
 
-  const real_t slope = (num_pts_f * sum_xy - sum_x * sum_y) / denom;
-  const real_t mean_x = sum_x / num_pts_f;
-  const real_t mean_y = sum_y / num_pts_f;
-  const real_t intercept = mean_y - slope * mean_x;
+  const double slope = cov_xy / var_x;
+  const double intercept = mean_y - slope * mean_x;
 
-  real_t ss_res = 0.0;
-  real_t ss_tot = 0.0;
+  double ss_res = 0.0;
+  double ss_tot = 0.0;
   for (size_t pt_idx = 0; pt_idx < num_pts; ++pt_idx) {
-    const real_t pred = slope * x_coords[pt_idx] + intercept;
-    ss_res += (y_coords[pt_idx] - pred) * (y_coords[pt_idx] - pred);
-    ss_tot += (y_coords[pt_idx] - mean_y) * (y_coords[pt_idx] - mean_y);
+    const auto y_val = static_cast<double>(y_coords[pt_idx]);
+    const double pred = slope * static_cast<double>(x_coords[pt_idx]) + intercept;
+    const double res = y_val - pred;
+    const double dev = y_val - mean_y;
+    ss_res += res * res;
+    ss_tot += dev * dev;
   }
 
-  result.slope = slope;
-  result.intercept = intercept;
-  result.r_squared = (ss_tot > static_cast<real_t>(1e-12))
-                         ? (static_cast<real_t>(1.0) - ss_res / ss_tot)
-                         : static_cast<real_t>(0.0);
+  result.slope = static_cast<real_t>(slope);
+  result.intercept = static_cast<real_t>(intercept);
+  result.r_squared =
+      (ss_tot > 1e-12) ? static_cast<real_t>(1.0 - ss_res / ss_tot) : static_cast<real_t>(0.0);
   result.valid = true;
   return result;
 }

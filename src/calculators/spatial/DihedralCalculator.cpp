@@ -229,6 +229,7 @@ void DihedralCalculator::compute(
         }
       });
 
+  out_dihedrals.clear();
   ensureDihedralTensorSize(out_dihedrals, num_elements);
   mergeThreadLocalTensors(out_dihedrals, ets, num_elements);
 }

@@ -109,34 +109,44 @@ std::pair<int, std::string> processCellTopology(voro::voronoicell &voro_cell) {
 }
 
 struct AlignedBoxParameters {
-  real_t box_x{0.0};
-  real_t box_xy{0.0};
-  real_t box_y{0.0};
-  real_t box_xz{0.0};
-  real_t box_yz{0.0};
-  real_t box_z{0.0};
+  double box_x{0.0};
+  double box_xy{0.0};
+  double box_y{0.0};
+  double box_xz{0.0};
+  double box_yz{0.0};
+  double box_z{0.0};
 };
 
 [[nodiscard]] AlignedBoxParameters
 extractAlignedBoxParameters(const correlation::math::Matrix3<real_t> &lattice) {
-  constexpr auto K_EPS = static_cast<real_t>(1e-9);
-  const auto &vec_a = lattice[0];
-  const auto &vec_b = lattice[1];
-  const auto &vec_c = lattice[2];
+  constexpr double K_EPS = 1e-9;
+  const correlation::math::Vector3<double> vec_a{
+      static_cast<double>(lattice[0].x()),
+      static_cast<double>(lattice[0].y()),
+      static_cast<double>(lattice[0].z()),
+  };
+  const correlation::math::Vector3<double> vec_b{
+      static_cast<double>(lattice[1].x()),
+      static_cast<double>(lattice[1].y()),
+      static_cast<double>(lattice[1].z()),
+  };
+  const correlation::math::Vector3<double> vec_c{
+      static_cast<double>(lattice[2].x()),
+      static_cast<double>(lattice[2].y()),
+      static_cast<double>(lattice[2].z()),
+  };
 
-  // Gram-Schmidt QR alignment into Voro++ upper-triangular periodic box (bx, bxy, by, bxz, byz, bz)
-  // preserving all lattice vector lengths, angles, and Euclidean distances for arbitrary triclinic
-  // orientations.
-  const real_t box_x = correlation::math::norm(vec_a);
+  // Gram-Schmidt QR alignment in double precision into Voro++ upper-triangular periodic box.
+  const double box_x = correlation::math::norm(vec_a);
   if (box_x <= K_EPS) {
     throw std::runtime_error(
         "Invalid or degenerate lattice vector a for Voronoi calculation.");
   }
   const auto q_1 = vec_a / box_x;
 
-  const real_t box_xy = correlation::math::dot(q_1, vec_b);
+  const double box_xy = correlation::math::dot(q_1, vec_b);
   const auto b_perp = vec_b - (q_1 * box_xy);
-  const real_t box_y = correlation::math::norm(b_perp);
+  const double box_y = correlation::math::norm(b_perp);
   if (box_y <= K_EPS) {
     throw std::runtime_error(
         "Invalid or degenerate lattice vector b for Voronoi calculation.");
@@ -144,9 +154,9 @@ extractAlignedBoxParameters(const correlation::math::Matrix3<real_t> &lattice) {
   const auto q_2 = b_perp / box_y;
 
   const auto q_3 = correlation::math::cross(q_1, q_2);
-  const real_t box_xz = correlation::math::dot(vec_c, q_1);
-  const real_t box_yz = correlation::math::dot(vec_c, q_2);
-  const real_t box_z = std::abs(correlation::math::dot(vec_c, q_3));
+  const double box_xz = correlation::math::dot(vec_c, q_1);
+  const double box_yz = correlation::math::dot(vec_c, q_2);
+  const double box_z = std::abs(correlation::math::dot(vec_c, q_3));
   if (box_z <= K_EPS) {
     throw std::runtime_error(
         "Invalid or degenerate lattice vector c for Voronoi calculation.");
@@ -162,36 +172,52 @@ extractAlignedBoxParameters(const correlation::math::Matrix3<real_t> &lattice) {
   };
 }
 
-[[nodiscard]] std::array<real_t, 3>
-computeSingleAlignedPosition(const correlation::math::Vector3<real_t> &pos_d,
-                             const correlation::math::Matrix3<real_t> &inv_lattice_d,
+[[nodiscard]] std::array<double, 3>
+computeSingleAlignedPosition(const correlation::math::Vector3<real_t> &pos_r,
+                             const correlation::math::Matrix3<double> &inv_lattice_d,
                              const AlignedBoxParameters &box) {
+  const correlation::math::Vector3<double> pos_d{
+      static_cast<double>(pos_r.x()),
+      static_cast<double>(pos_r.y()),
+      static_cast<double>(pos_r.z()),
+  };
   auto frac = inv_lattice_d * pos_d;
   frac.x() -= std::floor(frac.x());
   frac.y() -= std::floor(frac.y());
   frac.z() -= std::floor(frac.z());
-  if (frac.x() >= static_cast<real_t>(1.0) || frac.x() < static_cast<real_t>(0.0)) {
-    frac.x() = static_cast<real_t>(0.0);
+  if (frac.x() >= 1.0 || frac.x() < 0.0) {
+    frac.x() = 0.0;
   }
-  if (frac.y() >= static_cast<real_t>(1.0) || frac.y() < static_cast<real_t>(0.0)) {
-    frac.y() = static_cast<real_t>(0.0);
+  if (frac.y() >= 1.0 || frac.y() < 0.0) {
+    frac.y() = 0.0;
   }
-  if (frac.z() >= static_cast<real_t>(1.0) || frac.z() < static_cast<real_t>(0.0)) {
-    frac.z() = static_cast<real_t>(0.0);
+  if (frac.z() >= 1.0 || frac.z() < 0.0) {
+    frac.z() = 0.0;
   }
 
-  real_t const align_x = frac.x() * box.box_x + frac.y() * box.box_xy + frac.z() * box.box_xz;
-  real_t const align_y = frac.y() * box.box_y + frac.z() * box.box_yz;
-  real_t const align_z = frac.z() * box.box_z;
+  const double align_x = frac.x() * box.box_x + frac.y() * box.box_xy + frac.z() * box.box_xz;
+  const double align_y = frac.y() * box.box_y + frac.z() * box.box_yz;
+  const double align_z = frac.z() * box.box_z;
   return {align_x, align_y, align_z};
 }
 
-[[nodiscard]] std::vector<std::array<real_t, 3>>
+[[nodiscard]] std::vector<std::array<double, 3>>
 computeAlignedPositions(std::span<const correlation::core::Atom> atoms,
                         const correlation::math::Matrix3<real_t> &lattice,
                         const AlignedBoxParameters &box) {
-  correlation::math::Matrix3<real_t> const inv_lattice_d = correlation::math::invert(lattice);
-  std::vector<std::array<real_t, 3>> aligned_positions(atoms.size());
+  const correlation::math::Matrix3<double> lattice_d{
+      correlation::math::Vector3<double>{static_cast<double>(lattice[0].x()),
+                                         static_cast<double>(lattice[0].y()),
+                                         static_cast<double>(lattice[0].z())},
+      correlation::math::Vector3<double>{static_cast<double>(lattice[1].x()),
+                                         static_cast<double>(lattice[1].y()),
+                                         static_cast<double>(lattice[1].z())},
+      correlation::math::Vector3<double>{static_cast<double>(lattice[2].x()),
+                                         static_cast<double>(lattice[2].y()),
+                                         static_cast<double>(lattice[2].z())},
+  };
+  const correlation::math::Matrix3<double> inv_lattice_d = correlation::math::invert(lattice_d);
+  std::vector<std::array<double, 3>> aligned_positions(atoms.size());
   for (size_t i = 0; i < atoms.size(); ++i) {
     aligned_positions[i] = computeSingleAlignedPosition(atoms[i].position(), inv_lattice_d, box);
   }
