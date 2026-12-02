@@ -128,20 +128,23 @@ private:
   size_t offset_{0};
 };
 
-[[nodiscard]] MLP3RMSNormWeights takeMLP3RMSNorm(WeightCursor &cursor, size_t in_dim,
-                                                 size_t hidden_dim, size_t out_dim) {
-  MLP3RMSNormWeights mlp;
-  mlp.in_dim = in_dim;
-  mlp.hidden_dim = hidden_dim;
-  mlp.out_dim = out_dim;
-  mlp.w0 = cursor.take(hidden_dim * in_dim);
-  mlp.b0 = cursor.take(hidden_dim);
-  mlp.w1 = cursor.take(hidden_dim * hidden_dim);
-  mlp.b1 = cursor.take(hidden_dim);
-  mlp.w2 = cursor.take(out_dim * hidden_dim);
-  mlp.b2 = cursor.take(out_dim);
-  mlp.rms_w = cursor.take(out_dim);
-  return mlp;
+struct MLP3Dims {
+  size_t in_dim;
+  size_t hidden_dim;
+  size_t out_dim;
+};
+
+void readMLP3RMSNorm(WeightCursor &cursor, MLP3Dims dims, MLP3RMSNormWeights &mlp) {
+  mlp.in_dim = dims.in_dim;
+  mlp.hidden_dim = dims.hidden_dim;
+  mlp.out_dim = dims.out_dim;
+  mlp.w0 = cursor.take(dims.hidden_dim * dims.in_dim);
+  mlp.b0 = cursor.take(dims.hidden_dim);
+  mlp.w1 = cursor.take(dims.hidden_dim * dims.hidden_dim);
+  mlp.b1 = cursor.take(dims.hidden_dim);
+  mlp.w2 = cursor.take(dims.out_dim * dims.hidden_dim);
+  mlp.b2 = cursor.take(dims.out_dim);
+  mlp.rms_w = cursor.take(dims.out_dim);
 }
 
 [[nodiscard]] inline float silu(float val) noexcept { return val / (1.0F + std::exp(-val)); }
@@ -322,17 +325,21 @@ struct OrbV3GNNModel::Impl {
     const size_t d_edge_in = static_cast<size_t>(header.num_rbf) * n_sh;
 
     atom_emb = cursor.take(K_ATOM_EMB_ROWS * d_lat);
-    encoder_node = takeMLP3RMSNorm(cursor, d_lat, d_mlp, d_lat);
-    encoder_edge = takeMLP3RMSNorm(cursor, d_edge_in, d_mlp, d_lat);
+    readMLP3RMSNorm(cursor, {.in_dim = d_lat, .hidden_dim = d_mlp, .out_dim = d_lat}, encoder_node);
+    readMLP3RMSNorm(cursor, {.in_dim = d_edge_in, .hidden_dim = d_mlp, .out_dim = d_lat},
+                    encoder_edge);
 
+    stacks.clear();
     stacks.resize(header.num_stacks);
-    for (size_t idx = 0; idx < header.num_stacks; ++idx) {
-      stacks[idx].edge_mlp = takeMLP3RMSNorm(cursor, d_lat * 3, d_mlp, d_lat);
-      stacks[idx].node_mlp = takeMLP3RMSNorm(cursor, d_lat * 3, d_mlp, d_lat);
-      stacks[idx].recv_attn_w = cursor.take(d_lat);
-      stacks[idx].recv_attn_b = cursor.take(1);
-      stacks[idx].send_attn_w = cursor.take(d_lat);
-      stacks[idx].send_attn_b = cursor.take(1);
+    for (auto &stack : stacks) {
+      readMLP3RMSNorm(cursor, {.in_dim = d_lat * 3, .hidden_dim = d_mlp, .out_dim = d_lat},
+                      stack.edge_mlp);
+      readMLP3RMSNorm(cursor, {.in_dim = d_lat * 3, .hidden_dim = d_mlp, .out_dim = d_lat},
+                      stack.node_mlp);
+      stack.recv_attn_w = cursor.take(d_lat);
+      stack.recv_attn_b = cursor.take(1);
+      stack.send_attn_w = cursor.take(d_lat);
+      stack.send_attn_b = cursor.take(1);
     }
 
     const auto e_norm = cursor.take(2);
