@@ -66,11 +66,33 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build libtbb-dev libhdf5-dev build-essential cmake pkg-config libfftw3-dev
+          sudo apt-get install -y ninja-build libhdf5-dev build-essential cmake pkg-config libfftw3-dev
+
+      - name: Cache TSan-instrumented oneTBB
+        id: cache-tbb-tsan
+        uses: actions/cache@v4
+        with:
+          path: /tmp/tbb-tsan
+          key: onetbb-tsan-v2021.13.0-${{ runner.os }}-gcc
+
+      - name: Build TSan-instrumented oneTBB
+        if: steps.cache-tbb-tsan.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch v2021.13.0 https://github.com/uxlfoundation/oneTBB.git /tmp/oneTBB-src
+          cmake -S /tmp/oneTBB-src -B /tmp/oneTBB-build -G Ninja \
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DCMAKE_INSTALL_PREFIX=/tmp/tbb-tsan \
+            -DTBB_SANITIZE=thread \
+            -DTBB_TEST=OFF \
+            -DTBB_STRICT=OFF \
+            -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
+          cmake --build /tmp/oneTBB-build --parallel
+          cmake --install /tmp/oneTBB-build
 
       - name: Configure
         run: |
           cmake -B build-san -S . -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DCMAKE_PREFIX_PATH=/tmp/tbb-tsan \
             -DBUILD_GUI=OFF -DBUILD_BENCHMARKS=OFF -DBUILD_WITH_HDF5=ON \
             -DCORRELATION_SANITIZE="thread" \
             -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
@@ -81,5 +103,6 @@ jobs:
       - name: Run tests
         env:
           CORRELATION_REQUIRE_DATA: "1"
+          LD_LIBRARY_PATH: "/tmp/tbb-tsan/lib:/tmp/tbb-tsan/lib64:/tmp/tbb-tsan/lib/x86_64-linux-gnu"
           TSAN_OPTIONS: "halt_on_error=1:second_deadlock_stack=1"
         run: cd build-san && ctest --output-on-failure --timeout 900 -E "Vulkan|GPU|SYCL|PythonBindings"
