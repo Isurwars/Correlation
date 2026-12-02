@@ -158,13 +158,23 @@ void exerciseHistogramWriter(const correlation::writers::BaseWriter &writer,
   }
 }
 
+bool structureWriterThrowsOnPath(const correlation::writers::structure::BaseStructureWriter &writer,
+                                 const std::string &path, const Cell &cell) {
+  try {
+    StructureWriterOptions opts;
+    writer.write(path, cell, opts);
+  } catch (const std::exception &) {
+    return true;
+  }
+  return false;
+}
+
 void expectStructureWriterRejectsUnwritablePath(const std::filesystem::path &base_dir,
                                                 const std::string &fmt, const Cell &cell) {
   const auto *writer = StructureWriterFactory::instance().getWriterForFormat(fmt);
   ASSERT_NE(writer, nullptr) << "Missing structure writer: " << fmt;
   const std::string bad_path = (base_dir / "missing_dir_xyz" / ("out." + fmt)).string();
-  StructureWriterOptions opts;
-  EXPECT_THROW(writer->write(bad_path, cell, opts), std::exception)
+  EXPECT_TRUE(structureWriterThrowsOnPath(*writer, bad_path, cell))
       << "Expected unwritable path error for format: " << fmt;
 }
 
