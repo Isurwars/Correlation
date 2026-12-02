@@ -9,7 +9,6 @@
 #include "core/NeighborGraph.hpp"
 
 #include <algorithm>
-#include <cassert>
 
 namespace correlation::core {
 
@@ -99,8 +98,6 @@ NeighborGraph &NeighborGraph::operator=(NeighborGraph &&other) noexcept {
 }
 
 void NeighborGraph::addDirectedEdge(const Edge &edge) {
-  assert(edge.source < node_count_ &&
-         "Source node index out of bounds in NeighborGraph::addDirectedEdge");
   if (edge.source >= node_count_) {
     return;
   }

@@ -177,7 +177,7 @@ private:
 /**
  * @brief Represents an atom in the simulation cell.
  *
- * Compact 20-byte (float) / 32-byte (double) layout storing Cartesian position, unique ID,
+ * Compact layout (<= 32B float / <= 64B SIMD double) storing Cartesian position, unique ID,
  * and a lock-free 16-bit ElementPool index. Velocities are stored lazily in Cell::velocities_.
  */
 class Atom {

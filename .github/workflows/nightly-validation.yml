@@ -42,7 +42,7 @@ jobs:
           CORRELATION_REQUIRE_DATA: "1"
         run: |
           cd build-double
-          ctest --output-on-failure --timeout 900 -E "Vulkan|GPU|SYCL|PythonBindings"
+          ctest --output-on-failure --parallel $(nproc) --timeout 900 -E "Vulkan|GPU|SYCL|PythonBindings"
 
   coverage:
     name: Code Coverage (gcovr)
@@ -69,7 +69,7 @@ jobs:
           CORRELATION_REQUIRE_DATA: "1"
         run: |
           cd build-cov
-          ctest --output-on-failure --timeout 900 -E "Vulkan|GPU|SYCL|PythonBindings"
+          ctest --output-on-failure --parallel $(nproc) --timeout 900 -E "Vulkan|GPU|SYCL|PythonBindings"
 
       - name: Generate Coverage Report
         run: |

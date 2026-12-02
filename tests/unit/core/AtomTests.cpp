@@ -189,8 +189,13 @@ TEST_F(AtomTests, HandlesLongAndSpecialElementSymbols) {
 }
 
 TEST_F(AtomTests, CompactMemoryLayoutAndLazyCellVelocities) {
-  static_assert(sizeof(Atom) <= 32, "Atom must stay compact (<= 20B float, <= 32B double)");
-  EXPECT_LE(sizeof(Atom), 32U);
+  // Position + 8B metadata (id_, element_pool_idx_, element_id_), padded to alignof(Atom).
+  // Float / scalar double: <= 32B; SIMD double (alignas(32) Vector3<double>): 64B (1 cache line).
+  constexpr std::size_t K_EXPECTED_MAX_BYTES =
+      (sizeof(correlation::math::Vector3<real_t>) >= 32U) ? 64U : 32U;
+  static_assert(sizeof(Atom) <= K_EXPECTED_MAX_BYTES,
+                "Atom must stay compact (<= 32B float/scalar double, <= 64B SIMD double)");
+  EXPECT_LE(sizeof(Atom), K_EXPECTED_MAX_BYTES);
 }
 
 TEST_F(AtomTests, CopyAndMoveSemanticsWork) {
