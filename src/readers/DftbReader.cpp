@@ -11,7 +11,9 @@
 #include "math/Precision.hpp"
 #include "readers/ReaderFactory.hpp"
 
+#include <algorithm>
 #include <array>
+#include <cctype>
 #include <fstream>
 #include <sstream>
 #include <stdexcept>
@@ -22,6 +24,9 @@
 namespace correlation::readers {
 
 namespace {
+
+constexpr size_t MAX_DFTB_ATOMS = 10'000'000U;
+constexpr size_t MAX_INITIAL_RESERVE = 65'536U;
 
 const bool REGISTERED = ReaderFactory::registerTypeSafe<DftbReader>("DftbReader");
 
@@ -45,12 +50,19 @@ GenHeaderData parseGenHeader(std::istream &stream) {
   }
 
   std::istringstream h_iss(header_line);
-  size_t atom_count = 0;
+  long long raw_atom_count = 0;
   char mode = 'C';
-  if (!(h_iss >> atom_count >> mode)) {
+  if (!(h_iss >> raw_atom_count >> mode)) {
     throw std::runtime_error("Invalid DFTB+ GenFormat header: " + header_line);
   }
+  if (raw_atom_count <= 0 || static_cast<size_t>(raw_atom_count) > MAX_DFTB_ATOMS) {
+    throw std::runtime_error("Invalid DFTB+ atom count: " + std::to_string(raw_atom_count));
+  }
+  const auto atom_count = static_cast<size_t>(raw_atom_count);
   mode = static_cast<char>(std::toupper(static_cast<unsigned char>(mode)));
+  if (mode != 'C' && mode != 'S' && mode != 'F') {
+    throw std::runtime_error("Unsupported DFTB+ GenFormat mode: " + std::string(1, mode));
+  }
 
   std::string element_line;
   if (!std::getline(stream, element_line)) {
@@ -73,7 +85,7 @@ GenHeaderData parseGenHeader(std::istream &stream) {
 
 std::vector<TempAtom> parseRawAtoms(std::istream &stream, size_t atom_count) {
   std::vector<TempAtom> raw_atoms;
-  raw_atoms.reserve(atom_count);
+  raw_atoms.reserve(std::min(atom_count, MAX_INITIAL_RESERVE));
 
   for (size_t i = 0; i < atom_count; ++i) {
     std::string line;

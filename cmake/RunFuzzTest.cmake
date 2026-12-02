@@ -13,9 +13,13 @@ if(NOT EXISTS "${SEED_DIR}")
     file(MAKE_DIRECTORY "${SEED_DIR}")
 endif()
 
-# 2. Run the fuzzer smoke test (max 10 seconds, timeout 5 seconds per input)
+# 2. Run the fuzzer smoke test (default max 10 seconds, overridable via FUZZ_MAX_TOTAL_TIME env)
+set(MAX_TOTAL_TIME 10)
+if(DEFINED ENV{FUZZ_MAX_TOTAL_TIME} AND NOT "$ENV{FUZZ_MAX_TOTAL_TIME}" STREQUAL "")
+    set(MAX_TOTAL_TIME "$ENV{FUZZ_MAX_TOTAL_TIME}")
+endif()
 execute_process(
-    COMMAND "${FUZZ_TARGET}" -max_total_time=10 -timeout=5 "${OUT_DIR}" "${SEED_DIR}"
+    COMMAND "${FUZZ_TARGET}" "-max_total_time=${MAX_TOTAL_TIME}" -timeout=5 "${OUT_DIR}" "${SEED_DIR}"
     RESULT_VARIABLE res
 )
 

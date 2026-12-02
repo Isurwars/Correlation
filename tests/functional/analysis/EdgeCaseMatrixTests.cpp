@@ -17,6 +17,7 @@
 #include "math/Precision.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <exception>
@@ -26,6 +27,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace correlation::testing {
 
@@ -243,6 +245,122 @@ TEST(EdgeCaseMatrixTests, InvalidParametersRejected) {
   bad_sq.q_max = static_cast<real_t>(5.0);
   bad_sq.q_bin_width = static_cast<real_t>(-0.1);
   EXPECT_THROW(sq_calc.calculateFrame(dists, bad_sq), std::invalid_argument);
+}
+
+TEST(EdgeCaseMatrixTests, IsolatedZeroNeighborAtomsAllFrameCalculators) {
+  Cell sparse_cell({static_cast<real_t>(30.0), static_cast<real_t>(30.0), static_cast<real_t>(30.0),
+                    static_cast<real_t>(90.0), static_cast<real_t>(90.0),
+                    static_cast<real_t>(90.0)});
+  sparse_cell.addAtom(
+      "Si", {static_cast<real_t>(2.0), static_cast<real_t>(2.0), static_cast<real_t>(2.0)});
+  sparse_cell.addAtom(
+      "O", {static_cast<real_t>(12.0), static_cast<real_t>(12.0), static_cast<real_t>(12.0)});
+  sparse_cell.addAtom(
+      "Si", {static_cast<real_t>(22.0), static_cast<real_t>(22.0), static_cast<real_t>(22.0)});
+  sparse_cell.addAtom(
+      "O", {static_cast<real_t>(2.0), static_cast<real_t>(15.0), static_cast<real_t>(25.0)});
+  runAllFrameCalculators(sparse_cell, makeFastEdgeSettings(static_cast<real_t>(3.0)),
+                         static_cast<real_t>(2.0), "IsolatedZeroNeighbors");
+}
+
+TEST(EdgeCaseMatrixTests, CollinearAtomsAllFrameCalculators) {
+  Cell line_cell({static_cast<real_t>(16.0), static_cast<real_t>(16.0), static_cast<real_t>(16.0),
+                  static_cast<real_t>(90.0), static_cast<real_t>(90.0), static_cast<real_t>(90.0)});
+  for (int idx = 0; idx < 6; ++idx) {
+    line_cell.addAtom(
+        (idx % 2 == 0) ? "Si" : "O",
+        {static_cast<real_t>(2.0 + idx * 2.0), static_cast<real_t>(8.0), static_cast<real_t>(8.0)});
+  }
+  runAllFrameCalculators(line_cell, makeFastEdgeSettings(static_cast<real_t>(5.0)),
+                         static_cast<real_t>(3.0), "CollinearAtoms");
+}
+
+TEST(EdgeCaseMatrixTests, CoplanarAtomsAllFrameCalculators) {
+  Cell plane_cell({static_cast<real_t>(14.0), static_cast<real_t>(14.0), static_cast<real_t>(14.0),
+                   static_cast<real_t>(90.0), static_cast<real_t>(90.0),
+                   static_cast<real_t>(90.0)});
+  for (int ix = 0; ix < 3; ++ix) {
+    for (int iy = 0; iy < 3; ++iy) {
+      plane_cell.addAtom(((ix + iy) % 2 == 0) ? "Si" : "O",
+                         {static_cast<real_t>(2.0 + ix * 2.2), static_cast<real_t>(2.0 + iy * 2.2),
+                          static_cast<real_t>(7.0)});
+    }
+  }
+  runAllFrameCalculators(plane_cell, makeFastEdgeSettings(static_cast<real_t>(5.0)),
+                         static_cast<real_t>(3.0), "CoplanarAtoms");
+}
+
+TEST(EdgeCaseMatrixTests, UnwrappedFarOutsideBoxAtomsAllFrameCalculators) {
+  Cell unwrapped({static_cast<real_t>(10.0), static_cast<real_t>(10.0), static_cast<real_t>(10.0),
+                  static_cast<real_t>(90.0), static_cast<real_t>(90.0), static_cast<real_t>(90.0)});
+  unwrapped.addAtom("Si", {static_cast<real_t>(-1003.5), static_cast<real_t>(2042.2),
+                           static_cast<real_t>(-511.7)});
+  unwrapped.addAtom(
+      "O", {static_cast<real_t>(1001.2), static_cast<real_t>(-998.1), static_cast<real_t>(500.3)});
+  unwrapped.addAtom("Si", {static_cast<real_t>(-1001.4), static_cast<real_t>(2042.5),
+                           static_cast<real_t>(-511.2)});
+  unwrapped.addAtom(
+      "O", {static_cast<real_t>(1002.9), static_cast<real_t>(-996.4), static_cast<real_t>(501.8)});
+  runAllFrameCalculators(unwrapped, makeFastEdgeSettings(static_cast<real_t>(4.0)),
+                         static_cast<real_t>(3.0), "UnwrappedFarOutsideBox");
+}
+
+TEST(EdgeCaseMatrixTests, ExtremeAspectRatioNeedleCellAllFrameCalculators) {
+  Cell needle({static_cast<real_t>(36.0), static_cast<real_t>(3.5), static_cast<real_t>(3.5),
+               static_cast<real_t>(90.0), static_cast<real_t>(90.0), static_cast<real_t>(90.0)});
+  for (int idx = 0; idx < 10; ++idx) {
+    needle.addAtom((idx % 2 == 0) ? "Cu" : "Al",
+                   {static_cast<real_t>(1.0 + idx * 3.4), static_cast<real_t>(1.75),
+                    static_cast<real_t>(1.75)});
+  }
+  runAllFrameCalculators(needle, makeFastEdgeSettings(static_cast<real_t>(4.0)),
+                         static_cast<real_t>(3.5), "ExtremeAspectRatioNeedle");
+}
+
+TEST(EdgeCaseMatrixTests, HighSpeciesCountAllFrameCalculators) {
+  Cell multi({static_cast<real_t>(12.0), static_cast<real_t>(12.0), static_cast<real_t>(12.0),
+              static_cast<real_t>(90.0), static_cast<real_t>(90.0), static_cast<real_t>(90.0)});
+  constexpr std::array<const char *, 6> SYMBOLS = {"Si", "O", "Fe", "Cu", "Al", "Mg"};
+  for (std::size_t idx = 0; idx < SYMBOLS.size(); ++idx) {
+    const auto offset = static_cast<real_t>(1.5 + static_cast<double>(idx) * 1.4);
+    const auto pos_y = static_cast<real_t>(3.0 + static_cast<double>(idx % 3) * 2.1);
+    const auto pos_z = static_cast<real_t>(2.5 + static_cast<double>(idx % 2) * 2.3);
+    multi.addAtom(SYMBOLS.at(idx), {offset, pos_y, pos_z});
+  }
+  runAllFrameCalculators(multi, makeFastEdgeSettings(static_cast<real_t>(4.0)),
+                         static_cast<real_t>(3.2), "HighSpeciesCount");
+}
+
+TEST(EdgeCaseMatrixTests, UnknownElementRejectedByXrdAndSafeForOthers) {
+  Cell dummy({static_cast<real_t>(10.0), static_cast<real_t>(10.0), static_cast<real_t>(10.0),
+              static_cast<real_t>(90.0), static_cast<real_t>(90.0), static_cast<real_t>(90.0)});
+  dummy.addAtom("Xx",
+                {static_cast<real_t>(2.0), static_cast<real_t>(2.0), static_cast<real_t>(2.0)});
+  dummy.addAtom("Si",
+                {static_cast<real_t>(4.0), static_cast<real_t>(2.0), static_cast<real_t>(2.0)});
+  const BondCutoffMatrix cutoffs = computeCutoffs(dummy);
+  DistributionFunctions dists(dummy, static_cast<real_t>(3.0), cutoffs);
+  EXPECT_THROW(dists.calculateXRD(), std::exception);
+  EXPECT_NO_THROW(dists.calculateRDF(
+      {.r_max = static_cast<real_t>(4.0), .r_bin_width = static_cast<real_t>(0.25)}));
+  assertAllHistogramsFinite(dists, "RDF", "UnknownElement");
+}
+
+TEST(EdgeCaseMatrixTests, TrajectoryWithZeroTimestepAndPbcJumpsAllCalculators) {
+  Trajectory traj;
+  traj.setTimeStep(static_cast<real_t>(0.0));
+  for (int frame = 0; frame < 4; ++frame) {
+    Cell cell = makeSimpleCubicSmallBox();
+    const auto shift = static_cast<real_t>(frame * 2.9);
+    for (auto &atom : cell.atoms()) {
+      const auto pos = atom.position();
+      atom.setPosition(
+          {pos.x() + shift, pos.y() - shift, pos.z() + shift * static_cast<real_t>(0.5)});
+    }
+    cell.wrapPositions();
+    traj.addFrame(cell);
+  }
+  runAllTrajectoryCalculators(traj, makeFastEdgeSettings(), "ZeroTimestepAndPbcJumps");
 }
 
 } // namespace correlation::testing

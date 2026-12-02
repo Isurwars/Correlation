@@ -147,4 +147,87 @@ TEST(MalformedInputTests, ExpectedApiReturnsErrorOnMissingAndEmptyFiles) {
   EXPECT_FALSE(empty_struct.has_value());
 }
 
+TEST(MalformedInputTests, HugeAndNegativeAtomCountsHandledByAllReaders) {
+  const ScopedTempDir temp_dir("atom_counts");
+  const auto huge_xyz = writeBytesFile(temp_dir.path(), "huge.xyz",
+                                       "999999999\nLattice=\"10 0 0 0 10 0 0 0 10\"\nSi 0 0 0\n");
+  runAllReadersOnFile(huge_xyz.string());
+
+  const auto neg_xyz = writeBytesFile(temp_dir.path(), "neg.xyz",
+                                      "-2147483648\nLattice=\"10 0 0 0 10 0 0 0 10\"\nSi 0 0 0\n");
+  runAllReadersOnFile(neg_xyz.string());
+
+  const auto huge_lammps = writeBytesFile(temp_dir.path(), "huge.lammpstrj",
+                                          "ITEM: TIMESTEP\n0\nITEM: NUMBER OF ATOMS\n999999999\n"
+                                          "ITEM: BOX BOUNDS pp pp pp\n0 10\n0 10\n0 10\n"
+                                          "ITEM: ATOMS id type x y z\n1 1 0.0 0.0 0.0\n");
+  runAllReadersOnFile(huge_lammps.string());
+
+  const auto huge_vasp =
+      writeBytesFile(temp_dir.path(), "huge.poscar",
+                     "HugePoscar\n1.0\n10 0 0\n0 10 0\n0 0 10\nSi\n999999999\nDirect\n0 0 0\n");
+  runAllReadersOnFile(huge_vasp.string());
+
+  const auto huge_dftb =
+      writeBytesFile(temp_dir.path(), "huge.gen", "6666666666 S\nSi\n1 1 0.0 0.0 0.0\n");
+  runAllReadersOnFile(huge_dftb.string());
+
+  const auto neg_dftb = writeBytesFile(temp_dir.path(), "neg.gen", "-10 C\nSi\n1 1 0.0 0.0 0.0\n");
+  runAllReadersOnFile(neg_dftb.string());
+}
+
+TEST(MalformedInputTests, CrlfBomAndEmbeddedNulBytesHandledByAllReaders) {
+  const ScopedTempDir temp_dir("crlf_bom_nul");
+  std::string payload = "\xEF\xBB\xBF"
+                        "2\r\nLattice=\"10 0 0 0 10 0 0 0 10\"\r\nSi 1.0 2.0 3.0\r\n";
+  payload.push_back('\0');
+  payload += "O 4.0 5.0 6.0\r\n";
+  const auto file_path = writeBytesFile(temp_dir.path(), "bom_nul.xyz", payload);
+  runAllReadersOnFile(file_path.string());
+}
+
+TEST(MalformedInputTests, HugeSingleLineHandledByAllReaders) {
+  const ScopedTempDir temp_dir("huge_line");
+  std::string payload(65536U, 'A');
+  const auto file_path = writeBytesFile(temp_dir.path(), "longline.dat", payload);
+  runAllReadersOnFile(file_path.string());
+}
+
+TEST(MalformedInputTests, DegenerateZeroAndCollinearLatticesHandledByAllReaders) {
+  const ScopedTempDir temp_dir("degenerate_lattice");
+  const auto zero_vasp =
+      writeBytesFile(temp_dir.path(), "zero_lat.poscar",
+                     "ZeroLat\n0.0\n0 0 0\n0 0 0\n0 0 0\nSi\n1\nDirect\n0 0 0\n");
+  runAllReadersOnFile(zero_vasp.string());
+
+  const auto collinear_vasp =
+      writeBytesFile(temp_dir.path(), "collinear_lat.poscar",
+                     "Collinear\n1.0\n5 0 0\n10 0 0\n15 0 0\nSi\n1\nCartesian\n1 0 0\n");
+  runAllReadersOnFile(collinear_vasp.string());
+
+  const auto bad_cif =
+      writeBytesFile(temp_dir.path(), "bad_angles.cif",
+                     "data_bad\n_cell_length_a 10.0\n_cell_length_b 10.0\n_cell_length_c 10.0\n"
+                     "_cell_angle_alpha 180.0\n_cell_angle_beta 0.0\n_cell_angle_gamma -90.0\n"
+                     "loop_\n_atom_site_label\n_atom_site_fract_x\n_atom_site_fract_y\n"
+                     "_atom_site_fract_z\nSi1 0.0 0.0 0.0\n");
+  runAllReadersOnFile(bad_cif.string());
+}
+
+TEST(MalformedInputTests, TruncatedFormatHeadersHandledByAllReaders) {
+  const ScopedTempDir temp_dir("truncated");
+  const auto trunc_pdb =
+      writeBytesFile(temp_dir.path(), "trunc.pdb",
+                     "CRYST1   10.000   10.000   10.000  90.00  90.00  90.00 P 1\n"
+                     "ATOM      1  SI  MOL     1       1.000");
+  runAllReadersOnFile(trunc_pdb.string());
+
+  const auto trunc_gro = writeBytesFile(temp_dir.path(), "trunc.gro",
+                                        "Truncated gro\n5\n    1SOL     OW    1   0.126   1.624\n");
+  runAllReadersOnFile(trunc_gro.string());
+
+  const auto trunc_dftb = writeBytesFile(temp_dir.path(), "trunc.gen", "4 S\nSi O\n1 1 0.0 0.0\n");
+  runAllReadersOnFile(trunc_dftb.string());
+}
+
 } // namespace correlation::testing

@@ -158,6 +158,16 @@ void exerciseHistogramWriter(const correlation::writers::BaseWriter &writer,
   }
 }
 
+void expectStructureWriterRejectsUnwritablePath(const std::filesystem::path &base_dir,
+                                                const std::string &fmt, const Cell &cell) {
+  const auto *writer = StructureWriterFactory::instance().getWriterForFormat(fmt);
+  ASSERT_NE(writer, nullptr) << "Missing structure writer: " << fmt;
+  const std::string bad_path = (base_dir / "missing_dir_xyz" / ("out." + fmt)).string();
+  StructureWriterOptions opts;
+  EXPECT_THROW(writer->write(bad_path, cell, opts), std::exception)
+      << "Expected unwritable path error for format: " << fmt;
+}
+
 } // namespace
 
 TEST(RoundTripTests, StructureFormatsRoundTripFractionalAndCartesian) {
@@ -185,6 +195,44 @@ TEST(RoundTripTests, HistogramWritersHandleEmptyAndUnwritablePaths) {
   for (const auto &writer_ptr : writers) {
     ASSERT_NE(writer_ptr, nullptr);
     exerciseHistogramWriter(*writer_ptr, temp_dir.path(), empty_dists);
+  }
+}
+
+TEST(RoundTripTests, TriclinicStructureFormatsRoundTripFractionalAndCartesian) {
+  Cell triclinic({static_cast<real_t>(9.2), static_cast<real_t>(10.1), static_cast<real_t>(11.3),
+                  static_cast<real_t>(78.0), static_cast<real_t>(84.0), static_cast<real_t>(72.0)});
+  triclinic.addAtom("Si",
+                    {static_cast<real_t>(1.1), static_cast<real_t>(2.0), static_cast<real_t>(3.2)});
+  triclinic.addAtom("O",
+                    {static_cast<real_t>(4.5), static_cast<real_t>(3.1), static_cast<real_t>(6.4)});
+  triclinic.addAtom("Si",
+                    {static_cast<real_t>(6.0), static_cast<real_t>(5.5), static_cast<real_t>(2.1)});
+  triclinic.addAtom("O",
+                    {static_cast<real_t>(2.3), static_cast<real_t>(7.2), static_cast<real_t>(8.0)});
+  triclinic.wrapPositions();
+
+  const std::vector<FormatRoundTripSpec> specs = {
+      {.format = "poscar", .extension = ".poscar", .reader_type = FileType::Vasp, .pos_tol = 2e-2},
+      {.format = "cif", .extension = ".cif", .reader_type = FileType::Cif, .pos_tol = 2e-2},
+      {.format = "cell", .extension = ".cell", .reader_type = FileType::Cell, .pos_tol = 2e-2},
+      {.format = "car", .extension = ".car", .reader_type = FileType::Car, .pos_tol = 2e-2},
+  };
+
+  for (const auto &spec : specs) {
+    runStructureRoundTrip(triclinic, spec, true);
+    runStructureRoundTrip(triclinic, spec, false);
+  }
+}
+
+TEST(RoundTripTests, StructureWritersHandleUnwritablePathsAndSingleAtom) {
+  const ScopedWriterTempDir temp_dir("struct_edge");
+  Cell single({static_cast<real_t>(8.0), static_cast<real_t>(8.0), static_cast<real_t>(8.0),
+               static_cast<real_t>(90.0), static_cast<real_t>(90.0), static_cast<real_t>(90.0)});
+  single.addAtom("Si",
+                 {static_cast<real_t>(1.0), static_cast<real_t>(2.0), static_cast<real_t>(3.0)});
+
+  for (const std::string &fmt : {"poscar", "cif", "cell", "car"}) {
+    expectStructureWriterRejectsUnwritablePath(temp_dir.path(), fmt, single);
   }
 }
 

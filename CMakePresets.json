@@ -49,6 +49,53 @@
         "BUILD_TESTING": "OFF",
         "BUILD_BENCHMARKS": "OFF"
       }
+    },
+    {
+      "name": "asan-ubsan",
+      "displayName": "ASan + UBSan Sanitizer Build",
+      "description": "Headless RelWithDebInfo build with AddressSanitizer and UndefinedBehaviorSanitizer in build-san/",
+      "inherits": "base",
+      "binaryDir": "${sourceDir}/build-san",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "BUILD_GUI": "OFF",
+        "BUILD_BENCHMARKS": "OFF",
+        "BUILD_PYTHON_BINDINGS": "OFF",
+        "BUILD_TESTING": "ON",
+        "CORRELATION_SANITIZE": "address;undefined"
+      }
+    },
+    {
+      "name": "tsan",
+      "displayName": "TSan Thread Sanitizer Build",
+      "description": "Headless RelWithDebInfo build with ThreadSanitizer in build-tsan/",
+      "inherits": "base",
+      "binaryDir": "${sourceDir}/build-tsan",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "BUILD_GUI": "OFF",
+        "BUILD_BENCHMARKS": "OFF",
+        "BUILD_PYTHON_BINDINGS": "OFF",
+        "BUILD_TESTING": "ON",
+        "CORRELATION_SANITIZE": "thread"
+      }
+    },
+    {
+      "name": "fuzz",
+      "displayName": "Clang libFuzzer + ASan/UBSan Build",
+      "description": "Headless Clang libFuzzer build for reader and calculator fuzz targets in build-fuzz/",
+      "inherits": "base",
+      "binaryDir": "${sourceDir}/build-fuzz",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_C_COMPILER": "clang",
+        "CMAKE_CXX_COMPILER": "clang++",
+        "BUILD_GUI": "OFF",
+        "BUILD_BENCHMARKS": "OFF",
+        "BUILD_PYTHON_BINDINGS": "OFF",
+        "BUILD_TESTING": "OFF",
+        "BUILD_FUZZ_TESTS": "ON"
+      }
     }
   ],
   "buildPresets": [
@@ -63,6 +110,18 @@
     {
       "name": "release",
       "configurePreset": "release"
+    },
+    {
+      "name": "asan-ubsan",
+      "configurePreset": "asan-ubsan"
+    },
+    {
+      "name": "tsan",
+      "configurePreset": "tsan"
+    },
+    {
+      "name": "fuzz",
+      "configurePreset": "fuzz"
     }
   ],
   "testPresets": [
@@ -79,6 +138,58 @@
     {
       "name": "dev-single",
       "configurePreset": "dev-single",
+      "output": {
+        "outputOnFailure": true
+      },
+      "execution": {
+        "jobs": 0
+      }
+    },
+    {
+      "name": "asan-ubsan",
+      "configurePreset": "asan-ubsan",
+      "environment": {
+        "ASAN_OPTIONS": "detect_leaks=1:strict_string_checks=1",
+        "UBSAN_OPTIONS": "print_stacktrace=1"
+      },
+      "filter": {
+        "exclude": {
+          "name": "Vulkan|GPU|SYCL|PythonBindings"
+        }
+      },
+      "output": {
+        "outputOnFailure": true
+      },
+      "execution": {
+        "jobs": 0
+      }
+    },
+    {
+      "name": "tsan",
+      "configurePreset": "tsan",
+      "environment": {
+        "TSAN_OPTIONS": "halt_on_error=1:second_deadlock_stack=1"
+      },
+      "filter": {
+        "exclude": {
+          "name": "Vulkan|GPU|SYCL|PythonBindings"
+        }
+      },
+      "output": {
+        "outputOnFailure": true
+      },
+      "execution": {
+        "jobs": 0
+      }
+    },
+    {
+      "name": "fuzz",
+      "configurePreset": "fuzz",
+      "filter": {
+        "include": {
+          "label": "fuzz"
+        }
+      },
       "output": {
         "outputOnFailure": true
       },

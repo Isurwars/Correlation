@@ -1,6 +1,16 @@
 name: Fuzz Testing
 
 on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "src/readers/**"
+      - "include/readers/**"
+      - "src/calculators/**"
+      - "include/calculators/**"
+      - "tests/fuzz/**"
+      - "cmake/RunFuzzTest.cmake"
   schedule:
     - cron: "0 0 * * *"
   workflow_dispatch:
@@ -42,4 +52,6 @@ jobs:
         run: cmake --build build-fuzz --config Release --parallel
 
       - name: Run Fuzz Smoke Tests
+        env:
+          FUZZ_MAX_TOTAL_TIME: ${{ github.event_name == 'pull_request' && '3' || '10' }}
         run: cd build-fuzz && ctest -L fuzz --output-on-failure -j$(nproc)

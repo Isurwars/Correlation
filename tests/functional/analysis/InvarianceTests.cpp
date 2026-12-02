@@ -28,6 +28,7 @@
 #include <random>
 #include <ranges>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -229,6 +230,65 @@ Cell permuted(const Cell &src, unsigned seed) {
   return out;
 }
 
+struct EulerAnglesDeg {
+  double alpha = 0.0;
+  double beta = 0.0;
+  double gamma = 0.0;
+};
+
+math::Vector3<real_t> rotateEulerZYX(const math::Vector3<real_t> &vec,
+                                     const EulerAnglesDeg &angles_deg) {
+  constexpr double DEG2RAD = std::numbers::pi / 180.0;
+  const double cos_a = std::cos(angles_deg.alpha * DEG2RAD);
+  const double sin_a = std::sin(angles_deg.alpha * DEG2RAD);
+  const double cos_b = std::cos(angles_deg.beta * DEG2RAD);
+  const double sin_b = std::sin(angles_deg.beta * DEG2RAD);
+  const double cos_g = std::cos(angles_deg.gamma * DEG2RAD);
+  const double sin_g = std::sin(angles_deg.gamma * DEG2RAD);
+
+  const auto vec_x = static_cast<double>(vec.x());
+  const auto vec_y = static_cast<double>(vec.y());
+  const auto vec_z = static_cast<double>(vec.z());
+
+  const double rot_x = (cos_a * cos_b) * vec_x + (cos_a * sin_b * sin_g - sin_a * cos_g) * vec_y +
+                       (cos_a * sin_b * cos_g + sin_a * sin_g) * vec_z;
+  const double rot_y = (sin_a * cos_b) * vec_x + (sin_a * sin_b * sin_g + cos_a * cos_g) * vec_y +
+                       (sin_a * sin_b * cos_g - cos_a * sin_g) * vec_z;
+  const double rot_z = (-sin_b) * vec_x + (cos_b * sin_g) * vec_y + (cos_b * cos_g) * vec_z;
+  return {static_cast<real_t>(rot_x), static_cast<real_t>(rot_y), static_cast<real_t>(rot_z)};
+}
+
+Cell rotated(const Cell &src, const EulerAnglesDeg &angles_deg) {
+  const auto box_r = static_cast<real_t>(BOX);
+  const auto vec_a = rotateEulerZYX({box_r, 0, 0}, angles_deg);
+  const auto vec_b = rotateEulerZYX({0, box_r, 0}, angles_deg);
+  const auto vec_c = rotateEulerZYX({0, 0, box_r}, angles_deg);
+  Cell out(vec_a, vec_b, vec_c);
+  for (const auto &atom : src.atoms()) {
+    out.addAtom(atom.element().symbol, rotateEulerZYX(atom.position(), angles_deg));
+  }
+  out.wrapPositions();
+  return out;
+}
+
+Cell inverted(const Cell &src) {
+  Cell out({BOX, BOX, BOX, 90.0, 90.0, 90.0});
+  for (const auto &atom : src.atoms()) {
+    const auto pos = atom.position();
+    out.addAtom(atom.element().symbol, {-pos.x(), -pos.y(), -pos.z()});
+  }
+  out.wrapPositions();
+  return out;
+}
+
+void assertHistogramNonNegative(const Histogram &hist, std::string_view name) {
+  for (const auto &[key, vals] : hist.partials) {
+    const bool all_non_neg =
+        std::ranges::all_of(vals, [](real_t val) { return static_cast<double>(val) >= -1e-6; });
+    EXPECT_TRUE(all_non_neg) << name << "[" << key << "] contains negative value";
+  }
+}
+
 class InvarianceTests : public ::testing::Test {
 protected:
   void SetUp() override {
@@ -353,6 +413,49 @@ TEST_F(InvarianceTests, CoordinationIntegralMatchesBruteForceNeighbourCount) {
         4.0 * std::numbers::pi * rho_si * r * r * static_cast<double>(gr_vals[bin]) * RDF_BIN;
   }
   EXPECT_NEAR(integral, brute, 0.03 * brute) << "integral=" << integral << " brute=" << brute;
+}
+
+TEST_F(InvarianceTests, RigidRotationInvariance) {
+  const Cell rot = rotated(cell(), {.alpha = 37.0, .beta = 53.0, .gamma = 29.0});
+  const auto rot_dists = computeDistributions(rot);
+  expectPartialsMatch(baseline().at("g_r"), rot_dists.at("g_r"),
+                      {.abs_tol = 5e-3, .unit_sum = false, .label = "g_r rotate"});
+  expectPartialsMatch(baseline().at("PAD"), rot_dists.at("PAD"),
+                      {.abs_tol = 5e-3, .unit_sum = true, .label = "PAD rotate"});
+  expectPartialsMatch(baseline().at("XRD"), rot_dists.at("XRD"),
+                      {.abs_tol = 5e-3, .unit_sum = true, .label = "XRD rotate"});
+  expectPartialsMatch(steinhardtQ6(cell()), steinhardtQ6(rot),
+                      {.abs_tol = 5e-3, .unit_sum = true, .label = "Q6 rotate"});
+}
+
+TEST_F(InvarianceTests, SpatialInversionInvariance) {
+  const Cell inv = inverted(cell());
+  const auto inv_dists = computeDistributions(inv);
+  expectPartialsMatch(baseline().at("g_r"), inv_dists.at("g_r"),
+                      {.abs_tol = TOL, .unit_sum = false, .label = "g_r invert"});
+  expectPartialsMatch(baseline().at("PAD"), inv_dists.at("PAD"),
+                      {.abs_tol = TOL, .unit_sum = true, .label = "PAD invert"});
+  expectPartialsMatch(baseline().at("XRD"), inv_dists.at("XRD"),
+                      {.abs_tol = TOL, .unit_sum = true, .label = "XRD invert"});
+  expectPartialsMatch(steinhardtQ6(cell()), steinhardtQ6(inv),
+                      {.abs_tol = TOL, .unit_sum = true, .label = "Q6 invert"});
+}
+
+TEST_F(InvarianceTests, PhysicalBoundsAndNonNegativity) {
+  for (const std::string &name : {"g_r", "g_r_unweighted", "PAD", "XRD"}) {
+    assertHistogramNonNegative(baseline().at(name), name);
+  }
+
+  // Hard-core exclusion: g(r) must vanish below min_dist (1.6 A), i.e., for r < 1.2 A.
+  const auto &gr_total = baseline().at("g_r").partials.at("Total");
+  const auto &r_bins = baseline().at("g_r").bins;
+  for (std::size_t bin = 0; bin < r_bins.size(); ++bin) {
+    if (static_cast<double>(r_bins[bin]) >= 1.2) {
+      continue;
+    }
+    EXPECT_NEAR(static_cast<double>(gr_total[bin]), 0.0, 1e-6)
+        << "Unexpected non-zero g(r) inside hard-core exclusion radius at r=" << r_bins[bin];
+  }
 }
 
 } // namespace correlation::testing
