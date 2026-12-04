@@ -322,5 +322,65 @@ export struct PhysicsDiagnostics {
     eliashberg_level: int, // -1: none, 0: weak, 1: intermediate, 2: strong
 }
 
+export struct CrystalMarker {
+    label: string,
+    x_ratio: float,
+    y_ratio: float,
+    width_ratio: float,
+    height_ratio: float,
+    is_area: bool,
+}
+
+export struct PhaseSearchState {
+    enabled: bool,
+    computing: bool,
+    prebake_progress: float,
+    cached_frames: int,
+    preset: int,
+    descriptor: int,
+    colormap: int,
+    min_threshold: float,
+    max_threshold: float,
+    domain_min: float,
+    domain_max: float,
+    halo_intensity: float,
+    halo_radius_ratio: float,
+    atom_scale: float,
+    dim_non_matching: bool,
+    hide_non_matching: bool,
+    histogram_counts: [float],
+    matching_atoms: int,
+    total_atoms: int,
+    descriptor_name: string,
+    colorbar_image: image,
+    is_2d_mode: bool,
+    descriptor_y: int,
+    min_threshold_y: float,
+    max_threshold_y: float,
+    domain_min_y: float,
+    domain_max_y: float,
+    descriptor_name_y: string,
+    heatmap_image: image,
+    crystal_markers: [CrystalMarker],
+}
+
+export struct Scene3DState {
+    bonds_enabled: bool,
+    wireframe_enabled: bool,
+    in_cell: bool,
+    isometric: bool,
+    depth_cueing: bool,
+    ssao_enabled: bool,
+    supercell_x: int,
+    supercell_y: int,
+    supercell_z: int,
+    total_frames: int,
+    element_legend: [ElementLegendItem],
+    has_hidden_elements: bool,
+    dist_hud_visible: bool,
+    slab_clip: SlabClipState,
+}
+
+
 
 

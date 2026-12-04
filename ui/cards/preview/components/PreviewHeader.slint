@@ -3,6 +3,7 @@ import {
     MaterialStyleMetrics,
     MaterialPalette,
     MaterialText,
+    FilledButton,
     InputSelect,
     MenuItem,
     Horizontal,
@@ -15,20 +16,24 @@ export component PreviewHeader inherits Horizontal {
     in property <[MenuItem]> plot_items: [];
     in-out property <int> selected_plot_index: -1;
     in-out property <int> active_tab: 0;
-    in-out property <int> dual_scope: 0;
+    in property <int> pinned_runs_count: 0;
+    in property <bool> file_loaded: false;
     in property <bool> results_stale: false;
     in property <bool> analysis_running: false;
     in property <bool> has_validation_errors: false;
 
     callback plot_selected(int);
-    callback rerun_analysis();
+    callback run_analysis();
+    callback cancel_analysis();
+    callback clear_pinned_runs();
 
     spacing: MaterialStyleMetrics.spacing_8;
-    height: MaterialStyleMetrics.size_40;
+    height: 44px;
 
     InputSelect {
         horizontal-stretch: 1;
-        height: 100%;
+        height: 40px;
+        y: (parent.height - self.height) / 2;
         enabled: root.plot_items.length > 0;
         items: root.plot_items;
         current_index <=> root.selected_plot_index;
@@ -39,57 +44,51 @@ export component PreviewHeader inherits Horizontal {
         }
     }
 
-    if root.results_stale && !root.analysis_running: stale_touch := TooltipTarget {
+    // Compact Pinned Runs Badge (replaces 40px banner)
+    if root.pinned_runs_count > 0: Rectangle {
         height: 32px;
         y: (parent.height - self.height) / 2;
-        width: stale_row.preferred-width + 18px;
-        mouse-cursor: root.has_validation_errors ? default : pointer;
-        tooltip_text: root.has_validation_errors
-            ? "Parameters modified — fix validation errors before re-running."
-            : "Parameters, cutoffs, or active calculators changed since the last run.\n\n⚡ Click to re-run analysis (Ctrl+R) and refresh plots.";
-        accessible-role: button;
-        accessible-label: "Parameters modified, click to re-run analysis";
-        clicked => {
-            if (!root.has_validation_errors) {
-                root.rerun_analysis();
+        width: pinned_row.preferred-width + 12px;
+        border-radius: MaterialStyleMetrics.border_radius_full;
+        background: MaterialPalette.secondary_container;
+        border-width: 1px;
+        border-color: MaterialPalette.outline_variant;
+
+        pinned_row := HorizontalLayout {
+            padding-left: 10px;
+            padding-right: 4px;
+            spacing: 4px;
+            alignment: center;
+
+            MaterialText {
+                text: root.pinned_runs_count + " pinned";
+                style: MaterialTypography.label_small_prominent;
+                color: MaterialPalette.on_secondary_container;
+                vertical-alignment: center;
             }
-        }
 
-        Rectangle {
-            border-radius: MaterialStyleMetrics.border_radius_full;
-            background: stale_touch.has-hover && !root.has_validation_errors
-                ? MaterialPalette.warning_container.darker(6%)
-                : MaterialPalette.warning_container;
-            border-width: 1px;
-            border-color: MaterialPalette.warning;
-
-            stale_row := HorizontalLayout {
-                padding-left: 10px;
-                padding-right: 10px;
-                spacing: 6px;
-                alignment: center;
+            clear_pinned_touch := TooltipTarget {
+                width: 22px;
+                height: 22px;
+                y: (parent.height - self.height) / 2;
+                mouse-cursor: pointer;
+                tooltip_text: "Clear all pinned runs from comparison overlay.";
+                accessible-role: button;
+                accessible-label: "Clear pinned runs";
+                clicked => { root.clear_pinned_runs(); }
 
                 Rectangle {
-                    width: 7px;
-                    height: 7px;
-                    y: (parent.height - self.height) / 2;
-                    border-radius: 3.5px;
-                    background: MaterialPalette.warning;
-                }
+                    border-radius: MaterialStyleMetrics.border_radius_full;
+                    background: clear_pinned_touch.has-hover ? MaterialPalette.on_secondary_container.with_alpha(12%) : transparent;
 
-                MaterialText {
-                    text: "Parameters modified — Re-run";
-                    style: MaterialTypography.label_small_prominent;
-                    color: MaterialPalette.on_warning_container;
-                    vertical-alignment: center;
-                }
-
-                Image {
-                    width: 14px;
-                    height: 14px;
-                    y: (parent.height - self.height) / 2;
-                    source: Icons.restart_alt;
-                    colorize: MaterialPalette.on_warning_container;
+                    Image {
+                        width: 14px;
+                        height: 14px;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        source: Icons.close;
+                        colorize: MaterialPalette.on_secondary_container;
+                    }
                 }
             }
         }
@@ -97,7 +96,8 @@ export component PreviewHeader inherits Horizontal {
 
     // Connected Segmented Button Group
     Rectangle {
-        height: 100%;
+        height: 40px;
+        y: (parent.height - self.height) / 2;
         background: MaterialPalette.surface_container;
         border-radius: MaterialStyleMetrics.border_radius_8;
         border-width: 1px;
@@ -151,48 +151,42 @@ export component PreviewHeader inherits Horizontal {
         }
     }
 
-    // Dual View Inspector Scope Switcher (Visible in Dual View mode)
-    Rectangle {
-        visible: root.active_tab == 2;
-        width: root.active_tab == 2 ? self.preferred-width : 0px;
-        height: 100%;
-        background: MaterialPalette.surface_container;
-        border-radius: MaterialStyleMetrics.border_radius_8;
-        border-width: 1px;
-        border-color: MaterialPalette.outline_variant;
-        clip: true;
-
-        HorizontalLayout {
-            padding-left: 8px;
-
-            MaterialText {
-                text: "Inspector:";
-                font-size: MaterialTypography.label_small.font_size;
-                color: MaterialPalette.on_surface_variant;
-                vertical-alignment: center;
-            }
-
-            Rectangle { width: 6px; }
-
-            TabItem {
-                text: "2D";
-                compact: true;
-                active: root.dual_scope == 0;
-                tooltip_text: "Show 2D Inspector\n\nConfigure curves, axes, and tagged peaks for the 2D plot.";
-                clicked => { root.dual_scope = 0; }
-            }
-
-            Rectangle {
-                width: 1px;
-                background: MaterialPalette.outline_variant;
-            }
-
-            TabItem {
-                text: "3D";
-                compact: true;
-                active: root.dual_scope == 1;
-                tooltip_text: "Show 3D Inspector\n\nConfigure atomic rendering, order parameter presets, and phase search.";
-                clicked => { root.dual_scope = 1; }
+    // Canonical Run / Re-run / Cancel Action
+    FilledButton {
+        width: 112px;
+        height: 40px;
+        y: (parent.height - self.height) / 2;
+        enabled: root.analysis_running || (root.file_loaded && !root.has_validation_errors);
+        icon: root.analysis_running ? Icons.stop : (root.results_stale ? Icons.restart_alt : Icons.play_arrow);
+        text: root.analysis_running ? "Cancel" : (root.results_stale ? "Re-run" : "Run");
+        background: root.analysis_running
+            ? MaterialPalette.error_container
+            : (root.results_stale
+                ? MaterialPalette.warning_container
+                : ((root.file_loaded && !root.has_validation_errors)
+                    ? MaterialPalette.run
+                    : MaterialPalette.surface_container_highest));
+        text_color: root.analysis_running
+            ? MaterialPalette.on_error_container
+            : (root.results_stale
+                ? MaterialPalette.on_warning_container
+                : ((root.file_loaded && !root.has_validation_errors)
+                    ? MaterialPalette.on_run
+                    : MaterialPalette.on_surface_variant));
+        tooltip: root.analysis_running
+            ? "Cancel Analysis (Esc)\n\n⏹️ Abort the currently executing parallel trajectory analysis."
+            : (!root.file_loaded
+                ? "Run Analysis (Ctrl+R)\n\n⚠️ Load a structure file first before running calculations."
+                : (root.has_validation_errors
+                    ? "Run Analysis (Ctrl+R)\n\n⚠️ Fix invalid input parameters before running."
+                    : (root.results_stale
+                        ? "Re-run Analysis (Ctrl+R)\n\n⚡ Parameters changed since the last run — click to refresh plots."
+                        : "Run Analysis (Ctrl+R)\n\n▶️ Execute all selected analyses on the trajectory.")));
+        clicked => {
+            if (root.analysis_running) {
+                root.cancel_analysis();
+            } else {
+                root.run_analysis();
             }
         }
     }
