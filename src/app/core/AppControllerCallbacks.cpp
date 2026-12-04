@@ -271,12 +271,8 @@ void AppController::registerActionCallbacks() {
   registerAnalysesCallbacks();
 
   window_.on_layout_geometry_changed([this](float left_w, float mid_w) {
-    settings_.left_col_width = left_w;
+    settings_.left_col_width = std::clamp(left_w, 220.0F, 520.0F);
     settings_.middle_col_width = mid_w;
-    saveSettings();
-  });
-  window_.on_right_layout_changed([this](float right_w) {
-    settings_.right_col_width = std::clamp(right_w, 200.0F, 520.0F);
     saveSettings();
   });
   window_.on_dual_split_changed([this](float ratio) {

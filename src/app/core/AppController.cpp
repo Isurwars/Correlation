@@ -147,8 +147,6 @@ void AppController::loadSettings() {
   window_.set_left_col_width(settings_.left_col_width);
   window_.set_last_col_width(settings_.left_col_width);
   window_.set_middle_col_width(settings_.middle_col_width);
-  window_.set_right_col_width(settings_.right_col_width);
-  window_.set_last_right_col_width(settings_.right_col_width);
   window_.set_preview_dual_split_ratio(settings_.dual_split_ratio);
   window_.set_is_dark_theme(settings_.dark_theme);
   if (settings_.window_width > 0 && settings_.window_height > 0) {
@@ -177,10 +175,8 @@ void AppController::addRecentFile(const std::string &filepath) {
 void AppController::saveSettings() const {
   AppSettings settings = settings_;
   const float last_w = window_.get_last_col_width();
-  settings.left_col_width = (last_w >= 180.0F) ? last_w : window_.get_left_col_width();
+  settings.left_col_width = (last_w >= 220.0F) ? last_w : window_.get_left_col_width();
   settings.middle_col_width = window_.get_middle_col_width();
-  const float last_rw = window_.get_last_right_col_width();
-  settings.right_col_width = (last_rw >= 200.0F) ? last_rw : window_.get_right_col_width();
   settings.dual_split_ratio = std::clamp(window_.get_preview_dual_split_ratio(), 0.15F, 0.85F);
   settings.dark_theme = window_.get_is_dark_theme();
   const auto phys_size = window_.window().size();

@@ -24,16 +24,24 @@ import {
     ExportFormatOptions,
     ExportAnalysisItem,
     ComparisonCurveData,
+    CurveToggleItem,
+    PlotAxisSettings,
+    TaggedPeakRecord,
     FileMetadata,
     WorkflowState,
     SanityBadgeState,
     PhysicsDiagnostics,
+    PhaseSearchState,
+    Scene3DState,
+    SlabClipState,
 } from "../Types.slint";
 
 import { OperationsPanel } from "panels/OperationsPanel.slint";
 import { CalculatorsPanel } from "panels/CalculatorsPanel.slint";
 import { AdvancedOptionsPanel } from "panels/AdvancedOptionsPanel.slint";
 import { ExportPresentationPanel } from "panels/ExportPresentationPanel.slint";
+import { CurveSidebar } from "../cards/preview/components/CurveSidebar.slint";
+import { Structure3DSidebar } from "../cards/preview/components/Structure3DSidebar.slint";
 
 /// Container hosting the primary left-hand side activity panels (Column 1)
 export component SidePanelHost inherits Vertical {
@@ -43,6 +51,8 @@ export component SidePanelHost inherits Vertical {
     // Panel control state
     in-out property <int> active_panel: -1;
     in-out property <int> last_active_panel: 0;
+    in-out property <int> plot_active_tab: 0;
+    in-out property <int> structure_active_tab: 0;
 
     // File metadata & workflow state
     in property <bool> timer_running: false;
@@ -89,8 +99,19 @@ export component SidePanelHost inherits Vertical {
     in-out property <ExportFormatOptions> export_format_options;
     in-out property <[ExportAnalysisItem]> export_analysis_items;
     in-out property <bool> export_all_analyses: true;
+    // Presets & 2D Plot Inspector state
     in property <[MenuItem]> preset_items: [];
     in-out property <int> selected_preset: -1;
+    in property <[CurveToggleItem]> curve_toggle_items: [];
+    in-out property <PlotAxisSettings> axis_settings;
+    in-out property <int> active_color_picker_id: -1;
+    in property <[TaggedPeakRecord]> tagged_peaks: [];
+
+    // 3D Scene Inspector state
+    in property <PhaseSearchState> phase_search_state;
+    in property <Scene3DState> scene_3d_state;
+    in-out property <int> snapshot_scale: 1;
+    in-out property <int> snapshot_bg: 0;
 
     // Callbacks - Operations
     callback browse_file();
@@ -147,6 +168,51 @@ export component SidePanelHost inherits Vertical {
     callback delete_preset(int);
     callback reset_presets();
 
+    // Callbacks - 2D Plot Inspector
+    callback filter_curves(string);
+    callback invert_curves();
+    callback toggle_curve_visibility(int, bool);
+    callback toggle_all_curves(bool);
+    callback set_curve_color(int, string);
+    callback set_curve_width(string);
+    callback apply_axis_settings();
+    callback reset_axis_settings();
+    callback remove_tagged_peak(int);
+    callback clear_tagged_peaks();
+    callback export_tagged_peaks();
+
+    // Callbacks - 3D Scene Inspector
+    callback toggle_phase_enabled(bool);
+    callback set_preset(int);
+    callback set_descriptor(int);
+    callback set_colormap(int);
+    callback set_thresholds(float, float);
+    callback set_intensity(float);
+    callback set_radius_ratio(float);
+    callback set_atom_scale(float);
+    callback set_dim_non_matching(bool);
+    callback set_hide_non_matching(bool);
+    callback set_2d_mode(bool);
+    callback set_descriptor_y(int);
+    callback set_thresholds_2d(float, float, float, float);
+    callback export_heatmap_png();
+    callback reset_view();
+    callback toggle_bonds(bool);
+    callback toggle_wireframe(bool);
+    callback toggle_in_cell(bool);
+    callback toggle_projection(bool);
+    callback toggle_depth_cueing(bool);
+    callback toggle_ssao(bool);
+    callback set_visual_supercell(int, int, int);
+    callback reset_visual_supercell();
+    callback export_trajectory_animation(bool, int);
+    callback toggle_element_visibility(string);
+    callback show_all_elements();
+    callback export_snapshot(int, int);
+    callback toggle_dist_hud(bool);
+    callback set_slab_clip(SlabClipState);
+    callback reset_slab_clip();
+
     // Header with Title and Close Button
     Horizontal {
         height: 36px;
@@ -155,9 +221,11 @@ export component SidePanelHost inherits Vertical {
         alignment: center;
 
         MaterialText {
-            text: root.active_panel == 0 ? "Input & Structure" :
-                root.active_panel == 1 ? "Main Parameters" :
-                root.active_panel == 2 ? "Advanced Options" : "Export & Presentation";
+            text: root.active_panel == 0 ? "Structure" :
+                root.active_panel == 1 ? "Analyses" :
+                root.active_panel == 2 ? "Parameters" :
+                root.active_panel == 3 ? "2D Plot" :
+                root.active_panel == 4 ? "3D Scene" : "Export";
             style: MaterialTypography.title_small;
             color: MaterialPalette.on_surface;
             vertical-alignment: center;
@@ -282,11 +350,138 @@ export component SidePanelHost inherits Vertical {
             cancel_analysis => { root.cancel_analysis(); }
         }
 
-        // Stage 3: Export & Presentation
-        panel_export := ExportPresentationPanel {
+        // Panel 3: 2D Plot Inspector
+        panel_curves := CurveSidebar {
+            active_tab <=> root.plot_active_tab;
             width: 100%;
             height: 100%;
             visible: root.active_panel == 3;
+
+            curve_toggle_items: root.curve_toggle_items;
+            axis_settings <=> root.axis_settings;
+            export_config <=> root.export_config;
+            active_color_picker_id <=> root.active_color_picker_id;
+            tagged_peaks: root.tagged_peaks;
+            physics_diagnostics: root.physics_diagnostics;
+
+            filter_curves(f) => { root.filter_curves(f); }
+            invert_curves => { root.invert_curves(); }
+            toggle_curve_visibility(id, vis) => { root.toggle_curve_visibility(id, vis); }
+            toggle_all_curves(vis) => { root.toggle_all_curves(vis); }
+            set_curve_color(id, col) => { root.set_curve_color(id, col); }
+            set_curve_width(w) => { root.set_curve_width(w); }
+            apply_axis_settings => { root.apply_axis_settings(); }
+            reset_axis_settings => { root.reset_axis_settings(); }
+            reset_export_settings => { root.reset_export_settings(); }
+            toggle_collapse => {
+                if (root.active_panel >= 0) {
+                    root.last_active_panel = root.active_panel;
+                }
+                root.active_panel = -1;
+            }
+            remove_tagged_peak(id) => { root.remove_tagged_peak(id); }
+            clear_tagged_peaks => { root.clear_tagged_peaks(); }
+            export_tagged_peaks => { root.export_tagged_peaks(); }
+        }
+
+        // Panel 4: 3D Scene Inspector
+        panel_structure := Structure3DSidebar {
+            active_tab <=> root.structure_active_tab;
+            width: 100%;
+            height: 100%;
+            visible: root.active_panel == 4;
+
+            phase_enabled: root.phase_search_state.enabled;
+            preset_index: root.phase_search_state.preset;
+            descriptor_index: root.phase_search_state.descriptor;
+            colormap_index: root.phase_search_state.colormap;
+            min_threshold: root.phase_search_state.min_threshold;
+            max_threshold: root.phase_search_state.max_threshold;
+            domain_min: root.phase_search_state.domain_min;
+            domain_max: root.phase_search_state.domain_max;
+            halo_intensity: root.phase_search_state.halo_intensity;
+            halo_radius_ratio: root.phase_search_state.halo_radius_ratio;
+            atom_scale: root.phase_search_state.atom_scale;
+            dim_non_matching: root.phase_search_state.dim_non_matching;
+            hide_non_matching: root.phase_search_state.hide_non_matching;
+            histogram_counts: root.phase_search_state.histogram_counts;
+            matching_atoms: root.phase_search_state.matching_atoms;
+            total_atoms: root.phase_search_state.total_atoms;
+            colorbar_image: root.phase_search_state.colorbar_image;
+            descriptor_name: root.phase_search_state.descriptor_name;
+
+            is_2d_mode: root.phase_search_state.is_2d_mode;
+            descriptor_y_index: root.phase_search_state.descriptor_y;
+            min_threshold_y: root.phase_search_state.min_threshold_y;
+            max_threshold_y: root.phase_search_state.max_threshold_y;
+            domain_min_y: root.phase_search_state.domain_min_y;
+            domain_max_y: root.phase_search_state.domain_max_y;
+            descriptor_name_y: root.phase_search_state.descriptor_name_y;
+            heatmap_image: root.phase_search_state.heatmap_image;
+            crystal_markers: root.phase_search_state.crystal_markers;
+
+            bonds_enabled: root.scene_3d_state.bonds_enabled;
+            wireframe_enabled: root.scene_3d_state.wireframe_enabled;
+            in_cell_enabled: root.scene_3d_state.in_cell;
+            is_isometric: root.scene_3d_state.isometric;
+            depth_cueing_enabled: root.scene_3d_state.depth_cueing;
+            ssao_enabled: root.scene_3d_state.ssao_enabled;
+            supercell_x: root.scene_3d_state.supercell_x;
+            supercell_y: root.scene_3d_state.supercell_y;
+            supercell_z: root.scene_3d_state.supercell_z;
+            total_frames: root.scene_3d_state.total_frames;
+            element_legend: root.scene_3d_state.element_legend;
+            has_hidden_elements: root.scene_3d_state.has_hidden_elements;
+            snapshot_scale <=> root.snapshot_scale;
+            snapshot_bg <=> root.snapshot_bg;
+            dist_hud_visible: root.scene_3d_state.dist_hud_visible;
+            slab_clip: root.scene_3d_state.slab_clip;
+
+            toggle_collapse => {
+                if (root.active_panel >= 0) {
+                    root.last_active_panel = root.active_panel;
+                }
+                root.active_panel = -1;
+            }
+            toggle_phase_enabled(en) => { root.toggle_phase_enabled(en); }
+            set_preset(idx) => { root.set_preset(idx); }
+            set_descriptor(idx) => { root.set_descriptor(idx); }
+            set_colormap(idx) => { root.set_colormap(idx); }
+            set_thresholds(min, max) => { root.set_thresholds(min, max); }
+            set_intensity(val) => { root.set_intensity(val); }
+            set_radius_ratio(val) => { root.set_radius_ratio(val); }
+            set_atom_scale(val) => { root.set_atom_scale(val); }
+            set_dim_non_matching(dim) => { root.set_dim_non_matching(dim); }
+            set_hide_non_matching(hide) => { root.set_hide_non_matching(hide); }
+            set_2d_mode(is_2d) => { root.set_2d_mode(is_2d); }
+            set_descriptor_y(idx) => { root.set_descriptor_y(idx); }
+            set_thresholds_2d(min_x, max_x, min_y, max_y) => {
+                root.set_thresholds_2d(min_x, max_x, min_y, max_y);
+            }
+            export_heatmap_png => { root.export_heatmap_png(); }
+            reset_view => { root.reset_view(); }
+            toggle_bonds(en) => { root.toggle_bonds(en); }
+            toggle_wireframe(en) => { root.toggle_wireframe(en); }
+            toggle_in_cell(en) => { root.toggle_in_cell(en); }
+            toggle_projection(en) => { root.toggle_projection(en); }
+            toggle_depth_cueing(en) => { root.toggle_depth_cueing(en); }
+            toggle_ssao(en) => { root.toggle_ssao(en); }
+            set_visual_supercell(nx, ny, nz) => { root.set_visual_supercell(nx, ny, nz); }
+            reset_visual_supercell => { root.reset_visual_supercell(); }
+            export_trajectory_animation(as_gif, bg) => { root.export_trajectory_animation(as_gif, bg); }
+            toggle_element_visibility(sym) => { root.toggle_element_visibility(sym); }
+            show_all_elements => { root.show_all_elements(); }
+            export_snapshot(sc, bg) => { root.export_snapshot(sc, bg); }
+            toggle_dist_hud(v) => { root.toggle_dist_hud(v); }
+            set_slab_clip(clip) => { root.set_slab_clip(clip); }
+            reset_slab_clip => { root.reset_slab_clip(); }
+        }
+
+        // Panel 5: Export & Presentation
+        panel_export := ExportPresentationPanel {
+            width: 100%;
+            height: 100%;
+            visible: root.active_panel == 5;
             enabled: root.file_metadata.loaded;
             analysis_done: root.workflow_state.analysis_done;
             hdf5_available: root.hdf5_available;

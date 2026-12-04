@@ -4,23 +4,16 @@
 // Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
 
 import {
-    MaterialAnimations,
     MaterialPalette,
-    MaterialStyleMetrics,
     Icons,
     NavRailItem,
 } from "../material/material.slint";
 
 export component MiniSideBar inherits Rectangle {
     in-out property <int> active_panel: 0;
-    in property <bool> file_loaded: false;
-    in property <bool> analysis_running: false;
-    in property <bool> has_validation_errors: false;
     in property <bool> is_dark: false;
 
     callback select_panel(int);
-    callback run_analysis();
-    callback cancel_analysis();
     callback toggle_theme();
     callback toggle_collapse();
 
@@ -44,72 +37,84 @@ export component MiniSideBar inherits Rectangle {
         padding-right: 4px;
         spacing: 6px;
 
-        // Stage 0: Input & Structure
-        btn_input := NavRailItem {
+        // Setup Group
+        // Panel 0: Structure
+        btn_structure := NavRailItem {
             icon: Icons.folder_open;
             active: root.active_panel == 0;
-            tooltip: "Input & Structure (Ctrl+O)\n\n📁 Load structures, inspect species & box diagnostics, or convert formats.";
+            tooltip: "Structure (Ctrl+O)\n\n📁 Load trajectories, inspect species & box diagnostics, or convert formats.";
             clicked => {
                 root.select_panel(root.active_panel == 0 ? -1 : 0);
             }
         }
 
-        // Stage 1: Main Parameters
-        btn_calculators := NavRailItem {
-            icon: Icons.tune;
+        // Panel 1: Analyses
+        btn_analyses := NavRailItem {
+            icon: Icons.science;
             active: root.active_panel == 1;
-            tooltip: "Main Parameters\n\n⚙️ Configure trajectory frame slicing, material type, pair cutoffs, RDF, and angular bins.";
+            tooltip: "Analyses\n\n🔬 Select distribution functions, topological descriptors, and domain presets.";
             clicked => {
                 root.select_panel(root.active_panel == 1 ? -1 : 1);
             }
         }
 
-        // Stage 2: Advanced Options
-        btn_advanced := NavRailItem {
-            icon: Icons.science;
+        // Panel 2: Parameters
+        btn_parameters := NavRailItem {
+            icon: Icons.tune;
             active: root.active_panel == 2;
-            tooltip: "Advanced Options\n\n🔬 Customize selected analyses and fine-tune S(Q), powder XRD, ring topology, dynamics, and smoothing.";
+            tooltip: "Parameters\n\n⚙️ Configure trajectory slicing, bond cutoffs, and calculator options.";
             clicked => {
                 root.select_panel(root.active_panel == 2 ? -1 : 2);
             }
         }
 
-        // Stage 3: Export & Presentation
-        btn_export := NavRailItem {
-            icon: Icons.save;
+        // Divider between Setup and Inspect/Output
+        HorizontalLayout {
+            padding-left: 6px;
+            padding-right: 6px;
+            padding-top: 2px;
+            padding-bottom: 2px;
+
+            Rectangle {
+                height: 1px;
+                background: MaterialPalette.outline_variant;
+            }
+        }
+
+        // Inspect & Output Group
+        // Panel 3: 2D Plot Inspector
+        btn_plot := NavRailItem {
+            icon: Icons.auto_graph;
             active: root.active_panel == 3;
-            tooltip: "Export & Presentation (Ctrl+S)\n\n💾 Export data (CSV, HDF5, Parquet), figure presets, and multi-run comparisons.";
+            tooltip: "2D Plot Inspector\n\n📊 Manage curves, comparison overlays, axes, styling, and tagged peaks.";
             clicked => {
                 root.select_panel(root.active_panel == 3 ? -1 : 3);
+            }
+        }
+
+        // Panel 4: 3D Scene Inspector
+        btn_scene := NavRailItem {
+            icon: Icons.view_in_ar;
+            active: root.active_panel == 4;
+            tooltip: "3D Scene Inspector\n\n🌐 Calibrate order parameter thresholds, 2D phase heatmaps, and camera/render settings.";
+            clicked => {
+                root.select_panel(root.active_panel == 4 ? -1 : 4);
+            }
+        }
+
+        // Panel 5: Export
+        btn_export := NavRailItem {
+            icon: Icons.save;
+            active: root.active_panel == 5;
+            tooltip: "Export (Ctrl+S)\n\n💾 Export data (CSV, HDF5, Parquet), structures, and publication figures.";
+            clicked => {
+                root.select_panel(root.active_panel == 5 ? -1 : 5);
             }
         }
 
         // Spacer to push bottom action controls
         Rectangle {
             vertical-stretch: 1;
-        }
-
-        // Quick Run / Cancel Action
-        btn_run := NavRailItem {
-            icon: root.analysis_running ? Icons.stop : Icons.play_arrow;
-            active: root.analysis_running;
-            active_bg: MaterialPalette.error_container;
-            active_fg: MaterialPalette.on_error_container;
-            inactive_bg: (root.file_loaded && !root.has_validation_errors) ? MaterialPalette.run : transparent;
-            inactive_fg: (root.file_loaded && !root.has_validation_errors) ? MaterialPalette.on_run : MaterialPalette.outline;
-            show_indicator: false;
-            enabled: root.analysis_running || (root.file_loaded && !root.has_validation_errors);
-            tooltip: root.analysis_running ? "Cancel Analysis (Esc)\n\n⏹️ Abort the currently executing parallel trajectory analysis." :
-                     (!root.file_loaded ? "Run Analysis (Ctrl+R)\n\n⚠️ Load a structure file first before running calculations." :
-                     (root.has_validation_errors ? "Run Analysis (Ctrl+R)\n\n⚠️ Fix invalid input parameters before running." :
-                     "Run Analysis (Ctrl+R)\n\n▶️ Execute all selected analyses on the trajectory."));
-            clicked => {
-                if (root.analysis_running) {
-                    root.cancel_analysis();
-                } else {
-                    root.run_analysis();
-                }
-            }
         }
 
         // Theme Toggle
@@ -124,7 +129,7 @@ export component MiniSideBar inherits Rectangle {
         // Collapse / Expand Toggle
         btn_collapse := NavRailItem {
             icon: root.active_panel >= 0 ? Icons.chevron_backward : Icons.chevron_forward;
-            tooltip: root.active_panel >= 0 ? "Collapse Side Panel\n\n◀️ Hide panel to expand plot workspace." : "Expand Side Panel\n\n▶️ Restore options panel.";
+            tooltip: root.active_panel >= 0 ? "Collapse Side Panel\n\n◀️ Hide panel to expand workspace." : "Expand Side Panel\n\n▶️ Restore options panel.";
             clicked => {
                 root.toggle_collapse();
             }

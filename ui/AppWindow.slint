@@ -55,8 +55,6 @@ import {
 
 import { MiniSideBar } from "nav/MiniSideBar.slint";
 import { SidePanelHost } from "nav/SidePanelHost.slint";
-import { RightMiniSideBar } from "nav/RightMiniSideBar.slint";
-import { RightSidePanelHost } from "nav/RightSidePanelHost.slint";
 import { AppFooter } from "nav/AppFooter.slint";
 import { PreviewCard, CrystalMarker } from "cards/preview/PreviewCard.slint";
 import { ShortcutsModal } from "cards/common/ShortcutsModal.slint";
@@ -349,21 +347,15 @@ export component AppWindow inherits Window {
     in-out property <bool> shift_key_held: false;
 
     // Resizable layout geometry properties
-    in-out property <length> left_col_width: 220px;
-    in-out property <length> last_col_width: 220px;
+    in-out property <length> left_col_width: 300px;
+    in-out property <length> last_col_width: 300px;
     in-out property <length> middle_col_width: 220px;
     in-out property <int> active_panel: 0;
     in-out property <int> last_active_panel: 0;
 
-    in-out property <length> right_col_width: 320px;
-    in-out property <length> last_right_col_width: 320px;
-    in-out property <int> active_right_panel: 0; // 0: Plot Inspector, 1: Structure 3D Inspector, -1: Collapsed
-    in-out property <int> last_active_right_panel: 0;
-
     // Zen Mode & Power-User Overlay state
     in-out property <bool> zen_mode: false;
     property <int> zen_saved_left_panel: 0;
-    property <int> zen_saved_right_panel: 0;
     in-out property <bool> command_palette_open: false;
     in-out property <bool> shortcuts_modal_open: false;
     in property <[CommandItem]> command_items: [];
@@ -372,16 +364,13 @@ export component AppWindow inherits Window {
     function toggle_zen_mode() {
         if (!root.zen_mode) {
             root.zen_saved_left_panel = root.active_panel;
-            root.zen_saved_right_panel = root.active_right_panel;
             root.active_panel = -1;
-            root.active_right_panel = -1;
             root.zen_mode = true;
-            ToastState.show("Zen Mode enabled — press Ctrl+\\ to restore panels", 0);
+            ToastState.show("Zen Mode enabled — press Ctrl+\\ to restore panel", 0);
         } else {
             root.active_panel = root.zen_saved_left_panel;
-            root.active_right_panel = root.zen_saved_right_panel;
             root.zen_mode = false;
-            ToastState.show("Workspace panels restored", 0);
+            ToastState.show("Workspace panel restored", 0);
         }
     }
 
@@ -425,12 +414,18 @@ export component AppWindow inherits Window {
         else if (cmd_id == "view_2d") {
             root.preview_active_tab = 0;
             root.preview_tab_changed(0);
-            if (root.active_right_panel >= 0) { root.active_right_panel = 0; }
+            if (root.active_panel == 3 || root.active_panel == 4) {
+                root.active_panel = 3;
+                root.last_active_panel = 3;
+            }
         }
         else if (cmd_id == "view_3d") {
             root.preview_active_tab = 1;
             root.preview_tab_changed(1);
-            if (root.active_right_panel >= 0) { root.active_right_panel = 1; }
+            if (root.active_panel == 3 || root.active_panel == 4) {
+                root.active_panel = 4;
+                root.last_active_panel = 4;
+            }
         }
         else if (cmd_id == "view_dual") {
             root.preview_active_tab = 2;
@@ -466,7 +461,6 @@ export component AppWindow inherits Window {
 
     // Callbacks (Bound to AppController.cpp)
     callback layout_geometry_changed(length, length);
-    callback right_layout_changed(length);
     callback dual_split_changed(float);
     callback theme_changed(bool);
     callback browse_file();
@@ -824,13 +818,19 @@ export component AppWindow inherits Window {
             if (event.text == "1" || ((event.modifiers.alt || event.modifiers.control) && event.text == "1")) {
                 root.preview_active_tab = 0;
                 root.preview_tab_changed(0);
-                if (root.active_right_panel >= 0) { root.active_right_panel = 0; }
+                if (root.active_panel == 3 || root.active_panel == 4) {
+                    root.active_panel = 3;
+                    root.last_active_panel = 3;
+                }
                 return accept;
             }
             if (event.text == "2" || ((event.modifiers.alt || event.modifiers.control) && event.text == "2")) {
                 root.preview_active_tab = 1;
                 root.preview_tab_changed(1);
-                if (root.active_right_panel >= 0) { root.active_right_panel = 1; }
+                if (root.active_panel == 3 || root.active_panel == 4) {
+                    root.active_panel = 4;
+                    root.last_active_panel = 4;
+                }
                 return accept;
             }
             if (event.text == "3" || ((event.modifiers.alt || event.modifiers.control) && event.text == "3")) {
@@ -862,15 +862,12 @@ export component AppWindow inherits Window {
                 // 0. Far-Left Activity Bar (MiniSideBar) - Fixed 48px
                 mini_sidebar := MiniSideBar {
                     active_panel <=> root.active_panel;
-                    file_loaded: root.file_loaded;
-                    analysis_running: root.analysis_running;
-                    has_validation_errors: root.has_validation_errors;
                     is_dark: root.is_dark;
                     select_panel(id) => {
                         if (id >= 0) {
                             root.last_active_panel = id;
                             root.active_panel = id;
-                            root.left_col_width = Math.max(180px, root.last_col_width);
+                            root.left_col_width = Math.max(220px, root.last_col_width);
                             root.layout_geometry_changed(root.left_col_width, root.middle_col_width);
                         } else {
                             if (root.active_panel >= 0) {
@@ -879,8 +876,6 @@ export component AppWindow inherits Window {
                             root.active_panel = -1;
                         }
                     }
-                    run_analysis => { root.run_analysis(); }
-                    cancel_analysis => { root.cancel_analysis(); }
                     toggle_theme => {
                         let next_dark = Palette.color-scheme != ColorScheme.dark;
                         root.is_dark_theme = next_dark;
@@ -894,7 +889,7 @@ export component AppWindow inherits Window {
                             root.active_panel = -1;
                         } else {
                             root.active_panel = root.last_active_panel >= 0 ? root.last_active_panel : 0;
-                            root.left_col_width = Math.max(180px, root.last_col_width);
+                            root.left_col_width = Math.max(220px, root.last_col_width);
                             root.layout_geometry_changed(root.left_col_width, root.middle_col_width);
                         }
                     }
@@ -968,10 +963,10 @@ export component AppWindow inherits Window {
                     run_analysis => { root.run_analysis(); }
                     cancel_analysis => { root.cancel_analysis(); }
                     open_style_inspector => {
-                        root.active_right_panel = 0;
-                        root.last_active_right_panel = 0;
-                        root.right_col_width = Math.max(200px, root.last_right_col_width);
-                        right_side_panel_host.plot_active_tab = 1;
+                        root.active_panel = 3;
+                        root.last_active_panel = 3;
+                        root.left_col_width = Math.max(220px, root.last_col_width);
+                        side_panel_host.plot_active_tab = 1;
                     }
 
                     reset_bond_cutoffs => { root.reset_bond_cutoffs(); }
@@ -1014,6 +1009,107 @@ export component AppWindow inherits Window {
                     save_preset(name) => { root.save_preset(name); }
                     delete_preset(idx) => { root.delete_preset(idx); }
                     reset_presets => { root.reset_presets(); }
+
+                    // 2D Plot Inspector properties & callbacks
+                    curve_toggle_items: root.curve_toggle_items;
+                    axis_settings <=> root.axis_settings;
+                    active_color_picker_id <=> root.active_color_picker_id;
+                    tagged_peaks: root.tagged_peaks;
+
+                    filter_curves(f) => { root.filter_curves(f); }
+                    invert_curves => { root.invert_curves(); }
+                    toggle_curve_visibility(id, vis) => { root.toggle_curve_visibility(id, vis); }
+                    toggle_all_curves(vis) => { root.toggle_all_curves(vis); }
+                    set_curve_color(id, col) => { root.set_curve_color(id, col); }
+                    set_curve_width(w) => { root.set_curve_width(w); }
+                    apply_axis_settings => { root.apply_axis_settings(); }
+                    reset_axis_settings => { root.reset_axis_settings(); }
+                    remove_tagged_peak(id) => { root.remove_tagged_peak(id); }
+                    clear_tagged_peaks => { root.clear_tagged_peaks(); }
+                    export_tagged_peaks => { root.export_tagged_peaks(); }
+
+                    // 3D Scene Inspector properties & callbacks
+                    phase_search_state: {
+                        enabled: root.structure_3d_phase_enabled,
+                        computing: root.structure_3d_phase_computing,
+                        prebake_progress: root.structure_3d_phase_prebake_progress,
+                        cached_frames: root.structure_3d_phase_cached_frames,
+                        preset: root.structure_3d_phase_preset,
+                        descriptor: root.structure_3d_phase_descriptor,
+                        colormap: root.structure_3d_phase_colormap,
+                        min_threshold: root.structure_3d_phase_min_threshold,
+                        max_threshold: root.structure_3d_phase_max_threshold,
+                        domain_min: root.structure_3d_phase_domain_min,
+                        domain_max: root.structure_3d_phase_domain_max,
+                        halo_intensity: root.structure_3d_phase_halo_intensity,
+                        halo_radius_ratio: root.structure_3d_phase_halo_radius_ratio,
+                        atom_scale: root.structure_3d_atom_scale,
+                        dim_non_matching: root.structure_3d_phase_dim_non_matching,
+                        hide_non_matching: root.structure_3d_phase_hide_non_matching,
+                        histogram_counts: root.structure_3d_phase_histogram_counts,
+                        matching_atoms: root.structure_3d_phase_matching_atoms,
+                        total_atoms: root.structure_3d_phase_total_atoms,
+                        descriptor_name: root.structure_3d_phase_descriptor_name,
+                        colorbar_image: root.structure_3d_phase_colorbar_image,
+                        is_2d_mode: root.structure_3d_phase_is_2d_mode,
+                        descriptor_y: root.structure_3d_phase_descriptor_y,
+                        min_threshold_y: root.structure_3d_phase_min_threshold_y,
+                        max_threshold_y: root.structure_3d_phase_max_threshold_y,
+                        domain_min_y: root.structure_3d_phase_domain_min_y,
+                        domain_max_y: root.structure_3d_phase_domain_max_y,
+                        descriptor_name_y: root.structure_3d_phase_descriptor_name_y,
+                        heatmap_image: root.structure_3d_phase_heatmap_image,
+                        crystal_markers: root.structure_3d_phase_crystal_markers,
+                    };
+                    scene_3d_state: {
+                        bonds_enabled: root.structure_3d_bonds_enabled,
+                        wireframe_enabled: root.structure_3d_wireframe_enabled,
+                        in_cell: root.structure_3d_in_cell,
+                        isometric: root.structure_3d_isometric,
+                        depth_cueing: root.structure_3d_depth_cueing,
+                        ssao_enabled: root.structure_3d_ssao_enabled,
+                        supercell_x: root.structure_3d_supercell_x,
+                        supercell_y: root.structure_3d_supercell_y,
+                        supercell_z: root.structure_3d_supercell_z,
+                        total_frames: root.structure_3d_total_frames,
+                        element_legend: root.structure_3d_element_legend,
+                        has_hidden_elements: root.structure_3d_has_hidden_elements,
+                        dist_hud_visible: root.structure_3d_dist_hud_visible,
+                        slab_clip: root.structure_3d_slab_clip,
+                    };
+                    snapshot_scale <=> root.structure_3d_snapshot_scale;
+                    snapshot_bg <=> root.structure_3d_snapshot_bg;
+
+                    toggle_phase_enabled(en) => { root.toggle_phase_search_3d(en); }
+                    set_preset(idx) => { root.set_phase_preset_3d(idx); }
+                    set_descriptor(idx) => { root.set_phase_descriptor_3d(idx); }
+                    set_colormap(idx) => { root.set_phase_colormap_3d(idx); }
+                    set_thresholds(min, max) => { root.set_phase_thresholds_3d(min, max); }
+                    set_intensity(val) => { root.set_phase_intensity_3d(val); }
+                    set_radius_ratio(val) => { root.set_phase_radius_ratio_3d(val); }
+                    set_atom_scale(val) => { root.set_atom_scale_3d(val); }
+                    set_dim_non_matching(dim) => { root.set_phase_dim_non_matching_3d(dim); }
+                    set_hide_non_matching(hide) => { root.set_phase_hide_non_matching_3d(hide); }
+                    set_2d_mode(is_2d) => { root.set_phase_2d_mode_3d(is_2d); }
+                    set_descriptor_y(idx) => { root.set_phase_descriptor_y_3d(idx); }
+                    set_thresholds_2d(min_x, max_x, min_y, max_y) => { root.set_phase_thresholds_2d_3d(min_x, max_x, min_y, max_y); }
+                    export_heatmap_png => { root.export_phase_heatmap_png_3d(); }
+                    reset_view => { root.reset_view_3d(); }
+                    toggle_bonds(en) => { root.toggle_bonds_3d(en); }
+                    toggle_wireframe(en) => { root.toggle_wireframe_3d(en); }
+                    toggle_in_cell(en) => { root.toggle_in_cell_3d(en); }
+                    toggle_projection(en) => { root.toggle_projection_3d(en); }
+                    toggle_depth_cueing(en) => { root.toggle_depth_cueing_3d(en); }
+                    toggle_ssao(en) => { root.toggle_ssao_3d(en); }
+                    set_visual_supercell(nx, ny, nz) => { root.set_visual_supercell_3d(nx, ny, nz); }
+                    reset_visual_supercell => { root.reset_visual_supercell_3d(); }
+                    export_trajectory_animation(as_gif, bg) => { root.export_trajectory_animation_3d(as_gif, bg); }
+                    toggle_element_visibility(sym) => { root.toggle_element_visibility_3d(sym); }
+                    show_all_elements => { root.show_all_elements_3d(); }
+                    export_snapshot(sc, bg) => { root.export_snapshot_3d(sc, bg); }
+                    toggle_dist_hud(v) => { root.toggle_structure_3d_dist_hud(v); }
+                    set_slab_clip(clip) => { root.set_slab_clip_3d(clip); }
+                    reset_slab_clip => { root.reset_slab_clip_3d(); }
                 }
 
                 // Splitter Handle between Column 1 and Column 2
@@ -1027,28 +1123,28 @@ export component AppWindow inherits Window {
                     moved(delta) => {
                         let current_w = root.active_panel == -1 ? 0px : root.left_col_width;
                         let target_w = current_w + delta;
-                        if (target_w < 100px) {
+                        if (target_w < 120px) {
                             if (root.active_panel >= 0) {
                                 root.last_active_panel = root.active_panel;
                             }
                             root.active_panel = -1;
-                        } else if (target_w < 180px) {
+                        } else if (target_w < 220px) {
                             if (root.active_panel == -1) {
                                 root.active_panel = root.last_active_panel >= 0 ? root.last_active_panel : 0;
                             }
-                            root.left_col_width = 180px;
-                            root.last_col_width = 180px;
+                            root.left_col_width = 220px;
+                            root.last_col_width = 220px;
                         } else {
                             if (root.active_panel == -1) {
                                 root.active_panel = root.last_active_panel >= 0 ? root.last_active_panel : 0;
                             }
-                            root.left_col_width = Math.min(450px, target_w);
+                            root.left_col_width = Math.min(520px, target_w);
                             root.last_col_width = root.left_col_width;
                         }
                     }
                     reset => {
-                        root.left_col_width = 220px;
-                        root.last_col_width = 220px;
+                        root.left_col_width = 300px;
+                        root.last_col_width = 300px;
                         root.layout_geometry_changed(root.left_col_width, root.middle_col_width);
                     }
                 }
@@ -1071,7 +1167,7 @@ export component AppWindow inherits Window {
                     analysis_running: root.analysis_running;
                     has_validation_errors: root.has_validation_errors;
                     results_stale: root.results_stale;
-                    plot_sidebar_collapsed: root.active_right_panel != 0;
+                    plot_sidebar_collapsed: root.active_panel != 3;
                     can_calibrate_cutoffs: root.is_radial_plot_active && root.calibration_pairs.length > 0;
                     file_basename: root.file_basename;
                     total_atoms: root.total_atoms;
@@ -1083,7 +1179,7 @@ export component AppWindow inherits Window {
                     open_panel(id) => {
                         root.last_active_panel = id;
                         root.active_panel = id;
-                        root.left_col_width = Math.max(180px, root.last_col_width);
+                        root.left_col_width = Math.max(220px, root.last_col_width);
                         root.layout_geometry_changed(root.left_col_width, root.middle_col_width);
                     }
 
@@ -1217,37 +1313,45 @@ export component AppWindow inherits Window {
                     viewport_3d_resized(w, h) => { root.viewport_3d_resized(w, h); }
                     tab_changed(tab) => {
                         root.preview_tab_changed(tab);
-                        if (root.active_right_panel >= 0) {
-                            if (tab == 0) { root.active_right_panel = 0; }
-                            else if (tab == 1) { root.active_right_panel = 1; }
+                        if (root.active_panel == 3 || root.active_panel == 4) {
+                            if (tab == 0) {
+                                root.active_panel = 3;
+                                root.last_active_panel = 3;
+                            } else if (tab == 1) {
+                                root.active_panel = 4;
+                                root.last_active_panel = 4;
+                            }
                         }
                     }
                     dual_split_ratio <=> root.preview_dual_split_ratio;
                     dual_left_view <=> root.preview_dual_left_view;
                     select_dual_left_plot(idx) => { root.select_dual_left_plot(idx); }
-                    inspector_scope: root.active_right_panel == 1 ? 1 : 0;
+                    inspector_scope: root.active_panel == 4 ? 1 : 0;
                     select_inspector_scope(scope) => {
-                        if (root.active_right_panel >= 0 && root.active_right_panel != scope) {
-                            root.active_right_panel = scope;
-                            root.last_active_right_panel = scope;
+                        let target_panel = scope == 1 ? 4 : 3;
+                        if ((root.active_panel == 3 || root.active_panel == 4) && root.active_panel != target_panel) {
+                            root.active_panel = target_panel;
+                            root.last_active_panel = target_panel;
                         }
                     }
-                    structure_3d_phase_panel_open: root.active_right_panel == 1;
+                    structure_3d_phase_panel_open: root.active_panel == 4;
                     toggle_phase_panel_3d => {
                         let next = !root.structure_3d_phase_enabled;
                         root.toggle_phase_search_3d(next);
                         if (next) {
-                            root.active_right_panel = 1;
-                            root.last_active_right_panel = 1;
-                            right_side_panel_host.structure_active_tab = 0;
+                            root.active_panel = 4;
+                            root.last_active_panel = 4;
+                            root.left_col_width = Math.max(220px, root.last_col_width);
+                            side_panel_host.structure_active_tab = 0;
                         }
                     }
                     toggle_plot_settings => {
-                        if (root.active_right_panel == 0) {
-                            root.active_right_panel = -1;
+                        if (root.active_panel == 3) {
+                            root.active_panel = -1;
                         } else {
-                            root.active_right_panel = 0;
-                            root.right_col_width = Math.max(200px, root.last_right_col_width);
+                            root.active_panel = 3;
+                            root.last_active_panel = 3;
+                            root.left_col_width = Math.max(220px, root.last_col_width);
                         }
                     }
 
@@ -1307,190 +1411,6 @@ export component AppWindow inherits Window {
                     set_phase_descriptor_y_3d(idx) => { root.set_phase_descriptor_y_3d(idx); }
                     set_phase_thresholds_2d_3d(x0, x1, y0, y1) => { root.set_phase_thresholds_2d_3d(x0, x1, y0, y1); }
                     export_phase_heatmap_png_3d => { root.export_phase_heatmap_png_3d(); }
-                }
-
-                // 3. Splitter Handle between Preview Workspace and Right Inspector
-                right_splitter_handle := SplitterHandle {
-                    visible: (root.active_right_panel >= 0 || self.is_dragging) && root.width >= 700px;
-                    changed is_dragging => {
-                        if (!self.is_dragging) {
-                            root.right_layout_changed(root.right_col_width);
-                        }
-                    }
-                    moved(delta) => {
-                        let current_w = root.active_right_panel == -1 ? 0px : root.right_col_width;
-                        let target_w = current_w - delta;
-                        if (target_w < 120px) {
-                            if (root.active_right_panel >= 0) {
-                                root.last_active_right_panel = root.active_right_panel;
-                            }
-                            root.active_right_panel = -1;
-                        } else if (target_w < 200px) {
-                            if (root.active_right_panel == -1) {
-                                root.active_right_panel = root.last_active_right_panel >= 0 ? root.last_active_right_panel : 0;
-                            }
-                            root.right_col_width = 200px;
-                            root.last_right_col_width = 200px;
-                        } else {
-                            if (root.active_right_panel == -1) {
-                                root.active_right_panel = root.last_active_right_panel >= 0 ? root.last_active_right_panel : 0;
-                            }
-                            root.right_col_width = Math.min(520px, target_w);
-                            root.last_right_col_width = root.right_col_width;
-                        }
-                    }
-                    reset => {
-                        root.right_col_width = 320px;
-                        root.last_right_col_width = 320px;
-                        root.right_layout_changed(root.right_col_width);
-                    }
-                }
-
-                // 4. Single Active Right Panel Column (Column 3)
-                right_side_panel_host := RightSidePanelHost {
-                    width: root.active_right_panel == -1 ? 0px : root.right_col_width;
-                    visible: root.active_right_panel >= 0 && root.width >= 700px;
-                    horizontal-stretch: 0;
-
-                    active_panel <=> root.active_right_panel;
-                    last_active_panel <=> root.last_active_right_panel;
-                    physics_diagnostics: root.physics_diagnostics;
-                    select_panel(id) => {
-                        if (id >= 0) {
-                            root.last_active_right_panel = id;
-                            root.active_right_panel = id;
-                            root.right_col_width = Math.max(200px, root.last_right_col_width);
-                        } else {
-                            if (root.active_right_panel >= 0) {
-                                root.last_active_right_panel = root.active_right_panel;
-                            }
-                            root.active_right_panel = -1;
-                        }
-                    }
-
-                    // 2D Plot Inspector properties & callbacks
-                    curve_toggle_items: root.curve_toggle_items;
-                    axis_settings <=> root.axis_settings;
-                    export_config <=> root.export_config;
-                    active_color_picker_id <=> root.active_color_picker_id;
-                    tagged_peaks: root.tagged_peaks;
-
-                    filter_curves(f) => { root.filter_curves(f); }
-                    invert_curves => { root.invert_curves(); }
-                    toggle_curve_visibility(id, vis) => { root.toggle_curve_visibility(id, vis); }
-                    toggle_all_curves(vis) => { root.toggle_all_curves(vis); }
-                    set_curve_color(id, col) => { root.set_curve_color(id, col); }
-                    set_curve_width(w) => { root.set_curve_width(w); }
-                    apply_axis_settings => { root.apply_axis_settings(); }
-                    reset_axis_settings => { root.reset_axis_settings(); }
-                    reset_export_settings => { root.reset_export_settings(); }
-                    remove_tagged_peak(id) => { root.remove_tagged_peak(id); }
-                    clear_tagged_peaks => { root.clear_tagged_peaks(); }
-                    export_tagged_peaks => { root.export_tagged_peaks(); }
-
-                    // Structure 3D Inspector properties & callbacks
-                    phase_enabled: root.structure_3d_phase_enabled;
-                    preset_index: root.structure_3d_phase_preset;
-                    descriptor_index: root.structure_3d_phase_descriptor;
-                    colormap_index: root.structure_3d_phase_colormap;
-                    min_threshold: root.structure_3d_phase_min_threshold;
-                    max_threshold: root.structure_3d_phase_max_threshold;
-                    domain_min: root.structure_3d_phase_domain_min;
-                    domain_max: root.structure_3d_phase_domain_max;
-                    halo_intensity: root.structure_3d_phase_halo_intensity;
-                    halo_radius_ratio: root.structure_3d_phase_halo_radius_ratio;
-                    atom_scale: root.structure_3d_atom_scale;
-                    dim_non_matching: root.structure_3d_phase_dim_non_matching;
-                    hide_non_matching: root.structure_3d_phase_hide_non_matching;
-                    histogram_counts: root.structure_3d_phase_histogram_counts;
-                    matching_atoms: root.structure_3d_phase_matching_atoms;
-                    total_atoms: root.structure_3d_phase_total_atoms;
-                    colorbar_image: root.structure_3d_phase_colorbar_image;
-                    descriptor_name: root.structure_3d_phase_descriptor_name;
-
-                    is_2d_mode: root.structure_3d_phase_is_2d_mode;
-                    descriptor_y_index: root.structure_3d_phase_descriptor_y;
-                    min_threshold_y: root.structure_3d_phase_min_threshold_y;
-                    max_threshold_y: root.structure_3d_phase_max_threshold_y;
-                    domain_min_y: root.structure_3d_phase_domain_min_y;
-                    domain_max_y: root.structure_3d_phase_domain_max_y;
-                    descriptor_name_y: root.structure_3d_phase_descriptor_name_y;
-                    heatmap_image: root.structure_3d_phase_heatmap_image;
-                    crystal_markers: root.structure_3d_phase_crystal_markers;
-
-                    bonds_enabled: root.structure_3d_bonds_enabled;
-                    wireframe_enabled: root.structure_3d_wireframe_enabled;
-                    in_cell_enabled: root.structure_3d_in_cell;
-                    is_isometric: root.structure_3d_isometric;
-                    depth_cueing_enabled: root.structure_3d_depth_cueing;
-                    ssao_enabled: root.structure_3d_ssao_enabled;
-                    supercell_x: root.structure_3d_supercell_x;
-                    supercell_y: root.structure_3d_supercell_y;
-                    supercell_z: root.structure_3d_supercell_z;
-                    total_frames: root.structure_3d_total_frames;
-                    element_legend: root.structure_3d_element_legend;
-                    has_hidden_elements: root.structure_3d_has_hidden_elements;
-                    snapshot_scale <=> root.structure_3d_snapshot_scale;
-                    snapshot_bg <=> root.structure_3d_snapshot_bg;
-                    dist_hud_visible: root.structure_3d_dist_hud_visible;
-                    slab_clip: root.structure_3d_slab_clip;
-
-                    toggle_phase_enabled(en) => { root.toggle_phase_search_3d(en); }
-                    set_preset(idx) => { root.set_phase_preset_3d(idx); }
-                    set_descriptor(idx) => { root.set_phase_descriptor_3d(idx); }
-                    set_colormap(idx) => { root.set_phase_colormap_3d(idx); }
-                    set_thresholds(min, max) => { root.set_phase_thresholds_3d(min, max); }
-                    set_intensity(val) => { root.set_phase_intensity_3d(val); }
-                    set_radius_ratio(val) => { root.set_phase_radius_ratio_3d(val); }
-                    set_atom_scale(val) => { root.set_atom_scale_3d(val); }
-                    set_dim_non_matching(dim) => { root.set_phase_dim_non_matching_3d(dim); }
-                    set_hide_non_matching(hide) => { root.set_phase_hide_non_matching_3d(hide); }
-                    set_2d_mode(is_2d) => { root.set_phase_2d_mode_3d(is_2d); }
-                    set_descriptor_y(idx) => { root.set_phase_descriptor_y_3d(idx); }
-                    set_thresholds_2d(min_x, max_x, min_y, max_y) => { root.set_phase_thresholds_2d_3d(min_x, max_x, min_y, max_y); }
-                    export_heatmap_png => { root.export_phase_heatmap_png_3d(); }
-                    reset_view => { root.reset_view_3d(); }
-                    toggle_bonds(en) => { root.toggle_bonds_3d(en); }
-                    toggle_wireframe(en) => { root.toggle_wireframe_3d(en); }
-                    toggle_in_cell(en) => { root.toggle_in_cell_3d(en); }
-                    toggle_projection(en) => { root.toggle_projection_3d(en); }
-                    toggle_depth_cueing(en) => { root.toggle_depth_cueing_3d(en); }
-                    toggle_ssao(en) => { root.toggle_ssao_3d(en); }
-                    set_visual_supercell(nx, ny, nz) => { root.set_visual_supercell_3d(nx, ny, nz); }
-                    reset_visual_supercell => { root.reset_visual_supercell_3d(); }
-                    export_trajectory_animation(as_gif, bg) => { root.export_trajectory_animation_3d(as_gif, bg); }
-                    toggle_element_visibility(sym) => { root.toggle_element_visibility_3d(sym); }
-                    show_all_elements => { root.show_all_elements_3d(); }
-                    export_snapshot(sc, bg) => { root.export_snapshot_3d(sc, bg); }
-                    toggle_dist_hud(v) => { root.toggle_structure_3d_dist_hud(v); }
-                    set_slab_clip(clip) => { root.set_slab_clip_3d(clip); }
-                    reset_slab_clip => { root.reset_slab_clip_3d(); }
-                }
-
-                // 5. Far-Right Activity Bar (RightMiniSideBar) - Fixed 48px
-                right_mini_sidebar := RightMiniSideBar {
-                    active_panel <=> root.active_right_panel;
-                    select_panel(id) => {
-                        if (id >= 0) {
-                            root.last_active_right_panel = id;
-                            root.active_right_panel = id;
-                            root.right_col_width = Math.max(200px, root.last_right_col_width);
-                        } else {
-                            if (root.active_right_panel >= 0) {
-                                root.last_active_right_panel = root.active_right_panel;
-                            }
-                            root.active_right_panel = -1;
-                        }
-                    }
-                    toggle_collapse => {
-                        if (root.active_right_panel >= 0) {
-                            root.last_active_right_panel = root.active_right_panel;
-                            root.active_right_panel = -1;
-                        } else {
-                            root.active_right_panel = root.last_active_right_panel >= 0 ? root.last_active_right_panel : 0;
-                            root.right_col_width = Math.max(200px, root.last_right_col_width);
-                        }
-                    }
                 }
             }
 

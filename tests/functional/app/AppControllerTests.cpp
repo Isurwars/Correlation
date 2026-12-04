@@ -662,8 +662,8 @@ TEST_F(AppControllerTests, MiniSideBarPanelNavigationAndCollapse) {
   // Initial state defaults to panel 0 (Operations)
   EXPECT_EQ(window->get_active_panel(), 0);
 
-  // Switch across all 4 stage panels (0: Input, 1: Calculators, 2: Advanced, 3: Export)
-  for (int panel = 0; panel <= 3; ++panel) {
+  // Switch across all 6 divided-rail panels (0..5)
+  for (int panel = 0; panel <= 5; ++panel) {
     window->set_active_panel(panel);
     EXPECT_EQ(window->get_active_panel(), panel);
   }

@@ -95,13 +95,10 @@ void parseSettingsLine(const std::string &line, AppSettings &settings) {
     settings.window_height = std::max(600U, static_cast<uint32_t>(std::stoul(val)));
   }
   if (const auto val = extractJsonValue(line, "left_col_width"); !val.empty()) {
-    settings.left_col_width = std::clamp(std::stof(val), 180.0F, 450.0F);
+    settings.left_col_width = std::clamp(std::stof(val), 220.0F, 520.0F);
   }
   if (const auto val = extractJsonValue(line, "middle_col_width"); !val.empty()) {
     settings.middle_col_width = std::clamp(std::stof(val), 180.0F, 450.0F);
-  }
-  if (const auto val = extractJsonValue(line, "right_col_width"); !val.empty()) {
-    settings.right_col_width = std::clamp(std::stof(val), 200.0F, 520.0F);
   }
   if (const auto val = extractJsonValue(line, "dual_split_ratio"); !val.empty()) {
     settings.dual_split_ratio = std::clamp(std::stof(val), 0.15F, 0.85F);
@@ -151,7 +148,6 @@ bool SettingsManager::save(const AppSettings &settings) {
     out << "  \"window_height\": " << settings.window_height << ",\n";
     out << "  \"left_col_width\": " << settings.left_col_width << ",\n";
     out << "  \"middle_col_width\": " << settings.middle_col_width << ",\n";
-    out << "  \"right_col_width\": " << settings.right_col_width << ",\n";
     out << "  \"dual_split_ratio\": " << settings.dual_split_ratio << ",\n";
     out << "  \"dark_theme\": " << (settings.dark_theme ? "true" : "false") << ",\n";
     out << "  \"recent_files\": [";
