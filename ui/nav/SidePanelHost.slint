@@ -36,10 +36,10 @@ import {
     SlabClipState,
 } from "../Types.slint";
 
-import { OperationsPanel } from "panels/OperationsPanel.slint";
-import { CalculatorsPanel } from "panels/CalculatorsPanel.slint";
-import { AdvancedOptionsPanel } from "panels/AdvancedOptionsPanel.slint";
-import { ExportPresentationPanel } from "panels/ExportPresentationPanel.slint";
+import { StructurePanel } from "panels/StructurePanel.slint";
+import { AnalysesPanel } from "panels/AnalysesPanel.slint";
+import { ParametersPanel } from "panels/ParametersPanel.slint";
+import { ExportPanel } from "panels/ExportPanel.slint";
 import { CurveSidebar } from "../cards/preview/components/CurveSidebar.slint";
 import { Structure3DSidebar } from "../cards/preview/components/Structure3DSidebar.slint";
 
@@ -99,6 +99,9 @@ export component SidePanelHost inherits Vertical {
     in-out property <ExportFormatOptions> export_format_options;
     in-out property <[ExportAnalysisItem]> export_analysis_items;
     in-out property <bool> export_all_analyses: true;
+    in property <int> selected_plot_index: -1;
+    callback save_plot();
+    callback copy_plot_clipboard();
     // Presets & 2D Plot Inspector state
     in property <[MenuItem]> preset_items: [];
     in-out property <int> selected_preset: -1;
@@ -251,47 +254,67 @@ export component SidePanelHost inherits Vertical {
         min-height: 0px;
         clip: true;
 
-        // Stage 0: Input & Structure
-        panel_operations := OperationsPanel {
+        // Panel 0: Structure & Trajectory Setup
+        panel_structure_setup := StructurePanel {
             width: 100%;
             height: 100%;
             visible: root.active_panel == 0;
             load_enabled: !root.timer_running;
             file_metadata: root.file_metadata;
             workflow_state: root.workflow_state;
+            material_type <=> root.material_type;
+            analysis_options <=> root.analysis_options;
+            app_errors: root.app_errors;
 
             browse_file => { root.browse_file(); }
             reload_file => { root.reload_file(); }
             export_structure => { root.export_structure(); }
             rename_element(old_sym, new_sym) => { root.rename_element(old_sym, new_sym); }
-            run_analysis => { root.run_analysis(); }
-            cancel_analysis => { root.cancel_analysis(); }
+            reset_trajectory_options => { root.reset_trajectory_options(); }
+            reset_material_type => { root.reset_material_type(); }
         }
 
-        // Stage 1: Main Parameters
-        panel_calculators := CalculatorsPanel {
+        // Panel 1: Analyses & Presets
+        panel_analyses := AnalysesPanel {
             width: 100%;
             height: 100%;
             visible: root.active_panel == 1;
             file_loaded: root.file_metadata.loaded;
-            file_metadata: root.file_metadata;
-            workflow_state: root.workflow_state;
+
+            calculator_groups <=> root.calculator_groups;
             total_calculator_count: root.total_calculator_count;
             enabled_calculator_count: root.enabled_calculator_count;
-            open_input_panel => {
+            toggle_calculator(id, enabled) => { root.toggle_calculator(id, enabled); }
+            toggle_calculator_group(grp, enabled) => { root.toggle_calculator_group(grp, enabled); }
+            toggle_all_calculators(enabled) => { root.toggle_all_calculators(enabled); }
+            set_calculator_group_expanded(grp, exp) => { root.set_calculator_group_expanded(grp, exp); }
+            set_all_calculator_groups_expanded(exp) => { root.set_all_calculator_groups_expanded(exp); }
+            reset_analyses_selection => { root.reset_analyses_selection(); }
+
+            preset_items: root.preset_items;
+            selected_preset <=> root.selected_preset;
+            load_preset(idx) => { root.load_preset(idx); }
+            save_preset(name) => { root.save_preset(name); }
+            delete_preset(idx) => { root.delete_preset(idx); }
+            reset_presets => { root.reset_presets(); }
+        }
+
+        // Panel 2: Contextual Calculator Parameters
+        panel_parameters := ParametersPanel {
+            width: 100%;
+            height: 100%;
+            visible: root.active_panel == 2;
+            file_loaded: root.file_metadata.loaded;
+            file_metadata: root.file_metadata;
+            open_structure_panel => {
                 root.active_panel = 0;
                 root.last_active_panel = 0;
             }
-            open_advanced_options => {
-                root.active_panel = 2;
-                root.last_active_panel = 2;
-            }
-
-            material_type <=> root.material_type;
-            reset_material_type => { root.reset_material_type(); }
 
             has_radial_active: root.has_radial_active;
             has_angular_active: root.has_angular_active;
+            has_scattering_active: root.has_scattering_active;
+            has_rings_active: root.has_rings_active;
 
             atom_counts: root.file_metadata.atom_counts;
             bond_cutoffs <=> root.bond_cutoffs;
@@ -307,47 +330,15 @@ export component SidePanelHost inherits Vertical {
 
             analysis_options <=> root.analysis_options;
             app_errors: root.app_errors;
-            reset_trajectory_options => { root.reset_trajectory_options(); }
+            physics_diagnostics: root.physics_diagnostics;
             reset_rdf_options => { root.reset_rdf_options(); }
             reset_angle_options => { root.reset_angle_options(); }
-
-            run_analysis => { root.run_analysis(); }
-            cancel_analysis => { root.cancel_analysis(); }
-        }
-
-        // Stage 2: Advanced Options
-        panel_advanced := AdvancedOptionsPanel {
-            width: 100%;
-            height: 100%;
-            visible: root.active_panel == 2;
-            file_loaded: root.file_metadata.loaded;
-            has_scattering_active: root.has_scattering_active;
-            has_rings_active: root.has_rings_active;
-            workflow_state: root.workflow_state;
-
-            calculator_groups <=> root.calculator_groups;
-            total_calculator_count: root.total_calculator_count;
-            enabled_calculator_count: root.enabled_calculator_count;
-            toggle_calculator(id, enabled) => { root.toggle_calculator(id, enabled); }
-            toggle_calculator_group(grp, enabled) => { root.toggle_calculator_group(grp, enabled); }
-            toggle_all_calculators(enabled) => { root.toggle_all_calculators(enabled); }
-            set_calculator_group_expanded(grp, exp) => { root.set_calculator_group_expanded(grp, exp); }
-            set_all_calculator_groups_expanded(exp) => { root.set_all_calculator_groups_expanded(exp); }
-            reset_analyses_selection => { root.reset_analyses_selection(); }
-
-            physics_diagnostics: root.physics_diagnostics;
-
-            analysis_options <=> root.analysis_options;
-            app_errors: root.app_errors;
             reset_sq_options => { root.reset_sq_options(); }
             reset_xrd_options => { root.reset_xrd_options(); }
             xrd_radiation_preset_changed(idx) => { root.xrd_radiation_preset_changed(idx); }
             reset_rings_options => { root.reset_rings_options(); }
             reset_smoothing_options => { root.reset_smoothing_options(); }
             reset_advanced_options => { root.reset_advanced_options(); }
-
-            run_analysis => { root.run_analysis(); }
-            cancel_analysis => { root.cancel_analysis(); }
         }
 
         // Panel 3: 2D Plot Inspector
@@ -356,6 +347,7 @@ export component SidePanelHost inherits Vertical {
             width: 100%;
             height: 100%;
             visible: root.active_panel == 3;
+            file_loaded: root.file_metadata.loaded;
 
             curve_toggle_items: root.curve_toggle_items;
             axis_settings <=> root.axis_settings;
@@ -363,6 +355,9 @@ export component SidePanelHost inherits Vertical {
             active_color_picker_id <=> root.active_color_picker_id;
             tagged_peaks: root.tagged_peaks;
             physics_diagnostics: root.physics_diagnostics;
+            comparison_curves: root.comparison_curves;
+            pinned_runs_count: root.pinned_runs_count;
+            show_difference: root.show_difference;
 
             filter_curves(f) => { root.filter_curves(f); }
             invert_curves => { root.invert_curves(); }
@@ -382,6 +377,11 @@ export component SidePanelHost inherits Vertical {
             remove_tagged_peak(id) => { root.remove_tagged_peak(id); }
             clear_tagged_peaks => { root.clear_tagged_peaks(); }
             export_tagged_peaks => { root.export_tagged_peaks(); }
+            pin_run => { root.pin_run(); }
+            import_comparison_file => { root.import_comparison_file(); }
+            remove_comparison_curve(id) => { root.remove_comparison_curve(id); }
+            toggle_difference_plot(show) => { root.toggle_difference_plot(show); }
+            clear_comparison_curves => { root.clear_comparison_curves(); }
         }
 
         // Panel 4: 3D Scene Inspector
@@ -477,8 +477,8 @@ export component SidePanelHost inherits Vertical {
             reset_slab_clip => { root.reset_slab_clip(); }
         }
 
-        // Panel 5: Export & Presentation
-        panel_export := ExportPresentationPanel {
+        // Panel 5: Export
+        panel_export := ExportPanel {
             width: 100%;
             height: 100%;
             visible: root.active_panel == 5;
@@ -486,6 +486,7 @@ export component SidePanelHost inherits Vertical {
             analysis_done: root.workflow_state.analysis_done;
             hdf5_available: root.hdf5_available;
             parquet_available: root.parquet_available;
+            selected_plot_index: root.selected_plot_index;
 
             export_format_options <=> root.export_format_options;
             export_analysis_items <=> root.export_analysis_items;
@@ -495,26 +496,9 @@ export component SidePanelHost inherits Vertical {
             write_files => { root.write_files(); }
             export_structure => { root.export_structure(); }
             reset_export_options => { root.reset_export_options(); }
-
-            export_config <=> root.export_config;
+            save_plot => { root.save_plot(); }
+            copy_plot_clipboard => { root.copy_plot_clipboard(); }
             open_style_inspector => { root.open_style_inspector(); }
-            reset_export_settings => { root.reset_export_settings(); }
-
-            comparison_curves: root.comparison_curves;
-            pinned_runs_count: root.pinned_runs_count;
-            show_difference: root.show_difference;
-            pin_run => { root.pin_run(); }
-            import_comparison_file => { root.import_comparison_file(); }
-            remove_comparison_curve(id) => { root.remove_comparison_curve(id); }
-            toggle_difference_plot(show) => { root.toggle_difference_plot(show); }
-            clear_comparison_curves => { root.clear_comparison_curves(); }
-
-            preset_items: root.preset_items;
-            selected_preset <=> root.selected_preset;
-            load_preset(idx) => { root.load_preset(idx); }
-            save_preset(name) => { root.save_preset(name); }
-            delete_preset(idx) => { root.delete_preset(idx); }
-            reset_presets => { root.reset_presets(); }
         }
     }
 }

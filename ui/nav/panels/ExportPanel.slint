@@ -1,0 +1,146 @@
+// Correlation - Liquid and Amorphous Solid Analysis Tool
+// Copyright © 2013-2026 Isaías Rodríguez (isurwars@gmail.com)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
+
+import {
+    MaterialPalette,
+    MaterialStyleMetrics,
+    MaterialTypography,
+    MaterialText,
+    OutlinedCard,
+    FilledButton,
+    ScrollView,
+    TooltipTarget,
+    Vertical,
+    Horizontal,
+    Icons,
+} from "../../material/material.slint";
+import {
+    ExportFormatOptions,
+    ExportAnalysisItem,
+} from "../../Types.slint";
+import { ExportOptionsCard } from "../../cards/export/ExportOptionsCard.slint";
+
+/// Modular Host Component for Panel 5: Data, Structure & Figure Export
+export component ExportPanel inherits Rectangle {
+    in property <bool> enabled: true;
+    in property <bool> analysis_done: false;
+    in property <bool> hdf5_available: true;
+    in property <bool> parquet_available: true;
+    in property <int> selected_plot_index: -1;
+
+    // Export formats state
+    in-out property <ExportFormatOptions> export_format_options;
+    in-out property <[ExportAnalysisItem]> export_analysis_items;
+    in-out property <bool> export_all_analyses: true;
+    callback toggle_export_analysis(string, bool);
+    callback toggle_all_export_analyses(bool);
+    callback write_files();
+    callback export_structure();
+    callback reset_export_options();
+
+    // Publication Figure actions
+    callback save_plot();
+    callback copy_plot_clipboard();
+    callback open_style_inspector();
+
+    ScrollView {
+        width: 100%;
+        height: 100%;
+        content_height: export_content.preferred-height;
+
+        export_content := Vertical {
+            padding: 0;
+            spacing: MaterialStyleMetrics.spacing_8;
+
+            // 1. Data Formats, Structure Export & Write Files Action
+            ExportOptionsCard {
+                enabled: root.enabled;
+                analysis_done: root.analysis_done;
+                hdf5_available: root.hdf5_available;
+                parquet_available: root.parquet_available;
+                format_options <=> root.export_format_options;
+                export_analysis_items <=> root.export_analysis_items;
+                export_all_analyses <=> root.export_all_analyses;
+                toggle_export_analysis(id, val) => { root.toggle_export_analysis(id, val); }
+                toggle_all_export_analyses(val) => { root.toggle_all_export_analyses(val); }
+                write_files => { root.write_files(); }
+                export_structure => { root.export_structure(); }
+                reset => { root.reset_export_options(); }
+            }
+
+            // 2. Publication Figure Export
+            OutlinedCard {
+                Vertical {
+                    padding: MaterialStyleMetrics.spacing_8;
+                    spacing: MaterialStyleMetrics.spacing_8;
+
+                    HorizontalLayout {
+                        alignment: space-between;
+                        spacing: MaterialStyleMetrics.spacing_6;
+
+                        MaterialText {
+                            text: "Publication Figure";
+                            style: MaterialTypography.label_large;
+                            color: MaterialPalette.on_surface;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                        }
+
+                        Rectangle {
+                            width: style_lbl.preferred-width + 8px;
+                            height: 22px;
+                            border-radius: MaterialStyleMetrics.border_radius_4;
+                            background: style_touch.has-hover ? MaterialPalette.surface_container_high : transparent;
+
+                            style_touch := TooltipTarget {
+                                mouse-cursor: pointer;
+                                accessible-role: button;
+                                accessible-label: "Customize plot style";
+                                tooltip_text: "Open 2D Plot Inspector (Style & Axes) to customize figure size, palette, fonts, and line widths.";
+                                clicked => { root.open_style_inspector(); }
+
+                                style_lbl := MaterialText {
+                                    width: 100%;
+                                    height: 100%;
+                                    text: "Customize style →";
+                                    style: MaterialTypography.label_small;
+                                    color: style_touch.has-hover ? MaterialPalette.primary : MaterialPalette.on_surface_variant;
+                                    vertical-alignment: center;
+                                    horizontal-alignment: center;
+                                }
+                            }
+                        }
+                    }
+
+                    Horizontal {
+                        spacing: MaterialStyleMetrics.spacing_8;
+
+                        FilledButton {
+                            height: MaterialStyleMetrics.size_40;
+                            horizontal-stretch: 1;
+                            text: "Save Figure";
+                            icon: Icons.save;
+                            enabled: root.enabled && root.selected_plot_index >= 0;
+                            tooltip: "Export the active plot as PNG, SVG, or PDF (Ctrl+Shift+S).";
+                            clicked => { root.save_plot(); }
+                        }
+
+                        FilledButton {
+                            height: MaterialStyleMetrics.size_40;
+                            horizontal-stretch: 1;
+                            text: "Copy SVG";
+                            icon: Icons.content_copy;
+                            enabled: root.enabled && root.selected_plot_index >= 0;
+                            background: MaterialPalette.secondary_container;
+                            text_color: MaterialPalette.on_secondary_container;
+                            tooltip: "Copy the active plot SVG directly to the system clipboard (Ctrl+C).";
+                            clicked => { root.copy_plot_clipboard(); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

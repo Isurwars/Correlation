@@ -1,0 +1,74 @@
+// Correlation - Liquid and Amorphous Solid Analysis Tool
+// Copyright © 2013-2026 Isaías Rodríguez (isurwars@gmail.com)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
+
+import {
+    MaterialStyleMetrics,
+    MenuItem,
+    ScrollView,
+    Vertical,
+} from "../../material/material.slint";
+import { CalculatorGroup } from "../../Types.slint";
+import {
+    AnalysesSelectionCard,
+} from "../../cards/analyses/AnalysesSelectionCard.slint";
+import { PresetManagerCard } from "../../cards/presets/PresetManagerCard.slint";
+
+/// Modular Host Component for Panel 1: Analyses & Presets
+export component AnalysesPanel inherits Rectangle {
+    in property <bool> file_loaded: false;
+
+    // Calculator Selection state
+    in-out property <[CalculatorGroup]> calculator_groups: [];
+    in property <int> total_calculator_count: 0;
+    in property <int> enabled_calculator_count: 0;
+    callback toggle_calculator(string, bool);
+    callback toggle_calculator_group(string, bool);
+    callback toggle_all_calculators(bool);
+    callback set_calculator_group_expanded(string, bool);
+    callback set_all_calculator_groups_expanded(bool);
+    callback reset_analyses_selection();
+
+    // Presets state
+    in property <[MenuItem]> preset_items: [];
+    in-out property <int> selected_preset: -1;
+    callback load_preset(int);
+    callback save_preset(string);
+    callback delete_preset(int);
+    callback reset_presets();
+
+    ScrollView {
+        width: 100%;
+        height: 100%;
+        content_height: analyses_content.preferred-height;
+
+        analyses_content := Vertical {
+            padding: 0;
+            spacing: MaterialStyleMetrics.spacing_8;
+
+            analyses_card := AnalysesSelectionCard {
+                file_loaded: root.file_loaded;
+                calculator_groups: root.calculator_groups;
+                total_calculator_count: root.total_calculator_count;
+                enabled_calculator_count: root.enabled_calculator_count;
+                toggle_calculator(id, val) => { root.toggle_calculator(id, val); }
+                toggle_calculator_group(grp, val) => { root.toggle_calculator_group(grp, val); }
+                toggle_all_calculators(val) => { root.toggle_all_calculators(val); }
+                set_calculator_group_expanded(grp, exp) => { root.set_calculator_group_expanded(grp, exp); }
+                set_all_calculator_groups_expanded(exp) => { root.set_all_calculator_groups_expanded(exp); }
+                reset => { root.reset_analyses_selection(); }
+            }
+
+            PresetManagerCard {
+                enabled: root.file_loaded;
+                preset_items: root.preset_items;
+                selected_preset <=> root.selected_preset;
+                load_preset(idx) => { root.load_preset(idx); }
+                save_preset(name) => { root.save_preset(name); }
+                delete_preset(idx) => { root.delete_preset(idx); }
+                reset => { root.reset_presets(); }
+            }
+        }
+    }
+}

@@ -15,7 +15,8 @@ import {
     TextField,
     TooltipTarget,
 } from "../../../../material/material.slint";
-import { CurveToggleItem, PhysicsDiagnostics } from "../../../../Types.slint";
+import { CurveToggleItem, ComparisonCurveData, PhysicsDiagnostics } from "../../../../Types.slint";
+import { ComparisonOverlayCard } from "../../../plot/ComparisonOverlayCard.slint";
 import { DynamicPropertiesCard } from "../../../dynamic/DynamicPropertiesCard.slint";
 import { CurveColorPicker } from "CurveColorPicker.slint";
 
@@ -28,12 +29,21 @@ export component CurveListTab inherits VerticalLayout {
         deborah_level: -1,
         hyper_level: -1,
     };
+    in property <bool> file_loaded: false;
+    in property <[ComparisonCurveData]> comparison_curves: [];
+    in property <int> pinned_runs_count: 0;
+    in property <bool> show_difference: false;
 
     callback filter_curves(string);
     callback invert_curves();
     callback toggle_curve_visibility(int, bool);
     callback toggle_all_curves(bool);
     callback set_curve_color(int, string);
+    callback pin_run();
+    callback import_comparison_file();
+    callback remove_comparison_curve(int);
+    callback toggle_difference_plot(bool);
+    callback clear_comparison_curves();
 
     spacing: MaterialStyleMetrics.spacing_6;
 
@@ -189,7 +199,20 @@ export component CurveListTab inherits VerticalLayout {
         set_curve_color(id, hex) => { root.set_curve_color(id, hex); }
     }
 
-    // 5. Calculated Dynamics & Hyperuniformity Diagnostics (directly below curve list)
+    // 5. Multi-Run Comparison Overlays
+    ComparisonOverlayCard {
+        enabled: root.file_loaded;
+        comparison_curves: root.comparison_curves;
+        pinned_runs_count: root.pinned_runs_count;
+        show_difference: root.show_difference;
+        pin_current_run => { root.pin_run(); }
+        import_comparison_file => { root.import_comparison_file(); }
+        remove_comparison_curve(id) => { root.remove_comparison_curve(id); }
+        toggle_difference_plot(show) => { root.toggle_difference_plot(show); }
+        clear_comparison_curves => { root.clear_comparison_curves(); }
+    }
+
+    // 6. Calculated Dynamics & Hyperuniformity Diagnostics (directly below curve list)
     DynamicPropertiesCard {
         diagnostics: root.physics_diagnostics;
     }

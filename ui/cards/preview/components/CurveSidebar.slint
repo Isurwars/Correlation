@@ -11,6 +11,7 @@ import {
 } from "../../../material/material.slint";
 import {
     CurveToggleItem,
+    ComparisonCurveData,
     PlotAxisSettings,
     TaggedPeakRecord,
     ExportConfig,
@@ -32,6 +33,10 @@ export component CurveSidebar inherits Rectangle {
         hyper_level: -1,
     };
     in-out property <string> curve_filter: "";
+    in property <bool> file_loaded: false;
+    in property <[ComparisonCurveData]> comparison_curves: [];
+    in property <int> pinned_runs_count: 0;
+    in property <bool> show_difference: false;
 
     callback filter_curves(string);
     callback invert_curves();
@@ -46,6 +51,11 @@ export component CurveSidebar inherits Rectangle {
     callback remove_tagged_peak(int);
     callback clear_tagged_peaks();
     callback export_tagged_peaks();
+    callback pin_run();
+    callback import_comparison_file();
+    callback remove_comparison_curve(int);
+    callback toggle_difference_plot(bool);
+    callback clear_comparison_curves();
 
     private property <[MenuItem]> palette_menu_items: [
         { text: "Okabe-Ito (Colorblind)", enabled: true },
@@ -120,15 +130,24 @@ export component CurveSidebar inherits Rectangle {
         // 2. Active Tab Body
         if root.active_tab == 0: CurveListTab {
             vertical-stretch: 1;
+            file_loaded: root.file_loaded;
             curve_toggle_items: root.curve_toggle_items;
             active_color_picker_id <=> root.active_color_picker_id;
             curve_filter <=> root.curve_filter;
             physics_diagnostics: root.physics_diagnostics;
+            comparison_curves: root.comparison_curves;
+            pinned_runs_count: root.pinned_runs_count;
+            show_difference: root.show_difference;
             filter_curves(q) => { root.filter_curves(q); }
             invert_curves => { root.invert_curves(); }
             toggle_curve_visibility(id, vis) => { root.toggle_curve_visibility(id, vis); }
             toggle_all_curves(vis) => { root.toggle_all_curves(vis); }
             set_curve_color(id, hex) => { root.set_curve_color(id, hex); }
+            pin_run => { root.pin_run(); }
+            import_comparison_file => { root.import_comparison_file(); }
+            remove_comparison_curve(id) => { root.remove_comparison_curve(id); }
+            toggle_difference_plot(show) => { root.toggle_difference_plot(show); }
+            clear_comparison_curves => { root.clear_comparison_curves(); }
         }
 
         if root.active_tab == 1: PlotStyleAxesTab {

@@ -952,8 +952,15 @@ export component AppWindow inherits Window {
                     export_format_options <=> root.export_format_options;
                     export_analysis_items <=> root.export_analysis_items;
                     export_all_analyses <=> root.export_all_analyses;
+                    selected_plot_index: root.selected_plot_index;
                     preset_items: root.preset_items;
                     selected_preset <=> root.selected_preset;
+
+                    save_plot => { root.save_plot(); }
+                    copy_plot_clipboard => {
+                        root.copy_plot_clipboard();
+                        ToastState.show("Plot SVG copied to clipboard", 1);
+                    }
 
                     browse_file => { root.browse_file(); }
                     reload_file => { root.reload_file(); }
