@@ -17,7 +17,7 @@ import { ComparisonCurveData } from "../../Types.slint";
 // ComparisonOverlayCard Component
 // ============================================================================
 export component ComparisonOverlayCard inherits OptionSection {
-    title: "Analysis Comparison Overlay";
+    title: "Comparison Overlays";
     expanded: false;
     reset_enabled: root.pinned_runs_count > 0 || root.comparison_curves.length > 0;
     reset => { root.clear_comparison_curves(); }

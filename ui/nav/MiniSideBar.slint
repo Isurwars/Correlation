@@ -48,21 +48,21 @@ export component MiniSideBar inherits Rectangle {
             }
         }
 
-        // Panel 1: Analyses
-        btn_analyses := NavRailItem {
-            icon: Icons.science;
+        // Panel 1: Main Setup
+        btn_setup := NavRailItem {
+            icon: Icons.tune;
             active: root.active_panel == 1;
-            tooltip: "Analyses\n\n🔬 Select distribution functions, topological descriptors, and domain presets.";
+            tooltip: "Main Setup\n\n⚙️ Configure trajectory slicing, material type, presets, bond cutoffs, and basic RDF/angular options.";
             clicked => {
                 root.select_panel(root.active_panel == 1 ? -1 : 1);
             }
         }
 
-        // Panel 2: Parameters
-        btn_parameters := NavRailItem {
-            icon: Icons.tune;
+        // Panel 2: Analyses & Options
+        btn_analyses := NavRailItem {
+            icon: Icons.science;
             active: root.active_panel == 2;
-            tooltip: "Parameters\n\n⚙️ Configure trajectory slicing, bond cutoffs, and calculator options.";
+            tooltip: "Analyses & Options\n\n🔬 Select active calculators and tune calculator-specific options (S(Q), XRD, Rings, Smoothing, Dynamics).";
             clicked => {
                 root.select_panel(root.active_panel == 2 ? -1 : 2);
             }

@@ -451,7 +451,7 @@ void FileIOHandler::onTrajectoryLoadSuccess(const std::string &filepath) {
     window_.set_analysis_options(opts);
   }
 
-  window_.set_active_panel(static_cast<int>(SidebarPanel::Analyses));
+  window_.set_active_panel(static_cast<int>(SidebarPanel::Setup));
   if (window_.get_left_col_width() < 220.0F) {
     const float last_w = window_.get_last_col_width();
     window_.set_left_col_width(last_w >= 220.0F ? last_w : 300.0F);

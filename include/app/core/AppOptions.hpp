@@ -24,8 +24,8 @@ namespace correlation::app {
 enum class SidebarPanel : int {
   Collapsed = -1,
   Structure = 0,
-  Analyses = 1,
-  Parameters = 2,
+  Setup = 1,
+  Analyses = 2,
   Plot2D = 3,
   Scene3D = 4,
   Export = 5,

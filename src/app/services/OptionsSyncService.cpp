@@ -150,29 +150,44 @@ void OptionsSyncService::updateActiveGroupFlags(
 
   bool has_radial = false;
   bool has_scattering = false;
+  bool has_sq = false;
+  bool has_xrd = false;
   bool has_angular = false;
   bool has_rings = false;
+  bool has_advanced_params = false;
 
   for (const auto &calc : calculators) {
     if (!isCalculatorEnabled(*calc, opts, active_registry)) {
       continue;
     }
     const std::string_view grp = calc->getGroup();
+    const std::string_view sname = calc->getShortName();
     if (grp == "Radial") {
       has_radial = true;
-    } else if (grp == "Scattering") {
+    } else if (grp == "Scattering" || grp == "Diffraction") {
       has_scattering = true;
     } else if (grp == "Angular") {
       has_angular = true;
     } else if (grp == "Rings" || grp == "Topology") {
       has_rings = true;
     }
+    if (sname == "SQ" || sname == "S_Q_GPU") {
+      has_sq = true;
+    } else if (sname == "XRD" || sname == "XRD_GPU") {
+      has_xrd = true;
+    } else if (sname == "LEF" || sname == "Hyperuniformity" || sname == "VACF" || sname == "VDOS" ||
+               sname == "a2F") {
+      has_advanced_params = true;
+    }
   }
 
   window.set_has_radial_active(has_radial);
   window.set_has_scattering_active(has_scattering);
+  window.set_has_sq_active(has_sq);
+  window.set_has_xrd_active(has_xrd);
   window.set_has_angular_active(has_angular);
   window.set_has_rings_active(has_rings);
+  window.set_has_advanced_params_active(has_advanced_params);
 }
 
 void OptionsSyncService::writeToUI(AppWindow &window, const ProgramOptions &options) {

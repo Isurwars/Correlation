@@ -15,36 +15,23 @@ import {
     ScrollView,
 } from "../../material/material.slint";
 import {
-    AnalysisOptions,
-    AppErrors,
     FileMetadata,
     WorkflowState,
 } from "../../Types.slint";
 import {
     OperationsDiagnosticsCard,
 } from "../../cards/operations/OperationsDiagnosticsCard.slint";
-import {
-    TrajectoryOptionsCard,
-} from "../../cards/operations/TrajectoryOptionsCard.slint";
-import {
-    MaterialTypeCard,
-} from "../../cards/operations/MaterialTypeCard.slint";
 
-/// Modular Host Component for Panel 0: Structure & Trajectory Setup
+/// Modular Host Component for Panel 0: File Loading & Structure Diagnostics
 export component StructurePanel inherits Rectangle {
     in property <bool> load_enabled: true;
     in property <FileMetadata> file_metadata;
     in property <WorkflowState> workflow_state;
-    in-out property <int> material_type: 0;
-    in-out property <AnalysisOptions> analysis_options;
-    in property <AppErrors> app_errors;
 
     callback browse_file();
     callback reload_file();
     callback export_structure();
     callback rename_element(string, string);
-    callback reset_trajectory_options();
-    callback reset_material_type();
 
     in-out property <bool> atoms_expanded: true;
 
@@ -118,26 +105,6 @@ export component StructurePanel inherits Rectangle {
                 box_dimensions: root.file_metadata.box_dimensions;
                 atoms_expanded <=> root.atoms_expanded;
                 rename_element(old_sym, new_sym) => { root.rename_element(old_sym, new_sym); }
-            }
-
-            TrajectoryOptionsCard {
-                file_loaded: root.file_metadata.loaded;
-                num_frames: root.file_metadata.num_frames;
-                time_step <=> root.analysis_options.time_step;
-                time_step_error: root.app_errors.time_step_error;
-                min_frame <=> root.analysis_options.min_frame;
-                max_frame <=> root.analysis_options.max_frame;
-                min_frame_error: root.app_errors.min_frame_error;
-                max_frame_error: root.app_errors.max_frame_error;
-                frame_stride <=> root.analysis_options.frame_stride;
-                frame_stride_error: root.app_errors.frame_stride_error;
-                reset => { root.reset_trajectory_options(); }
-            }
-
-            MaterialTypeCard {
-                file_loaded: root.file_metadata.loaded;
-                material_type <=> root.material_type;
-                reset => { root.reset_material_type(); }
             }
         }
     }

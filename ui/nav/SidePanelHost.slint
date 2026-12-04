@@ -37,8 +37,8 @@ import {
 } from "../Types.slint";
 
 import { StructurePanel } from "panels/StructurePanel.slint";
+import { SetupPanel } from "panels/SetupPanel.slint";
 import { AnalysesPanel } from "panels/AnalysesPanel.slint";
-import { ParametersPanel } from "panels/ParametersPanel.slint";
 import { ExportPanel } from "panels/ExportPanel.slint";
 import { CurveSidebar } from "../cards/preview/components/CurveSidebar.slint";
 import { Structure3DSidebar } from "../cards/preview/components/Structure3DSidebar.slint";
@@ -82,7 +82,10 @@ export component SidePanelHost inherits Vertical {
 
     // Advanced options state
     in property <bool> has_scattering_active: false;
+    in property <bool> has_sq_active: false;
+    in property <bool> has_xrd_active: false;
     in property <bool> has_rings_active: false;
+    in property <bool> has_advanced_params_active: false;
 
     // Plot export state
     in property <[ComparisonCurveData]> comparison_curves: [];
@@ -225,8 +228,8 @@ export component SidePanelHost inherits Vertical {
 
         MaterialText {
             text: root.active_panel == 0 ? "Structure" :
-                root.active_panel == 1 ? "Analyses" :
-                root.active_panel == 2 ? "Parameters" :
+                root.active_panel == 1 ? "Main Setup" :
+                root.active_panel == 2 ? "Analyses & Options" :
                 root.active_panel == 3 ? "2D Plot" :
                 root.active_panel == 4 ? "3D Scene" : "Export";
             style: MaterialTypography.title_small;
@@ -254,7 +257,7 @@ export component SidePanelHost inherits Vertical {
         min-height: 0px;
         clip: true;
 
-        // Panel 0: Structure & Trajectory Setup
+        // Panel 0: Structure & Diagnostics
         panel_structure_setup := StructurePanel {
             width: 100%;
             height: 100%;
@@ -262,59 +265,42 @@ export component SidePanelHost inherits Vertical {
             load_enabled: !root.timer_running;
             file_metadata: root.file_metadata;
             workflow_state: root.workflow_state;
-            material_type <=> root.material_type;
-            analysis_options <=> root.analysis_options;
-            app_errors: root.app_errors;
 
             browse_file => { root.browse_file(); }
             reload_file => { root.reload_file(); }
             export_structure => { root.export_structure(); }
             rename_element(old_sym, new_sym) => { root.rename_element(old_sym, new_sym); }
-            reset_trajectory_options => { root.reset_trajectory_options(); }
-            reset_material_type => { root.reset_material_type(); }
         }
 
-        // Panel 1: Analyses & Presets
-        panel_analyses := AnalysesPanel {
+        // Panel 1: Main Setup (Standard Workflow)
+        panel_setup := SetupPanel {
             width: 100%;
             height: 100%;
             visible: root.active_panel == 1;
             file_loaded: root.file_metadata.loaded;
-
-            calculator_groups <=> root.calculator_groups;
+            file_metadata: root.file_metadata;
             total_calculator_count: root.total_calculator_count;
             enabled_calculator_count: root.enabled_calculator_count;
-            toggle_calculator(id, enabled) => { root.toggle_calculator(id, enabled); }
-            toggle_calculator_group(grp, enabled) => { root.toggle_calculator_group(grp, enabled); }
-            toggle_all_calculators(enabled) => { root.toggle_all_calculators(enabled); }
-            set_calculator_group_expanded(grp, exp) => { root.set_calculator_group_expanded(grp, exp); }
-            set_all_calculator_groups_expanded(exp) => { root.set_all_calculator_groups_expanded(exp); }
-            reset_analyses_selection => { root.reset_analyses_selection(); }
+            open_structure_panel => {
+                root.active_panel = 0;
+                root.last_active_panel = 0;
+            }
+            open_analyses_panel => {
+                root.active_panel = 2;
+                root.last_active_panel = 2;
+            }
 
+            has_radial_active: root.has_radial_active;
+            has_angular_active: root.has_angular_active;
+
+            material_type <=> root.material_type;
+            reset_material_type => { root.reset_material_type(); }
             preset_items: root.preset_items;
             selected_preset <=> root.selected_preset;
             load_preset(idx) => { root.load_preset(idx); }
             save_preset(name) => { root.save_preset(name); }
             delete_preset(idx) => { root.delete_preset(idx); }
             reset_presets => { root.reset_presets(); }
-        }
-
-        // Panel 2: Contextual Calculator Parameters
-        panel_parameters := ParametersPanel {
-            width: 100%;
-            height: 100%;
-            visible: root.active_panel == 2;
-            file_loaded: root.file_metadata.loaded;
-            file_metadata: root.file_metadata;
-            open_structure_panel => {
-                root.active_panel = 0;
-                root.last_active_panel = 0;
-            }
-
-            has_radial_active: root.has_radial_active;
-            has_angular_active: root.has_angular_active;
-            has_scattering_active: root.has_scattering_active;
-            has_rings_active: root.has_rings_active;
 
             atom_counts: root.file_metadata.atom_counts;
             bond_cutoffs <=> root.bond_cutoffs;
@@ -330,9 +316,34 @@ export component SidePanelHost inherits Vertical {
 
             analysis_options <=> root.analysis_options;
             app_errors: root.app_errors;
-            physics_diagnostics: root.physics_diagnostics;
+            reset_trajectory_options => { root.reset_trajectory_options(); }
             reset_rdf_options => { root.reset_rdf_options(); }
             reset_angle_options => { root.reset_angle_options(); }
+        }
+
+        // Panel 2: Analyses Selection & Dynamically Gated Parameters
+        panel_analyses := AnalysesPanel {
+            width: 100%;
+            height: 100%;
+            visible: root.active_panel == 2;
+            file_loaded: root.file_metadata.loaded;
+            has_sq_active: root.has_sq_active;
+            has_xrd_active: root.has_xrd_active;
+            has_rings_active: root.has_rings_active;
+            has_advanced_params_active: root.has_advanced_params_active;
+
+            calculator_groups <=> root.calculator_groups;
+            total_calculator_count: root.total_calculator_count;
+            enabled_calculator_count: root.enabled_calculator_count;
+            toggle_calculator(id, enabled) => { root.toggle_calculator(id, enabled); }
+            toggle_calculator_group(grp, enabled) => { root.toggle_calculator_group(grp, enabled); }
+            toggle_all_calculators(enabled) => { root.toggle_all_calculators(enabled); }
+            set_calculator_group_expanded(grp, exp) => { root.set_calculator_group_expanded(grp, exp); }
+            set_all_calculator_groups_expanded(exp) => { root.set_all_calculator_groups_expanded(exp); }
+            reset_analyses_selection => { root.reset_analyses_selection(); }
+
+            analysis_options <=> root.analysis_options;
+            app_errors: root.app_errors;
             reset_sq_options => { root.reset_sq_options(); }
             reset_xrd_options => { root.reset_xrd_options(); }
             xrd_radiation_preset_changed(idx) => { root.xrd_radiation_preset_changed(idx); }

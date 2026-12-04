@@ -101,22 +101,44 @@ export component PhaseHeatmapToolbar inherits VerticalLayout {
         }
     }
 
-    // 2. Crystal Presets Quick Selector
-    HorizontalLayout {
+    // 2. Crystal Presets Quick Selector (2 semantic rows: Disordered/Custom + Ordered/Crystal)
+    VerticalLayout {
         spacing: 3px;
-        height: 22px;
-        property <[string]> preset_labels: ["Custom", "Liquid", "Glass", "a-Net", "FCC", "HCP", "BCC", "Ico", "Diamond"];
 
-        for p_label[p_idx] in self.preset_labels: Chip {
-            horizontal-stretch: 1;
-            chip_height: MaterialStyleMetrics.size_20;
-            corner_radius: MaterialStyleMetrics.border_radius_8;
-            label: p_label;
-            selected: root.preset_index == p_idx;
-            active_bg: MaterialPalette.primary.with_alpha(25%);
-            active_fg: MaterialPalette.primary;
-            tooltip_text: "Apply " + p_label + " 2D phase preset.";
-            clicked => { root.set_preset(p_idx); }
+        HorizontalLayout {
+            spacing: 3px;
+            height: 22px;
+            property <[string]> row1_labels: ["Custom", "Liquid", "Glass", "a-Net"];
+
+            for p_label[p_idx] in self.row1_labels: Chip {
+                horizontal-stretch: 1;
+                chip_height: MaterialStyleMetrics.size_20;
+                corner_radius: MaterialStyleMetrics.border_radius_8;
+                label: p_label;
+                selected: root.preset_index == p_idx;
+                active_bg: MaterialPalette.primary.with_alpha(25%);
+                active_fg: MaterialPalette.primary;
+                tooltip_text: "Apply " + p_label + " 2D phase preset.";
+                clicked => { root.set_preset(p_idx); }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 3px;
+            height: 22px;
+            property <[string]> row2_labels: ["FCC", "HCP", "BCC", "Ico", "Diamond"];
+
+            for p_label[p_idx] in self.row2_labels: Chip {
+                horizontal-stretch: 1;
+                chip_height: MaterialStyleMetrics.size_20;
+                corner_radius: MaterialStyleMetrics.border_radius_8;
+                label: p_label;
+                selected: root.preset_index == (p_idx + 4);
+                active_bg: MaterialPalette.primary.with_alpha(25%);
+                active_fg: MaterialPalette.primary;
+                tooltip_text: "Apply " + p_label + " 2D phase preset.";
+                clicked => { root.set_preset(p_idx + 4); }
+            }
         }
     }
 
