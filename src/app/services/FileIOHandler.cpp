@@ -451,10 +451,10 @@ void FileIOHandler::onTrajectoryLoadSuccess(const std::string &filepath) {
     window_.set_analysis_options(opts);
   }
 
-  window_.set_active_panel(1);
-  if (window_.get_left_col_width() < 180.0F) {
+  window_.set_active_panel(static_cast<int>(SidebarPanel::Analyses));
+  if (window_.get_left_col_width() < 220.0F) {
     const float last_w = window_.get_last_col_width();
-    window_.set_left_col_width(last_w >= 180.0F ? last_w : 220.0F);
+    window_.set_left_col_width(last_w >= 220.0F ? last_w : 300.0F);
   }
 
   updateStructure3DView();

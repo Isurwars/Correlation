@@ -673,6 +673,28 @@ TEST_F(AppControllerTests, MiniSideBarPanelNavigationAndCollapse) {
   EXPECT_EQ(window->get_active_panel(), -1);
 }
 
+TEST_F(AppControllerTests, InspectorOnlyAutoSwitchOnPreviewTabChange) {
+  auto window = AppWindow::create();
+  const correlation::app::AppController controller(*window, loader(), dispatcher(), options());
+
+  // Setup/Export panels (0, 1, 2, 5) are never interrupted by viewport tab switches.
+  window->set_active_panel(2);
+  window->set_preview_active_tab(1);
+  window->invoke_preview_tab_changed(1);
+  EXPECT_EQ(window->get_active_panel(), 2);
+
+  // When already inspecting 2D Plot (3), switching to 3D View (1) switches to 3D Scene (4).
+  window->set_active_panel(3);
+  window->set_preview_active_tab(1);
+  window->invoke_preview_tab_changed(1);
+  EXPECT_EQ(window->get_active_panel(), 4);
+
+  // Switching back to 2D Plot View (0) switches back to 2D Plot Inspector (3).
+  window->set_preview_active_tab(0);
+  window->invoke_preview_tab_changed(0);
+  EXPECT_EQ(window->get_active_panel(), 3);
+}
+
 namespace {
 [[nodiscard]] auto findPdSiExample() -> std::string {
   for (const auto *path : {

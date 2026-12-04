@@ -306,6 +306,17 @@ void AppController::handleSelectDualLeftPlot(int idx) {
 
 void AppController::registerPhaseSearchCallbacks() {
   window_.on_preview_tab_changed([this](int tab) {
+    const int cur_panel = window_.get_active_panel();
+    if (cur_panel == static_cast<int>(SidebarPanel::Plot2D) ||
+        cur_panel == static_cast<int>(SidebarPanel::Scene3D)) {
+      if (tab == 0) {
+        window_.set_active_panel(static_cast<int>(SidebarPanel::Plot2D));
+        window_.set_last_active_panel(static_cast<int>(SidebarPanel::Plot2D));
+      } else if (tab == 1) {
+        window_.set_active_panel(static_cast<int>(SidebarPanel::Scene3D));
+        window_.set_last_active_panel(static_cast<int>(SidebarPanel::Scene3D));
+      }
+    }
     const bool is_3d = (tab == 1 || tab == 2);
     structure_3d_controller_->set3DModeActive(is_3d);
     if (tab == 2) {

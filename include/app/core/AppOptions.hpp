@@ -19,6 +19,19 @@
 namespace correlation::app {
 
 /**
+ * @brief Left-rail sidebar panel indices for the Single-Sidebar Workbench.
+ */
+enum class SidebarPanel : int {
+  Collapsed = -1,
+  Structure = 0,
+  Analyses = 1,
+  Parameters = 2,
+  Plot2D = 3,
+  Scene3D = 4,
+  Export = 5,
+};
+
+/**
  * @brief Default values and messages for the application.
  */
 struct AppDefaults {
