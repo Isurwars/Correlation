@@ -25,20 +25,9 @@ export component PhaseVisualControls inherits VerticalLayout {
 
     spacing: MaterialStyleMetrics.spacing_6;
 
-    // Visual Controls: Ball Radius, Halo Intensity & Halo Radius Ratio
+    // Visual Controls: Halo Intensity & Halo Radius Ratio (Ball Scale lives in Display & Scene tab)
     HorizontalLayout {
         spacing: MaterialStyleMetrics.spacing_6;
-
-        MaterialSlider {
-            horizontal-stretch: 1;
-            label: "Ball Radius";
-            value: root.atom_scale;
-            minimum: 0.1;
-            maximum: 1.5;
-            display_text: "" + (Math.round(root.atom_scale * 100) / 100) + "x";
-            tooltip_text: "Scale atomic sphere radii relative to covalent radii.";
-            changed(val) => { root.set_atom_scale(val); }
-        }
 
         MaterialSlider {
             horizontal-stretch: 1;

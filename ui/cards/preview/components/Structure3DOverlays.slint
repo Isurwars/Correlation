@@ -31,6 +31,7 @@ export component Structure3DOverlays inherits Rectangle {
     in property <CameraHudState> camera_hud;
     in property <[ElementLegendItem]> element_legend: [];
     in property <bool> has_hidden_elements: false;
+    in property <bool> dist_hud_visible: false;
 
     callback toggle_element_visibility(string);
     callback show_all_elements();
@@ -129,75 +130,116 @@ export component Structure3DOverlays inherits Rectangle {
         }
     }
 
-    // Dual-View Radial Shell Brushing Status Pill (top-center)
-    if (root.file_loaded && root.radial_brush_text != ""): Rectangle {
-        x: (parent.width - self.width) / 2;
-        y: 12px;
-        width: brush_txt.preferred-width + 20px;
-        height: 26px;
-        border-radius: MaterialStyleMetrics.border_radius_full;
-        background: MaterialPalette.primary_container.with_alpha(92%);
-        border-width: 1px;
-        border-color: MaterialPalette.primary;
+    // Responsive Top-Center Status Pill Stack (drops below workflow bar in narrow panes)
+    if (root.file_loaded && (root.radial_brush_text != "" || root.measurement_text != "" || (root.phase_enabled && root.phase_computing))): VerticalLayout {
+        x: (parent.width - self.preferred-width) / 2;
+        y: root.width < 600px ? 86px : 12px;
+        spacing: 6px;
+        alignment: start;
 
-        brush_txt := MaterialText {
-            width: 100%;
-            height: 100%;
-            text: root.radial_brush_text;
-            style: MaterialTypography.label_small_prominent;
-            color: MaterialPalette.on_primary_container;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-        }
-    }
-
-    // 3D Distance & Angle Ruler Status Pill (top-center)
-    if (root.file_loaded && root.measurement_text != ""): Rectangle {
-        x: (parent.width - self.width) / 2;
-        y: root.radial_brush_text != "" ? 44px : 12px;
-        width: measure_row.preferred-width + 20px;
-        height: 26px;
-        border-radius: MaterialStyleMetrics.border_radius_full;
-        background: MaterialPalette.secondary_container.with_alpha(94%);
-        border-width: 1px;
-        border-color: MaterialPalette.secondary;
-
-        measure_row := HorizontalLayout {
-            padding-left: 10px;
-            padding-right: 6px;
-            spacing: 8px;
+        // Dual-View Radial Shell Brushing Status Pill
+        if (root.radial_brush_text != ""): HorizontalLayout {
             alignment: center;
+            Rectangle {
+                width: brush_txt.preferred-width + 20px;
+                height: 26px;
+                border-radius: MaterialStyleMetrics.border_radius_full;
+                background: MaterialPalette.primary_container.with_alpha(92%);
+                border-width: 1px;
+                border-color: MaterialPalette.primary;
 
-            MaterialText {
-                text: root.measurement_text;
-                style: MaterialTypography.label_small_prominent;
-                color: MaterialPalette.on_secondary_container;
-                vertical-alignment: center;
+                brush_txt := MaterialText {
+                    text: root.radial_brush_text;
+                    style: MaterialTypography.label_small_prominent;
+                    color: MaterialPalette.on_primary_container;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
             }
+        }
 
-            clear_measure_btn := TooltipTarget {
-                width: 18px;
-                height: 18px;
-                y: (parent.height - self.height) / 2;
-                mouse-cursor: pointer;
-                tooltip_text: "Clear 3D measurement (Esc).";
-                accessible-role: button;
-                accessible-label: "Clear Measurement";
-                clicked => { root.clear_measurement(); }
+        // 3D Distance & Angle Ruler Status Pill
+        if (root.measurement_text != ""): HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: measure_row.preferred-width + 20px;
+                height: 26px;
+                border-radius: MaterialStyleMetrics.border_radius_full;
+                background: MaterialPalette.secondary_container.with_alpha(94%);
+                border-width: 1px;
+                border-color: MaterialPalette.secondary;
 
-                Rectangle {
-                    width: 100%;
-                    height: 100%;
-                    border-radius: MaterialStyleMetrics.border_radius_full;
-                    background: clear_measure_btn.has-hover ? MaterialPalette.surface_container_high : transparent;
+                measure_row := HorizontalLayout {
+                    padding-left: 10px;
+                    padding-right: 6px;
+                    spacing: 8px;
+                    alignment: center;
 
                     MaterialText {
-                        width: 100%;
-                        height: 100%;
-                        text: "×";
+                        text: root.measurement_text;
                         style: MaterialTypography.label_small_prominent;
                         color: MaterialPalette.on_secondary_container;
-                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+
+                    clear_measure_btn := TooltipTarget {
+                        width: 18px;
+                        height: 18px;
+                        y: (parent.height - self.height) / 2;
+                        mouse-cursor: pointer;
+                        tooltip_text: "Clear 3D measurement (Esc).";
+                        accessible-role: button;
+                        accessible-label: "Clear Measurement";
+                        clicked => { root.clear_measurement(); }
+
+                        Rectangle {
+                            border-radius: MaterialStyleMetrics.border_radius_full;
+                            background: clear_measure_btn.has-hover ? MaterialPalette.surface_container_high : transparent;
+
+                            MaterialText {
+                                text: "×";
+                                style: MaterialTypography.label_small_prominent;
+                                color: MaterialPalette.on_secondary_container;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Non-blocking Phase Pre-bake / Computing Status Pill
+        if (root.phase_enabled && root.phase_computing): HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: phase_comp_row.preferred-width + 20px;
+                height: 26px;
+                border-radius: MaterialStyleMetrics.border_radius_full;
+                background: MaterialPalette.surface_container_highest.with_alpha(92%);
+                border-width: 1px;
+                border-color: MaterialPalette.primary.with_alpha(70%);
+
+                phase_comp_row := HorizontalLayout {
+                    padding-left: 10px;
+                    padding-right: 10px;
+                    spacing: 6px;
+                    alignment: center;
+
+                    Rectangle {
+                        width: 7px;
+                        height: 7px;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: 3.5px;
+                        background: MaterialPalette.primary;
+                    }
+
+                    MaterialText {
+                        text: root.total_frames > 1
+                            ? ("Baking " + root.phase_descriptor_name + " (" + root.phase_cached_frames + " / " + root.total_frames + ")…")
+                            : ("Computing " + root.phase_descriptor_name + "…");
+                        style: MaterialTypography.label_small_prominent;
+                        color: MaterialPalette.on_surface;
                         vertical-alignment: center;
                     }
                 }
@@ -205,44 +247,8 @@ export component Structure3DOverlays inherits Rectangle {
         }
     }
 
-    // Non-blocking Phase Pre-bake / Computing Status Pill (top-center)
-    if (root.file_loaded && root.phase_enabled && root.phase_computing): Rectangle {
-        x: (parent.width - self.width) / 2;
-        y: (root.radial_brush_text != "" ? 44px : 12px) + (root.measurement_text != "" ? 32px : 0px);
-        width: phase_comp_row.preferred-width + 20px;
-        height: 26px;
-        border-radius: MaterialStyleMetrics.border_radius_full;
-        background: MaterialPalette.surface_container_highest.with_alpha(92%);
-        border-width: 1px;
-        border-color: MaterialPalette.primary.with_alpha(70%);
-
-        phase_comp_row := HorizontalLayout {
-            padding-left: 10px;
-            padding-right: 10px;
-            spacing: 6px;
-            alignment: center;
-
-            Rectangle {
-                width: 7px;
-                height: 7px;
-                y: (parent.height - self.height) / 2;
-                border-radius: 3.5px;
-                background: MaterialPalette.primary;
-            }
-
-            MaterialText {
-                text: root.total_frames > 1
-                    ? ("Baking " + root.phase_descriptor_name + " (" + root.phase_cached_frames + " / " + root.total_frames + ")…")
-                    : ("Computing " + root.phase_descriptor_name + "…");
-                style: MaterialTypography.label_small_prominent;
-                color: MaterialPalette.on_surface;
-                vertical-alignment: center;
-            }
-        }
-    }
-
-    // Subtle bottom navigation hint (auto-hides after first camera drag or in narrow Dual-View panes)
-    if (root.file_loaded && !root.has_interacted && root.width >= 640px): Rectangle {
+    // Subtle bottom navigation hint (auto-hides after first camera drag or when narrow / colliding with HUD)
+    if (root.file_loaded && !root.has_interacted && root.width >= (root.dist_hud_visible ? 920px : 640px)): Rectangle {
         x: (parent.width - self.width) / 2;
         y: parent.height - self.height - (root.total_frames > 1 ? 66px : 10px);
         width: hint_text.preferred-width + 20px;
@@ -251,7 +257,7 @@ export component Structure3DOverlays inherits Rectangle {
         background: MaterialPalette.surface_container_highest.with_alpha(60%);
 
         hint_text := MaterialText {
-            text: "🖱 Left: Orbit  •  Right: Pan  •  Scroll: Zoom  •  Space: Play/Pause  •  ←/→: Step  •  H: Home";
+            text: "🖱 Left: Orbit  •  Right/Mid: Pan  •  Scroll: Zoom  •  M: Ruler  •  F: Focus  •  H: Home";
             font-size: MaterialTypography.label_medium.font_size;
             color: MaterialPalette.on_surface_variant.with_alpha(80%);
             horizontal-alignment: center;

@@ -348,6 +348,7 @@ export component AppWindow inherits Window {
     in property <string> structure_3d_radial_brush_text: "";
     in property <string> structure_3d_measurement_text: "";
     in-out property <bool> shift_key_held: false;
+    in-out property <bool> structure_3d_measure_mode: false;
 
     // Resizable layout geometry properties
     in-out property <length> left_col_width: 300px;
@@ -713,6 +714,10 @@ export component AppWindow inherits Window {
                     root.clear_measurement_3d();
                     return accept;
                 }
+                if (root.structure_3d_measure_mode) {
+                    root.structure_3d_measure_mode = false;
+                    return accept;
+                }
                 if (root.structure_3d_inspected_atom.valid) {
                     root.clear_picked_atom_3d();
                     return accept;
@@ -806,6 +811,12 @@ export component AppWindow inherits Window {
             if (event.text == "f" || event.text == "F") {
                 if ((root.preview_active_tab == 1 || root.preview_active_tab == 2) && root.structure_3d_inspected_atom.valid) {
                     root.focus_picked_atom_3d();
+                    return accept;
+                }
+            }
+            if (event.text == "m" || event.text == "M") {
+                if ((root.preview_active_tab == 1 || root.preview_active_tab == 2) && root.file_loaded) {
+                    root.structure_3d_measure_mode = !root.structure_3d_measure_mode;
                     return accept;
                 }
             }
@@ -1302,6 +1313,7 @@ export component AppWindow inherits Window {
                     structure_3d_radial_brush_text: root.structure_3d_radial_brush_text;
                     structure_3d_measurement_text: root.structure_3d_measurement_text;
                     shift_key_held: root.shift_key_held;
+                    structure_3d_measure_mode <=> root.structure_3d_measure_mode;
                     pick_atom_3d(nx, ny) => { root.pick_atom_3d(nx, ny); }
                     clear_picked_atom_3d => { root.clear_picked_atom_3d(); }
                     measure_atom_3d(nx, ny) => { root.measure_atom_3d(nx, ny); }

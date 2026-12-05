@@ -399,19 +399,26 @@ void Structure3DController::handleResetView() {
 void Structure3DController::handleSetCameraPreset(int preset_idx) {
   {
     const std::scoped_lock lock(mutex_);
+    const float cur_az = camera_anim_.active ? camera_anim_.end_azimuth : camera_.azimuth();
+    const float cur_el = camera_anim_.active ? camera_anim_.end_elevation : camera_.elevation();
+    const auto is_aligned = [cur_az, cur_el](float azimuth, float elevation) noexcept {
+      const float daz = std::remainder(cur_az - azimuth, 360.0F);
+      return std::abs(daz) < 2.0F && std::abs(cur_el - elevation) < 2.0F;
+    };
+
     float target_az = 45.0F;
     float target_el = 35.26F;
     switch (preset_idx) {
-    case 0: // Top (XY)
+    case 0: // Top (+Z) / Bottom (-Z)
       target_az = 0.0F;
-      target_el = 89.0F;
+      target_el = is_aligned(0.0F, 89.0F) ? -89.0F : 89.0F;
       break;
-    case 1: // Front (XZ)
-      target_az = 0.0F;
+    case 1: // Front (+Y) / Back (-Y)
+      target_az = is_aligned(0.0F, 0.0F) ? 180.0F : 0.0F;
       target_el = 0.0F;
       break;
-    case 2: // Side (YZ)
-      target_az = 90.0F;
+    case 2: // Side (+X) / Opposite (-X)
+      target_az = is_aligned(90.0F, 0.0F) ? -90.0F : 90.0F;
       target_el = 0.0F;
       break;
     case 3: // Isometric

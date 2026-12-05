@@ -19,6 +19,8 @@ export component Structure3DWorkflowBar inherits Rectangle {
     in property <bool> analysis_running: false;
     in property <bool> has_validation_errors: false;
     in property <bool> analysis_done: false;
+    in property <string> backend_label: "";
+    in property <bool> gpu_accelerated: false;
 
     callback run_analysis();
     callback cancel_analysis();
@@ -58,6 +60,46 @@ export component Structure3DWorkflowBar inherits Rectangle {
                 style: MaterialTypography.label_large;
                 color: MaterialPalette.on_surface_variant;
                 vertical-alignment: center;
+            }
+        }
+
+        // Subtle GPU / CPU Backend Indicator Pill
+        if root.backend_label != "": TooltipTarget {
+            width: backend_row.preferred-width + 10px;
+            height: 20px;
+            y: (parent.height - self.height) / 2;
+            tooltip_text: (root.gpu_accelerated ? "Hardware GPU rendering: " : "CPU software fallback: ") + root.backend_label;
+            accessible-role: text;
+            accessible-label: root.gpu_accelerated ? "GPU accelerated" : "CPU rendering";
+
+            Rectangle {
+                border-radius: MaterialStyleMetrics.border_radius_full;
+                background: MaterialPalette.surface_container_high.with_alpha(80%);
+                border-width: 1px;
+                border-color: MaterialPalette.outline_variant.with_alpha(40%);
+
+                backend_row := HorizontalLayout {
+                    padding-left: 5px;
+                    padding-right: 5px;
+                    spacing: 4px;
+                    alignment: center;
+
+                    Rectangle {
+                        width: 6px;
+                        height: 6px;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: 3px;
+                        background: root.gpu_accelerated ? MaterialPalette.primary : MaterialPalette.on_surface_variant;
+                    }
+
+                    MaterialText {
+                        text: root.gpu_accelerated ? "GPU" : "CPU";
+                        style: MaterialTypography.label_small;
+                        font-weight: 600;
+                        color: root.gpu_accelerated ? MaterialPalette.primary : MaterialPalette.on_surface_variant;
+                        vertical-alignment: center;
+                    }
+                }
             }
         }
 

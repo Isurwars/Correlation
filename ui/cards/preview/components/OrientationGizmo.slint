@@ -56,6 +56,11 @@ export component OrientationGizmo inherits Rectangle {
     };
 
     callback set_camera_preset(int); // 0: XY (Z), 1: XZ (Y), 2: YZ (X), 3: Isometric 3D
+    callback rotate_3d(float, float);
+
+    property <bool> gizmo_dragging: false;
+    property <length> gizmo_last_x: 0px;
+    property <length> gizmo_last_y: 0px;
 
     width: 76px;
     height: 76px;
@@ -67,6 +72,67 @@ export component OrientationGizmo inherits Rectangle {
     property <length> cx: 38px;
     property <length> cy: 38px;
     property <float> arm_len: 24.0;
+
+    // Drag directly on the gizmo ring to orbit smoothly
+    TouchArea {
+        mouse-cursor: root.gizmo_dragging ? grabbing : grab;
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                root.gizmo_last_x = self.mouse-x;
+                root.gizmo_last_y = self.mouse-y;
+                root.gizmo_dragging = true;
+            }
+            if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+                root.gizmo_dragging = false;
+            }
+        }
+        moved => {
+            if (root.gizmo_dragging) {
+                let dx = (self.mouse-x - root.gizmo_last_x) / 1px;
+                let dy = (self.mouse-y - root.gizmo_last_y) / 1px;
+                root.gizmo_last_x = self.mouse-x;
+                root.gizmo_last_y = self.mouse-y;
+                root.rotate_3d(dx * 1.5, dy * 1.5);
+            }
+        }
+    }
+
+    // Subtle negative axis stubs (-X, -Y, -Z) for spatial orientation
+    Path {
+        viewbox-width: 76;
+        viewbox-height: 76;
+        stroke: #E06C75.with_alpha(35%);
+        stroke-width: 1.5px;
+        MoveTo { x: 38; y: 38; }
+        LineTo {
+            x: 38 - root.hud_state.ax_x * (root.arm_len * 0.55);
+            y: 38 - root.hud_state.ax_y * (root.arm_len * 0.55);
+        }
+    }
+
+    Path {
+        viewbox-width: 76;
+        viewbox-height: 76;
+        stroke: #98C379.with_alpha(35%);
+        stroke-width: 1.5px;
+        MoveTo { x: 38; y: 38; }
+        LineTo {
+            x: 38 - root.hud_state.ay_x * (root.arm_len * 0.55);
+            y: 38 - root.hud_state.ay_y * (root.arm_len * 0.55);
+        }
+    }
+
+    Path {
+        viewbox-width: 76;
+        viewbox-height: 76;
+        stroke: #61AFEF.with_alpha(35%);
+        stroke-width: 1.5px;
+        MoveTo { x: 38; y: 38; }
+        LineTo {
+            x: 38 - root.hud_state.az_x * (root.arm_len * 0.55);
+            y: 38 - root.hud_state.az_y * (root.arm_len * 0.55);
+        }
+    }
 
     // Projected X axis line
     Path {
@@ -140,33 +206,33 @@ export component OrientationGizmo inherits Rectangle {
         }
     }
 
-    // X axis endpoint (snaps to YZ side view)
+    // X axis endpoint (snaps to YZ side view; click again to flip to -X)
     AxisPill {
         x: root.cx + (root.hud_state.ax_x * root.arm_len) * 1px - self.width / 2;
         y: root.cy + (root.hud_state.ax_y * root.arm_len) * 1px - self.height / 2;
         label: "X";
         pill_color: #E06C75;
-        tooltip_text: "Snap camera along X axis (YZ plane).";
+        tooltip_text: "Snap camera along ±X axis (click again to flip).";
         clicked => { root.set_camera_preset(2); }
     }
 
-    // Y axis endpoint (snaps to XZ front view)
+    // Y axis endpoint (snaps to XZ front view; click again to flip to -Y)
     AxisPill {
         x: root.cx + (root.hud_state.ay_x * root.arm_len) * 1px - self.width / 2;
         y: root.cy + (root.hud_state.ay_y * root.arm_len) * 1px - self.height / 2;
         label: "Y";
         pill_color: #98C379;
-        tooltip_text: "Snap camera along Y axis (XZ plane).";
+        tooltip_text: "Snap camera along ±Y axis (click again to flip).";
         clicked => { root.set_camera_preset(1); }
     }
 
-    // Z axis endpoint (snaps to XY top view)
+    // Z axis endpoint (snaps to XY top view; click again to flip to -Z)
     AxisPill {
         x: root.cx + (root.hud_state.az_x * root.arm_len) * 1px - self.width / 2;
         y: root.cy + (root.hud_state.az_y * root.arm_len) * 1px - self.height / 2;
         label: "Z";
         pill_color: #61AFEF;
-        tooltip_text: "Snap camera along Z axis (XY plane).";
+        tooltip_text: "Snap camera along ±Z axis (click again to flip).";
         clicked => { root.set_camera_preset(0); }
     }
 }

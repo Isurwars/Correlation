@@ -25,8 +25,10 @@ export component Structure3DToolBar inherits Rectangle {
     in property <bool> phase_panel_open: false;
     in property <bool> phase_enabled: false;
     in property <bool> dist_hud_enabled: true;
+    in property <bool> measure_mode: false;
 
     callback reset_view();
+    callback toggle_measure_mode();
     callback toggle_bonds(bool);
     callback toggle_wireframe(bool);
     callback toggle_in_cell(bool);
@@ -54,8 +56,18 @@ export component Structure3DToolBar inherits Rectangle {
         DockChip {
             icon: Icons.home;
             accessible_name: "Home / Reset 3D Camera";
-            tooltip_text: "Reset 3D camera to default isometric view (H).";
+            tooltip_text: "Reset 3D camera to default view (H).";
             clicked => { root.reset_view(); }
+        }
+
+        DockChip {
+            label: "Å";
+            selected: root.measure_mode;
+            accessible_name: root.measure_mode ? "Exit 3D Ruler Mode" : "3D Distance & Angle Ruler";
+            tooltip_text: root.measure_mode
+                ? "3D Ruler active: click 2 atoms for distance or 3 for angle (M / Esc)."
+                : "Measure 3D bond distances & angles (M, or Shift+Click).";
+            clicked => { root.toggle_measure_mode(); }
         }
 
         Rectangle {

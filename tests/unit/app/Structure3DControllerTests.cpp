@@ -413,5 +413,31 @@ TEST_F(Structure3DControllerTests, VisualSupercellSsaoAndTrajectoryAnimationExpo
   EXPECT_TRUE(std::filesystem::remove(tmp_gif, err_code));
 }
 
+TEST_F(Structure3DControllerTests, CameraPresetFlipsToNegativeAxisOnSecondClick) {
+  const ProgramOptions options;
+  Structure3DController controller(window(), options);
+  controller.setCell(createTestCell());
+
+  // First click on Z preset (0) -> +Z (+89 deg elevation)
+  controller.handleSetCameraPreset(0);
+  std::this_thread::sleep_for(std::chrono::milliseconds(250));
+  controller.tickCameraAnimation();
+  EXPECT_NEAR(controller.camera().elevation(), 89.0F, 0.5F);
+
+  // Second click on Z preset (0) while aligned -> flips to -Z (-89 deg elevation)
+  controller.handleSetCameraPreset(0);
+  std::this_thread::sleep_for(std::chrono::milliseconds(250));
+  controller.tickCameraAnimation();
+  EXPECT_NEAR(controller.camera().elevation(), -89.0F, 0.5F);
+
+  // Rapid double-click on Y preset (1) flips mid-animation to -Y (180 deg azimuth)
+  controller.handleSetCameraPreset(1);
+  controller.handleSetCameraPreset(1);
+  std::this_thread::sleep_for(std::chrono::milliseconds(250));
+  controller.tickCameraAnimation();
+  EXPECT_NEAR(std::abs(controller.camera().azimuth()), 180.0F, 0.5F);
+  EXPECT_NEAR(controller.camera().elevation(), 0.0F, 0.5F);
+}
+
 } // namespace
 } // namespace correlation::app

@@ -212,6 +212,7 @@ export component PreviewCard inherits FilledCard {
     in property <string> structure_3d_radial_brush_text: "";
     in property <string> structure_3d_measurement_text: "";
     in property <bool> shift_key_held: false;
+    in-out property <bool> structure_3d_measure_mode: false;
 
     callback pick_atom_3d(float, float);
     callback clear_picked_atom_3d();
@@ -558,6 +559,7 @@ export component PreviewCard inherits FilledCard {
                 dist_in_mean: root.structure_3d_dist_in_mean;
                 set_dist_metric(m) => { root.set_structure_3d_dist_metric(m); }
                 toggle_dist_hud(v) => { root.toggle_structure_3d_dist_hud(v); }
+                measure_mode <=> root.structure_3d_measure_mode;
 
                 set_atom_scale(val) => { root.set_atom_scale_3d(val); }
             }

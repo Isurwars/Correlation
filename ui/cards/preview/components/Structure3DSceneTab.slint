@@ -13,7 +13,7 @@ import {
     FilledButton,
     MaterialSlider,
     SegmentedButton,
-    TooltipTarget,
+    ExpandableHeader,
 } from "../../../material/material.slint";
 import { SlabClipState, ElementLegendItem } from "../../../Types.slint";
 
@@ -62,46 +62,30 @@ export component Structure3DSceneTab inherits ScrollView {
 
     viewport_height: content_layout.preferred-height + 8px;
 
+    property <bool> style_expanded: true;
+    property <bool> supercell_expanded: false;
+    property <bool> elements_expanded: true;
+    property <bool> slab_expanded: false;
+    property <bool> export_expanded: true;
+
     content_layout := VerticalLayout {
         alignment: start;
-        spacing: MaterialStyleMetrics.spacing_12;
+        spacing: MaterialStyleMetrics.spacing_6;
         padding-right: 6px;
         padding-bottom: 8px;
 
-        // Camera Controls Section
-        VerticalLayout {
-            spacing: MaterialStyleMetrics.spacing_6;
-
-            MaterialText {
-                text: "Camera & Orientation";
-                style: MaterialTypography.label_medium;
-                color: MaterialPalette.on_surface;
-            }
-
-            FilledButton {
-                height: 32px;
-                text: "Reset Camera View";
-                tooltip: "Reset 3D camera rotation, pan, and zoom to the default isometric view.";
-                clicked => { root.reset_view(); }
-            }
-
-            CheckBoxRow {
-                text: "Isometric (Orthographic)";
-                check_state_bool: root.is_isometric;
-                tooltip_text: "Toggle parallel orthographic projection without perspective foreshortening.";
-                checked_state_changed(en) => { root.toggle_projection(en); }
-            }
+        // 1. Atomic Style & Shading Section
+        ExpandableHeader {
+            text: "Atomic Style & Shading";
+            expanded <=> root.style_expanded;
+            header_tooltip: "Configure atomic sphere scaling and GPU/CPU shading effects.";
+            clicked => { root.style_expanded = !root.style_expanded; }
         }
 
-        // Atomic Representation Section
-        VerticalLayout {
+        if root.style_expanded: VerticalLayout {
             spacing: MaterialStyleMetrics.spacing_8;
-
-            MaterialText {
-                text: "Atomic Representation";
-                style: MaterialTypography.label_medium;
-                color: MaterialPalette.on_surface;
-            }
+            padding-left: MaterialStyleMetrics.padding_6;
+            padding-bottom: MaterialStyleMetrics.padding_4;
 
             MaterialSlider {
                 label: "Ball Scale";
@@ -111,27 +95,6 @@ export component Structure3DSceneTab inherits ScrollView {
                 display_text: "" + (Math.round(root.atom_scale * 100) / 100) + "x";
                 tooltip_text: "Scale atomic sphere radii relative to covalent radii.";
                 changed(val) => { root.set_atom_scale(val); }
-            }
-
-            CheckBoxRow {
-                text: "Render Bonds";
-                check_state_bool: root.bonds_enabled;
-                tooltip_text: "Show or hide chemical bonds computed from active pairwise cutoffs.";
-                checked_state_changed(en) => { root.toggle_bonds(en); }
-            }
-
-            CheckBoxRow {
-                text: "Unit Cell Wireframe";
-                check_state_bool: root.wireframe_enabled;
-                tooltip_text: "Show or hide the simulation unit cell bounding box.";
-                checked_state_changed(en) => { root.toggle_wireframe(en); }
-            }
-
-            CheckBoxRow {
-                text: "In-Cell PBC Coordinates";
-                check_state_bool: root.in_cell_enabled;
-                tooltip_text: "Wrap all atoms inside the primary unit cell using periodic boundary conditions.";
-                checked_state_changed(en) => { root.toggle_in_cell(en); }
             }
 
             CheckBoxRow {
@@ -149,15 +112,26 @@ export component Structure3DSceneTab inherits ScrollView {
             }
         }
 
-        // Visual Supercell Replication Section (nx x ny x nz)
-        VerticalLayout {
-            spacing: MaterialStyleMetrics.spacing_6;
+        Rectangle {
+            height: 1px;
+            background: MaterialPalette.outline_variant.with_alpha(40%);
+        }
 
-            MaterialText {
-                text: "Visual Supercell (" + root.supercell_x + "×" + root.supercell_y + "×" + root.supercell_z + ")";
-                style: MaterialTypography.label_medium;
-                color: MaterialPalette.on_surface;
-            }
+        // 2. Visual Supercell Replication Section (nx x ny x nz)
+        ExpandableHeader {
+            text: "Visual Supercell (" + root.supercell_x + "×" + root.supercell_y + "×" + root.supercell_z + ")";
+            expanded <=> root.supercell_expanded;
+            show_reset: root.supercell_x > 1 || root.supercell_y > 1 || root.supercell_z > 1;
+            header_tooltip: "Replicate the periodic unit cell visually along X, Y, and Z.";
+            reset_tooltip: "Reset visual supercell back to 1×1×1.";
+            clicked => { root.supercell_expanded = !root.supercell_expanded; }
+            reset => { root.reset_visual_supercell(); }
+        }
+
+        if root.supercell_expanded: VerticalLayout {
+            spacing: MaterialStyleMetrics.spacing_6;
+            padding-left: MaterialStyleMetrics.padding_6;
+            padding-bottom: MaterialStyleMetrics.padding_4;
 
             HorizontalLayout {
                 spacing: MaterialStyleMetrics.spacing_6;
@@ -230,25 +204,28 @@ export component Structure3DSceneTab inherits ScrollView {
                     selected(idx) => { root.set_visual_supercell(root.supercell_x, root.supercell_y, idx + 1); }
                 }
             }
-
-            if (root.supercell_x > 1 || root.supercell_y > 1 || root.supercell_z > 1): FilledButton {
-                height: 28px;
-                text: "Reset Supercell (1×1×1)";
-                background: MaterialPalette.surface_container_highest;
-                text_color: MaterialPalette.on_surface;
-                clicked => { root.reset_visual_supercell(); }
-            }
         }
 
-        // Element Visibility Section
-        if root.element_legend.length > 0: VerticalLayout {
-            spacing: MaterialStyleMetrics.spacing_6;
+        if root.element_legend.length > 0: Rectangle {
+            height: 1px;
+            background: MaterialPalette.outline_variant.with_alpha(40%);
+        }
 
-            MaterialText {
-                text: "Element Visibility";
-                style: MaterialTypography.label_medium;
-                color: MaterialPalette.on_surface;
-            }
+        // 3. Element Visibility Section
+        if root.element_legend.length > 0: ExpandableHeader {
+            text: "Element Visibility";
+            expanded <=> root.elements_expanded;
+            show_reset: root.has_hidden_elements;
+            header_tooltip: "Show or hide individual chemical species in the 3D scene.";
+            reset_tooltip: "Restore visibility of all hidden chemical elements.";
+            clicked => { root.elements_expanded = !root.elements_expanded; }
+            reset => { root.show_all_elements(); }
+        }
+
+        if root.element_legend.length > 0 && root.elements_expanded: VerticalLayout {
+            spacing: MaterialStyleMetrics.spacing_4;
+            padding-left: MaterialStyleMetrics.padding_6;
+            padding-bottom: MaterialStyleMetrics.padding_4;
 
             for item in root.element_legend: CheckBoxRow {
                 text: item.symbol + " (" + item.count + " atoms)";
@@ -256,25 +233,28 @@ export component Structure3DSceneTab inherits ScrollView {
                 tooltip_text: "Show or hide " + item.symbol + " atoms in the 3D viewport.";
                 checked_state_changed => { root.toggle_element_visibility(item.symbol); }
             }
-
-            if root.has_hidden_elements: FilledButton {
-                height: 28px;
-                text: "Show All Elements";
-                background: MaterialPalette.surface_container_highest;
-                text_color: MaterialPalette.on_surface;
-                clicked => { root.show_all_elements(); }
-            }
         }
 
-        // Slab Clipping Section (X / Y / Z)
-        VerticalLayout {
-            spacing: MaterialStyleMetrics.spacing_6;
+        Rectangle {
+            height: 1px;
+            background: MaterialPalette.outline_variant.with_alpha(40%);
+        }
 
-            MaterialText {
-                text: "Slab Clipping (X / Y / Z)";
-                style: MaterialTypography.label_medium;
-                color: MaterialPalette.on_surface;
-            }
+        // 4. Slab Clipping Section (X / Y / Z)
+        ExpandableHeader {
+            text: root.slab_clip.enabled ? "Slab Clipping (Active)" : "Slab Clipping (X / Y / Z)";
+            expanded <=> root.slab_expanded;
+            show_reset: root.slab_clip.enabled;
+            header_tooltip: "Slice through the simulation box along X, Y, and Z bounds.";
+            reset_tooltip: "Reset all slab clipping bounds to full box.";
+            clicked => { root.slab_expanded = !root.slab_expanded; }
+            reset => { root.reset_slab_clip(); }
+        }
+
+        if root.slab_expanded: VerticalLayout {
+            spacing: MaterialStyleMetrics.spacing_6;
+            padding-left: MaterialStyleMetrics.padding_6;
+            padding-bottom: MaterialStyleMetrics.padding_4;
 
             CheckBoxRow {
                 text: "Enable Slab Clipping";
@@ -388,47 +368,28 @@ export component Structure3DSceneTab inherits ScrollView {
                         }
                     }
                 }
-
-                FilledButton {
-                    height: 28px;
-                    text: "Reset Clipping Bounds";
-                    background: MaterialPalette.surface_container_highest;
-                    text_color: MaterialPalette.on_surface;
-                    clicked => { root.reset_slab_clip(); }
-                }
             }
         }
 
-        // Viewport Overlays Section
-        VerticalLayout {
-            spacing: MaterialStyleMetrics.spacing_8;
-
-            MaterialText {
-                text: "Overlays";
-                style: MaterialTypography.label_medium;
-                color: MaterialPalette.on_surface;
-            }
-
-            CheckBoxRow {
-                text: "Distribution Mini-HUD";
-                check_state_bool: root.dist_hud_visible;
-                tooltip_text: "Toggle the floating bond-length / coordination distribution mini-HUD.";
-                checked_state_changed(v) => { root.toggle_dist_hud(v); }
-            }
+        Rectangle {
+            height: 1px;
+            background: MaterialPalette.outline_variant.with_alpha(40%);
         }
 
-        // Hi-Res 3D Snapshot Export Section
-        VerticalLayout {
+        // 5. Snapshot & Animation Export Section
+        ExpandableHeader {
+            text: "Snapshot & Animation Export";
+            expanded <=> root.export_expanded;
+            header_tooltip: "Configure resolution, background, and export PNG snapshots or trajectory animations.";
+            clicked => { root.export_expanded = !root.export_expanded; }
+        }
+
+        if root.export_expanded: VerticalLayout {
             spacing: MaterialStyleMetrics.spacing_6;
-
-            MaterialText {
-                text: "Hi-Res Snapshot (PNG)";
-                style: MaterialTypography.label_medium;
-                color: MaterialPalette.on_surface;
-            }
+            padding-left: MaterialStyleMetrics.padding_6;
+            padding-bottom: MaterialStyleMetrics.padding_4;
 
             SegmentedButton {
-                width: 100%;
                 segment_height: MaterialStyleMetrics.size_24;
                 model: [
                     { label: "1×", enabled: true },
@@ -445,7 +406,6 @@ export component Structure3DSceneTab inherits ScrollView {
             }
 
             SegmentedButton {
-                width: 100%;
                 segment_height: MaterialStyleMetrics.size_24;
                 model: [
                     { label: "Dark", enabled: true },
