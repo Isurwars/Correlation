@@ -16,7 +16,7 @@ import { Structure3DWorkflowBar } from "./Structure3DWorkflowBar.slint";
 import { Structure3DOverlays } from "./Structure3DOverlays.slint";
 import { OrientationGizmo } from "./OrientationGizmo.slint";
 import { AtomInspectorCard } from "./AtomInspectorCard.slint";
-import { CameraHudState, InspectedAtomInfo, ElementLegendItem, RecentFileItem } from "../../../Types.slint";
+import { CameraHudState, InspectedAtomInfo, ElementLegendItem, RecentFileItem, MeasurementLabelItem, HoveredAtomInfo } from "../../../Types.slint";
 
 export component Structure3DViewport inherits Rectangle {
     in property <image> structure_3d_image;
@@ -85,16 +85,25 @@ export component Structure3DViewport inherits Rectangle {
         scale_bar_label: "5 Å",
     };
     in property <InspectedAtomInfo> inspected_atom;
+    in property <int> isolate_shell_mode: 0;
+    in property <[MeasurementLabelItem]> measurement_labels: [];
+    in property <HoveredAtomInfo> hovered_atom;
     in property <string> radial_brush_text: "";
     in property <string> measurement_text: "";
     in property <bool> shift_held: false;
     in-out property <bool> measure_mode: false;
+    in property <int> loop_start: 0;
+    in property <int> loop_end: -1;
 
     callback clicked();
     callback pick_atom(float, float);
     callback clear_picked_atom();
+    callback set_isolate_shell_mode(int);
+    callback hover_atom(float, float);
+    callback clear_hover_atom();
     callback measure_atom(float, float);
     callback clear_measurement();
+    callback set_loop_range(int, int);
     callback focus_picked_atom();
     callback tick_camera_animation();
     callback toggle_element_visibility(string);
@@ -149,6 +158,19 @@ export component Structure3DViewport inherits Rectangle {
         triggered() => { root.tick_camera_animation(); }
     }
 
+    hover_pick_timer := Timer {
+        interval: 150ms;
+        running: false;
+        triggered() => {
+            self.running = false;
+            if (root.file_loaded && !root.is_dragging && viewport_touch.has-hover &&
+                viewport_touch.width > 10px && viewport_touch.height > 10px) {
+                root.hover_atom(viewport_touch.mouse-x / viewport_touch.width,
+                                viewport_touch.mouse-y / viewport_touch.height);
+            }
+        }
+    }
+
     // Main 3D Viewport Area
     viewport_container := Rectangle {
         background: MaterialPalette.surface_container_lowest;
@@ -169,6 +191,13 @@ export component Structure3DViewport inherits Rectangle {
         viewport_touch := TouchArea {
             mouse-cursor: root.is_dragging ? grabbing : (root.measure_mode ? crosshair : grab);
 
+            changed has-hover => {
+                if (!self.has-hover) {
+                    hover_pick_timer.running = false;
+                    root.clear_hover_atom();
+                }
+            }
+
             double-clicked => {
                 if (root.file_loaded && self.width > 10px && self.height > 10px) {
                     root.pick_atom(self.mouse-x / self.width, self.mouse-y / self.height);
@@ -178,6 +207,8 @@ export component Structure3DViewport inherits Rectangle {
 
             pointer-event(event) => {
                 if (event.kind == PointerEventKind.down) {
+                    hover_pick_timer.running = false;
+                    root.clear_hover_atom();
                     root.clicked();
                     root.last_mouse_x = self.mouse-x;
                     root.last_mouse_y = self.mouse-y;
@@ -221,6 +252,8 @@ export component Structure3DViewport inherits Rectangle {
                     } else {
                         root.rotate_3d(line_dx, line_dy);
                     }
+                } else if (root.file_loaded) {
+                    hover_pick_timer.restart();
                 }
             }
 
@@ -305,6 +338,8 @@ export component Structure3DViewport inherits Rectangle {
             x: parent.width - self.width - 12px;
             y: 96px;
             info: root.inspected_atom;
+            isolate_shell_mode: root.isolate_shell_mode;
+            set_isolate_shell_mode(m) => { root.set_isolate_shell_mode(m); }
             focus_atom => { root.focus_picked_atom(); }
             dismissed => { root.clear_picked_atom(); }
         }
@@ -317,12 +352,15 @@ export component Structure3DViewport inherits Rectangle {
             current_frame <=> root.current_frame;
             total_frames: root.total_frames;
             is_playing <=> root.is_playing;
+            loop_start: root.loop_start;
+            loop_end: root.loop_end;
             phase_enabled: root.phase_enabled;
             phase_computing: root.phase_computing;
             phase_prebake_progress: root.phase_prebake_progress;
             phase_cached_frames: root.phase_cached_frames;
             seek_frame(idx) => { root.seek_frame(idx); }
             step_frame(fwd) => { root.step_frame(fwd); }
+            set_loop_range(lo, hi) => { root.set_loop_range(lo, hi); }
         }
 
         // Floating Distribution HUD Card (bottom-left, hidden in very narrow Dual-View panes to avoid overlap)
@@ -366,6 +404,8 @@ export component Structure3DViewport inherits Rectangle {
             element_legend: root.element_legend;
             has_hidden_elements: root.has_hidden_elements;
             dist_hud_visible: root.dist_has_data && root.dist_hud_visible && viewport_container.width >= 440px;
+            measurement_labels: root.measurement_labels;
+            hovered_atom: root.hovered_atom;
             toggle_element_visibility(sym) => { root.toggle_element_visibility(sym); }
             show_all_elements => { root.show_all_elements(); }
         }

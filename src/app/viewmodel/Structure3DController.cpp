@@ -553,10 +553,22 @@ bool Structure3DController::exportTrajectoryAnimation(const std::string &filepat
   temp_engine->setCamera(cam_copy);
 
   const std::size_t total = traj->getFrameCount();
+  std::size_t start_frame = 0;
+  std::size_t end_frame = total > 0 ? total - 1 : 0;
+  {
+    const std::scoped_lock lock(mutex_);
+    if (loop_start_frame_ > 0 && std::cmp_less(loop_start_frame_, total)) {
+      start_frame = static_cast<std::size_t>(loop_start_frame_);
+    }
+    if (loop_end_frame_ >= 0 && std::cmp_less(loop_end_frame_, total)) {
+      end_frame = std::max(start_frame, static_cast<std::size_t>(loop_end_frame_));
+    }
+  }
+  const std::size_t frame_span = (end_frame >= start_frame) ? (end_frame - start_frame + 1) : 0;
   std::vector<std::vector<std::uint8_t>> rendered_frames;
-  rendered_frames.reserve(total);
+  rendered_frames.reserve(frame_span);
 
-  for (std::size_t frame_idx = 0; frame_idx < total; ++frame_idx) {
+  for (std::size_t frame_idx = start_frame; frame_idx <= end_frame; ++frame_idx) {
     const auto &cell = traj->getFrame(frame_idx);
     const auto frame_scene = render3d::Scene3D::fromCell(cell, cutoff_scale, bonds, in_cell);
     if (phase_service_ != nullptr && phase_service_->isEnabled()) {
@@ -807,6 +819,28 @@ void Structure3DController::handleSeekFrame(int frame_index) {
   requestRender();
 }
 
+namespace {
+
+[[nodiscard]] std::size_t computeNextLoopFrame(std::size_t cur_frame, std::size_t total_frames,
+                                               int loop_start, int loop_end,
+                                               bool forward) noexcept {
+  if (total_frames == 0) {
+    return 0;
+  }
+  const std::size_t lo_frame =
+      std::min<std::size_t>(static_cast<std::size_t>(std::max(0, loop_start)), total_frames - 1);
+  const std::size_t hi_frame =
+      (loop_end >= 0 && std::cmp_less(loop_end, total_frames))
+          ? std::max(lo_frame, static_cast<std::size_t>(loop_end))
+          : (total_frames - 1);
+  if (forward) {
+    return (cur_frame >= hi_frame || cur_frame < lo_frame) ? lo_frame : cur_frame + 1;
+  }
+  return (cur_frame <= lo_frame || cur_frame > hi_frame) ? hi_frame : cur_frame - 1;
+}
+
+} // namespace
+
 void Structure3DController::handleStepFrame(bool forward) {
   const bool is_playing =
       (std::this_thread::get_id() == main_thread_id_) && window_.get_structure_3d_is_playing();
@@ -821,13 +855,11 @@ void Structure3DController::handleStepFrame(bool forward) {
         // Hold on current cached frame while pre-bake / worker computes next frame
         stepped = false;
       } else {
-        if (forward) {
-          static_cast<void>(
-              streamer_.stepNext(*scene_, true, render_bonds_, bond_cutoff_scale_, in_cell_mode_));
-        } else {
-          static_cast<void>(
-              streamer_.stepPrev(*scene_, true, render_bonds_, bond_cutoff_scale_, in_cell_mode_));
-        }
+        const std::size_t next_frame =
+            computeNextLoopFrame(streamer_.currentFrameIndex(), streamer_.totalFrames(),
+                                 loop_start_frame_, loop_end_frame_, forward);
+        static_cast<void>(streamer_.seekFrame(next_frame, *scene_, render_bonds_,
+                                              bond_cutoff_scale_, in_cell_mode_));
         current_idx = static_cast<int>(streamer_.currentFrameIndex());
         updateScenePhaseVisualsLocked();
         has_picked = picked_atom_index_.has_value();
@@ -1294,9 +1326,11 @@ void Structure3DController::updateScenePhaseVisualsLocked() {
 
 void Structure3DController::syncCameraHudToWindow() {
   render3d::CameraHudMetrics metrics{};
+  bool has_measurement = false;
   {
     const std::scoped_lock lock(mutex_);
     metrics = render3d::computeCameraHudMetrics(camera_, static_cast<float>(viewport_dims_.height));
+    has_measurement = measured_atom_indices_.size() >= 2;
   }
   safeInvokeOnWindow([this, metrics] {
     CameraHudState hud{};
@@ -1310,6 +1344,9 @@ void Structure3DController::syncCameraHudToWindow() {
     hud.scale_bar_label = slint::SharedString(metrics.scale_bar_label);
     window_.set_structure_3d_camera_hud(hud);
   });
+  if (has_measurement) {
+    syncMeasurementToWindow();
+  }
 }
 
 void Structure3DController::handlePickAtom(float norm_x, float norm_y) {
@@ -1333,10 +1370,157 @@ void Structure3DController::clearPickedAtom() {
       return;
     }
     picked_atom_index_.reset();
+    isolate_shell_mode_ = 0;
     updateScenePhaseVisualsLocked();
   }
+  safeInvokeOnWindow([this] { window_.set_structure_3d_isolate_shell_mode(0); });
   syncInspectedAtomToWindow();
   requestRender(true);
+}
+
+void Structure3DController::handleSetIsolateShellMode(int mode) {
+  const int clamped = std::clamp(mode, 0, 2);
+  {
+    const std::scoped_lock lock(mutex_);
+    if (isolate_shell_mode_ == clamped) {
+      return;
+    }
+    isolate_shell_mode_ = clamped;
+    updateScenePhaseVisualsLocked();
+  }
+  safeInvokeOnWindow([this, clamped] { window_.set_structure_3d_isolate_shell_mode(clamped); });
+  requestRender(true);
+}
+
+void Structure3DController::handleHoverAtom(float norm_x, float norm_y) {
+  HoveredAtomInfo hover{};
+  hover.valid = false;
+  {
+    const std::scoped_lock lock(mutex_);
+    if (scene_ != nullptr) {
+      const auto hit = render3d::pickAtom(camera_, *scene_, norm_x, norm_y);
+      if (hit.has_value() && *hit < scene_->atoms().size()) {
+        const auto active_frame = streamer_.hasTrajectory() ? streamer_.currentFrameIndex() : 0UL;
+        const core::Cell &active_cell =
+            (current_trajectory_ && active_frame < current_trajectory_->getFrameCount())
+                ? current_trajectory_->getFrame(active_frame)
+                : current_cell_;
+        const std::string sym =
+            (*hit < active_cell.atoms().size()) ? active_cell.atoms()[*hit].element().symbol : "X";
+        hover.valid = true;
+        hover.label = slint::SharedString(std::format("{} #{}", sym, scene_->atoms()[*hit].id + 1));
+        hover.norm_x = std::clamp(norm_x, 0.0F, 1.0F);
+        hover.norm_y = std::clamp(norm_y, 0.0F, 1.0F);
+      }
+    }
+  }
+  safeInvokeOnWindow([this, hover] { window_.set_structure_3d_hovered_atom(hover); });
+}
+
+void Structure3DController::clearHoverAtom() {
+  HoveredAtomInfo empty{};
+  empty.valid = false;
+  safeInvokeOnWindow([this, empty] { window_.set_structure_3d_hovered_atom(empty); });
+}
+
+void Structure3DController::handleSaveCameraBookmark() {
+  constexpr std::size_t K_MAX_BOOKMARKS = 6;
+  {
+    const std::scoped_lock lock(mutex_);
+    if (camera_bookmarks_.size() >= K_MAX_BOOKMARKS) {
+      camera_bookmarks_.erase(camera_bookmarks_.begin());
+    }
+    const int bookmark_id = next_bookmark_id_++;
+    camera_bookmarks_.push_back(CameraBookmark{
+        .id = bookmark_id,
+        .name = std::format("View {}", bookmark_id),
+        .target = camera_.target(),
+        .distance = camera_.distance(),
+        .azimuth = camera_.azimuth(),
+        .elevation = camera_.elevation(),
+        .isometric = camera_.isOrthographic(),
+    });
+  }
+  syncCameraBookmarksToWindow();
+}
+
+void Structure3DController::handleRecallCameraBookmark(int bookmark_id) {
+  bool found = false;
+  bool target_iso = false;
+  {
+    const std::scoped_lock lock(mutex_);
+    for (const auto &bookmark : camera_bookmarks_) {
+      if (bookmark.id == bookmark_id) {
+        camera_.setProjectionMode(bookmark.isometric ? render3d::ProjectionMode::Orthographic
+                                                     : render3d::ProjectionMode::Perspective);
+        target_iso = bookmark.isometric;
+        startCameraAnimationLocked(bookmark.target, bookmark.distance, bookmark.azimuth,
+                                   bookmark.elevation);
+        found = true;
+        break;
+      }
+    }
+  }
+  if (found) {
+    safeInvokeOnWindow([this, target_iso] { window_.set_structure_3d_isometric(target_iso); });
+    syncCameraHudToWindow();
+    requestRender(true);
+  }
+}
+
+void Structure3DController::handleDeleteCameraBookmark(int bookmark_id) {
+  bool removed = false;
+  {
+    const std::scoped_lock lock(mutex_);
+    const auto old_size = camera_bookmarks_.size();
+    std::erase_if(camera_bookmarks_, [bookmark_id](const CameraBookmark &bookmark) {
+      return bookmark.id == bookmark_id;
+    });
+    removed = camera_bookmarks_.size() != old_size;
+  }
+  if (removed) {
+    syncCameraBookmarksToWindow();
+  }
+}
+
+void Structure3DController::syncCameraBookmarksToWindow() {
+  auto model = std::make_shared<slint::VectorModel<CameraBookmarkItem>>();
+  {
+    const std::scoped_lock lock(mutex_);
+    for (const auto &bookmark : camera_bookmarks_) {
+      model->push_back(CameraBookmarkItem{
+          .id = bookmark.id,
+          .name = slint::SharedString(bookmark.name),
+      });
+    }
+  }
+  safeInvokeOnWindow([this, model = std::move(model)] {
+    window_.set_structure_3d_camera_bookmarks(model);
+  });
+}
+
+void Structure3DController::handleSetLoopRange(int start_frame, int end_frame) {
+  int sanitized_start = std::max(0, start_frame);
+  int sanitized_end = end_frame;
+  {
+    const std::scoped_lock lock(mutex_);
+    const int total = static_cast<int>(streamer_.totalFrames());
+    if (total > 0) {
+      sanitized_start = std::clamp(sanitized_start, 0, total - 1);
+      if (sanitized_end >= 0) {
+        sanitized_end = std::clamp(sanitized_end, sanitized_start, total - 1);
+      }
+    } else {
+      sanitized_start = 0;
+      sanitized_end = -1;
+    }
+    loop_start_frame_ = sanitized_start;
+    loop_end_frame_ = sanitized_end;
+  }
+  safeInvokeOnWindow([this, sanitized_start, sanitized_end] {
+    window_.set_structure_3d_loop_start(sanitized_start);
+    window_.set_structure_3d_loop_end(sanitized_end);
+  });
 }
 
 void Structure3DController::handleMeasureAtom(float norm_x, float norm_y) {
@@ -1349,7 +1533,7 @@ void Structure3DController::handleMeasureAtom(float norm_x, float norm_y) {
     if (!picked.has_value()) {
       return;
     }
-    if (measured_atom_indices_.size() >= 3) {
+    if (measured_atom_indices_.size() >= 4) {
       measured_atom_indices_.clear();
     }
     if (measured_atom_indices_.empty() || measured_atom_indices_.back() != *picked) {
@@ -1374,6 +1558,56 @@ void Structure3DController::clearMeasurement() {
   requestRender(true);
 }
 
+namespace {
+
+[[nodiscard]] float computeDihedralDeg(const math::Vector3<float> &pos0,
+                                       const math::Vector3<float> &pos1,
+                                       const math::Vector3<float> &pos2,
+                                       const math::Vector3<float> &pos3) noexcept {
+  const auto bond1 = pos1 - pos0;
+  const auto bond2 = pos2 - pos1;
+  const auto bond3 = pos3 - pos2;
+  const float b2_len = math::norm(bond2);
+  if (b2_len < 1e-6F) {
+    return 0.0F;
+  }
+  const auto b2_unit = bond2 * (1.0F / b2_len);
+  const auto norm1 = math::cross(bond1, bond2);
+  const auto norm2 = math::cross(bond2, bond3);
+  const auto ortho = math::cross(norm1, b2_unit);
+  const float x_comp = math::dot(norm1, norm2);
+  const float y_comp = math::dot(ortho, norm2);
+  return std::atan2(y_comp, x_comp) * (180.0F / 3.14159265F);
+}
+
+[[nodiscard]] std::optional<std::pair<float, float>>
+projectWorldToNorm(const render3d::Camera3D &camera, const math::Vector3<float> &world_pos) {
+  const auto clip = camera.viewProjectionMatrix() * render3d::Vector4<float>(world_pos, 1.0F);
+  if (clip.w() <= 1e-5F) {
+    return std::nullopt;
+  }
+  const float ndc_x = clip.x() / clip.w();
+  const float ndc_y = clip.y() / clip.w();
+  if (ndc_x < -1.05F || ndc_x > 1.05F || ndc_y < -1.05F || ndc_y > 1.05F) {
+    return std::nullopt;
+  }
+  return std::pair<float, float>{(ndc_x + 1.0F) * 0.5F, (1.0F - ndc_y) * 0.5F};
+}
+
+void appendProjectedLabel(const render3d::Camera3D &camera, const math::Vector3<float> &anchor,
+                          const std::string &text,
+                          std::vector<MeasurementLabelItem> &out_labels) {
+  if (const auto projected = projectWorldToNorm(camera, anchor); projected.has_value()) {
+    out_labels.push_back(MeasurementLabelItem{
+        .text = slint::SharedString(text),
+        .norm_x = std::clamp(projected->first, 0.04F, 0.96F),
+        .norm_y = std::clamp(projected->second, 0.06F, 0.94F),
+    });
+  }
+}
+
+} // namespace
+
 void Structure3DController::applyMeasurementHighlightLocked() {
   if (scene_ == nullptr) {
     return;
@@ -1383,12 +1617,14 @@ void Structure3DController::applyMeasurementHighlightLocked() {
     return;
   }
   auto &atoms = scene_->atoms();
-  constexpr std::array<render3d::RgbaColor, 3> K_RULER_COLORS{{
+  constexpr std::array<render3d::RgbaColor, 4> K_RULER_COLORS{{
       {.r = 0, .g = 229, .b = 255, .a = 235},
       {.r = 255, .g = 196, .b = 0, .a = 235},
       {.r = 255, .g = 64, .b = 129, .a = 235},
+      {.r = 118, .g = 255, .b = 3, .a = 235},
   }};
-  for (std::size_t slot = 0; slot < measured_atom_indices_.size() && slot < 3; ++slot) {
+  for (std::size_t slot = 0; slot < measured_atom_indices_.size() && slot < K_RULER_COLORS.size();
+       ++slot) {
     const std::size_t idx = measured_atom_indices_[slot];
     if (idx < atoms.size()) {
       atoms[idx].halo_color = K_RULER_COLORS.at(slot);
@@ -1414,37 +1650,62 @@ void Structure3DController::applyMeasurementHighlightLocked() {
 
 void Structure3DController::syncMeasurementToWindow() {
   std::string label;
+  std::vector<MeasurementLabelItem> projected_labels;
   {
     const std::scoped_lock lock(mutex_);
     if (scene_ != nullptr && !measured_atom_indices_.empty()) {
       const auto &atoms = scene_->atoms();
-      if (measured_atom_indices_.size() == 1 && measured_atom_indices_[0] < atoms.size()) {
-        const auto &atom0 = atoms[measured_atom_indices_[0]];
-        label = std::format("Ruler: Atom #{} — Shift+Click 2nd atom", atom0.id + 1);
-      } else if (measured_atom_indices_.size() == 2 && measured_atom_indices_[0] < atoms.size() &&
-                 measured_atom_indices_[1] < atoms.size()) {
-        const float dist = math::norm(atoms[measured_atom_indices_[1]].position -
-                                      atoms[measured_atom_indices_[0]].position);
-        label = std::format("d(1–2) = {:.3f} Å  •  Shift+Click 3rd for angle", dist);
-      } else if (measured_atom_indices_.size() >= 3 && measured_atom_indices_[0] < atoms.size() &&
-                 measured_atom_indices_[1] < atoms.size() &&
-                 measured_atom_indices_[2] < atoms.size()) {
-        const auto vec1 =
-            atoms[measured_atom_indices_[0]].position - atoms[measured_atom_indices_[1]].position;
-        const auto vec2 =
-            atoms[measured_atom_indices_[2]].position - atoms[measured_atom_indices_[1]].position;
-        const float d12 = math::norm(vec1);
-        const float d23 = math::norm(vec2);
-        const float denom = std::max(d12 * d23, 1e-6F);
-        const float cos_theta = std::clamp(math::dot(vec1, vec2) / denom, -1.0F, 1.0F);
+      const auto valid = [&atoms](std::size_t slot, const std::vector<std::size_t> &indices) {
+        return slot < indices.size() && indices[slot] < atoms.size();
+      };
+      if (measured_atom_indices_.size() == 1 && valid(0, measured_atom_indices_)) {
+        label = std::format("Ruler: Atom #{} — Click 2nd atom",
+                            atoms[measured_atom_indices_[0]].id + 1);
+      } else if (measured_atom_indices_.size() == 2 && valid(0, measured_atom_indices_) &&
+                 valid(1, measured_atom_indices_)) {
+        const auto &pos0 = atoms[measured_atom_indices_[0]].position;
+        const auto &pos1 = atoms[measured_atom_indices_[1]].position;
+        const float dist = math::norm(pos1 - pos0);
+        label = std::format("d(1–2) = {:.3f} Å  •  Click 3rd for angle", dist);
+        appendProjectedLabel(camera_, (pos0 + pos1) * 0.5F, std::format("{:.2f} Å", dist),
+                             projected_labels);
+      } else if (measured_atom_indices_.size() == 3 && valid(0, measured_atom_indices_) &&
+                 valid(1, measured_atom_indices_) && valid(2, measured_atom_indices_)) {
+        const auto &pos0 = atoms[measured_atom_indices_[0]].position;
+        const auto &pos1 = atoms[measured_atom_indices_[1]].position;
+        const auto &pos2 = atoms[measured_atom_indices_[2]].position;
+        const float d12 = math::norm(pos0 - pos1);
+        const float d23 = math::norm(pos2 - pos1);
+        const float cos_theta =
+            std::clamp(math::dot(pos0 - pos1, pos2 - pos1) / std::max(d12 * d23, 1e-6F), -1.0F,
+                       1.0F);
         const float angle_deg = std::acos(cos_theta) * (180.0F / 3.14159265F);
-        label = std::format("θ(1–2–3) = {:.2f}°  •  d₁₂ = {:.2f} Å  •  d₂₃ = {:.2f} Å", angle_deg,
-                            d12, d23);
+        label = std::format("θ(1–2–3) = {:.2f}°  •  d₁₂ = {:.2f} Å  •  Click 4th for dihedral",
+                            angle_deg, d12);
+        appendProjectedLabel(camera_, (pos0 + pos1) * 0.5F, std::format("{:.2f} Å", d12),
+                             projected_labels);
+        appendProjectedLabel(camera_, (pos1 + pos2) * 0.5F, std::format("{:.2f} Å", d23),
+                             projected_labels);
+        appendProjectedLabel(camera_, pos1, std::format("{:.1f}°", angle_deg), projected_labels);
+      } else if (measured_atom_indices_.size() >= 4 && valid(0, measured_atom_indices_) &&
+                 valid(1, measured_atom_indices_) && valid(2, measured_atom_indices_) &&
+                 valid(3, measured_atom_indices_)) {
+        const auto &pos0 = atoms[measured_atom_indices_[0]].position;
+        const auto &pos1 = atoms[measured_atom_indices_[1]].position;
+        const auto &pos2 = atoms[measured_atom_indices_[2]].position;
+        const auto &pos3 = atoms[measured_atom_indices_[3]].position;
+        const float dihedral_deg = computeDihedralDeg(pos0, pos1, pos2, pos3);
+        const float d23 = math::norm(pos2 - pos1);
+        label = std::format("φ(1–2–3–4) = {:.2f}°  •  d₂₃ = {:.2f} Å", dihedral_deg, d23);
+        appendProjectedLabel(camera_, (pos1 + pos2) * 0.5F, std::format("φ {:.1f}°", dihedral_deg),
+                             projected_labels);
       }
     }
   }
-  safeInvokeOnWindow([this, label = std::move(label)] {
+  auto labels_model = std::make_shared<slint::VectorModel<MeasurementLabelItem>>(projected_labels);
+  safeInvokeOnWindow([this, label = std::move(label), labels_model = std::move(labels_model)] {
     window_.set_structure_3d_measurement_text(slint::SharedString(label));
+    window_.set_structure_3d_measurement_labels(labels_model);
   });
 }
 
@@ -1512,6 +1773,26 @@ void Structure3DController::setRadialBrushDistance(std::optional<double> r_angst
   requestRender(false);
 }
 
+namespace {
+
+void markBondedShell(const std::vector<render3d::AtomInstance> &atoms, std::size_t source_idx,
+                     float scale, std::vector<std::uint8_t> &shell_rank,
+                     std::uint8_t target_rank) {
+  const auto &src = atoms[source_idx];
+  for (std::size_t idx = 0; idx < atoms.size(); ++idx) {
+    if (shell_rank[idx] != 0) {
+      continue;
+    }
+    const float cutoff = (src.covalent_radius + atoms[idx].covalent_radius) * scale;
+    const float dist = math::norm(atoms[idx].position - src.position);
+    if (dist > 0.01F && dist <= cutoff) {
+      shell_rank[idx] = target_rank;
+    }
+  }
+}
+
+} // namespace
+
 void Structure3DController::applyAtomInspectionHighlightLocked() {
   if (scene_ == nullptr || !picked_atom_index_.has_value()) {
     return;
@@ -1521,22 +1802,35 @@ void Structure3DController::applyAtomInspectionHighlightLocked() {
   if (sel_idx >= atoms.size()) {
     return;
   }
-  const auto &center = atoms[sel_idx];
   const auto scale = static_cast<float>(bond_cutoff_scale_);
+  std::vector<std::uint8_t> shell_rank(atoms.size(), 0);
+  shell_rank[sel_idx] = 1; // 1 = center, 2 = 1st shell, 3 = 2nd shell
+  markBondedShell(atoms, sel_idx, scale, shell_rank, 2);
+
+  if (isolate_shell_mode_ >= 2) {
+    for (std::size_t idx = 0; idx < atoms.size(); ++idx) {
+      if (shell_rank[idx] == 2) {
+        markBondedShell(atoms, idx, scale, shell_rank, 3);
+      }
+    }
+  }
 
   for (std::size_t idx = 0; idx < atoms.size(); ++idx) {
-    if (idx == sel_idx) {
+    if (shell_rank[idx] == 1) {
       atoms[idx].halo_color = {.r = 64, .g = 215, .b = 215, .a = 230};
       atoms[idx].halo_radius_ratio = 2.4F;
       atoms[idx].dim_factor = 1.0F;
-      continue;
-    }
-    const float cutoff = (center.covalent_radius + atoms[idx].covalent_radius) * scale;
-    const float dist = math::norm(atoms[idx].position - center.position);
-    if (dist > 0.01F && dist <= cutoff) {
+    } else if (shell_rank[idx] == 2) {
       atoms[idx].halo_color = {.r = 255, .g = 196, .b = 0, .a = 200};
       atoms[idx].halo_radius_ratio = 2.0F;
       atoms[idx].dim_factor = 1.0F;
+    } else if (shell_rank[idx] == 3) {
+      atoms[idx].halo_color = {.r = 97, .g = 175, .b = 239, .a = 150};
+      atoms[idx].halo_radius_ratio = 1.7F;
+      atoms[idx].dim_factor = 1.0F;
+    } else if (isolate_shell_mode_ > 0) {
+      atoms[idx].dim_factor = 0.0F;
+      atoms[idx].halo_color.a = 0;
     } else {
       atoms[idx].dim_factor = std::min(atoms[idx].dim_factor, 0.35F);
     }
@@ -1714,6 +2008,33 @@ void Structure3DController::applySlabClippingLocked() {
       atom.halo_color.a = 0;
     }
   }
+
+  // Append subtle wireframe guide box around the active slab slice
+  auto guides = scene_->guideLines();
+  constexpr render3d::RgbaColor K_SLAB_COLOR{.r = 255, .g = 196, .b = 0, .a = 180};
+  const std::array<math::Vector3<float>, 8> corners{{
+      {lo_x, lo_y, lo_z},
+      {hi_x, lo_y, lo_z},
+      {hi_x, hi_y, lo_z},
+      {lo_x, hi_y, lo_z},
+      {lo_x, lo_y, hi_z},
+      {hi_x, lo_y, hi_z},
+      {hi_x, hi_y, hi_z},
+      {lo_x, hi_y, hi_z},
+  }};
+  constexpr std::array<std::pair<std::size_t, std::size_t>, 12> K_EDGES{{
+      {0, 1}, {1, 2}, {2, 3}, {3, 0},
+      {4, 5}, {5, 6}, {6, 7}, {7, 4},
+      {0, 4}, {1, 5}, {2, 6}, {3, 7},
+  }};
+  for (const auto &[idx_a, idx_b] : K_EDGES) {
+    guides.push_back(render3d::LineSegment{
+        .start = corners.at(idx_a),
+        .end = corners.at(idx_b),
+        .color = K_SLAB_COLOR,
+    });
+  }
+  scene_->setGuideLines(std::move(guides));
 }
 
 void Structure3DController::syncInspectedAtomToWindow() {

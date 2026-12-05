@@ -230,6 +230,72 @@ public:
   void handleFocusPickedAtom();
 
   /**
+   * @brief Sets coordination-shell isolation mode around the picked atom (0: Off, 1: 1st, 2: 2nd).
+   * @param[in] mode Isolation mode index.
+   */
+  void handleSetIsolateShellMode(int mode);
+
+  /**
+   * @brief Returns active coordination-shell isolation mode (0: Off, 1: 1st, 2: 2nd).
+   */
+  [[nodiscard]] int isolateShellMode() const noexcept {
+    const std::scoped_lock lock(mutex_);
+    return isolate_shell_mode_;
+  }
+
+  /**
+   * @brief Performs lightweight hover ray-picking for micro-tooltip feedback without re-rendering.
+   * @param[in] norm_x Normalized X viewport coordinate in [0, 1].
+   * @param[in] norm_y Normalized Y viewport coordinate in [0, 1].
+   */
+  void handleHoverAtom(float norm_x, float norm_y);
+
+  /**
+   * @brief Clears the active hover micro-tooltip.
+   */
+  void clearHoverAtom();
+
+  /**
+   * @brief Saves the current camera viewpoint as a session bookmark (up to 6).
+   */
+  void handleSaveCameraBookmark();
+
+  /**
+   * @brief Smoothly animates the camera to a previously saved bookmark by ID.
+   * @param[in] bookmark_id Bookmark identifier.
+   */
+  void handleRecallCameraBookmark(int bookmark_id);
+
+  /**
+   * @brief Deletes a saved camera bookmark by ID.
+   * @param[in] bookmark_id Bookmark identifier.
+   */
+  void handleDeleteCameraBookmark(int bookmark_id);
+
+  /**
+   * @brief Returns the number of saved camera bookmarks.
+   */
+  [[nodiscard]] std::size_t cameraBookmarkCount() const noexcept {
+    const std::scoped_lock lock(mutex_);
+    return camera_bookmarks_.size();
+  }
+
+  /**
+   * @brief Sets the active trajectory sub-range loop window [start_frame, end_frame].
+   * @param[in] start_frame Inclusive zero-based start frame.
+   * @param[in] end_frame Inclusive zero-based end frame (-1 for last frame).
+   */
+  void handleSetLoopRange(int start_frame, int end_frame);
+
+  /**
+   * @brief Returns the active trajectory loop range [start_frame, end_frame].
+   */
+  [[nodiscard]] std::pair<int, int> loopRange() const noexcept {
+    const std::scoped_lock lock(mutex_);
+    return {loop_start_frame_, loop_end_frame_};
+  }
+
+  /**
    * @brief Advances active smooth camera interpolation by one frame tick.
    */
   void tickCameraAnimation();
@@ -674,6 +740,16 @@ private:
     float end_elevation{20.0F};
   };
 
+  struct CameraBookmark {
+    int id{0};
+    std::string name;
+    math::Vector3<float> target{0.0F, 0.0F, 0.0F};
+    float distance{20.0F};
+    float azimuth{0.0F};
+    float elevation{20.0F};
+    bool isometric{false};
+  };
+
   void requestPhaseCalculation(std::size_t frame_index);
   [[nodiscard]] bool canAdvancePlaybackFrameLocked(bool forward) const;
   void startCameraAnimationLocked(const math::Vector3<float> &target, float distance,
@@ -688,6 +764,7 @@ private:
   void applySlabClippingLocked();
   void syncInspectedAtomToWindow();
   void syncMeasurementToWindow();
+  void syncCameraBookmarksToWindow();
   void syncElementLegendToWindow();
 
   template <typename F> void safeInvokeOnWindow(F &&action) {
@@ -735,9 +812,14 @@ private:
   bool dist_hud_visible_{true};
 
   std::optional<std::size_t> picked_atom_index_;
+  int isolate_shell_mode_{0}; // 0: Off, 1: 1st Shell, 2: 2nd Shell
   std::vector<std::size_t> measured_atom_indices_;
   SlabClipConfig slab_clip_{};
   std::optional<double> radial_brush_r_;
+  std::vector<CameraBookmark> camera_bookmarks_;
+  int next_bookmark_id_{1};
+  int loop_start_frame_{0};
+  int loop_end_frame_{-1};
 
   mutable std::mutex mutex_;
   std::thread::id main_thread_id_{std::this_thread::get_id()};

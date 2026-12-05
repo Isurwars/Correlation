@@ -14,8 +14,9 @@ import {
     MaterialSlider,
     SegmentedButton,
     ExpandableHeader,
+    TooltipTarget,
 } from "../../../material/material.slint";
-import { SlabClipState, ElementLegendItem } from "../../../Types.slint";
+import { SlabClipState, ElementLegendItem, CameraBookmarkItem } from "../../../Types.slint";
 
 /// Tab 1 of Structure3DSidebar: camera reset, atomic representation, slab clipping, and HUD overlay toggles.
 export component Structure3DSceneTab inherits ScrollView {
@@ -41,8 +42,12 @@ export component Structure3DSceneTab inherits ScrollView {
         y_min: 0.0, y_max: 1.0,
         z_min: 0.0, z_max: 1.0,
     };
+    in property <[CameraBookmarkItem]> camera_bookmarks: [];
 
     callback reset_view();
+    callback save_camera_bookmark();
+    callback recall_camera_bookmark(int);
+    callback delete_camera_bookmark(int);
     callback set_atom_scale(float);
     callback toggle_bonds(bool);
     callback toggle_wireframe(bool);
@@ -63,10 +68,32 @@ export component Structure3DSceneTab inherits ScrollView {
     viewport_height: content_layout.preferred-height + 8px;
 
     property <bool> style_expanded: true;
+    property <bool> bookmarks_expanded: false;
     property <bool> supercell_expanded: false;
     property <bool> elements_expanded: true;
     property <bool> slab_expanded: false;
     property <bool> export_expanded: true;
+
+    // Slab Sweep Mode local state
+    property <bool> slab_sweep_mode: false;
+    property <int> slab_sweep_axis: 2; // 0: X, 1: Y, 2: Z
+    property <float> slab_sweep_thickness: 0.25;
+    property <float> slab_sweep_pos: 0.50;
+
+    function apply_slab_sweep(axis: int, thickness: float, pos: float) {
+        let half = thickness * 0.5;
+        let lo = Math.clamp(pos - half, 0.0, 1.0 - thickness);
+        let hi = Math.clamp(lo + thickness, 0.01, 1.0);
+        root.set_slab_clip({
+            enabled: true,
+            x_min: axis == 0 ? lo : 0.0,
+            x_max: axis == 0 ? hi : 1.0,
+            y_min: axis == 1 ? lo : 0.0,
+            y_max: axis == 1 ? hi : 1.0,
+            z_min: axis == 2 ? lo : 0.0,
+            z_max: axis == 2 ? hi : 1.0,
+        });
+    }
 
     content_layout := VerticalLayout {
         alignment: start;
@@ -109,6 +136,83 @@ export component Structure3DSceneTab inherits ScrollView {
                 check_state_bool: root.ssao_enabled;
                 tooltip_text: "Apply screen-space depth contact shading in cavities and voids (Vulkan GPU).";
                 checked_state_changed(en) => { root.toggle_ssao(en); }
+            }
+        }
+
+        Rectangle {
+            height: 1px;
+            background: MaterialPalette.outline_variant.with_alpha(40%);
+        }
+
+        // 1b. Camera Viewpoint Bookmarks Section
+        ExpandableHeader {
+            text: root.camera_bookmarks.length > 0
+                ? ("Camera Bookmarks (" + root.camera_bookmarks.length + ")")
+                : "Camera Bookmarks";
+            expanded <=> root.bookmarks_expanded;
+            header_tooltip: "Save and smoothly recall up to 6 camera viewpoints.";
+            clicked => { root.bookmarks_expanded = !root.bookmarks_expanded; }
+        }
+
+        if root.bookmarks_expanded: VerticalLayout {
+            spacing: MaterialStyleMetrics.spacing_6;
+            padding-left: MaterialStyleMetrics.padding_6;
+            padding-bottom: MaterialStyleMetrics.padding_4;
+
+            FilledButton {
+                height: 28px;
+                text: "Save Current View";
+                tooltip: "Save the active camera orientation, zoom, and projection as a bookmark.";
+                clicked => { root.save_camera_bookmark(); }
+            }
+
+            for bm in root.camera_bookmarks: HorizontalLayout {
+                spacing: MaterialStyleMetrics.spacing_4;
+                height: 26px;
+
+                recall_btn := TooltipTarget {
+                    horizontal-stretch: 1;
+                    mouse-cursor: pointer;
+                    tooltip_text: "Smoothly animate camera to " + bm.name + ".";
+                    accessible-role: button;
+                    accessible-label: "Recall " + bm.name;
+                    clicked => { root.recall_camera_bookmark(bm.id); }
+
+                    Rectangle {
+                        border-radius: MaterialStyleMetrics.border_radius_6;
+                        background: recall_btn.has-hover ? MaterialPalette.primary_container : MaterialPalette.surface_container_high;
+
+                        MaterialText {
+                            text: bm.name;
+                            style: MaterialTypography.label_small_prominent;
+                            color: recall_btn.has-hover ? MaterialPalette.on_primary_container : MaterialPalette.on_surface;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+
+                del_btn := TooltipTarget {
+                    width: 24px;
+                    mouse-cursor: pointer;
+                    tooltip_text: "Delete " + bm.name + ".";
+                    accessible-role: button;
+                    accessible-label: "Delete " + bm.name;
+                    clicked => { root.delete_camera_bookmark(bm.id); }
+
+                    Rectangle {
+                        border-radius: MaterialStyleMetrics.border_radius_6;
+                        background: del_btn.has-hover ? MaterialPalette.error_container : transparent;
+
+                        MaterialText {
+                            text: "×";
+                            style: MaterialTypography.label_small_prominent;
+                            color: del_btn.has-hover ? MaterialPalette.on_error_container : MaterialPalette.on_surface_variant;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
             }
         }
 
@@ -273,7 +377,73 @@ export component Structure3DSceneTab inherits ScrollView {
             if root.slab_clip.enabled: VerticalLayout {
                 spacing: MaterialStyleMetrics.spacing_6;
 
-                HorizontalLayout {
+                SegmentedButton {
+                    segment_height: MaterialStyleMetrics.size_24;
+                    model: [
+                        { label: "Bounds", enabled: true },
+                        { label: "Slice & Sweep", enabled: true },
+                    ];
+                    tooltips: [
+                        "Adjust X, Y, and Z min/max bounds independently.",
+                        "Lock a constant-thickness slab and sweep it smoothly along one axis.",
+                    ];
+                    current_index: root.slab_sweep_mode ? 1 : 0;
+                    selected(idx) => {
+                        root.slab_sweep_mode = (idx == 1);
+                        if (root.slab_sweep_mode) {
+                            root.apply_slab_sweep(root.slab_sweep_axis, root.slab_sweep_thickness, root.slab_sweep_pos);
+                        }
+                    }
+                }
+
+                if root.slab_sweep_mode: VerticalLayout {
+                    spacing: MaterialStyleMetrics.spacing_6;
+
+                    SegmentedButton {
+                        segment_height: MaterialStyleMetrics.size_24;
+                        model: [
+                            { label: "X Axis", enabled: true },
+                            { label: "Y Axis", enabled: true },
+                            { label: "Z Axis", enabled: true },
+                        ];
+                        current_index: root.slab_sweep_axis;
+                        selected(idx) => {
+                            root.slab_sweep_axis = idx;
+                            root.apply_slab_sweep(root.slab_sweep_axis, root.slab_sweep_thickness, root.slab_sweep_pos);
+                        }
+                    }
+
+                    MaterialSlider {
+                        label: "Slice Position";
+                        value: root.slab_sweep_pos;
+                        minimum: 0.0;
+                        maximum: 1.0;
+                        display_text: "" + Math.round(root.slab_sweep_pos * 100) + "%";
+                        tooltip_text: "Sweep the locked-thickness slab across the simulation box.";
+                        changed(val) => {
+                            root.slab_sweep_pos = val;
+                            root.apply_slab_sweep(root.slab_sweep_axis, root.slab_sweep_thickness, root.slab_sweep_pos);
+                        }
+                    }
+
+                    MaterialSlider {
+                        label: "Thickness";
+                        value: root.slab_sweep_thickness;
+                        minimum: 0.05;
+                        maximum: 0.60;
+                        display_text: "" + Math.round(root.slab_sweep_thickness * 100) + "%";
+                        tooltip_text: "Fractional thickness of the swept slab slice.";
+                        changed(val) => {
+                            root.slab_sweep_thickness = val;
+                            root.apply_slab_sweep(root.slab_sweep_axis, root.slab_sweep_thickness, root.slab_sweep_pos);
+                        }
+                    }
+                }
+
+                if !root.slab_sweep_mode: VerticalLayout {
+                    spacing: MaterialStyleMetrics.spacing_6;
+
+                    HorizontalLayout {
                     spacing: MaterialStyleMetrics.spacing_6;
                     MaterialSlider {
                         horizontal-stretch: 1;
@@ -367,6 +537,7 @@ export component Structure3DSceneTab inherits ScrollView {
                             });
                         }
                     }
+                }
                 }
             }
         }

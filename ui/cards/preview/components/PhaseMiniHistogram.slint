@@ -19,7 +19,15 @@ export component PhaseMiniHistogram inherits Rectangle {
     in property <int> matching_atoms: 0;
     in property <int> total_atoms: 0;
 
-    height: 60px;
+    callback set_thresholds(float, float);
+
+    property <float> domain_span: Math.max(0.0001, root.domain_max - root.domain_min);
+    property <float> min_frac: Math.clamp((root.min_threshold - root.domain_min) / root.domain_span, 0.0, 1.0);
+    property <float> max_frac: Math.clamp((root.max_threshold - root.domain_min) / root.domain_span, 0.0, 1.0);
+    property <int> drag_mode: 0; // 0: none, 1: left handle, 2: right handle, 3: brush range
+    property <float> brush_anchor: 0.0;
+
+    height: 84px;
     border-radius: MaterialStyleMetrics.border_radius_6;
     background: MaterialPalette.surface_container_lowest;
     border-width: 1px;
@@ -29,18 +37,18 @@ export component PhaseMiniHistogram inherits Rectangle {
     VerticalLayout {
         padding-left: 6px;
         padding-right: 6px;
-        padding-top: 3px;
-        padding-bottom: 3px;
-        spacing: 2px;
+        padding-top: 4px;
+        padding-bottom: 4px;
+        spacing: 3px;
 
-        // Telemetry header
+        // Telemetry header with live threshold readout
         HorizontalLayout {
             alignment: space-between;
             MaterialText {
-                text: "Distribution";
+                text: "[" + (Math.round(root.min_threshold * 100) / 100) + " – " + (Math.round(root.max_threshold * 100) / 100) + "]";
                 font-size: 10.5px;
                 font-weight: 600;
-                color: MaterialPalette.on_surface_variant;
+                color: MaterialPalette.on_surface;
             }
             MaterialText {
                 text: root.total_atoms > 0
@@ -52,10 +60,21 @@ export component PhaseMiniHistogram inherits Rectangle {
             }
         }
 
-        // Bins container
+        // Interactive Bins & Brushing Container
         bars_rect := Rectangle {
-            height: 22px;
+            height: 44px;
             clip: true;
+            background: MaterialPalette.surface_container_low.with_alpha(40%);
+            border-radius: MaterialStyleMetrics.border_radius_4;
+
+            // Selected range highlight band
+            Rectangle {
+                x: parent.width * root.min_frac;
+                y: 0px;
+                width: Math.max(2px, parent.width * (root.max_frac - root.min_frac));
+                height: parent.height;
+                background: MaterialPalette.primary.with_alpha(16%);
+            }
 
             HorizontalLayout {
                 spacing: 1px;
@@ -64,7 +83,7 @@ export component PhaseMiniHistogram inherits Rectangle {
                     horizontal-stretch: 1;
                     height: 100%;
 
-                    property <float> bin_val: root.domain_min + ((idx + 0.5) * (root.domain_max - root.domain_min) / 50.0);
+                    property <float> bin_val: root.domain_min + ((idx + 0.5) * root.domain_span / Math.max(1.0, root.counts.length * 1.0));
                     property <bool> is_in_range: bin_val >= root.min_threshold && bin_val <= root.max_threshold;
 
                     Rectangle {
@@ -73,6 +92,72 @@ export component PhaseMiniHistogram inherits Rectangle {
                         height: Math.max(1px, parent.height * count);
                         border-radius: 1px;
                         background: parent.is_in_range ? MaterialPalette.primary : MaterialPalette.outline_variant.with_alpha(40%);
+                    }
+                }
+            }
+
+            // Left threshold handle bar
+            Rectangle {
+                x: Math.clamp(parent.width * root.min_frac - 1.5px, 0px, parent.width - 3px);
+                y: 0px;
+                width: 3px;
+                height: parent.height;
+                border-radius: 1.5px;
+                background: MaterialPalette.primary;
+            }
+
+            // Right threshold handle bar
+            Rectangle {
+                x: Math.clamp(parent.width * root.max_frac - 1.5px, 0px, parent.width - 3px);
+                y: 0px;
+                width: 3px;
+                height: parent.height;
+                border-radius: 1.5px;
+                background: MaterialPalette.primary;
+            }
+
+            hist_touch := TouchArea {
+                mouse-cursor: root.drag_mode != 0 ? ew-resize : crosshair;
+
+                pointer-event(event) => {
+                    if (self.width <= 4px) {
+                        return;
+                    }
+                    let frac = Math.clamp(self.mouse-x / self.width, 0.0, 1.0);
+                    let val = root.domain_min + frac * root.domain_span;
+                    if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                        let px_lo = self.width * root.min_frac;
+                        let px_hi = self.width * root.max_frac;
+                        let dist_lo = Math.abs((self.mouse-x - px_lo) / 1px);
+                        let dist_hi = Math.abs((self.mouse-x - px_hi) / 1px);
+                        if (dist_lo <= 10.0 && dist_lo <= dist_hi) {
+                            root.drag_mode = 1;
+                            root.set_thresholds(Math.min(val, root.max_threshold), root.max_threshold);
+                        } else if (dist_hi <= 10.0) {
+                            root.drag_mode = 2;
+                            root.set_thresholds(root.min_threshold, Math.max(val, root.min_threshold));
+                        } else {
+                            root.drag_mode = 3;
+                            root.brush_anchor = val;
+                            root.set_thresholds(val, val);
+                        }
+                    } else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+                        root.drag_mode = 0;
+                    }
+                }
+
+                moved => {
+                    if (root.drag_mode == 0 || self.width <= 4px) {
+                        return;
+                    }
+                    let frac = Math.clamp(self.mouse-x / self.width, 0.0, 1.0);
+                    let val = root.domain_min + frac * root.domain_span;
+                    if (root.drag_mode == 1) {
+                        root.set_thresholds(Math.min(val, root.max_threshold), root.max_threshold);
+                    } else if (root.drag_mode == 2) {
+                        root.set_thresholds(root.min_threshold, Math.max(val, root.min_threshold));
+                    } else if (root.drag_mode == 3) {
+                        root.set_thresholds(Math.min(root.brush_anchor, val), Math.max(root.brush_anchor, val));
                     }
                 }
             }

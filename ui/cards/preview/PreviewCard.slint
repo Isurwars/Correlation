@@ -17,6 +17,8 @@ import {
     InspectedAtomInfo,
     ElementLegendItem,
     RecentFileItem,
+    MeasurementLabelItem,
+    HoveredAtomInfo,
 } from "../../Types.slint";
 import { WorkflowStepper } from "./components/WorkflowStepper.slint";
 import { PreviewHeader } from "./components/PreviewHeader.slint";
@@ -209,15 +211,24 @@ export component PreviewCard inherits FilledCard {
     // Camera HUD, Atom Inspector & Dual-View Radial Brushing
     in property <CameraHudState> structure_3d_camera_hud;
     in property <InspectedAtomInfo> structure_3d_inspected_atom;
+    in property <int> structure_3d_isolate_shell_mode: 0;
+    in property <[MeasurementLabelItem]> structure_3d_measurement_labels: [];
+    in property <HoveredAtomInfo> structure_3d_hovered_atom;
     in property <string> structure_3d_radial_brush_text: "";
     in property <string> structure_3d_measurement_text: "";
     in property <bool> shift_key_held: false;
     in-out property <bool> structure_3d_measure_mode: false;
+    in property <int> structure_3d_loop_start: 0;
+    in property <int> structure_3d_loop_end: -1;
 
     callback pick_atom_3d(float, float);
     callback clear_picked_atom_3d();
+    callback set_isolate_shell_mode_3d(int);
+    callback hover_atom_3d(float, float);
+    callback clear_hover_atom_3d();
     callback measure_atom_3d(float, float);
     callback clear_measurement_3d();
+    callback set_loop_range_3d(int, int);
     callback focus_picked_atom_3d();
     callback tick_camera_animation_3d();
     callback toggle_element_visibility_3d(string);
@@ -560,6 +571,15 @@ export component PreviewCard inherits FilledCard {
                 set_dist_metric(m) => { root.set_structure_3d_dist_metric(m); }
                 toggle_dist_hud(v) => { root.toggle_structure_3d_dist_hud(v); }
                 measure_mode <=> root.structure_3d_measure_mode;
+                isolate_shell_mode: root.structure_3d_isolate_shell_mode;
+                measurement_labels: root.structure_3d_measurement_labels;
+                hovered_atom: root.structure_3d_hovered_atom;
+                loop_start: root.structure_3d_loop_start;
+                loop_end: root.structure_3d_loop_end;
+                set_isolate_shell_mode(m) => { root.set_isolate_shell_mode_3d(m); }
+                hover_atom(nx, ny) => { root.hover_atom_3d(nx, ny); }
+                clear_hover_atom => { root.clear_hover_atom_3d(); }
+                set_loop_range(lo, hi) => { root.set_loop_range_3d(lo, hi); }
 
                 set_atom_scale(val) => { root.set_atom_scale_3d(val); }
             }

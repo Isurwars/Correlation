@@ -11,7 +11,6 @@ import {
     MaterialText,
     ScrollView,
     Icons,
-    MaterialSlider,
     CheckBoxRow,
     TooltipTarget,
     SegmentedButton,
@@ -218,34 +217,7 @@ export component Structure3DPhaseTab inherits ScrollView {
                 descriptor_name: root.descriptor_name;
             }
 
-            // 1D Threshold Range Sliders
-            HorizontalLayout {
-                spacing: MaterialStyleMetrics.spacing_6;
-
-                MaterialSlider {
-                    horizontal-stretch: 1;
-                    label: "Min Cutoff";
-                    value: root.min_threshold;
-                    minimum: root.domain_min;
-                    maximum: root.domain_max;
-                    display_text: "" + (Math.round(root.min_threshold * 100) / 100);
-                    tooltip_text: "Lower order-parameter threshold for highlighting matching atoms.";
-                    changed(val) => { root.set_thresholds(Math.min(val, root.max_threshold), root.max_threshold); }
-                }
-
-                MaterialSlider {
-                    horizontal-stretch: 1;
-                    label: "Max Cutoff";
-                    value: root.max_threshold;
-                    minimum: root.domain_min;
-                    maximum: root.domain_max;
-                    display_text: "" + (Math.round(root.max_threshold * 100) / 100);
-                    tooltip_text: "Upper order-parameter threshold for highlighting matching atoms.";
-                    changed(val) => { root.set_thresholds(root.min_threshold, Math.max(val, root.min_threshold)); }
-                }
-            }
-
-            // 1D Mini-Histogram Distribution
+            // Interactive 1D Mini-Histogram Distribution (drag handles or brush range)
             PhaseMiniHistogram {
                 counts: root.histogram_counts;
                 min_threshold: root.min_threshold;
@@ -254,6 +226,7 @@ export component Structure3DPhaseTab inherits ScrollView {
                 domain_max: root.domain_max;
                 matching_atoms: root.matching_atoms;
                 total_atoms: root.total_atoms;
+                set_thresholds(lo, hi) => { root.set_thresholds(lo, hi); }
             }
         }
 

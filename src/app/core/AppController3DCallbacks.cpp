@@ -238,11 +238,33 @@ void AppController::registerCameraCallbacks() {
 
   window_.on_clear_picked_atom_3d([this] { structure_3d_controller_->clearPickedAtom(); });
 
+  window_.on_set_isolate_shell_mode_3d(
+      [this](int mode) { structure_3d_controller_->handleSetIsolateShellMode(mode); });
+
+  window_.on_hover_atom_3d([this](float norm_x, float norm_y) {
+    structure_3d_controller_->handleHoverAtom(norm_x, norm_y);
+  });
+
+  window_.on_clear_hover_atom_3d([this] { structure_3d_controller_->clearHoverAtom(); });
+
   window_.on_measure_atom_3d([this](float norm_x, float norm_y) {
     structure_3d_controller_->handleMeasureAtom(norm_x, norm_y);
   });
 
   window_.on_clear_measurement_3d([this] { structure_3d_controller_->clearMeasurement(); });
+
+  window_.on_save_camera_bookmark_3d(
+      [this] { structure_3d_controller_->handleSaveCameraBookmark(); });
+
+  window_.on_recall_camera_bookmark_3d(
+      [this](int bookmark_id) { structure_3d_controller_->handleRecallCameraBookmark(bookmark_id); });
+
+  window_.on_delete_camera_bookmark_3d(
+      [this](int bookmark_id) { structure_3d_controller_->handleDeleteCameraBookmark(bookmark_id); });
+
+  window_.on_set_loop_range_3d([this](int start_frame, int end_frame) {
+    structure_3d_controller_->handleSetLoopRange(start_frame, end_frame);
+  });
 
   window_.on_set_slab_clip_3d([this](const SlabClipState &state) {
     structure_3d_controller_->setSlabClipConfig(SlabClipConfig{

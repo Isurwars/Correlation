@@ -24,7 +24,12 @@ export component TrajectoryPlaybackBar inherits Rectangle {
     in property <bool> phase_computing: false;
     in property <float> phase_prebake_progress: 0.0;
     in property <int> phase_cached_frames: 0;
+    in property <int> loop_start: 0;
+    in property <int> loop_end: -1;
     property <bool> play_forward: true;
+    property <bool> editing_frame: false;
+    property <string> frame_edit_text: "";
+    property <bool> has_custom_loop: root.loop_start > 0 || (root.loop_end >= 0 && root.loop_end < root.total_frames - 1);
     property <bool> compact_mode: root.width < 460px;
     property <bool> ultra_compact: root.width < 340px;
 
@@ -35,6 +40,7 @@ export component TrajectoryPlaybackBar inherits Rectangle {
 
     callback seek_frame(int);
     callback step_frame(bool);
+    callback set_loop_range(int, int);
 
     playback_timer := Timer {
         interval: root.playback_interval;
@@ -206,26 +212,156 @@ export component TrajectoryPlaybackBar inherits Rectangle {
             }
         }
 
-        // Frame Counter Badge
+        // Click-to-Jump Frame Counter Badge
         Rectangle {
             height: 28px;
             y: (parent.height - self.height) / 2;
-            width: counter_layout.preferred-width + 16px;
+            width: root.editing_frame ? 76px : (counter_layout.preferred-width + 16px);
             border-radius: MaterialStyleMetrics.border_radius_full;
-            background: MaterialPalette.surface_container_high.with_alpha(80%);
+            background: root.editing_frame ? MaterialPalette.surface_container_lowest : MaterialPalette.surface_container_high.with_alpha(80%);
+            border-width: root.editing_frame ? 1.5px : 0px;
+            border-color: MaterialPalette.primary;
 
-            counter_layout := HorizontalLayout {
-                padding-left: 8px;
-                padding-right: 8px;
-                alignment: center;
+            counter_touch := TooltipTarget {
+                visible: !root.editing_frame;
+                mouse-cursor: pointer;
+                tooltip_text: "Click to jump to an exact frame number.";
+                accessible-role: button;
+                accessible-label: "Jump to Frame";
+                clicked => {
+                    root.frame_edit_text = "" + (root.current_frame + 1);
+                    root.editing_frame = true;
+                }
 
-                MaterialText {
-                    text: (root.current_frame + 1) + " / " + root.total_frames;
-                    style: MaterialTypography.label_large;
-                    font-weight: 500;
-                    color: MaterialPalette.on_surface_variant;
-                    vertical-alignment: center;
-                    horizontal-alignment: center;
+                counter_layout := HorizontalLayout {
+                    padding-left: 8px;
+                    padding-right: 8px;
+                    alignment: center;
+
+                    MaterialText {
+                        text: (root.current_frame + 1) + " / " + root.total_frames;
+                        style: MaterialTypography.label_large;
+                        font-weight: 500;
+                        color: MaterialPalette.on_surface_variant;
+                        vertical-alignment: center;
+                        horizontal-alignment: center;
+                    }
+                }
+            }
+
+            if root.editing_frame: frame_input := TextInput {
+                x: 8px;
+                width: parent.width - 16px;
+                height: parent.height;
+                text <=> root.frame_edit_text;
+                font-size: MaterialTypography.label_large.font-size;
+                color: MaterialPalette.on_surface;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                input-type: number;
+                accepted => {
+                    let parsed = root.frame_edit_text.to-float();
+                    let target = Math.clamp(Math.round(parsed) - 1, 0, Math.max(0, root.total_frames - 1));
+                    root.current_frame = target;
+                    root.seek_frame(target);
+                    root.editing_frame = false;
+                }
+                key-pressed(ev) => {
+                    if (ev.text == Key.Escape) {
+                        root.editing_frame = false;
+                        return accept;
+                    }
+                    return reject;
+                }
+            }
+        }
+
+        // Loop In / Out Sub-Range Markers
+        if !root.compact_mode: HorizontalLayout {
+            spacing: 2px;
+            alignment: center;
+
+            loop_in_btn := TooltipTarget {
+                width: 22px;
+                height: 24px;
+                y: (parent.height - self.height) / 2;
+                mouse-cursor: pointer;
+                tooltip_text: "Set loop start (In) to current frame (" + (root.current_frame + 1) + ").";
+                accessible-role: button;
+                accessible-label: "Set Loop In";
+                clicked => {
+                    let hi = root.loop_end >= 0 ? Math.max(root.current_frame, root.loop_end) : -1;
+                    root.set_loop_range(root.current_frame, hi);
+                }
+
+                Rectangle {
+                    border-radius: MaterialStyleMetrics.border_radius_6;
+                    background: root.loop_start > 0
+                        ? MaterialPalette.primary_container
+                        : (loop_in_btn.has-hover ? MaterialPalette.surface_container_high : transparent);
+
+                    MaterialText {
+                        text: "[";
+                        style: MaterialTypography.label_medium;
+                        font-weight: 700;
+                        color: root.loop_start > 0 ? MaterialPalette.on_primary_container : MaterialPalette.on_surface_variant;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+
+            loop_out_btn := TooltipTarget {
+                width: 22px;
+                height: 24px;
+                y: (parent.height - self.height) / 2;
+                mouse-cursor: pointer;
+                tooltip_text: "Set loop end (Out) to current frame (" + (root.current_frame + 1) + ").";
+                accessible-role: button;
+                accessible-label: "Set Loop Out";
+                clicked => {
+                    let lo = Math.min(root.loop_start, root.current_frame);
+                    root.set_loop_range(lo, root.current_frame);
+                }
+
+                Rectangle {
+                    border-radius: MaterialStyleMetrics.border_radius_6;
+                    background: (root.loop_end >= 0 && root.loop_end < root.total_frames - 1)
+                        ? MaterialPalette.primary_container
+                        : (loop_out_btn.has-hover ? MaterialPalette.surface_container_high : transparent);
+
+                    MaterialText {
+                        text: "]";
+                        style: MaterialTypography.label_medium;
+                        font-weight: 700;
+                        color: (root.loop_end >= 0 && root.loop_end < root.total_frames - 1) ? MaterialPalette.on_primary_container : MaterialPalette.on_surface_variant;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+
+            if root.has_custom_loop: loop_reset_btn := TooltipTarget {
+                width: 20px;
+                height: 24px;
+                y: (parent.height - self.height) / 2;
+                mouse-cursor: pointer;
+                tooltip_text: "Reset loop range to full trajectory (1–" + root.total_frames + ").";
+                accessible-role: button;
+                accessible-label: "Reset Loop Range";
+                clicked => { root.set_loop_range(0, -1); }
+
+                Rectangle {
+                    border-radius: MaterialStyleMetrics.border_radius_6;
+                    background: loop_reset_btn.has-hover ? MaterialPalette.surface_container_high : transparent;
+
+                    MaterialText {
+                        text: "×";
+                        style: MaterialTypography.label_small_prominent;
+                        color: MaterialPalette.primary;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
                 }
             }
         }

@@ -34,6 +34,7 @@ import {
     PhaseSearchState,
     Scene3DState,
     SlabClipState,
+    CameraBookmarkItem,
 } from "../Types.slint";
 
 import { StructurePanel } from "panels/StructurePanel.slint";
@@ -218,6 +219,10 @@ export component SidePanelHost inherits Vertical {
     callback toggle_dist_hud(bool);
     callback set_slab_clip(SlabClipState);
     callback reset_slab_clip();
+    in property <[CameraBookmarkItem]> camera_bookmarks: [];
+    callback save_camera_bookmark();
+    callback recall_camera_bookmark(int);
+    callback delete_camera_bookmark(int);
 
     // Header with Title and Close Button
     Horizontal {
@@ -486,6 +491,10 @@ export component SidePanelHost inherits Vertical {
             toggle_dist_hud(v) => { root.toggle_dist_hud(v); }
             set_slab_clip(clip) => { root.set_slab_clip(clip); }
             reset_slab_clip => { root.reset_slab_clip(); }
+            camera_bookmarks: root.camera_bookmarks;
+            save_camera_bookmark => { root.save_camera_bookmark(); }
+            recall_camera_bookmark(id) => { root.recall_camera_bookmark(id); }
+            delete_camera_bookmark(id) => { root.delete_camera_bookmark(id); }
         }
 
         // Panel 5: Export

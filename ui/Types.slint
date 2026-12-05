@@ -381,6 +381,24 @@ export struct Scene3DState {
     slab_clip: SlabClipState,
 }
 
+export struct MeasurementLabelItem {
+    text: string,
+    norm_x: float,
+    norm_y: float,
+}
+
+export struct HoveredAtomInfo {
+    valid: bool,
+    label: string,
+    norm_x: float,
+    norm_y: float,
+}
+
+export struct CameraBookmarkItem {
+    id: int,
+    name: string,
+}
+
 
 
 

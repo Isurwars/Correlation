@@ -10,6 +10,7 @@ import {
     MaterialTypography,
     MaterialText,
     Icons,
+    SegmentedButton,
     TooltipTarget,
 } from "../../../material/material.slint";
 import { InspectedAtomInfo } from "../../../Types.slint";
@@ -39,6 +40,8 @@ component MetricRow inherits HorizontalLayout {
 /// Floating click-to-inspect atom telemetry card anchored top-right below OrientationGizmo.
 export component AtomInspectorCard inherits Rectangle {
     in property <InspectedAtomInfo> info;
+    in property <int> isolate_shell_mode: 0;
+    callback set_isolate_shell_mode(int);
     callback focus_atom();
     callback dismissed();
 
@@ -158,5 +161,39 @@ export component AtomInspectorCard inherits Rectangle {
         if root.info.avg_bond_text != "": MetricRow { label: "Mean Bond"; value: root.info.avg_bond_text; }
         if root.info.q6_text != "": MetricRow { label: "Local q̄₆"; value: root.info.q6_text; }
         if root.info.q4_text != "": MetricRow { label: "Local q̄₄"; value: root.info.q4_text; }
+
+        Rectangle {
+            height: 1px;
+            background: MaterialPalette.outline_variant.with_alpha(50%);
+        }
+
+        HorizontalLayout {
+            alignment: space-between;
+            spacing: MaterialStyleMetrics.spacing_6;
+
+            MaterialText {
+                text: "Isolate";
+                style: MaterialTypography.label_small;
+                color: MaterialPalette.on_surface_variant;
+                vertical-alignment: center;
+            }
+
+            SegmentedButton {
+                horizontal-stretch: 1;
+                segment_height: MaterialStyleMetrics.size_20;
+                model: [
+                    { label: "Off", enabled: true },
+                    { label: "1st", enabled: true },
+                    { label: "2nd", enabled: true },
+                ];
+                tooltips: [
+                    "Show full structure with subtle dimming.",
+                    "Isolate picked atom and its 1st coordination shell.",
+                    "Isolate picked atom and its 1st + 2nd coordination shells.",
+                ];
+                current_index: root.isolate_shell_mode;
+                selected(idx) => { root.set_isolate_shell_mode(idx); }
+            }
+        }
     }
 }

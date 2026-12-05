@@ -51,6 +51,9 @@ import {
     InspectedAtomInfo,
     SlabClipState,
     ElementLegendItem,
+    MeasurementLabelItem,
+    HoveredAtomInfo,
+    CameraBookmarkItem,
 } from "Types.slint";
 
 import { MiniSideBar } from "nav/MiniSideBar.slint";
@@ -85,6 +88,9 @@ export {
     InspectedAtomInfo,
     SlabClipState,
     ElementLegendItem,
+    MeasurementLabelItem,
+    HoveredAtomInfo,
+    CameraBookmarkItem,
 }
 
 // ============================================================================
@@ -336,6 +342,12 @@ export component AppWindow inherits Window {
         scale_bar_label: "5 Å",
     };
     in property <InspectedAtomInfo> structure_3d_inspected_atom;
+    in property <int> structure_3d_isolate_shell_mode: 0;
+    in property <[MeasurementLabelItem]> structure_3d_measurement_labels: [];
+    in property <HoveredAtomInfo> structure_3d_hovered_atom;
+    in property <[CameraBookmarkItem]> structure_3d_camera_bookmarks: [];
+    in property <int> structure_3d_loop_start: 0;
+    in property <int> structure_3d_loop_end: -1;
     in property <SlabClipState> structure_3d_slab_clip: {
         enabled: false,
         x_min: 0.0,
@@ -566,8 +578,15 @@ export component AppWindow inherits Window {
     callback export_phase_heatmap_png_3d();
     callback pick_atom_3d(float, float);
     callback clear_picked_atom_3d();
+    callback set_isolate_shell_mode_3d(int);
+    callback hover_atom_3d(float, float);
+    callback clear_hover_atom_3d();
     callback measure_atom_3d(float, float);
     callback clear_measurement_3d();
+    callback save_camera_bookmark_3d();
+    callback recall_camera_bookmark_3d(int);
+    callback delete_camera_bookmark_3d(int);
+    callback set_loop_range_3d(int, int);
     callback set_slab_clip_3d(SlabClipState);
     callback reset_slab_clip_3d();
 
@@ -1140,6 +1159,10 @@ export component AppWindow inherits Window {
                     toggle_dist_hud(v) => { root.toggle_structure_3d_dist_hud(v); }
                     set_slab_clip(clip) => { root.set_slab_clip_3d(clip); }
                     reset_slab_clip => { root.reset_slab_clip_3d(); }
+                    camera_bookmarks: root.structure_3d_camera_bookmarks;
+                    save_camera_bookmark => { root.save_camera_bookmark_3d(); }
+                    recall_camera_bookmark(id) => { root.recall_camera_bookmark_3d(id); }
+                    delete_camera_bookmark(id) => { root.delete_camera_bookmark_3d(id); }
                 }
 
                 // Splitter Handle between Column 1 and Column 2
@@ -1310,12 +1333,21 @@ export component AppWindow inherits Window {
                     structure_3d_gpu_accelerated: root.structure_3d_gpu_accelerated;
                     structure_3d_camera_hud: root.structure_3d_camera_hud;
                     structure_3d_inspected_atom: root.structure_3d_inspected_atom;
+                    structure_3d_isolate_shell_mode: root.structure_3d_isolate_shell_mode;
+                    structure_3d_measurement_labels: root.structure_3d_measurement_labels;
+                    structure_3d_hovered_atom: root.structure_3d_hovered_atom;
+                    structure_3d_loop_start: root.structure_3d_loop_start;
+                    structure_3d_loop_end: root.structure_3d_loop_end;
                     structure_3d_radial_brush_text: root.structure_3d_radial_brush_text;
                     structure_3d_measurement_text: root.structure_3d_measurement_text;
                     shift_key_held: root.shift_key_held;
                     structure_3d_measure_mode <=> root.structure_3d_measure_mode;
                     pick_atom_3d(nx, ny) => { root.pick_atom_3d(nx, ny); }
                     clear_picked_atom_3d => { root.clear_picked_atom_3d(); }
+                    set_isolate_shell_mode_3d(m) => { root.set_isolate_shell_mode_3d(m); }
+                    hover_atom_3d(nx, ny) => { root.hover_atom_3d(nx, ny); }
+                    clear_hover_atom_3d => { root.clear_hover_atom_3d(); }
+                    set_loop_range_3d(lo, hi) => { root.set_loop_range_3d(lo, hi); }
                     measure_atom_3d(nx, ny) => { root.measure_atom_3d(nx, ny); }
                     clear_measurement_3d => { root.clear_measurement_3d(); }
                     focus_picked_atom_3d => { root.focus_picked_atom_3d(); }

@@ -12,7 +12,7 @@ import {
 } from "../../../material/material.slint";
 import { ViewportColorbar } from "./ViewportColorbar.slint";
 import { ViewportScaleBar } from "./ViewportScaleBar.slint";
-import { CameraHudState, ElementLegendItem } from "../../../Types.slint";
+import { CameraHudState, ElementLegendItem, MeasurementLabelItem, HoveredAtomInfo } from "../../../Types.slint";
 
 export component Structure3DOverlays inherits Rectangle {
     in property <bool> file_loaded: false;
@@ -32,10 +32,52 @@ export component Structure3DOverlays inherits Rectangle {
     in property <[ElementLegendItem]> element_legend: [];
     in property <bool> has_hidden_elements: false;
     in property <bool> dist_hud_visible: false;
+    in property <[MeasurementLabelItem]> measurement_labels: [];
+    in property <HoveredAtomInfo> hovered_atom;
 
     callback toggle_element_visibility(string);
     callback show_all_elements();
     callback clear_measurement();
+
+    // Projected 3D Measurement Labels (distance, angle, dihedral) anchored in screen space
+    for lbl in root.measurement_labels: Rectangle {
+        x: Math.clamp(parent.width * lbl.norm_x - self.width / 2, 8px, parent.width - self.width - 8px);
+        y: Math.clamp(parent.height * lbl.norm_y - self.height / 2, 8px, parent.height - self.height - 8px);
+        width: lbl_txt.preferred-width + 12px;
+        height: 20px;
+        border-radius: MaterialStyleMetrics.border_radius_full;
+        background: MaterialPalette.secondary_container.with_alpha(92%);
+        border-width: 1px;
+        border-color: MaterialPalette.secondary;
+
+        lbl_txt := MaterialText {
+            text: lbl.text;
+            style: MaterialTypography.label_small_prominent;
+            color: MaterialPalette.on_secondary_container;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+
+    // Lightweight Debounced Hover Atom Micro-Pill
+    if (root.file_loaded && root.hovered_atom.valid): Rectangle {
+        x: Math.clamp(parent.width * root.hovered_atom.norm_x + 14px, 8px, parent.width - self.width - 8px);
+        y: Math.clamp(parent.height * root.hovered_atom.norm_y - 26px, 8px, parent.height - self.height - 8px);
+        width: hover_txt.preferred-width + 12px;
+        height: 20px;
+        border-radius: MaterialStyleMetrics.border_radius_6;
+        background: MaterialPalette.surface_container_highest.with_alpha(90%);
+        border-width: 1px;
+        border-color: MaterialPalette.outline_variant.with_alpha(65%);
+
+        hover_txt := MaterialText {
+            text: root.hovered_atom.label;
+            style: MaterialTypography.label_small_prominent;
+            color: MaterialPalette.on_surface;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
 
     // Interactive Clickable Element Legend & Species Visibility Chips (top-left below workflow pill)
     if (root.file_loaded && root.element_legend.length > 0 && root.width >= 380px): Rectangle {

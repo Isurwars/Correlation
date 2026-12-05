@@ -439,5 +439,64 @@ TEST_F(Structure3DControllerTests, CameraPresetFlipsToNegativeAxisOnSecondClick)
   EXPECT_NEAR(controller.camera().elevation(), 0.0F, 0.5F);
 }
 
+TEST_F(Structure3DControllerTests, IsolateShellCameraBookmarksLoopRangeAndSlabGuides) {
+  const ProgramOptions options;
+  Structure3DController controller(window(), options);
+  controller.handleViewportResized(320.0F, 240.0F);
+
+  const auto traj = std::make_shared<core::Trajectory>();
+  traj->addFrame(createTestCell(0.0F));
+  traj->addFrame(createTestCell(0.2F));
+  traj->addFrame(createTestCell(0.4F));
+  traj->addFrame(createTestCell(0.6F));
+  controller.setTrajectory(traj);
+
+  // Camera bookmarks: save, recall, delete
+  EXPECT_EQ(controller.cameraBookmarkCount(), 0UL);
+  controller.handleRotate(25.0F, 15.0F);
+  controller.handleSaveCameraBookmark();
+  EXPECT_EQ(controller.cameraBookmarkCount(), 1UL);
+  controller.handleRecallCameraBookmark(1);
+  controller.handleDeleteCameraBookmark(1);
+  EXPECT_EQ(controller.cameraBookmarkCount(), 0UL);
+
+  // Loop sub-range clamping on step
+  controller.handleSetLoopRange(1, 2);
+  const auto [loop_lo, loop_hi] = controller.loopRange();
+  EXPECT_EQ(loop_lo, 1);
+  EXPECT_EQ(loop_hi, 2);
+  controller.handleSeekFrame(1);
+  controller.handleStepFrame(true);
+  EXPECT_EQ(window().get_structure_3d_current_frame(), 2);
+  controller.handleStepFrame(true);
+  EXPECT_EQ(window().get_structure_3d_current_frame(), 1);
+
+  // Isolate shell mode clamps to [0, 2]
+  controller.handleSetIsolateShellMode(1);
+  EXPECT_EQ(controller.isolateShellMode(), 1);
+  controller.handleSetIsolateShellMode(5);
+  EXPECT_EQ(controller.isolateShellMode(), 2);
+  controller.handleSetIsolateShellMode(0);
+  EXPECT_EQ(controller.isolateShellMode(), 0);
+
+  // Hover picking and clear do not crash
+  controller.handleHoverAtom(0.5F, 0.5F);
+  controller.clearHoverAtom();
+  EXPECT_FALSE(window().get_structure_3d_hovered_atom().valid);
+
+  // Slab clipping emits 12 wireframe guide box edges
+  controller.setSlabClipConfig(SlabClipConfig{
+      .enabled = true,
+      .x_min = 0.1F,
+      .x_max = 0.9F,
+      .y_min = 0.0F,
+      .y_max = 1.0F,
+      .z_min = 0.0F,
+      .z_max = 1.0F,
+  });
+  ASSERT_NE(controller.scene(), nullptr);
+  EXPECT_GE(controller.scene()->guideLines().size(), 12UL);
+}
+
 } // namespace
 } // namespace correlation::app
