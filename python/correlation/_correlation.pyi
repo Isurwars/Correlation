@@ -1333,14 +1333,6 @@ class StructureAnalyzer:
         ignore_periodic_self_interactions : bool
             If True, atoms do not interact with their own periodic images.
         """
-    def angles(self) -> list[list[list[list[float]]]]:
-        """
-        4D tensor of bond angles [center_e][e1][e2][angle_idx].
-        """
-    def dihedrals(self) -> list[list[list[list[list[float]]]]]:
-        """
-        5D tensor of dihedral angles [e1][e2][e3][e4][dihedral_idx].
-        """
     def raw_histograms(self) -> list[list[list[float]]]:
         """
         3D tensor of raw distance histogram bins [e1][e2][bin_idx].

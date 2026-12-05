@@ -314,11 +314,7 @@ void init_analysis(py::module_ &mod) {
            "    If True, atoms do not interact with their own periodic images.")
       .def("raw_histograms", &StructureAnalyzer::rawHistograms,
            py::return_value_policy::reference_internal,
-           "3D tensor of raw distance histogram bins [e1][e2][bin_idx].")
-      .def("angles", &StructureAnalyzer::angles, py::return_value_policy::reference_internal,
-           "4D tensor of bond angles [center_e][e1][e2][angle_idx].")
-      .def("dihedrals", &StructureAnalyzer::dihedrals, py::return_value_policy::reference_internal,
-           "5D tensor of dihedral angles [e1][e2][e3][e4][dihedral_idx].");
+           "3D tensor of raw distance histogram bins [e1][e2][bin_idx].");
 
   // ------------------------------------------------------------------
   // TrajectoryAnalyzer
