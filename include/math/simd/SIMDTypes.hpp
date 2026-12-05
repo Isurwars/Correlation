@@ -25,9 +25,9 @@ namespace correlation::math {
  * @tparam T Floating point coordinate type (float or double).
  */
 template <typename T = real_t> struct PositionBlockT {
-  T *x{nullptr};        ///< Array of x-coordinates.
-  T *y{nullptr};        ///< Array of y-coordinates.
-  T *z{nullptr};        ///< Array of z-coordinates.
+  const T *x{nullptr};  ///< Array of x-coordinates.
+  const T *y{nullptr};  ///< Array of y-coordinates.
+  const T *z{nullptr};  ///< Array of z-coordinates.
   std::size_t count{0}; ///< Number of atoms in this block.
 };
 

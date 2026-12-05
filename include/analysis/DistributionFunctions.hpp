@@ -111,7 +111,8 @@ struct AnalysisSettings {
   real_t q_max = static_cast<real_t>(20.0); ///< Maximum momentum transfer for S(Q) (Angstroms^-1).
   real_t q_bin_width = static_cast<real_t>(0.02); ///< Bin width for S(Q) (Angstroms^-1).
   real_t r_int_max = static_cast<real_t>(10.0);   ///< Cutoff for integration-based properties.
-  bool sq_exact_direct = false; ///< Force full direct reciprocal-space S(Q) for large cells (>= 1000 atoms).
+  bool sq_exact_direct =
+      false; ///< Force full direct reciprocal-space S(Q) for large cells (>= 1000 atoms).
   bool use_radical_voronoi = false; ///< Use polydisperse Radical (Laguerre) Voronoi tessellation.
   real_t angle_bin_width =
       static_cast<real_t>(1.0); ///< Bin width for bond angle distributions (degrees).
@@ -264,8 +265,17 @@ public:
   ///@{
 
   /**
+   * @brief Constructs a DistributionFunctions object sharing ownership of an immutable Cell.
+   * @param cell Shared pointer to the cell (structure) being analyzed (zero-copy).
+   * @param cutoff Optional cutoff radius for neighbor calculations (if not pre-computed).
+   * @param bond_cutoffs Optional bond cutoffs for neighbor calculations.
+   */
+  explicit DistributionFunctions(std::shared_ptr<const correlation::core::Cell> cell,
+                                 real_t cutoff = 0.0, BondCutoffMatrix bond_cutoffs = {});
+
+  /**
    * @brief Constructs a DistributionFunctions object.
-   * @param cell Reference to the cell (structure) being analyzed.
+   * @param cell Cell (structure) being analyzed.
    * @param cutoff Optional cutoff radius for neighbor calculations (if not pre
    * computed).
    * @param bond_cutoffs Optional bond cutoffs for neighbor calculations.
@@ -310,7 +320,15 @@ public:
    * @brief Access the underlying simulation cell.
    * @return Constant reference to the Cell object.
    */
-  [[nodiscard]] const correlation::core::Cell &cell() const { return cell_; }
+  [[nodiscard]] const correlation::core::Cell &cell() const { return *cell_; }
+
+  /**
+   * @brief Access the shared pointer to the underlying simulation cell.
+   * @return Shared pointer to const Cell.
+   */
+  [[nodiscard]] std::shared_ptr<const correlation::core::Cell> cellPtr() const noexcept {
+    return cell_;
+  }
 
   /**
    * @brief Access a specific calculated histogram by name.
@@ -748,11 +766,11 @@ private:
    */
   void calculateAshcroftWeights();
 
-  correlation::core::Cell cell_;                       ///< Reference to the cell being analyzed.
-  const StructureAnalyzer *neighbors_ref_{nullptr};    ///< Pointer to external neighbor info.
-  std::unique_ptr<StructureAnalyzer> neighbors_owned_; ///< Owned neighbor info.
-  real_t current_cutoff_{-1.0};                        ///< Last cutoff used for neighbor searching.
-  BondCutoffMatrix bond_cutoffs_;                      ///< Cached squared bond cutoff ranges.
+  std::shared_ptr<const correlation::core::Cell> cell_; ///< Shared immutable cell being analyzed.
+  const StructureAnalyzer *neighbors_ref_{nullptr};     ///< Pointer to external neighbor info.
+  std::unique_ptr<StructureAnalyzer> neighbors_owned_;  ///< Owned neighbor info.
+  real_t current_cutoff_{-1.0};   ///< Last cutoff used for neighbor searching.
+  BondCutoffMatrix bond_cutoffs_; ///< Cached squared bond cutoff ranges.
 
   std::map<std::string, Histogram> histograms_;    ///< Storage for all analysis results.
   std::map<std::string, real_t> ashcroft_weights_; ///< Scalar weights for S(Q) calculations.

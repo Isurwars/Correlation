@@ -6,10 +6,9 @@
 #include "calculators/spatial/DihedralCalculator.hpp"
 #include "core/Cell.hpp"
 #include "core/NeighborGraph.hpp"
-#include "math/Constants.hpp"
 
 #include <gtest/gtest.h>
-#include <vector>
+#include <numeric>
 
 using correlation::real_t;
 
@@ -21,53 +20,35 @@ public:
 
 protected:
   void SetUp() override {
-    // Setup a non-periodic cell large enough
     cell = correlation::core::Cell({20.0, 0.0, 0.0}, {0.0, 20.0, 0.0}, {0.0, 0.0, 20.0});
   }
 };
 } // namespace
 
 TEST_F(DihedralCalculatorTests, ComputesCorrect90DegreeDihedral) {
-  // 4 atoms forming a 90-degree dihedral:
   cell.addAtom("C", {1.0, 0.0, 0.0}); // A
   cell.addAtom("C", {0.0, 0.0, 0.0}); // B
   cell.addAtom("C", {0.0, 1.0, 0.0}); // C
   cell.addAtom("C", {0.0, 1.0, 1.0}); // D
 
   graph = correlation::core::NeighborGraph(4);
-  // Bind A-B (dist 1.0)
   graph.addDirectedEdge(0, 1, 1.0, cell.atoms()[1].position() - cell.atoms()[0].position());
   graph.addDirectedEdge(1, 0, 1.0, cell.atoms()[0].position() - cell.atoms()[1].position());
-
-  // Bind B-C (dist 1.0)
   graph.addDirectedEdge(1, 2, 1.0, cell.atoms()[2].position() - cell.atoms()[1].position());
   graph.addDirectedEdge(2, 1, 1.0, cell.atoms()[1].position() - cell.atoms()[2].position());
-
-  // Bind C-D (dist 1.0)
   graph.addDirectedEdge(2, 3, 1.0, cell.atoms()[3].position() - cell.atoms()[2].position());
   graph.addDirectedEdge(3, 2, 1.0, cell.atoms()[2].position() - cell.atoms()[3].position());
 
-  correlation::analysis::StructureAnalyzer::DihedralTensor dict;
-  dict.resize(1, std::vector<std::vector<std::vector<std::vector<real_t>>>>(
-                     1, std::vector<std::vector<std::vector<real_t>>>(
-                            1, std::vector<std::vector<real_t>>(1, std::vector<real_t>()))));
-
-  correlation::calculators::DihedralCalculator::compute(cell, graph, dict);
-
-  const auto &angles = dict[0][0][0][0];
-  ASSERT_EQ(angles.size(), 1);
-
-  // Test the angle: expected pi/2.
-  EXPECT_NEAR(angles[0], correlation::math::PI / 2.0,
-              correlation::is_single_precision ? 1e-4 : 1e-12);
+  const auto hist = correlation::calculators::DihedralCalculator::computeHistogram(
+      cell, graph, {.bin_width_deg = 1.0});
+  const auto bins = hist.quadrupletBins(0, 0, 0, 0);
+  ASSERT_EQ(bins.size(), 360U);
+  EXPECT_EQ(std::accumulate(bins.begin(), bins.end(), uint64_t{0}), 1U);
+  // +90 deg -> bin (90 - (-180)) = 270
+  EXPECT_EQ(bins[270], 1U);
 }
 
 TEST_F(DihedralCalculatorTests, ComputesCorrect0DegreeDihedral) {
-  // A: (1, 1, 0)
-  // B: (0, 1, 0)
-  // C: (0, -1, 0)
-  // D: (1, -1, 0)
-
   cell.addAtom("C", {1.0, 1.0, 0.0});  // A
   cell.addAtom("C", {0.0, 1.0, 0.0});  // B
   cell.addAtom("C", {0.0, -1.0, 0.0}); // C
@@ -81,24 +62,16 @@ TEST_F(DihedralCalculatorTests, ComputesCorrect0DegreeDihedral) {
   graph.addDirectedEdge(2, 3, 1.0, cell.atoms()[3].position() - cell.atoms()[2].position());
   graph.addDirectedEdge(3, 2, 1.0, cell.atoms()[2].position() - cell.atoms()[3].position());
 
-  correlation::analysis::StructureAnalyzer::DihedralTensor dict;
-  dict.resize(1, std::vector<std::vector<std::vector<std::vector<real_t>>>>(
-                     1, std::vector<std::vector<std::vector<real_t>>>(
-                            1, std::vector<std::vector<real_t>>(1, std::vector<real_t>()))));
-
-  correlation::calculators::DihedralCalculator::compute(cell, graph, dict);
-
-  const auto &angles = dict[0][0][0][0];
-  ASSERT_EQ(angles.size(), 1);
-  EXPECT_NEAR(angles[0], 0.0, 1e-12);
+  const auto hist = correlation::calculators::DihedralCalculator::computeHistogram(
+      cell, graph, {.bin_width_deg = 1.0});
+  const auto bins = hist.quadrupletBins(0, 0, 0, 0);
+  ASSERT_EQ(bins.size(), 360U);
+  EXPECT_EQ(std::accumulate(bins.begin(), bins.end(), uint64_t{0}), 1U);
+  // 0 deg -> bin (0 - (-180)) = 180
+  EXPECT_EQ(bins[180], 1U);
 }
 
 TEST_F(DihedralCalculatorTests, ComputesCorrect180DegreeDihedral) {
-  // A: (1, 1, 0)
-  // B: (0, 1, 0)
-  // C: (0, -1, 0)
-  // D: (-1, -1, 0)
-
   cell.addAtom("C", {1.0, 1.0, 0.0});   // A
   cell.addAtom("C", {0.0, 1.0, 0.0});   // B
   cell.addAtom("C", {0.0, -1.0, 0.0});  // C
@@ -112,16 +85,13 @@ TEST_F(DihedralCalculatorTests, ComputesCorrect180DegreeDihedral) {
   graph.addDirectedEdge(2, 3, 1.0, cell.atoms()[3].position() - cell.atoms()[2].position());
   graph.addDirectedEdge(3, 2, 1.0, cell.atoms()[2].position() - cell.atoms()[3].position());
 
-  correlation::analysis::StructureAnalyzer::DihedralTensor dict;
-  dict.resize(1, std::vector<std::vector<std::vector<std::vector<real_t>>>>(
-                     1, std::vector<std::vector<std::vector<real_t>>>(
-                            1, std::vector<std::vector<real_t>>(1, std::vector<real_t>()))));
-
-  correlation::calculators::DihedralCalculator::compute(cell, graph, dict);
-
-  const auto &angles = dict[0][0][0][0];
-  ASSERT_EQ(angles.size(), 1);
-  EXPECT_NEAR(std::abs(angles[0]), correlation::math::PI, 1e-5);
+  const auto hist = correlation::calculators::DihedralCalculator::computeHistogram(
+      cell, graph, {.bin_width_deg = 1.0});
+  const auto bins = hist.quadrupletBins(0, 0, 0, 0);
+  ASSERT_EQ(bins.size(), 360U);
+  EXPECT_EQ(std::accumulate(bins.begin(), bins.end(), uint64_t{0}), 1U);
+  // +-180 deg -> bin 359
+  EXPECT_EQ(bins[359], 1U);
 }
 
 TEST_F(DihedralCalculatorTests, HandlesCoincidentCentralBondSafely) {
@@ -138,37 +108,16 @@ TEST_F(DihedralCalculatorTests, HandlesCoincidentCentralBondSafely) {
   graph.addDirectedEdge(2, 3, 1.0, {0.0, 0.0, 1.0});
   graph.addDirectedEdge(3, 2, 1.0, {0.0, 0.0, -1.0});
 
-  correlation::analysis::StructureAnalyzer::DihedralTensor dict;
-  dict.resize(1, std::vector<std::vector<std::vector<std::vector<real_t>>>>(
-                     1, std::vector<std::vector<std::vector<real_t>>>(
-                            1, std::vector<std::vector<real_t>>(1, std::vector<real_t>()))));
-
-  correlation::calculators::DihedralCalculator::compute(cell, graph, dict);
-
-  const auto &angles = dict[0][0][0][0];
-  EXPECT_TRUE(angles.empty());
+  const auto hist = correlation::calculators::DihedralCalculator::computeHistogram(
+      cell, graph, {.bin_width_deg = 1.0});
+  EXPECT_EQ(std::accumulate(hist.counts.begin(), hist.counts.end(), uint64_t{0}), 0U);
 }
 
-TEST_F(DihedralCalculatorTests, AutoResizesEmptyOutputTensor) {
-  cell.addAtom("C", {1.0, 0.0, 0.0});
-  cell.addAtom("C", {0.0, 0.0, 0.0});
-  cell.addAtom("C", {0.0, 1.0, 0.0});
-  cell.addAtom("C", {0.0, 1.0, 1.0});
-
-  graph = correlation::core::NeighborGraph(4);
-  graph.addDirectedEdge(0, 1, 1.0, cell.atoms()[1].position() - cell.atoms()[0].position());
-  graph.addDirectedEdge(1, 0, 1.0, cell.atoms()[0].position() - cell.atoms()[1].position());
-  graph.addDirectedEdge(1, 2, 1.0, cell.atoms()[2].position() - cell.atoms()[1].position());
-  graph.addDirectedEdge(2, 1, 1.0, cell.atoms()[1].position() - cell.atoms()[2].position());
-  graph.addDirectedEdge(2, 3, 1.0, cell.atoms()[3].position() - cell.atoms()[2].position());
-  graph.addDirectedEdge(3, 2, 1.0, cell.atoms()[2].position() - cell.atoms()[3].position());
-
-  // Pass an uninitialized/empty DihedralTensor; compute() must resize safely without crashing.
-  correlation::analysis::StructureAnalyzer::DihedralTensor empty_dict;
-  correlation::calculators::DihedralCalculator::compute(cell, graph, empty_dict);
-
-  ASSERT_EQ(empty_dict.size(), 1U);
-  ASSERT_EQ(empty_dict[0][0][0][0].size(), 1U);
-  EXPECT_NEAR(empty_dict[0][0][0][0][0], correlation::math::PI / 2.0,
-              correlation::is_single_precision ? 1e-4 : 1e-12);
+TEST_F(DihedralCalculatorTests, HandlesEmptyCellSafely) {
+  const correlation::core::Cell empty_cell;
+  const correlation::core::NeighborGraph empty_graph(0);
+  const auto hist = correlation::calculators::DihedralCalculator::computeHistogram(
+      empty_cell, empty_graph, {.bin_width_deg = 2.0});
+  EXPECT_EQ(hist.num_elements, 0U);
+  EXPECT_TRUE(hist.counts.empty());
 }

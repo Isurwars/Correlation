@@ -9,6 +9,7 @@
 #include "calculators/spatial/PADCalculator.hpp"
 #include "analysis/DistributionFunctions.hpp"
 #include "calculators/CalculatorFactory.hpp"
+#include "calculators/spatial/AngleCalculator.hpp"
 #include "math/Constants.hpp"
 #include "math/Precision.hpp"
 
@@ -20,30 +21,6 @@ namespace {
 // Static registration of the calculator in the factory
 const bool REGISTERED = CalculatorFactory::registerTypeSafe<PADCalculator>("PADCalculator");
 
-struct PADSettings {
-  real_t bin_width;
-  size_t num_bins;
-  real_t theta_cut;
-};
-
-void populateTripletHistogram(const std::vector<real_t> &angles, PADSettings settings,
-                              std::vector<real_t> &partial_hist) {
-  for (const auto &angle_rad : angles) {
-    auto const angle_deg = static_cast<real_t>(angle_rad * correlation::math::RAD_TO_DEG);
-
-    if (angle_deg <= settings.theta_cut + 1e-5) {
-      auto bin = static_cast<size_t>(angle_deg / settings.bin_width);
-
-      if (bin == settings.num_bins && bin > 0) {
-        bin = settings.num_bins - 1;
-      }
-
-      if (bin < settings.num_bins) {
-        partial_hist[bin]++;
-      }
-    }
-  }
-}
 void normalizePadHistograms(correlation::analysis::Histogram &f_theta_raw,
                             correlation::analysis::Histogram &f_theta, size_t num_bins,
                             real_t bin_width) {
@@ -108,8 +85,7 @@ PADCalculator::calculate(const correlation::core::Cell &cell,
     return {};
   }
 
-  const auto num_bins =
-      std::max<size_t>(1, static_cast<size_t>(std::ceil(theta_cut / bin_width)));
+  const auto num_bins = std::max<size_t>(1, static_cast<size_t>(std::ceil(theta_cut / bin_width)));
 
   correlation::analysis::Histogram f_theta_raw;
   f_theta_raw.x_label = "θ";
@@ -137,7 +113,14 @@ PADCalculator::calculate(const correlation::core::Cell &cell,
     f_theta.bins[i] = bin_val;
   }
 
-  const auto &angle_tensor = neighbors->angles();
+  const FlatAngleHistogram flat_hist =
+      AngleCalculator::computeHistogram(cell, neighbors->neighborGraph(),
+                                        AngleHistogramConfig{
+                                            .min_angle_deg = static_cast<real_t>(0.0),
+                                            .max_angle_deg = theta_cut,
+                                            .bin_width_deg = bin_width,
+                                        });
+
   for (size_t i = 0; i < num_elements; ++i) {
     for (size_t j = 0; j < num_elements; ++j) {
       for (size_t k = j; k < num_elements; ++k) {
@@ -146,15 +129,9 @@ PADCalculator::calculate(const correlation::core::Cell &cell,
         auto &partial_hist = f_theta_raw.partials[key];
         partial_hist.assign(num_bins, 0.0);
 
-        if (j < angle_tensor.size() && i < angle_tensor[j].size() &&
-            k < angle_tensor[j][i].size()) {
-          populateTripletHistogram(angle_tensor[j][i][k],
-                                   {
-                                       .bin_width = bin_width,
-                                       .num_bins = num_bins,
-                                       .theta_cut = theta_cut,
-                                   },
-                                   partial_hist);
+        const auto bins = flat_hist.tripletBins(j, i, k);
+        for (size_t bin = 0; bin < bins.size() && bin < num_bins; ++bin) {
+          partial_hist[bin] = static_cast<real_t>(bins[bin]);
         }
       }
     }

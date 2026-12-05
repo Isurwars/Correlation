@@ -9,7 +9,6 @@
 #pragma once
 
 #include "analysis/DistributionFunctions.hpp"
-#include "calculators/spatial/AngleCalculator.hpp"
 #include "calculators/spatial/DistanceCalculator.hpp"
 #include "core/Cell.hpp"
 #include "core/NeighborGraph.hpp"
@@ -86,22 +85,18 @@ public:
                                 core::NeighborGraph &out_graph, RawHistogramTensor *out_histograms,
                                 DistanceCalculationConfig hist_config = {}) const = 0;
 
-  /// Compute 3-body bond angle tensor from a precomputed neighbor graph.
-  virtual void computeAngles(const core::Cell &cell, const core::NeighborGraph &graph,
-                             AngleTensor &out_angles) const = 0;
-
   /// Compute normalized 3-body plane-angle distribution histogram.
   [[nodiscard]] virtual analysis::Histogram
   computeAngleHistogram(const core::Cell &cell, const core::NeighborGraph &graph,
                         const GPUAngleRequest &params = {}) const = 0;
 
   /// Compute static structure factor S(Q).
-  [[nodiscard]] virtual analysis::Histogram
-  computeSQ(const core::Cell &cell, const GPUSQRequest &params = {}) const = 0;
+  [[nodiscard]] virtual analysis::Histogram computeSQ(const core::Cell &cell,
+                                                      const GPUSQRequest &params = {}) const = 0;
 
   /// Compute X-Ray Diffraction intensity I(2theta).
-  [[nodiscard]] virtual analysis::Histogram
-  computeXRD(const core::Cell &cell, const GPUXRDRequest &params = {}) const = 0;
+  [[nodiscard]] virtual analysis::Histogram computeXRD(const core::Cell &cell,
+                                                       const GPUXRDRequest &params = {}) const = 0;
 
   /// Compute Steinhardt bond-orientational order parameters into DistributionFunctions.
   virtual void computeSteinhardt(analysis::DistributionFunctions &dists,

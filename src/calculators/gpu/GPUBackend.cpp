@@ -13,9 +13,7 @@
 #include "calculators/scattering/XRDCalculator.hpp"
 #include "calculators/spatial/AngleCalculator.hpp"
 #include "calculators/spatial/DistanceCalculator.hpp"
-#include "calculators/spatial/PADCalculator.hpp"
 #include "calculators/spatial/RDFCalculator.hpp"
-#include "math/Constants.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -25,29 +23,6 @@
 namespace correlation::calculators::gpu {
 
 namespace {
-
-void accumulateAnglesIntoBins(const AngleTensor &angles, const GPUAngleRequest &params,
-                              size_t num_bins, std::vector<uint64_t> &counts,
-                              uint64_t &total_counts) noexcept {
-  for (size_t i = 0; i < angles.size(); ++i) {
-    for (size_t j = 0; j < angles[i].size(); ++j) {
-      for (size_t k = i; k < angles[i][j].size(); ++k) {
-        for (const real_t rad : angles[i][j][k]) {
-          const real_t deg = rad * static_cast<real_t>(math::RAD_TO_DEG);
-          if (deg < params.min_angle_deg || deg > params.max_angle_deg) {
-            continue;
-          }
-          auto bin = static_cast<size_t>((deg - params.min_angle_deg) / params.bin_width_deg);
-          if (bin == num_bins) {
-            bin = num_bins - 1U;
-          }
-          ++counts[bin];
-          ++total_counts;
-        }
-      }
-    }
-  }
-}
 
 [[nodiscard]] analysis::Histogram computeAngleHistogramCpu(const core::Cell &cell,
                                                            const core::NeighborGraph &graph,
@@ -59,12 +34,14 @@ void accumulateAnglesIntoBins(const AngleTensor &angles, const GPUAngleRequest &
     throw std::invalid_argument("max_angle_deg must be greater than min_angle_deg.");
   }
 
-  AngleTensor angles;
-  AngleCalculator::compute(cell, graph, angles);
-
-  const size_t num_bins = std::max<size_t>(
-      1U, static_cast<size_t>(
-              std::ceil((params.max_angle_deg - params.min_angle_deg) / params.bin_width_deg)));
+  const FlatAngleHistogram flat_hist =
+      AngleCalculator::computeHistogram(cell, graph,
+                                        AngleHistogramConfig{
+                                            .min_angle_deg = params.min_angle_deg,
+                                            .max_angle_deg = params.max_angle_deg,
+                                            .bin_width_deg = params.bin_width_deg,
+                                        });
+  const size_t num_bins = flat_hist.num_bins;
 
   analysis::Histogram hist;
   hist.title = "PAD(θ) Normalized";
@@ -82,7 +59,17 @@ void accumulateAnglesIntoBins(const AngleTensor &angles, const GPUAngleRequest &
 
   std::vector<uint64_t> counts(num_bins, 0U);
   uint64_t total_counts = 0U;
-  accumulateAnglesIntoBins(angles, params, num_bins, counts, total_counts);
+  for (size_t i = 0; i < flat_hist.num_elements; ++i) {
+    for (size_t j = 0; j < flat_hist.num_elements; ++j) {
+      for (size_t k = i; k < flat_hist.num_elements; ++k) {
+        const auto triplet = flat_hist.tripletBins(i, j, k);
+        for (size_t bin = 0; bin < num_bins; ++bin) {
+          counts[bin] += triplet[bin];
+          total_counts += triplet[bin];
+        }
+      }
+    }
+  }
 
   auto &total = hist.partials["Total"];
   total.assign(num_bins, static_cast<real_t>(0.0));
@@ -190,11 +177,6 @@ public:
                                 out_graph, out_histograms, hist_config);
   }
 
-  void computeAngles(const core::Cell &cell, const core::NeighborGraph &graph,
-                     AngleTensor &out_angles) const override {
-    AngleCalculator::compute(cell, graph, out_angles);
-  }
-
   [[nodiscard]] analysis::Histogram
   computeAngleHistogram(const core::Cell &cell, const core::NeighborGraph &graph,
                         const GPUAngleRequest &params) const override {
@@ -240,11 +222,6 @@ public:
                                     hist_config);
   }
 
-  void computeAngles(const core::Cell &cell, const core::NeighborGraph &graph,
-                     AngleTensor &out_angles) const override {
-    GPUBackendFactory::get(GPUBackendKind::CpuFallback).computeAngles(cell, graph, out_angles);
-  }
-
   [[nodiscard]] analysis::Histogram
   computeAngleHistogram(const core::Cell &cell, const core::NeighborGraph &graph,
                         const GPUAngleRequest &params) const override {
@@ -282,9 +259,7 @@ class SyclBackend final : public IGPUBackend {
 public:
   [[nodiscard]] std::string_view name() const noexcept override { return "SYCL"; }
   [[nodiscard]] GPUBackendKind kind() const noexcept override { return GPUBackendKind::Sycl; }
-  [[nodiscard]] bool isAvailable() const noexcept override {
-    return sycl_gpu::hasSyclGpuDevice();
-  }
+  [[nodiscard]] bool isAvailable() const noexcept override { return sycl_gpu::hasSyclGpuDevice(); }
 
   void computeDistances(const core::Cell &cell, real_t cutoff_sq,
                         const analysis::BondCutoffMatrix &bond_cutoffs,
@@ -294,11 +269,6 @@ public:
     GPUBackendFactory::get(GPUBackendKind::CpuFallback)
         .computeDistances(cell, cutoff_sq, bond_cutoffs, ignore_periodic_self_interactions,
                           out_graph, out_histograms, hist_config);
-  }
-
-  void computeAngles(const core::Cell &cell, const core::NeighborGraph &graph,
-                     AngleTensor &out_angles) const override {
-    GPUBackendFactory::get(GPUBackendKind::CpuFallback).computeAngles(cell, graph, out_angles);
   }
 
   [[nodiscard]] analysis::Histogram

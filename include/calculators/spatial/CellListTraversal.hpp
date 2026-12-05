@@ -41,6 +41,7 @@ struct SearchGridConfig {
   bool is_small_cell{false};
   std::vector<correlation::math::Vector3<real_t>> small_cell_shifts;
   std::array<int, 27> interior_bin_deltas{};
+  std::array<int, 13> forward_bin_deltas{};
 };
 
 struct SoACoordinates {
@@ -55,6 +56,7 @@ struct BinSortedPositions {
   std::vector<real_t> z_sorted;
   std::vector<size_t> orig_indices;
   std::vector<int> sorted_atom_bin;
+  std::vector<int16_t> sorted_element_ids;
   std::vector<size_t> bin_offsets;
 };
 
@@ -232,11 +234,10 @@ struct CandidateGatherer {
       const int c_y = (current_bin / grid_config.k_z) % grid_config.k_y;
       const int c_z = current_bin % grid_config.k_z;
 
-      const bool is_interior = (grid_config.max_dx == 1 && grid_config.max_dy == 1 &&
-                                grid_config.max_dz == 1) &&
-                               (c_x > 0 && c_x < grid_config.k_x - 1) &&
-                               (c_y > 0 && c_y < grid_config.k_y - 1) &&
-                               (c_z > 0 && c_z < grid_config.k_z - 1);
+      const bool is_interior =
+          (grid_config.max_dx == 1 && grid_config.max_dy == 1 && grid_config.max_dz == 1) &&
+          (c_x > 0 && c_x < grid_config.k_x - 1) && (c_y > 0 && c_y < grid_config.k_y - 1) &&
+          (c_z > 0 && c_z < grid_config.k_z - 1);
 
       if (is_interior) {
         collectPartitionedInterior(orig_atom_idx, current_bin, sorted_coords, orig_indices,
@@ -373,11 +374,17 @@ inline SearchGridConfig buildSearchGridConfig(const correlation::core::Cell &cel
   const int max_dz = std::max(1, static_cast<int>(std::ceil(cutoff / d_z)));
 
   std::array<int, 27> deltas{};
+  std::array<int, 13> forward_deltas{};
   size_t idx = 0;
+  size_t fwd_idx = 0;
   for (int dx = -1; dx <= 1; ++dx) {
     for (int dy = -1; dy <= 1; ++dy) {
       for (int dz = -1; dz <= 1; ++dz) {
-        deltas[idx++] = dx * (k_y * k_z) + dy * k_z + dz;
+        const int delta = dx * (k_y * k_z) + dy * k_z + dz;
+        deltas[idx++] = delta;
+        if ((dx > 0) || (dx == 0 && dy > 0) || (dx == 0 && dy == 0 && dz > 0)) {
+          forward_deltas[fwd_idx++] = delta;
+        }
       }
     }
   }
@@ -392,6 +399,7 @@ inline SearchGridConfig buildSearchGridConfig(const correlation::core::Cell &cel
       .is_small_cell = false,
       .small_cell_shifts = {},
       .interior_bin_deltas = deltas,
+      .forward_bin_deltas = forward_deltas,
   };
 }
 
@@ -456,6 +464,7 @@ inline BinSortedPositions buildBinSortedPositions(const correlation::core::Cell 
   std::vector<real_t> z_sorted(atom_count);
   std::vector<size_t> orig_indices(atom_count);
   std::vector<int> sorted_atom_bin(atom_count);
+  std::vector<int16_t> sorted_element_ids(atom_count);
 
   std::vector<size_t> cursors = bin_offsets;
   for (size_t i = 0; i < atom_count; ++i) {
@@ -466,6 +475,7 @@ inline BinSortedPositions buildBinSortedPositions(const correlation::core::Cell 
     z_sorted[slot] = wrapped_z[i];
     orig_indices[slot] = i;
     sorted_atom_bin[slot] = bin_idx;
+    sorted_element_ids[slot] = static_cast<int16_t>(atoms[i].elementId());
   }
 
   return BinSortedPositions{
@@ -474,6 +484,7 @@ inline BinSortedPositions buildBinSortedPositions(const correlation::core::Cell 
       .z_sorted = std::move(z_sorted),
       .orig_indices = std::move(orig_indices),
       .sorted_atom_bin = std::move(sorted_atom_bin),
+      .sorted_element_ids = std::move(sorted_element_ids),
       .bin_offsets = std::move(bin_offsets),
   };
 }

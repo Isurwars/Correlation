@@ -5,13 +5,13 @@
 
 #include "analysis/DistributionFunctions.hpp"
 #include "analysis/StructureAnalyzer.hpp"
+#include "calculators/spatial/AngleCalculator.hpp"
 #include "calculators/spatial/PADCalculator.hpp"
 #include "core/Cell.hpp"
 #include "core/Trajectory.hpp"
 
 #include "../../CrystalTestHelper.hpp"
 
-#include "math/Constants.hpp"
 #include "math/Precision.hpp"
 #include <algorithm>
 #include <cmath>
@@ -91,14 +91,21 @@ void classifyAngle(double deg, AngleClassification &counts) {
 }
 
 [[nodiscard]] AngleClassification
-countAngles(const std::vector<std::vector<std::vector<std::vector<real_t>>>> &angles) {
+countAngles(const correlation::calculators::FlatAngleHistogram &hist, real_t bin_width_deg) {
   AngleClassification counts;
-  for (const auto &t_1 : angles) {
-    for (const auto &t_2 : t_1) {
-      for (const auto &t_3 : t_2) {
-        for (double const angle : t_3) {
-          counts.total_angles++;
-          classifyAngle(angle * 180.0 / correlation::math::PI, counts);
+  for (size_t i = 0; i < hist.num_elements; ++i) {
+    for (size_t j = 0; j < hist.num_elements; ++j) {
+      for (size_t k = 0; k < hist.num_elements; ++k) {
+        const auto bins = hist.tripletBins(i, j, k);
+        for (size_t bin = 0; bin < bins.size(); ++bin) {
+          if (bins[bin] == 0U) {
+            continue;
+          }
+          const double deg = (static_cast<double>(bin) + 0.5) * static_cast<double>(bin_width_deg);
+          for (uint64_t cnt = 0; cnt < bins[bin]; ++cnt) {
+            counts.total_angles++;
+            classifyAngle(deg, counts);
+          }
         }
       }
     }
@@ -220,15 +227,15 @@ TEST_F(PADCalculatorTests_AngleReproduction, MissingAnglesWhenCutoffIsTooSmall) 
   {
     StructureAnalyzer const analyzer(cell_, static_cast<real_t>(1.8),
                                      trajectory_.getBondCutoffsSQ());
-    const auto &angles = analyzer.angles();
+    const auto hist = correlation::calculators::AngleCalculator::computeHistogram(
+        cell_, analyzer.neighborGraph(), {.bin_width_deg = 1.0});
     bool found = false;
-    for (const auto &t_1 : angles) {
-      for (const auto &t_2 : t_1) {
-        for (const auto &t_3 : t_2) {
-          for (real_t const angle : t_3) {
-            if (std::abs(angle * 180.0 / correlation::math::PI - 90.0) < 1.0) {
-              found = true;
-            }
+    for (size_t i = 0; i < hist.num_elements; ++i) {
+      for (size_t j = 0; j < hist.num_elements; ++j) {
+        for (size_t k = 0; k < hist.num_elements; ++k) {
+          const auto bins = hist.tripletBins(i, j, k);
+          if (bins[89] > 0U || bins[90] > 0U) {
+            found = true;
           }
         }
       }
@@ -244,16 +251,16 @@ TEST_F(PADCalculatorTests_AngleReproduction, PBCAngleDetection) {
   updateTrajectory();
 
   StructureAnalyzer const analyzer(cell_, static_cast<real_t>(1.8), trajectory_.getBondCutoffsSQ());
+  const auto hist = correlation::calculators::AngleCalculator::computeHistogram(
+      cell_, analyzer.neighborGraph(), {.bin_width_deg = 1.0});
 
   bool found = false;
-  const auto &angles = analyzer.angles();
-  for (const auto &t_1 : angles) {
-    for (const auto &t_2 : t_1) {
-      for (const auto &t_3 : t_2) {
-        for (double const angle : t_3) {
-          if (std::abs(angle * 180.0 / correlation::math::PI - 90.0) < 1.0) {
-            found = true;
-          }
+  for (size_t i = 0; i < hist.num_elements; ++i) {
+    for (size_t j = 0; j < hist.num_elements; ++j) {
+      for (size_t k = 0; k < hist.num_elements; ++k) {
+        const auto bins = hist.tripletBins(i, j, k);
+        if (bins[89] > 0U || bins[90] > 0U) {
+          found = true;
         }
       }
     }
@@ -276,25 +283,15 @@ TEST_F(PADCalculatorTests_AngleReproduction, SiTetrahedron_4Atoms) {
   // Thus neighbors are NOT connected to each other.
 
   StructureAnalyzer const analyzer(cell_, 3.0, trajectory_.getBondCutoffsSQ());
-  const auto &angles = analyzer.angles();
+  const auto hist = correlation::calculators::AngleCalculator::computeHistogram(
+      cell_, analyzer.neighborGraph(), {.bin_width_deg = 1.0});
 
-  int angle_count = 0;
-  for (const auto &t_1 : angles) {
-    for (const auto &t_2 : t_1) {
-      for (const auto &t_3 : t_2) {
-        for (double const angle : t_3) {
-          double const degrees = angle * 180.0 / correlation::math::PI;
-          // std::cout << "Angle: " << degrees << " degrees\n";
-          // Expected angle is acos(-1/3) ~ 109.47 degrees
-          if (std::abs(degrees - 109.47) < 1.0) {
-            angle_count++;
-          }
-        }
-      }
-    }
-  }
-  EXPECT_EQ(angle_count, 6) << "Should find exactly 6 angles of ~109.47 "
-                               "degrees for a standard Si tetrahedron";
+  uint64_t angle_count = 0;
+  const auto bins = hist.tripletBins(0, 0, 0);
+  // Expected angle is acos(-1/3) ~ 109.47 degrees -> bin 109
+  angle_count = bins[108] + bins[109] + bins[110];
+  EXPECT_EQ(angle_count, 6U) << "Should find exactly 6 angles of ~109.47 "
+                                "degrees for a standard Si tetrahedron";
 }
 
 TEST_F(PADCalculatorTests_AngleReproduction, Icosahedron_13Atoms) {
@@ -303,7 +300,10 @@ TEST_F(PADCalculatorTests_AngleReproduction, Icosahedron_13Atoms) {
 
   // Cutoff ~ 2.5 covers bonds (1.902, 2.0) but avoids next-nearest (3.236)
   StructureAnalyzer const analyzer(cell_, 2.5, trajectory_.getBondCutoffsSQ());
-  const auto counts = countAngles(analyzer.angles());
+  constexpr auto K_BIN_WIDTH = static_cast<real_t>(0.5);
+  const auto hist = correlation::calculators::AngleCalculator::computeHistogram(
+      cell_, analyzer.neighborGraph(), {.bin_width_deg = K_BIN_WIDTH});
+  const auto counts = countAngles(hist, K_BIN_WIDTH);
   verifyIcosahedronCenterAngles(counts);
   verifyIcosahedronSurfaceAngles(counts);
 }
@@ -575,16 +575,13 @@ TEST_F(PADCalculatorTests, BondDistanceBelowMinCutoffProducesNoAngles) {
   StructureAnalyzer const analyzer(cell_, 2.0, cutoffs);
 
   // Since bond 1 (0.5 Å) < min_cutoff (1.0 Å), Si-O bond is not formed -> 0 angles
-  const auto &angles = analyzer.angles();
-  size_t total_angles = 0;
-  for (const auto &t_1 : angles) {
-    for (const auto &t_2 : t_1) {
-      for (const auto &t_3 : t_2) {
-        total_angles += t_3.size();
-      }
-    }
+  const auto hist = correlation::calculators::AngleCalculator::computeHistogram(
+      cell_, analyzer.neighborGraph(), {.bin_width_deg = 1.0});
+  uint64_t total_angles = 0;
+  for (const auto c : hist.counts) {
+    total_angles += c;
   }
-  EXPECT_EQ(total_angles, 0);
+  EXPECT_EQ(total_angles, 0U);
 }
 
 TEST_F(PADCalculatorTests, BondDistanceAboveMaxCutoffProducesNoAngles) {
@@ -605,16 +602,13 @@ TEST_F(PADCalculatorTests, BondDistanceAboveMaxCutoffProducesNoAngles) {
   StructureAnalyzer const analyzer(cell_, 3.0, cutoffs);
 
   // Since bond 2 (2.5 Å) > max_cutoff (2.0 Å), second Si-O bond is not formed -> 0 angles
-  const auto &angles = analyzer.angles();
-  size_t total_angles = 0;
-  for (const auto &t_1 : angles) {
-    for (const auto &t_2 : t_1) {
-      for (const auto &t_3 : t_2) {
-        total_angles += t_3.size();
-      }
-    }
+  const auto hist = correlation::calculators::AngleCalculator::computeHistogram(
+      cell_, analyzer.neighborGraph(), {.bin_width_deg = 1.0});
+  uint64_t total_angles = 0;
+  for (const auto c : hist.counts) {
+    total_angles += c;
   }
-  EXPECT_EQ(total_angles, 0);
+  EXPECT_EQ(total_angles, 0U);
 }
 
 TEST_F(PADCalculatorTests, BondDistanceWithinCutoffRangeProducesAngle) {
@@ -635,20 +629,10 @@ TEST_F(PADCalculatorTests, BondDistanceWithinCutoffRangeProducesAngle) {
   StructureAnalyzer const analyzer(cell_, 2.0, cutoffs);
 
   // Both bonds are within [1.0, 2.0], forming a 90 degree angle
-  const auto &angles = analyzer.angles();
-  bool found_90 = false;
-  for (const auto &t_1 : angles) {
-    for (const auto &t_2 : t_1) {
-      for (const auto &t_3 : t_2) {
-        for (real_t const angle : t_3) {
-          if (std::abs(angle * 180.0 / correlation::math::PI - 90.0) < 1.0) {
-            found_90 = true;
-          }
-        }
-      }
-    }
-  }
-  EXPECT_TRUE(found_90);
+  const auto hist = correlation::calculators::AngleCalculator::computeHistogram(
+      cell_, analyzer.neighborGraph(), {.bin_width_deg = 1.0});
+  const auto bins = hist.tripletBins(id_o, id_si, id_o);
+  EXPECT_TRUE(bins[89] > 0U || bins[90] > 0U);
 }
 
 TEST_F(PADCalculatorTests, VerifyPADRawHistogram) {

@@ -8,8 +8,9 @@
 
 #include "calculators/spatial/DADCalculator.hpp"
 #include "calculators/CalculatorFactory.hpp"
-#include "math/Constants.hpp"
+#include "calculators/spatial/DihedralCalculator.hpp"
 
+#include <algorithm>
 #include <span>
 #include <stdexcept>
 
@@ -25,22 +26,10 @@ struct HistogramParameters {
   real_t bin_width;
 };
 
-struct DihedralProcessParameters {
-  std::span<const real_t> angles_rad;
-  std::vector<real_t> *partial_hist{nullptr};
-  real_t bin_width{0.0};
-  size_t num_bins{0};
-  real_t theta_min{0.0};
-  real_t theta_max{0.0};
-};
-
 struct DihedralPopulationParams {
   std::span<const correlation::core::Element> elements;
-  const correlation::analysis::StructureAnalyzer *neighbors{nullptr};
-  real_t bin_width{0.0};
+  const FlatDihedralHistogram *flat_hist{nullptr};
   size_t num_bins{0};
-  real_t theta_min{0.0};
-  real_t theta_max{0.0};
 };
 
 struct NormalizeParams {
@@ -68,37 +57,6 @@ correlation::analysis::Histogram initializeHistogram(HistogramParameters const &
         params.theta_min + (static_cast<real_t>(idx) + static_cast<real_t>(0.5)) * params.bin_width;
   }
   return f_dihedral;
-}
-
-/**
- * @brief Helper to process and bin a vector of dihedral angles.
- */
-void processDihedralAngles(DihedralProcessParameters const &params) {
-  if (params.partial_hist == nullptr) {
-    return;
-  }
-  for (const auto &angle_rad : params.angles_rad) {
-    if (!std::isfinite(angle_rad)) {
-      continue;
-    }
-    real_t angle_deg = std::remainder(angle_rad * static_cast<real_t>(correlation::math::RAD_TO_DEG),
-                                      static_cast<real_t>(360.0));
-    if (angle_deg <= static_cast<real_t>(-180.0)) {
-      angle_deg = static_cast<real_t>(180.0);
-    }
-
-    if (angle_deg >= params.theta_min && angle_deg <= params.theta_max) {
-      auto bin = static_cast<size_t>((angle_deg - params.theta_min) / params.bin_width);
-
-      if (bin == params.num_bins && bin > 0) {
-        bin = params.num_bins - 1;
-      }
-
-      if (bin < params.num_bins) {
-        (*params.partial_hist)[bin]++;
-      }
-    }
-  }
 }
 
 /**
@@ -131,23 +89,20 @@ void normalizeAndScale(NormalizeParams const &params) {
 }
 
 void accumulateDihedralQuadruplet(const DihedralPopulationParams &params,
-                                  const std::vector<real_t> &angles_rad, size_t idx_a, size_t idx_b,
+                                  std::span<const uint64_t> counts, size_t idx_a, size_t idx_b,
                                   size_t idx_c, size_t idx_d,
                                   correlation::analysis::Histogram &f_dihedral_raw) {
+  const bool has_any = std::ranges::any_of(counts, [](uint64_t val) { return val > 0U; });
+  if (!has_any) {
+    return;
+  }
   std::string const key = params.elements[idx_a].symbol + "-" + params.elements[idx_b].symbol +
                           "-" + params.elements[idx_c].symbol + "-" + params.elements[idx_d].symbol;
   auto &partial_hist = f_dihedral_raw.partials[key];
-  if (partial_hist.empty()) {
-    partial_hist.assign(params.num_bins, 0.0);
+  partial_hist.assign(params.num_bins, static_cast<real_t>(0.0));
+  for (size_t bin = 0; bin < counts.size() && bin < params.num_bins; ++bin) {
+    partial_hist[bin] = static_cast<real_t>(counts[bin]);
   }
-  processDihedralAngles({
-      .angles_rad = angles_rad,
-      .partial_hist = &partial_hist,
-      .bin_width = params.bin_width,
-      .num_bins = params.num_bins,
-      .theta_min = params.theta_min,
-      .theta_max = params.theta_max,
-  });
 }
 
 /**
@@ -155,7 +110,7 @@ void accumulateDihedralQuadruplet(const DihedralPopulationParams &params,
  */
 void populateAllDihedrals(const DihedralPopulationParams &params,
                           correlation::analysis::Histogram &f_dihedral_raw) {
-  if (params.neighbors == nullptr) {
+  if (params.flat_hist == nullptr) {
     return;
   }
   const size_t num_elements = params.elements.size();
@@ -166,11 +121,8 @@ void populateAllDihedrals(const DihedralPopulationParams &params,
           if (std::tie(idx_a, idx_b, idx_c, idx_d) > std::tie(idx_d, idx_c, idx_b, idx_a)) {
             continue;
           }
-          const auto &angles_rad = params.neighbors->dihedrals()[idx_a][idx_b][idx_c][idx_d];
-          if (!angles_rad.empty()) {
-            accumulateDihedralQuadruplet(params, angles_rad, idx_a, idx_b, idx_c, idx_d,
-                                         f_dihedral_raw);
-          }
+          const auto counts = params.flat_hist->quadrupletBins(idx_a, idx_b, idx_c, idx_d);
+          accumulateDihedralQuadruplet(params, counts, idx_a, idx_b, idx_c, idx_d, f_dihedral_raw);
         }
       }
     }
@@ -226,14 +178,19 @@ DADCalculator::calculate(const correlation::core::Cell &cell,
       .bin_width = bin_width,
   });
 
+  const FlatDihedralHistogram flat_hist =
+      DihedralCalculator::computeHistogram(cell, neighbors->neighborGraph(),
+                                           DihedralHistogramConfig{
+                                               .min_angle_deg = theta_min,
+                                               .max_angle_deg = theta_max,
+                                               .bin_width_deg = bin_width,
+                                           });
+
   populateAllDihedrals(
       {
           .elements = elements,
-          .neighbors = neighbors,
-          .bin_width = bin_width,
+          .flat_hist = &flat_hist,
           .num_bins = num_bins,
-          .theta_min = theta_min,
-          .theta_max = theta_max,
       },
       f_dihedral_raw);
 

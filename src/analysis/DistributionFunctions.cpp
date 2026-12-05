@@ -24,13 +24,17 @@
 #include <mutex>
 #include <stdexcept>
 #include <tbb/parallel_for.h>
+#include <utility>
 
 namespace correlation::analysis {
 
-DistributionFunctions::DistributionFunctions(correlation::core::Cell cell, real_t cutoff,
-                                             BondCutoffMatrix bond_cutoffs)
+DistributionFunctions::DistributionFunctions(std::shared_ptr<const correlation::core::Cell> cell,
+                                             real_t cutoff, BondCutoffMatrix bond_cutoffs)
     : cell_(std::move(cell)), neighbors_owned_(nullptr), current_cutoff_(0.0),
       bond_cutoffs_(std::move(bond_cutoffs)) {
+  if (!cell_) {
+    throw std::invalid_argument("Cell pointer cannot be null.");
+  }
   if (cutoff > 0.0) {
     if (bond_cutoffs_.empty()) {
       throw std::invalid_argument("Bond cutoffs must be provided if cutoff > 0.0");
@@ -39,6 +43,11 @@ DistributionFunctions::DistributionFunctions(correlation::core::Cell cell, real_
   }
   calculateAshcroftWeights();
 }
+
+DistributionFunctions::DistributionFunctions(correlation::core::Cell cell, real_t cutoff,
+                                             BondCutoffMatrix bond_cutoffs)
+    : DistributionFunctions(std::make_shared<const correlation::core::Cell>(std::move(cell)),
+                            cutoff, std::move(bond_cutoffs)) {}
 
 // Move Constructor
 DistributionFunctions::DistributionFunctions(DistributionFunctions &&other) noexcept
@@ -223,7 +232,7 @@ std::vector<std::string> DistributionFunctions::getAvailableHistograms() const {
 }
 
 std::string DistributionFunctions::getPartialKey(int type1, int type2) const {
-  const auto &elements = cell_.elements();
+  const auto &elements = cell_->elements();
   if (type1 < 0 || type2 < 0 || static_cast<size_t>(type1) >= elements.size() ||
       static_cast<size_t>(type2) >= elements.size()) {
     return "Unknown-Unknown";
@@ -236,7 +245,7 @@ std::string DistributionFunctions::getPartialKey(int type1, int type2) const {
 }
 
 std::string DistributionFunctions::getInversePartialKey(int type1, int type2) const {
-  const auto &elements = cell_.elements();
+  const auto &elements = cell_->elements();
   if (type1 < 0 || type2 < 0 || static_cast<size_t>(type1) >= elements.size() ||
       static_cast<size_t>(type2) >= elements.size()) {
     return "Unknown-Unknown";
@@ -249,48 +258,40 @@ std::string DistributionFunctions::getInversePartialKey(int type1, int type2) co
 }
 
 void DistributionFunctions::calculateAshcroftWeights() {
-  const auto &atoms = cell_.atoms();
+  const auto &atoms = cell_->atoms();
   if (atoms.empty()) {
     throw std::invalid_argument("Cell must contain atoms");
   }
   const size_t num_atoms = atoms.size();
+  const auto &elements = cell_->elements();
+  const size_t num_elements = elements.size();
 
-  // 1. Count the number of atoms for each element symbol.
-  std::map<std::string, int> element_counts;
+  // 1. Count atoms per element using O(1) elementId array indexing (zero atomic/string lookups).
+  std::vector<size_t> element_counts(num_elements, 0U);
   for (const auto &atom : atoms) {
-    element_counts[atom.element().symbol]++;
+    const int elem_id = atom.elementId();
+    if (elem_id >= 0 && std::cmp_less(elem_id, num_elements)) {
+      ++element_counts[static_cast<size_t>(elem_id)];
+    }
   }
 
-  // 2. Get the list of unique elements present.
-  const auto &elements = cell_.elements();
+  // 2. Calculate w_ij = (N_i * N_j) / N_total^2 for all pairs.
+  const auto num_atoms_d = static_cast<real_t>(num_atoms);
+  const real_t inv_n_sq = static_cast<real_t>(1.0) / (num_atoms_d * num_atoms_d);
+  for (size_t i = 0; i < num_elements; ++i) {
+    for (size_t j = i; j < num_elements; ++j) {
+      const auto count_i = static_cast<real_t>(element_counts[i]);
+      const auto count_j = static_cast<real_t>(element_counts[j]);
 
-  // 3. Calculate w_ij = (N_i * N_j) / N_total^2 for all pairs.
-  // This is the concentration-based weighting factor.
-  for (size_t i = 0; i < elements.size(); ++i) {
-    for (size_t j = i; j < elements.size(); ++j) {
-      const auto &element_i = elements[i];
-      const auto &element_j = elements[j];
-
-      const auto iter_i = element_counts.find(element_i.symbol);
-      const auto iter_j = element_counts.find(element_j.symbol);
-      const auto count_i =
-          static_cast<real_t>(iter_i != element_counts.end() ? iter_i->second : 0);
-      const auto count_j =
-          static_cast<real_t>(iter_j != element_counts.end() ? iter_j->second : 0);
-
-      const auto num_atoms_d = static_cast<real_t>(num_atoms);
-      real_t weight = (count_i * count_j) / (num_atoms_d * num_atoms_d);
+      real_t weight = count_i * count_j * inv_n_sq;
       if (i != j) {
         weight *= static_cast<real_t>(2.0);
       }
 
-      // Get the canonical key (e.g., "Si-O", not "O-Si")
-      const std::string key = getPartialKey(element_i.id.value, element_j.id.value);
+      const std::string key = getPartialKey(elements[i].id.value, elements[j].id.value);
       ashcroft_weights_[key] = weight;
     }
   }
-  // These weights are crucial for the Faber-Ziman formalism in S(Q)
-  // calculation.
 }
 
 void DistributionFunctions::smooth(const std::string &name, real_t sigma,
@@ -303,7 +304,7 @@ void DistributionFunctions::smoothAll(real_t sigma, correlation::math::KernelTyp
 }
 
 void DistributionFunctions::calculateCoordinationNumber() {
-  histograms_["CN"] = correlation::calculators::CNCalculator::calculate(cell_, neighbors());
+  histograms_["CN"] = correlation::calculators::CNCalculator::calculate(*cell_, neighbors());
 }
 
 void DistributionFunctions::calculateRDF(RDFParams params) {
@@ -330,7 +331,7 @@ void DistributionFunctions::calculateRDF(RDFParams params) {
     calc->calculateFrame(*this, settings);
   } else {
     auto results = correlation::calculators::RDFCalculator::calculate(
-        cell_, neighbors(), ashcroft_weights_, r_max, r_bin_width, max_radius);
+        *cell_, neighbors(), ashcroft_weights_, r_max, r_bin_width, max_radius);
     for (auto &[name, histogram] : results) {
       histograms_[name] = std::move(histogram);
     }
@@ -341,7 +342,7 @@ void DistributionFunctions::calculatePAD(real_t bin_width) {
   if (bin_width <= 0.0) {
     throw std::invalid_argument("bin_width must be strictly positive");
   }
-  auto results = correlation::calculators::PADCalculator::calculate(cell_, neighbors(), bin_width);
+  auto results = correlation::calculators::PADCalculator::calculate(*cell_, neighbors(), bin_width);
   for (auto &[name, hist] : results) {
     histograms_[name] = std::move(hist);
   }
@@ -351,7 +352,7 @@ void DistributionFunctions::calculateDAD(real_t bin_width) {
   if (bin_width <= 0.0) {
     throw std::invalid_argument("bin_width must be strictly positive");
   }
-  auto results = correlation::calculators::DADCalculator::calculate(cell_, neighbors(), bin_width);
+  auto results = correlation::calculators::DADCalculator::calculate(*cell_, neighbors(), bin_width);
   for (auto &[name, hist] : results) {
     histograms_[name] = std::move(hist);
   }
@@ -381,10 +382,10 @@ void DistributionFunctions::calculateVDOS(VDOSWindowType window_type, size_t zer
   params.max_real_freq =
       (max_freq > static_cast<real_t>(0.0))
           ? max_freq
-          : correlation::calculators::VDOSCalculator::computeRecommendedMaxFrequency(cell_,
+          : correlation::calculators::VDOSCalculator::computeRecommendedMaxFrequency(*cell_,
                                                                                      time_step);
   auto decomposed =
-      correlation::calculators::VDOSCalculator::calculateDecomposed(vacf_hist, params, &cell_);
+      correlation::calculators::VDOSCalculator::calculateDecomposed(vacf_hist, params, cell_.get());
   histograms_["VDOS"] = std::move(decomposed.vibrational);
   histograms_["VDOS_Translational"] = std::move(decomposed.translational);
 }
@@ -412,9 +413,9 @@ void DistributionFunctions::calculateXRD(XRDParams params) {
                            "calculateRDF().");
   }
   histograms_["XRD"] = correlation::calculators::XRDCalculator::calculate(
-      histograms_.at("g_r"), cell_, ashcroft_weights_, correlation::calculators::Wavelength{lambda},
-      correlation::calculators::MinTheta{theta_min}, correlation::calculators::MaxTheta{theta_max},
-      correlation::calculators::BinWidth{bin_width});
+      histograms_.at("g_r"), *cell_, ashcroft_weights_,
+      correlation::calculators::Wavelength{lambda}, correlation::calculators::MinTheta{theta_min},
+      correlation::calculators::MaxTheta{theta_max}, correlation::calculators::BinWidth{bin_width});
 }
 
 void DistributionFunctions::add(const DistributionFunctions &other) {
@@ -480,10 +481,9 @@ std::unique_ptr<DistributionFunctions> DistributionFunctions::processSingleFrame
     return nullptr;
   }
 
-  auto frame_ptr =
-      std::make_shared<const correlation::core::Cell>(trajectory.getFrame(frame_idx));
+  auto frame_ptr = std::make_shared<const correlation::core::Cell>(trajectory.getFrame(frame_idx));
   auto frame_df =
-      std::make_unique<DistributionFunctions>(*frame_ptr, static_cast<real_t>(0.0), bond_cutoffs);
+      std::make_unique<DistributionFunctions>(frame_ptr, static_cast<real_t>(0.0), bond_cutoffs);
   frame_df->setStructureAnalyzerOwned(analyzer.createAnalyzer(std::move(frame_ptr)));
 
   // Dispatch independent frame-based calculators in Tier 1, deferring calculators that
@@ -690,13 +690,12 @@ std::unique_ptr<DistributionFunctions> DistributionFunctions::computeMean(
       process_and_accumulate(sample_idx);
     }
   } else {
-    tbb::parallel_for(tbb::blocked_range<size_t>(0, sample_count),
-                      [&](const tbb::blocked_range<size_t> &range) {
-                        for (size_t sample_idx = range.begin(); sample_idx != range.end();
-                             ++sample_idx) {
-                          process_and_accumulate(sample_idx);
-                        }
-                      });
+    tbb::parallel_for(
+        tbb::blocked_range<size_t>(0, sample_count), [&](const tbb::blocked_range<size_t> &range) {
+          for (size_t sample_idx = range.begin(); sample_idx != range.end(); ++sample_idx) {
+            process_and_accumulate(sample_idx);
+          }
+        });
   }
 
   if (!final_df) {
@@ -742,7 +741,7 @@ PerFrameDistributionStore::FrameCurveArray DistributionFunctions::computeLightwe
   light_settings.active_calculators["XRD"] = need_xrd;
 
   auto cell_ptr = std::make_shared<const correlation::core::Cell>(cell);
-  DistributionFunctions frame_df(*cell_ptr, static_cast<real_t>(0.0), bond_cutoffs);
+  DistributionFunctions frame_df(cell_ptr, static_cast<real_t>(0.0), bond_cutoffs);
   frame_df.setStructureAnalyzerOwned(std::make_unique<StructureAnalyzer>(
       std::move(cell_ptr), light_settings.r_max, bond_cutoffs, true));
 

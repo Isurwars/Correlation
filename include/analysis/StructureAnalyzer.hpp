@@ -13,31 +13,22 @@
 #include "core/Cell.hpp"
 #include "core/NeighborGraph.hpp"
 
-#include <atomic>
 #include <memory>
-#include <mutex>
 #include <vector>
 
 namespace correlation::analysis {
 
 /**
  * @class StructureAnalyzer
- * @brief Computes and stores pairwise distances and bond angles in tensors
- * indexed by element type.
+ * @brief Computes and stores pairwise radial histograms and the CSR neighbor graph.
  *
- * This class efficiently finds all atom pairs within a cutoff radius and all
- * unique bond angles, storing the results in multi-dimensional vectors
- * (tensors) suitable for calculating partial distribution functions.
- * Angle and Dihedral tensors are computed lazily on first access.
+ * Finds all atom pairs within a cutoff radius and builds the topological
+ * NeighborGraph for downstream structural, angular, and dihedral calculators.
  */
 class StructureAnalyzer {
 public:
   /** @brief Tensor for storing raw distance histogram bins [element1][element2][bin_index]. */
   using RawHistogramTensor = std::vector<std::vector<std::vector<real_t>>>;
-  /** @brief Tensor for storing bond angles [center][outer1][outer2][angle_index]. */
-  using AngleTensor = std::vector<std::vector<std::vector<std::vector<real_t>>>>;
-  /** @brief Tensor for storing dihedrals [e1][e2][e3][e4][dihedral_index]. */
-  using DihedralTensor = std::vector<std::vector<std::vector<std::vector<std::vector<real_t>>>>>;
 
   /** @name Constructors & Destructors */
   ///@{
@@ -98,22 +89,6 @@ public:
   [[nodiscard]] const RawHistogramTensor &rawHistograms() const { return raw_histograms_; }
 
   /**
-   * @brief Gets a multi-dimensional tensor containing bond angles.
-   *        Computed lazily on first access in a thread-safe manner.
-   * @return The angle tensor
-   * `[center_element][outer_element1][outer_element2][angle_index]`.
-   */
-  [[nodiscard]] const AngleTensor &angles() const;
-
-  /**
-   * @brief Gets a multi-dimensional tensor containing dihedral angles.
-   *        Computed lazily on first access in a thread-safe manner.
-   * @return The dihedral tensor
-   * `[element1][element2][element3][element4][dihedral_index]`.
-   */
-  [[nodiscard]] const DihedralTensor &dihedrals() const;
-
-  /**
    * @brief Gets the corresponding neighbor graph capturing topological
    * connections.
    * @return Constant reference to the correlation::core::NeighborGraph object.
@@ -133,9 +108,6 @@ public:
   ///@}
 
 private:
-  void ensureAnglesComputed() const;
-  void ensureDihedralsComputed() const;
-
   std::shared_ptr<const correlation::core::Cell> cell_; ///< Shared pointer to the periodic cell.
   real_t cutoff_sq_;                                    ///< Squared cutoff for efficiency.
   BondCutoffMatrix bond_cutoffs_;                       ///< Internal bond cutoffs matrix.
@@ -144,13 +116,6 @@ private:
 
   correlation::core::NeighborGraph neighbor_graph_; ///< Graph of topological bonds.
   RawHistogramTensor raw_histograms_;               ///< Raw distance histogram storage.
-  mutable AngleTensor angle_tensor_;                ///< Bond angle storage (lazy).
-  mutable DihedralTensor dihedral_tensor_;          ///< Dihedral angle storage (lazy).
-
-  mutable std::mutex compute_mutex_;                 ///< Mutex guarding lazy computation.
-  mutable std::atomic<bool> angles_computed_{false}; ///< Flag indicating if angles are computed.
-  mutable std::atomic<bool> dihedrals_computed_{
-      false}; ///< Flag indicating if dihedrals are computed.
 };
 
 } // namespace correlation::analysis

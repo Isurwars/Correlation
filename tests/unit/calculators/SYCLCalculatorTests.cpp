@@ -12,7 +12,6 @@
 #include "core/NeighborGraph.hpp"
 
 #include <gtest/gtest.h>
-#include <numbers>
 
 using correlation::real_t;
 
@@ -71,7 +70,7 @@ TEST(SYCLCalculatorTests, ComputesSQViaSyclBackend) {
   EXPECT_GT(s_q_hist.bins.size(), 0U);
 }
 
-TEST(SYCLCalculatorTests, ComputesAngleTensorAndHistogramViaSyclBackend) {
+TEST(SYCLCalculatorTests, ComputesAngleHistogramViaSyclBackend) {
   correlation::core::Cell cell({{10.0, 10.0, 10.0, 90.0, 90.0, 90.0}});
   cell.addAtom("Si", {0.0, 0.0, 0.0});
   cell.addAtom("Si", {1.0, 0.0, 0.0});
@@ -82,22 +81,15 @@ TEST(SYCLCalculatorTests, ComputesAngleTensorAndHistogramViaSyclBackend) {
   graph.addDirectedEdge(0, 2, 1.0, {0.0, 1.0, 0.0});
 
   const auto &backend = GPUBackendFactory::get(GPUBackendKind::Sycl);
-  correlation::calculators::AngleTensor angles;
-  backend.computeAngles(cell, graph, angles);
-
-  EXPECT_EQ(angles.size(), cell.elements().size());
-  EXPECT_FALSE(angles[0][0][0].empty());
-  auto const expected_angle = static_cast<real_t>(std::numbers::pi / 2.0);
-  EXPECT_NEAR(angles[0][0][0][0], expected_angle, 1e-4);
-
   const auto angle_hist = backend.computeAngleHistogram(cell, graph,
                                                         {
                                                             .bin_width_deg = 1.0,
                                                             .min_angle_deg = 0.0,
                                                             .max_angle_deg = 180.0,
                                                         });
-  EXPECT_FALSE(angle_hist.bins.empty());
-  EXPECT_TRUE(angle_hist.partials.contains("Total"));
+  EXPECT_EQ(angle_hist.bins.size(), 180U);
+  ASSERT_TRUE(angle_hist.partials.contains("Total"));
+  EXPECT_GT(angle_hist.partials.at("Total")[90], static_cast<real_t>(0.0));
 }
 
 TEST(SYCLCalculatorTests, ComputesXRDViaSyclAndAutoBackends) {
@@ -115,8 +107,11 @@ TEST(SYCLCalculatorTests, ComputesXRDViaSyclAndAutoBackends) {
   EXPECT_FALSE(xrd_sycl.bins.empty());
   EXPECT_EQ(xrd_sycl.x_label, "2θ");
 
-  const auto xrd_auto = GPUBackendFactory::bestAvailable().computeXRD(
-      cell, {.lambda = static_cast<real_t>(1.5406), .theta_min = 10.0, .theta_max = 80.0, .bin_width = 0.5});
+  const auto xrd_auto =
+      GPUBackendFactory::bestAvailable().computeXRD(cell, {.lambda = static_cast<real_t>(1.5406),
+                                                           .theta_min = 10.0,
+                                                           .theta_max = 80.0,
+                                                           .bin_width = 0.5});
   EXPECT_FALSE(xrd_auto.bins.empty());
   EXPECT_EQ(xrd_auto.x_label, "2θ");
 }

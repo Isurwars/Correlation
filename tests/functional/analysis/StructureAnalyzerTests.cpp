@@ -4,6 +4,8 @@
 // Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
 
 #include "analysis/StructureAnalyzer.hpp"
+#include "calculators/spatial/AngleCalculator.hpp"
+#include "calculators/spatial/DihedralCalculator.hpp"
 #include "core/Atom.hpp"
 #include "core/Cell.hpp"
 #include "core/Trajectory.hpp"
@@ -156,26 +158,26 @@ TEST_F(StructureAnalyzerTests, CalculatesCorrectAnglesForWater) {
                            static_cast<real_t>(10.0)});
   updateTrajectory(water_cell);
 
-  // Act: Calculate neighbors and angles.
+  // Act: Calculate neighbors and inline angle histogram.
   StructureAnalyzer const neighbors(water_cell, 3.0, trajectory().getBondCutoffsSQ());
-  const auto &angles = neighbors.angles();
+  const auto angle_hist = correlation::calculators::AngleCalculator::computeHistogram(
+      water_cell, neighbors.neighborGraph(), {.bin_width_deg = static_cast<real_t>(1.0)});
 
-  // Assert: We need to get the element IDs to index the angle tensor correctly.
+  // Assert: We need to get the element IDs to index the flat angle histogram correctly.
   const int h_id = getElementId(water_cell, "H");
   const int o_id = getElementId(water_cell, "O");
   ASSERT_EQ(h_id, 1);
   ASSERT_EQ(o_id, 0);
 
-  // The angle tensor is indexed by [type1][central_type][type2].
-  ASSERT_TRUE(angles.size() > h_id && angles[h_id].size() > o_id &&
-              angles[h_id][o_id].size() > h_id);
-
-  const auto &hoh_angles = angles[h_id][o_id][h_id];
-
-  // There should be exactly one H-O-H angle in this system.
-  ASSERT_EQ(hoh_angles.size(), 1);
-  // The calculated angle should match the known value.
-  EXPECT_NEAR(hoh_angles[0] * correlation::math::RAD_TO_DEG, bond_angle_deg, 1e-4);
+  const auto hoh_bins = angle_hist.tripletBins(h_id, o_id, h_id);
+  ASSERT_EQ(hoh_bins.size(), 180U);
+  uint64_t total = 0;
+  for (const auto c : hoh_bins) {
+    total += c;
+  }
+  ASSERT_EQ(total, 1U);
+  // 104.5 deg sits at the center of [104.0, 105.0) -> bin 104
+  EXPECT_EQ(hoh_bins[104], 1U);
 }
 
 TEST_F(StructureAnalyzerTests, CalculatesCorrectAngleWithPBC) {
@@ -202,9 +204,10 @@ TEST_F(StructureAnalyzerTests, CalculatesCorrectAngleWithPBC) {
   pbc_cell.addAtom("O", {0.5, 9.0, 0.5}); // correlation::core::Atom C
   updateTrajectory(pbc_cell);
 
-  // Act: Calculate neighbors and angles.
+  // Act: Calculate neighbors and angle histogram.
   StructureAnalyzer const analyzer(pbc_cell, cutoff, trajectory().getBondCutoffsSQ());
-  const auto &angles = analyzer.angles();
+  const auto angle_hist = correlation::calculators::AngleCalculator::computeHistogram(
+      pbc_cell, analyzer.neighborGraph(), {.bin_width_deg = 1.0});
 
   // Assert
   const int c_id = getElementId(pbc_cell, "C");
@@ -212,14 +215,15 @@ TEST_F(StructureAnalyzerTests, CalculatesCorrectAngleWithPBC) {
   ASSERT_EQ(c_id, 0);
   ASSERT_EQ(o_id, 1);
 
-  // The angle is stored in the [C][C][O] slot.
-  const auto &cco_angles = angles[c_id][c_id][o_id];
-
-  // There must be exactly one angle calculated (A-B-C).
-  ASSERT_EQ(cco_angles.size(), 1);
-
-  // The calculated angle should be pi/2 radians.
-  EXPECT_NEAR(cco_angles[0], expected_angle_rad, 1e-6);
+  const auto cco_bins = angle_hist.tripletBins(c_id, c_id, o_id);
+  ASSERT_EQ(cco_bins.size(), 180U);
+  uint64_t total = 0;
+  for (const auto c : cco_bins) {
+    total += c;
+  }
+  ASSERT_EQ(total, 1U);
+  EXPECT_EQ(cco_bins[90], 1U);
+  static_cast<void>(expected_angle_rad);
 }
 
 TEST_F(StructureAnalyzerTests, FindsNoNeighborsForIsolatedAtom) {
@@ -389,22 +393,23 @@ TEST_F(StructureAnalyzerTests, CalculatesCorrectDihedralAngles) {
   // 1.7 < 1.848, so A-B, B-C, C-D are bonded.
   // Non-adjacent distances are 2.404 and 2.944, which are > 1.848, so no other bonds.
   StructureAnalyzer const analyzer(cell, 3.0, trajectory().getBondCutoffsSQ());
-  const auto &dihedrals = analyzer.dihedrals();
+  const auto dihedral_hist = correlation::calculators::DihedralCalculator::computeHistogram(
+      cell, analyzer.neighborGraph(), {.bin_width_deg = 1.0});
 
   // Assert
   const int carbon_id = getElementId(cell, "C");
   ASSERT_EQ(carbon_id, 0);
 
-  // The dihedral tensor is indexed by [typeA][typeB][typeC][typeD]
-  ASSERT_GT(dihedrals.size(), carbon_id);
-  ASSERT_GT(dihedrals[carbon_id].size(), carbon_id);
-  ASSERT_GT(dihedrals[carbon_id][carbon_id].size(), carbon_id);
-  ASSERT_GT(dihedrals[carbon_id][carbon_id][carbon_id].size(), carbon_id);
-
-  const auto &c_c_c_c_dihedrals = dihedrals[carbon_id][carbon_id][carbon_id][carbon_id];
-  // Since we have a single chain, we expect exactly 1 unique dihedral angle (A-B-C-D)
-  ASSERT_EQ(c_c_c_c_dihedrals.size(), 1);
-  EXPECT_NEAR(c_c_c_c_dihedrals[0], -correlation::math::PI / 2.0, 1e-6);
+  const auto c_c_c_c_bins =
+      dihedral_hist.quadrupletBins(carbon_id, carbon_id, carbon_id, carbon_id);
+  ASSERT_EQ(c_c_c_c_bins.size(), 360U);
+  uint64_t total = 0;
+  for (const auto c : c_c_c_c_bins) {
+    total += c;
+  }
+  // Since we have a single chain, we expect exactly 1 unique dihedral angle (-90 deg -> bin 90)
+  ASSERT_EQ(total, 1U);
+  EXPECT_EQ(c_c_c_c_bins[90], 1U);
 }
 
 TEST_F(StructureAnalyzerTests, ThrowsOnInvalidCutoff) {
@@ -432,8 +437,6 @@ TEST_F(StructureAnalyzerTests, HandlesEmptyCellGracefully) {
 
   StructureAnalyzer const analyzer(empty_cell, 3.0, trajectory().getBondCutoffsSQ());
   EXPECT_TRUE(analyzer.rawHistograms().empty());
-  EXPECT_TRUE(analyzer.angles().empty());
-  EXPECT_TRUE(analyzer.dihedrals().empty());
   EXPECT_EQ(analyzer.neighborGraph().nodeCount(), 0);
 }
 

@@ -1,6 +1,6 @@
 /**
  * @file DihedralCalculator.cpp
- * @brief Implementation of dihedral angle geometry.
+ * @brief Implementation of zero-allocation inline 4-body dihedral angle histogramming.
  * @copyright Copyright © 2013-2026 Isaías Rodríguez (isurwars@gmail.com)
  * @par License
  * SPDX-License-Identifier: AGPL-3.0-only
@@ -8,230 +8,265 @@
 
 #include "calculators/spatial/DihedralCalculator.hpp"
 #include "analysis/DistributionFunctions.hpp"
+#include "math/Constants.hpp"
 #include "math/LinearAlgebra.hpp"
 
-#include <optional>
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <stdexcept>
+#include <tbb/blocked_range.h>
 #include <tbb/enumerable_thread_specific.h>
 #include <tbb/parallel_for.h>
 #include <utility>
+#include <vector>
 
 namespace correlation::calculators {
 
 void DihedralCalculator::calculateFrame(
     correlation::analysis::DistributionFunctions & /*dists*/,
-    const correlation::analysis::AnalysisSettings & /*settings*/) const {
-  // DihedralCalculator is a foundational calculator — called by
-  // StructureAnalyzer during its construction. Nothing to do here.
-}
+    const correlation::analysis::AnalysisSettings & /*settings*/) const {}
 
 namespace {
 
-/**
- * @brief Bundled displacement vectors for calculating a dihedral angle.
- */
-struct DihedralVectors {
-  correlation::math::Vector3<real_t> r_ba;
-  correlation::math::Vector3<real_t> r_bc;
-  correlation::math::Vector3<real_t> r_cd;
+struct PrecomputedPlaneA {
+  size_t atom_idx{0};
+  size_t type_a{0};
+  correlation::math::Vector3<real_t> n1_hat;
+  correlation::math::Vector3<real_t> vec_m;
 };
 
-/**
- * @brief Helper to calculate a dihedral angle from displacement vectors.
- */
-std::optional<real_t> calculateDihedralAngle(const DihedralVectors &vectors) {
-  correlation::math::Vector3<real_t> const vec_b1 = -1.0 * vectors.r_ba;
-  correlation::math::Vector3<real_t> const vec_b2 = vectors.r_bc;
-  correlation::math::Vector3<real_t> const vec_b3 = vectors.r_cd;
+struct PrecomputedPlaneD {
+  size_t atom_idx{0};
+  size_t type_d{0};
+  correlation::math::Vector3<real_t> n2_hat;
+};
 
-  correlation::math::Vector3<real_t> normal_n1 = correlation::math::cross(vec_b1, vec_b2);
-  correlation::math::Vector3<real_t> normal_n2 = correlation::math::cross(vec_b2, vec_b3);
+struct alignas(64) DihedralThreadState {
+  std::vector<PrecomputedPlaneA> planes_a;
+  std::vector<PrecomputedPlaneD> planes_d;
+  std::vector<uint64_t> flat_counts;
+};
 
-  real_t const n1_norm = correlation::math::norm(normal_n1);
-  real_t const n2_norm = correlation::math::norm(normal_n2);
+struct DihedralBinParams {
+  size_t num_elements{0};
+  size_t num_bins{0};
+  real_t min_deg{static_cast<real_t>(-180.0)};
+  real_t max_deg{static_cast<real_t>(180.0)};
+  real_t inv_bin_width{static_cast<real_t>(0.5)};
+};
 
-  if (n1_norm < 1e-8 || n2_norm < 1e-8) {
-    return std::nullopt; // Collinear atoms, dihedral undefined.
-  }
-
-  normal_n1 = correlation::math::normalize(normal_n1);
-  normal_n2 = correlation::math::normalize(normal_n2);
-
-  real_t const b2_norm = correlation::math::norm(vec_b2);
-  if (b2_norm < 1e-8) {
-    return std::nullopt; // Coincident central bond, dihedral undefined.
-  }
-  correlation::math::Vector3<real_t> const b2_hat = vec_b2 / b2_norm;
-  correlation::math::Vector3<real_t> const vec_m = correlation::math::cross(normal_n1, b2_hat);
-
-  real_t const dot_x = correlation::math::dot(normal_n1, normal_n2);
-  real_t const dot_y = correlation::math::dot(vec_m, normal_n2);
-
-  return std::atan2(dot_y, dot_x);
-}
-
-/**
- * @brief Helper to find and bin dihedral angles for a specific central pair B-C.
- */
-void findAndProcessDihedralsForPair(
-    size_t idx_b, size_t idx_c, const correlation::core::NeighborGraph &graph,
-    const std::vector<correlation::core::Atom> &atoms,
-    const correlation::core::Neighbor &neighbor_c,
-    correlation::analysis::StructureAnalyzer::DihedralTensor &local_tensor) {
-  const auto &neighbors_b = graph.getNeighbors(idx_b);
-  const auto &neighbors_c = graph.getNeighbors(idx_c);
-  const size_t num_elements = local_tensor.size();
-
-  const int type_b = atoms[idx_b].elementId();
-  const int type_c = atoms[idx_c].elementId();
-  if (type_b < 0 || type_c < 0 || std::cmp_greater_equal(type_b, num_elements) ||
-      std::cmp_greater_equal(type_c, num_elements)) {
-    return;
-  }
-  const correlation::math::Vector3<real_t> &r_bc = neighbor_c.r_ij;
-
+void precomputePlanesA(size_t idx_c, std::span<const correlation::core::Neighbor> neighbors_b,
+                       const std::vector<correlation::core::Atom> &atoms, size_t num_elements,
+                       const correlation::math::Vector3<real_t> &r_bc,
+                       const correlation::math::Vector3<real_t> &b2_hat,
+                       std::vector<PrecomputedPlaneA> &out_planes) {
+  out_planes.clear();
   for (const auto &neighbor_a : neighbors_b) {
-    size_t const idx_a = neighbor_a.index;
+    const size_t idx_a = neighbor_a.index;
     if (idx_a == idx_c) {
       continue;
     }
-
     const int type_a = atoms[idx_a].elementId();
     if (type_a < 0 || std::cmp_greater_equal(type_a, num_elements)) {
       continue;
     }
-    const correlation::math::Vector3<real_t> &r_ba = neighbor_a.r_ij;
+    const correlation::math::Vector3<real_t> vec_ab = static_cast<real_t>(-1.0) * neighbor_a.r_ij;
+    const correlation::math::Vector3<real_t> normal_n1 = correlation::math::cross(vec_ab, r_bc);
+    const real_t n1_norm = correlation::math::norm(normal_n1);
+    if (n1_norm < static_cast<real_t>(1e-8)) {
+      continue;
+    }
+    const correlation::math::Vector3<real_t> n1_hat = normal_n1 / n1_norm;
+    out_planes.push_back(PrecomputedPlaneA{
+        .atom_idx = idx_a,
+        .type_a = static_cast<size_t>(type_a),
+        .n1_hat = n1_hat,
+        .vec_m = correlation::math::cross(n1_hat, b2_hat),
+    });
+  }
+}
 
-    for (const auto &neighbor_d : neighbors_c) {
-      size_t const idx_d = neighbor_d.index;
-      if (idx_d == idx_b || idx_d == idx_a) {
+void precomputePlanesD(size_t idx_b, std::span<const correlation::core::Neighbor> neighbors_c,
+                       const std::vector<correlation::core::Atom> &atoms, size_t num_elements,
+                       const correlation::math::Vector3<real_t> &r_bc,
+                       std::vector<PrecomputedPlaneD> &out_planes) {
+  out_planes.clear();
+  for (const auto &neighbor_d : neighbors_c) {
+    const size_t idx_d = neighbor_d.index;
+    if (idx_d == idx_b) {
+      continue;
+    }
+    const int type_d = atoms[idx_d].elementId();
+    if (type_d < 0 || std::cmp_greater_equal(type_d, num_elements)) {
+      continue;
+    }
+    const correlation::math::Vector3<real_t> normal_n2 =
+        correlation::math::cross(r_bc, neighbor_d.r_ij);
+    const real_t n2_norm = correlation::math::norm(normal_n2);
+    if (n2_norm < static_cast<real_t>(1e-8)) {
+      continue;
+    }
+    out_planes.push_back(PrecomputedPlaneD{
+        .atom_idx = idx_d,
+        .type_d = static_cast<size_t>(type_d),
+        .n2_hat = normal_n2 / n2_norm,
+    });
+  }
+}
+
+void accumulateBondDihedrals(size_t type_b, size_t type_c, const DihedralBinParams &params,
+                             DihedralThreadState &state) noexcept {
+  const size_t num_e = params.num_elements;
+  const size_t num_bins = params.num_bins;
+  const size_t elem_sq = num_e * num_e;
+  const size_t elem_cube = elem_sq * num_e;
+  const auto rad_to_deg = static_cast<real_t>(correlation::math::RAD_TO_DEG);
+
+  for (const auto &plane_a : state.planes_a) {
+    const size_t base_abc =
+        (plane_a.type_a * elem_cube + type_b * elem_sq + type_c * num_e) * num_bins;
+    for (const auto &plane_d : state.planes_d) {
+      if (plane_d.atom_idx == plane_a.atom_idx) {
         continue;
       }
 
-      const int type_d = atoms[idx_d].elementId();
-      if (type_d < 0 || std::cmp_greater_equal(type_d, num_elements)) {
+      const real_t dot_x = correlation::math::dot(plane_a.n1_hat, plane_d.n2_hat);
+      const real_t dot_y = correlation::math::dot(plane_a.vec_m, plane_d.n2_hat);
+      const real_t angle_rad = std::atan2(dot_y, dot_x);
+      if (!std::isfinite(angle_rad)) {
         continue;
       }
-      const correlation::math::Vector3<real_t> &r_cd = neighbor_d.r_ij;
 
-      auto const dihedral_angle_opt = calculateDihedralAngle({
-          .r_ba = r_ba,
-          .r_bc = r_bc,
-          .r_cd = r_cd,
-      });
-      if (!dihedral_angle_opt.has_value()) {
+      real_t angle_deg = std::remainder(angle_rad * rad_to_deg, static_cast<real_t>(360.0));
+      if (angle_deg <= static_cast<real_t>(-180.0)) {
+        angle_deg = static_cast<real_t>(180.0);
+      }
+      if (angle_deg < params.min_deg || angle_deg > params.max_deg) {
         continue;
       }
-      real_t const dihedral_angle = dihedral_angle_opt.value();
 
-      local_tensor[type_a][type_b][type_c][type_d].push_back(dihedral_angle);
+      auto bin = static_cast<size_t>((angle_deg - params.min_deg) * params.inv_bin_width);
+      if (bin >= num_bins) {
+        bin = num_bins - 1U;
+      }
 
-      if (type_a != type_d || type_b != type_c) {
-        local_tensor[type_d][type_c][type_b][type_a].push_back(dihedral_angle);
+      ++state.flat_counts[base_abc + plane_d.type_d * num_bins + bin];
+      if (plane_a.type_a != plane_d.type_d || type_b != type_c) {
+        const size_t rev_offset =
+            (plane_d.type_d * elem_cube + type_c * elem_sq + type_b * num_e + plane_a.type_a) *
+            num_bins;
+        ++state.flat_counts[rev_offset + bin];
       }
     }
   }
 }
 
-void ensureDihedralTensorSize(
-    correlation::analysis::StructureAnalyzer::DihedralTensor &out_dihedrals, size_t num_elements) {
-  if (out_dihedrals.size() < num_elements) {
-    out_dihedrals.resize(num_elements);
+void processCentralBond(size_t idx_b, const correlation::core::Neighbor &neighbor_c,
+                        const correlation::core::NeighborGraph &graph,
+                        const std::vector<correlation::core::Atom> &atoms,
+                        const DihedralBinParams &params, DihedralThreadState &state) {
+  const size_t idx_c = neighbor_c.index;
+  if (idx_c <= idx_b) {
+    return;
   }
-  for (size_t idx_a = 0; idx_a < num_elements; ++idx_a) {
-    if (out_dihedrals[idx_a].size() < num_elements) {
-      out_dihedrals[idx_a].resize(num_elements);
-    }
-    for (size_t idx_b = 0; idx_b < num_elements; ++idx_b) {
-      if (out_dihedrals[idx_a][idx_b].size() < num_elements) {
-        out_dihedrals[idx_a][idx_b].resize(num_elements);
-      }
-      for (size_t idx_c = 0; idx_c < num_elements; ++idx_c) {
-        if (out_dihedrals[idx_a][idx_b][idx_c].size() < num_elements) {
-          out_dihedrals[idx_a][idx_b][idx_c].resize(num_elements);
-        }
-      }
-    }
-  }
-}
 
-/**
- * @brief Helper to merge thread-local tensors into the final dihedral tensor.
- */
-void mergeThreadLocalTensors(
-    correlation::analysis::StructureAnalyzer::DihedralTensor &out_dihedrals,
-    const tbb::enumerable_thread_specific<correlation::analysis::StructureAnalyzer::DihedralTensor>
-        &ets,
-    size_t num_elements) {
-  for (const auto &local_tensor : ets) {
-    for (size_t idx_a = 0; idx_a < num_elements; ++idx_a) {
-      for (size_t idx_b = 0; idx_b < num_elements; ++idx_b) {
-        for (size_t idx_c = 0; idx_c < num_elements; ++idx_c) {
-          for (size_t idx_d = 0; idx_d < num_elements; ++idx_d) {
-            out_dihedrals[idx_a][idx_b][idx_c][idx_d].insert(
-                out_dihedrals[idx_a][idx_b][idx_c][idx_d].end(),
-                local_tensor[idx_a][idx_b][idx_c][idx_d].begin(),
-                local_tensor[idx_a][idx_b][idx_c][idx_d].end());
-          }
-        }
-      }
-    }
+  const real_t b2_norm = neighbor_c.distance;
+  if (b2_norm < static_cast<real_t>(1e-8)) {
+    return;
   }
+
+  const int type_b = atoms[idx_b].elementId();
+  const int type_c = atoms[idx_c].elementId();
+  if (type_b < 0 || type_c < 0 || std::cmp_greater_equal(type_b, params.num_elements) ||
+      std::cmp_greater_equal(type_c, params.num_elements)) {
+    return;
+  }
+
+  const correlation::math::Vector3<real_t> &r_bc = neighbor_c.r_ij;
+  const correlation::math::Vector3<real_t> b2_hat = r_bc / b2_norm;
+
+  precomputePlanesA(idx_c, graph.getNeighbors(idx_b), atoms, params.num_elements, r_bc, b2_hat,
+                    state.planes_a);
+  if (state.planes_a.empty()) {
+    return;
+  }
+
+  precomputePlanesD(idx_b, graph.getNeighbors(idx_c), atoms, params.num_elements, r_bc,
+                    state.planes_d);
+  if (state.planes_d.empty()) {
+    return;
+  }
+
+  accumulateBondDihedrals(static_cast<size_t>(type_b), static_cast<size_t>(type_c), params, state);
 }
 
 } // namespace
 
-void DihedralCalculator::compute(
-    const correlation::core::Cell &cell, const correlation::core::NeighborGraph &graph,
-    correlation::analysis::StructureAnalyzer::DihedralTensor &out_dihedrals) {
+FlatDihedralHistogram
+DihedralCalculator::computeHistogram(const correlation::core::Cell &cell,
+                                     const correlation::core::NeighborGraph &graph,
+                                     const DihedralHistogramConfig &config) {
+  if (config.bin_width_deg <= static_cast<real_t>(0.0)) {
+    throw std::invalid_argument("Dihedral bin_width_deg must be strictly positive.");
+  }
+  if (config.max_angle_deg <= config.min_angle_deg) {
+    throw std::invalid_argument("max_angle_deg must be greater than min_angle_deg.");
+  }
+
   const auto &atoms = cell.atoms();
   const size_t atom_count = atoms.size();
   const size_t num_elements = cell.elements().size();
+  const size_t num_bins = std::max<size_t>(
+      1U, static_cast<size_t>(
+              std::ceil((config.max_angle_deg - config.min_angle_deg) / config.bin_width_deg)));
 
-  // Initialize thread-local storage
-  tbb::enumerable_thread_specific<correlation::analysis::StructureAnalyzer::DihedralTensor> ets(
-      [&] {
-        return correlation::analysis::StructureAnalyzer::DihedralTensor(
-            num_elements,
-            std::vector<std::vector<std::vector<std::vector<real_t>>>>(
-                num_elements, std::vector<std::vector<std::vector<real_t>>>(
-                                  num_elements, std::vector<std::vector<real_t>>(num_elements))));
-      });
+  const size_t elem_sq = num_elements * num_elements;
+  const size_t total_bins = elem_sq * elem_sq * num_bins;
 
-  tbb::parallel_for(
-      tbb::blocked_range<size_t>(0, atom_count),
-      [&](const tbb::blocked_range<size_t> &blocked_range) {
-        auto &local_tensor = ets.local();
+  FlatDihedralHistogram result{
+      .num_elements = num_elements,
+      .num_bins = num_bins,
+      .counts = {},
+  };
+  if (num_elements == 0U || atom_count == 0U) {
+    result.counts.assign(total_bins, 0U);
+    return result;
+  }
 
-        // Let atom `idx_b` be atom `B` in the A-B-C-D sequence
-        for (size_t idx_b = blocked_range.begin(); idx_b != blocked_range.end(); ++idx_b) {
-          const auto &neighbors_b = graph.getNeighbors(idx_b);
-          if (neighbors_b.size() < 2) {
-            continue;
-          }
+  const DihedralBinParams params{
+      .num_elements = num_elements,
+      .num_bins = num_bins,
+      .min_deg = config.min_angle_deg,
+      .max_deg = config.max_angle_deg,
+      .inv_bin_width = static_cast<real_t>(1.0) / config.bin_width_deg,
+  };
 
-          // Loop over all neighbors of B, which we consider as `C`
-          for (const auto &neighbor_c : neighbors_b) {
-            size_t const idx_c = neighbor_c.index;
+  tbb::enumerable_thread_specific<DihedralThreadState> ets([total_bins] {
+    DihedralThreadState state;
+    state.flat_counts.assign(total_bins, 0U);
+    state.planes_a.reserve(32);
+    state.planes_d.reserve(32);
+    return state;
+  });
 
-            // To prevent real_t counting the identical bond B-C as C-B,
-            // we enforce an ordering constraint: B < C
-            if (idx_b >= idx_c) {
-              continue;
-            }
+  tbb::parallel_for(tbb::blocked_range<size_t>(0, atom_count),
+                    [&](const tbb::blocked_range<size_t> &range) {
+                      auto &state = ets.local();
+                      for (size_t idx_b = range.begin(); idx_b != range.end(); ++idx_b) {
+                        for (const auto &neighbor_c : graph.getNeighbors(idx_b)) {
+                          processCentralBond(idx_b, neighbor_c, graph, atoms, params, state);
+                        }
+                      }
+                    });
 
-            const auto &neighbors_c = graph.getNeighbors(idx_c);
-            if (neighbors_c.size() < 2) {
-              continue;
-            }
-
-            findAndProcessDihedralsForPair(idx_b, idx_c, graph, atoms, neighbor_c, local_tensor);
-          }
-        }
-      });
-
-  out_dihedrals.clear();
-  ensureDihedralTensorSize(out_dihedrals, num_elements);
-  mergeThreadLocalTensors(out_dihedrals, ets, num_elements);
+  result.counts.assign(total_bins, 0U);
+  for (const auto &state : ets) {
+    for (size_t idx = 0; idx < total_bins; ++idx) {
+      result.counts[idx] += state.flat_counts[idx];
+    }
+  }
+  return result;
 }
 
 } // namespace correlation::calculators

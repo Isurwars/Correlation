@@ -6,6 +6,7 @@
 add_executable(correlation_benchmarks
     main.cpp
     BM_DistanceCalculator.cpp
+    BM_AngleDihedral.cpp
     BM_MotifFinder.cpp
     BM_GraphDescriptors.cpp
     BM_SteinhardtPerAtom.cpp

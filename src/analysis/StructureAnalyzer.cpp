@@ -6,16 +6,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 #include "analysis/StructureAnalyzer.hpp"
-#include "calculators/spatial/AngleCalculator.hpp"
-#include "calculators/spatial/DihedralCalculator.hpp"
 #include "calculators/spatial/DistanceCalculator.hpp"
 
 #include <algorithm>
 #include <cmath>
-#include <mutex>
 #include <stdexcept>
-#include <tbb/blocked_range.h>
-#include <tbb/parallel_reduce.h>
 #include <utility>
 #include <vector>
 
@@ -102,80 +97,8 @@ StructureAnalyzer::StructureAnalyzer(const correlation::core::Cell &cell, real_t
     : StructureAnalyzer(std::make_shared<correlation::core::Cell>(cell), cutoff,
                         std::move(bond_cutoffs), ignore_periodic_self_interactions, r_bin_width) {}
 
-StructureAnalyzer::StructureAnalyzer(StructureAnalyzer &&other) noexcept
-    : cell_(std::move(other.cell_)), cutoff_sq_(other.cutoff_sq_),
-      bond_cutoffs_(std::move(other.bond_cutoffs_)),
-      ignore_periodic_self_interactions_(other.ignore_periodic_self_interactions_),
-      neighbor_graph_(std::move(other.neighbor_graph_)),
-      raw_histograms_(std::move(other.raw_histograms_)),
-      angle_tensor_(std::move(other.angle_tensor_)),
-      dihedral_tensor_(std::move(other.dihedral_tensor_)),
-      angles_computed_(other.angles_computed_.load(std::memory_order_relaxed)),
-      dihedrals_computed_(other.dihedrals_computed_.load(std::memory_order_relaxed)) {}
+StructureAnalyzer::StructureAnalyzer(StructureAnalyzer &&other) noexcept = default;
 
-StructureAnalyzer &StructureAnalyzer::operator=(StructureAnalyzer &&other) noexcept {
-  if (this != &other) {
-    const std::scoped_lock lock(compute_mutex_, other.compute_mutex_);
-    cell_ = std::move(other.cell_);
-    cutoff_sq_ = other.cutoff_sq_;
-    bond_cutoffs_ = std::move(other.bond_cutoffs_);
-    ignore_periodic_self_interactions_ = other.ignore_periodic_self_interactions_;
-    neighbor_graph_ = std::move(other.neighbor_graph_);
-    raw_histograms_ = std::move(other.raw_histograms_);
-    angle_tensor_ = std::move(other.angle_tensor_);
-    dihedral_tensor_ = std::move(other.dihedral_tensor_);
-    angles_computed_.store(other.angles_computed_.load(std::memory_order_relaxed),
-                           std::memory_order_relaxed);
-    dihedrals_computed_.store(other.dihedrals_computed_.load(std::memory_order_relaxed),
-                              std::memory_order_relaxed);
-  }
-  return *this;
-}
-
-const StructureAnalyzer::AngleTensor &StructureAnalyzer::angles() const {
-  ensureAnglesComputed();
-  return angle_tensor_;
-}
-
-const StructureAnalyzer::DihedralTensor &StructureAnalyzer::dihedrals() const {
-  ensureDihedralsComputed();
-  return dihedral_tensor_;
-}
-
-void StructureAnalyzer::ensureAnglesComputed() const {
-  if (angles_computed_.load(std::memory_order_acquire)) {
-    return;
-  }
-  const std::scoped_lock lock(compute_mutex_);
-  if (angles_computed_.load(std::memory_order_relaxed)) {
-    return;
-  }
-  const size_t num_elements = cell_->elements().size();
-  angle_tensor_.resize(num_elements,
-                       std::vector<std::vector<std::vector<real_t>>>(
-                           num_elements, std::vector<std::vector<real_t>>(num_elements)));
-
-  correlation::calculators::AngleCalculator::compute(*cell_, neighbor_graph_, angle_tensor_);
-  angles_computed_.store(true, std::memory_order_release);
-}
-
-void StructureAnalyzer::ensureDihedralsComputed() const {
-  if (dihedrals_computed_.load(std::memory_order_acquire)) {
-    return;
-  }
-  const std::scoped_lock lock(compute_mutex_);
-  if (dihedrals_computed_.load(std::memory_order_relaxed)) {
-    return;
-  }
-  const size_t num_elements = cell_->elements().size();
-  dihedral_tensor_.resize(
-      num_elements,
-      std::vector<std::vector<std::vector<std::vector<real_t>>>>(
-          num_elements, std::vector<std::vector<std::vector<real_t>>>(
-                            num_elements, std::vector<std::vector<real_t>>(num_elements))));
-
-  correlation::calculators::DihedralCalculator::compute(*cell_, neighbor_graph_, dihedral_tensor_);
-  dihedrals_computed_.store(true, std::memory_order_release);
-}
+StructureAnalyzer &StructureAnalyzer::operator=(StructureAnalyzer &&other) noexcept = default;
 
 } // namespace correlation::analysis
