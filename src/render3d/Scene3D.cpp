@@ -280,6 +280,8 @@ void Scene3D::clear() noexcept {
   atoms_.clear();
   bonds_.clear();
   unit_cell_lines_.clear();
+  guide_lines_.clear();
+  polyhedra_.clear();
   bounds_min_ = math::Vector3<float>(0.0F, 0.0F, 0.0F);
   bounds_max_ = math::Vector3<float>(0.0F, 0.0F, 0.0F);
   has_lattice_ = false;
@@ -416,6 +418,76 @@ std::shared_ptr<Scene3D> Scene3D::fromCell(const core::Cell &cell, double bond_c
   return scene;
 }
 
+void Scene3D::applyRepresentationPreset(RepresentationPreset preset) noexcept {
+  switch (preset) {
+  case RepresentationPreset::SpaceFilling:
+    atom_scale_ = 1.0F;
+    for (auto &atom : atoms_) {
+      atom.radius = std::max(0.25F, atom.covalent_radius * atom_scale_);
+    }
+    break;
+  case RepresentationPreset::Licorice:
+    atom_scale_ = 0.22F;
+    for (auto &atom : atoms_) {
+      atom.radius = 0.14F;
+    }
+    for (auto &bond : bonds_) {
+      bond.radius = 0.14F;
+    }
+    break;
+  case RepresentationPreset::Polyhedra:
+    atom_scale_ = 0.30F;
+    for (auto &atom : atoms_) {
+      atom.radius = std::max(0.15F, atom.covalent_radius * atom_scale_);
+    }
+    for (auto &bond : bonds_) {
+      bond.radius = 0.08F;
+    }
+    break;
+  case RepresentationPreset::BallAndStick:
+  default:
+    atom_scale_ = 0.35F;
+    for (auto &atom : atoms_) {
+      atom.radius = std::max(0.15F, atom.covalent_radius * atom_scale_);
+    }
+    for (auto &bond : bonds_) {
+      bond.radius = 0.08F;
+    }
+    break;
+  }
+}
+
+namespace {
+
+void appendShiftedGeometry(const std::vector<AtomInstance> &src_atoms,
+                           const std::vector<BondInstance> &src_bonds,
+                           const std::vector<PolyhedronFace> &src_polyhedra,
+                           const math::Vector3<float> &shift,
+                           std::vector<AtomInstance> &dst_atoms,
+                           std::vector<BondInstance> &dst_bonds,
+                           std::vector<PolyhedronFace> &dst_polyhedra) {
+  for (const auto &atom : src_atoms) {
+    AtomInstance copy = atom;
+    copy.position = atom.position + shift;
+    dst_atoms.push_back(copy);
+  }
+  for (const auto &bond : src_bonds) {
+    BondInstance copy = bond;
+    copy.start = bond.start + shift;
+    copy.end = bond.end + shift;
+    dst_bonds.push_back(copy);
+  }
+  for (const auto &face : src_polyhedra) {
+    PolyhedronFace copy = face;
+    for (auto &vert : copy.vertices) {
+      vert = vert + shift;
+    }
+    dst_polyhedra.push_back(copy);
+  }
+}
+
+} // namespace
+
 std::shared_ptr<Scene3D> Scene3D::buildVisualSupercell(int rep_a, int rep_b, int rep_c,
                                                        std::size_t max_atoms) const {
   const int rep_x = std::clamp(rep_a, 1, 3);
@@ -452,17 +524,8 @@ std::shared_ptr<Scene3D> Scene3D::buildVisualSupercell(int rep_a, int rep_b, int
         const math::Vector3<float> shift = vec_a * static_cast<float>(ix) +
                                            vec_b * static_cast<float>(iy) +
                                            vec_c * static_cast<float>(iz);
-        for (const auto &atom : atoms_) {
-          AtomInstance copy = atom;
-          copy.position = atom.position + shift;
-          result->atoms_.push_back(copy);
-        }
-        for (const auto &bond : bonds_) {
-          BondInstance copy = bond;
-          copy.start = bond.start + shift;
-          copy.end = bond.end + shift;
-          result->bonds_.push_back(copy);
-        }
+        appendShiftedGeometry(atoms_, bonds_, polyhedra_, shift, result->atoms_, result->bonds_,
+                              result->polyhedra_);
       }
     }
   }

@@ -348,6 +348,11 @@ export component AppWindow inherits Window {
     in property <[CameraBookmarkItem]> structure_3d_camera_bookmarks: [];
     in property <int> structure_3d_loop_start: 0;
     in property <int> structure_3d_loop_end: -1;
+    in property <int> structure_3d_rep_preset: 0;
+    in property <int> structure_3d_color_mode: 0;
+    in property <int> structure_3d_viewport_bg: 0;
+    in property <int> structure_3d_lighting_preset: 0;
+    in property <bool> structure_3d_motion_trails: false;
     in property <SlabClipState> structure_3d_slab_clip: {
         enabled: false,
         x_min: 0.0,
@@ -587,6 +592,12 @@ export component AppWindow inherits Window {
     callback recall_camera_bookmark_3d(int);
     callback delete_camera_bookmark_3d(int);
     callback set_loop_range_3d(int, int);
+    callback set_rep_preset_3d(int);
+    callback set_color_mode_3d(int);
+    callback set_viewport_bg_3d(int);
+    callback set_lighting_preset_3d(int);
+    callback toggle_motion_trails_3d(bool);
+    callback mini_hud_clicked_3d(float);
     callback set_slab_clip_3d(SlabClipState);
     callback reset_slab_clip_3d();
 
@@ -1163,6 +1174,16 @@ export component AppWindow inherits Window {
                     save_camera_bookmark => { root.save_camera_bookmark_3d(); }
                     recall_camera_bookmark(id) => { root.recall_camera_bookmark_3d(id); }
                     delete_camera_bookmark(id) => { root.delete_camera_bookmark_3d(id); }
+                    rep_preset: root.structure_3d_rep_preset;
+                    color_mode: root.structure_3d_color_mode;
+                    viewport_bg: root.structure_3d_viewport_bg;
+                    lighting_preset: root.structure_3d_lighting_preset;
+                    motion_trails: root.structure_3d_motion_trails;
+                    set_rep_preset(p) => { root.set_rep_preset_3d(p); }
+                    set_color_mode(m) => { root.set_color_mode_3d(m); }
+                    set_viewport_bg(bg) => { root.set_viewport_bg_3d(bg); }
+                    set_lighting_preset(lp) => { root.set_lighting_preset_3d(lp); }
+                    toggle_motion_trails(en) => { root.toggle_motion_trails_3d(en); }
                 }
 
                 // Splitter Handle between Column 1 and Column 2
@@ -1348,6 +1369,7 @@ export component AppWindow inherits Window {
                     hover_atom_3d(nx, ny) => { root.hover_atom_3d(nx, ny); }
                     clear_hover_atom_3d => { root.clear_hover_atom_3d(); }
                     set_loop_range_3d(lo, hi) => { root.set_loop_range_3d(lo, hi); }
+                    mini_hud_clicked_3d(nx) => { root.mini_hud_clicked_3d(nx); }
                     measure_atom_3d(nx, ny) => { root.measure_atom_3d(nx, ny); }
                     clear_measurement_3d => { root.clear_measurement_3d(); }
                     focus_picked_atom_3d => { root.focus_picked_atom_3d(); }

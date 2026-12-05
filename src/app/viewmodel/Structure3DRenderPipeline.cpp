@@ -132,6 +132,7 @@ Structure3DRenderPipeline::renderSnapshotOffscreen(const RenderPipelineSnapshot 
       .depth_cueing = snapshot.depth_cueing,
       .ssao_enabled = snapshot.ssao_enabled,
       .background_color = bg_color,
+      .lighting_preset = snapshot.lighting_preset,
   });
   temp_engine->setCamera(snap_cam);
   temp_engine->setScene(snapshot.scene);
@@ -207,6 +208,8 @@ void Structure3DRenderPipeline::renderLoop() {
     engine_->setRenderStyle(render3d::RenderStyleConfig{
         .depth_cueing = snapshot.depth_cueing,
         .ssao_enabled = snapshot.ssao_enabled,
+        .background_color = snapshot.background_color,
+        .lighting_preset = snapshot.lighting_preset,
     });
     engine_->setGpuHaloConfig(render3d::GpuHaloConfig{
         .enabled = snapshot.gpu_halos_enabled,

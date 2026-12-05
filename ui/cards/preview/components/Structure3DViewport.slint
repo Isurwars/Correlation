@@ -111,6 +111,7 @@ export component Structure3DViewport inherits Rectangle {
     callback export_snapshot();
     callback set_dist_metric(int);
     callback toggle_dist_hud(bool);
+    callback mini_hud_clicked(float);
     callback toggle_phase_panel();
 
     // Workflow properties & callbacks
@@ -380,6 +381,7 @@ export component Structure3DViewport inherits Rectangle {
                 root.dist_hud_visible = false;
                 root.toggle_dist_hud(false);
             }
+            chart_clicked(nx) => { root.mini_hud_clicked(nx); }
         }
 
         // Status Pills, Computing Indicator, Nav Hint, Colorbar & Scale Bar Overlays

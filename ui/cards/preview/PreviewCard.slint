@@ -236,6 +236,7 @@ export component PreviewCard inherits FilledCard {
     callback export_snapshot_3d();
     callback set_structure_3d_dist_metric(int);
     callback toggle_structure_3d_dist_hud(bool);
+    callback mini_hud_clicked_3d(float);
 
     callback toggle_phase_search_3d(bool);
     callback toggle_phase_panel_3d();
@@ -570,6 +571,7 @@ export component PreviewCard inherits FilledCard {
                 dist_in_mean: root.structure_3d_dist_in_mean;
                 set_dist_metric(m) => { root.set_structure_3d_dist_metric(m); }
                 toggle_dist_hud(v) => { root.toggle_structure_3d_dist_hud(v); }
+                mini_hud_clicked(nx) => { root.mini_hud_clicked_3d(nx); }
                 measure_mode <=> root.structure_3d_measure_mode;
                 isolate_shell_mode: root.structure_3d_isolate_shell_mode;
                 measurement_labels: root.structure_3d_measurement_labels;

@@ -45,6 +45,16 @@ struct GpuHaloConfig {
 };
 
 /**
+ * @enum LightingPreset
+ * @brief Shading preset for interactive 3D viewport and publication figure preparation.
+ */
+enum class LightingPreset : std::uint8_t {
+  Studio = 0,          ///< Balanced hemisphere ambient + specular rim shading.
+  FlatPublication = 1, ///< High-ambient flat shading ideal for white-background papers.
+  HighContrast = 2,    ///< Dramatic low-ambient key lighting with crisp specular highlights.
+};
+
+/**
  * @struct RenderStyleConfig
  * @brief Visual shading and background styling configuration for 3D render engines.
  */
@@ -52,6 +62,7 @@ struct RenderStyleConfig {
   bool depth_cueing{true};
   bool ssao_enabled{true};
   RgbaColor background_color{.r = 25, .g = 25, .b = 31, .a = 255};
+  LightingPreset lighting_preset{LightingPreset::Studio};
 };
 
 /**

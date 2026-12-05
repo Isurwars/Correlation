@@ -27,6 +27,11 @@ export component Structure3DSceneTab inherits ScrollView {
     in property <bool> is_isometric: false;
     in property <bool> depth_cueing_enabled: true;
     in property <bool> ssao_enabled: true;
+    in property <int> rep_preset: 0;
+    in property <int> color_mode: 0;
+    in property <int> viewport_bg: 0;
+    in property <int> lighting_preset: 0;
+    in property <bool> motion_trails: false;
     in property <int> supercell_x: 1;
     in property <int> supercell_y: 1;
     in property <int> supercell_z: 1;
@@ -55,6 +60,11 @@ export component Structure3DSceneTab inherits ScrollView {
     callback toggle_projection(bool);
     callback toggle_depth_cueing(bool);
     callback toggle_ssao(bool);
+    callback set_rep_preset(int);
+    callback set_color_mode(int);
+    callback set_viewport_bg(int);
+    callback set_lighting_preset(int);
+    callback toggle_motion_trails(bool);
     callback set_visual_supercell(int, int, int);
     callback reset_visual_supercell();
     callback export_trajectory_animation(bool, int);
@@ -114,6 +124,92 @@ export component Structure3DSceneTab inherits ScrollView {
             padding-left: MaterialStyleMetrics.padding_6;
             padding-bottom: MaterialStyleMetrics.padding_4;
 
+            MaterialText {
+                text: "Representation";
+                style: MaterialTypography.label_small_prominent;
+                color: MaterialPalette.on_surface_variant;
+            }
+
+            SegmentedButton {
+                segment_height: MaterialStyleMetrics.size_24;
+                model: [
+                    { label: "B&S", enabled: true },
+                    { label: "VdW", enabled: true },
+                    { label: "Sticks", enabled: true },
+                    { label: "Poly", enabled: true },
+                ];
+                tooltips: [
+                    "Ball & Stick representation (default).",
+                    "Space-Filling (Van der Waals) spheres.",
+                    "Licorice sticks highlighting network topology.",
+                    "Coordination Polyhedra (Vulkan shaded / CPU wireframe).",
+                ];
+                current_index: root.rep_preset;
+                selected(idx) => { root.set_rep_preset(idx); }
+            }
+
+            MaterialText {
+                text: "Color Atoms By";
+                style: MaterialTypography.label_small_prominent;
+                color: MaterialPalette.on_surface_variant;
+            }
+
+            SegmentedButton {
+                segment_height: MaterialStyleMetrics.size_24;
+                model: [
+                    { label: "CPK", enabled: true },
+                    { label: "CN", enabled: true },
+                    { label: "Disp", enabled: true },
+                    { label: "Z", enabled: true },
+                ];
+                tooltips: [
+                    "Standard CPK chemical element colors.",
+                    "Direct core coloring by Coordination Number (CN).",
+                    "Direct core coloring by atomic displacement vs Frame 0.",
+                    "Direct core coloring by Z-height across the simulation box.",
+                ];
+                current_index: root.color_mode;
+                selected(idx) => { root.set_color_mode(idx); }
+            }
+
+            MaterialText {
+                text: "Viewport Background & Lighting";
+                style: MaterialTypography.label_small_prominent;
+                color: MaterialPalette.on_surface_variant;
+            }
+
+            SegmentedButton {
+                segment_height: MaterialStyleMetrics.size_24;
+                model: [
+                    { label: "Dark", enabled: true },
+                    { label: "Paper", enabled: true },
+                    { label: "Gray", enabled: true },
+                ];
+                tooltips: [
+                    "Dark theme viewport background.",
+                    "Pure white WYSIWYG publication background.",
+                    "Soft light-gray neutral background.",
+                ];
+                current_index: root.viewport_bg;
+                selected(idx) => { root.set_viewport_bg(idx); }
+            }
+
+            SegmentedButton {
+                segment_height: MaterialStyleMetrics.size_24;
+                model: [
+                    { label: "Studio", enabled: true },
+                    { label: "Flat", enabled: true },
+                    { label: "Contrast", enabled: true },
+                ];
+                tooltips: [
+                    "Balanced studio hemisphere + specular shading.",
+                    "Flat publication shading for white-background figures.",
+                    "High-contrast dramatic key lighting.",
+                ];
+                current_index: root.lighting_preset;
+                selected(idx) => { root.set_lighting_preset(idx); }
+            }
+
             MaterialSlider {
                 label: "Ball Scale";
                 value: root.atom_scale;
@@ -136,6 +232,13 @@ export component Structure3DSceneTab inherits ScrollView {
                 check_state_bool: root.ssao_enabled;
                 tooltip_text: "Apply screen-space depth contact shading in cavities and voids (Vulkan GPU).";
                 checked_state_changed(en) => { root.toggle_ssao(en); }
+            }
+
+            if root.total_frames > 1: CheckBoxRow {
+                text: "Atomic Motion Trails";
+                check_state_bool: root.motion_trails;
+                tooltip_text: "Render fading displacement trails over recent trajectory frames.";
+                checked_state_changed(en) => { root.toggle_motion_trails(en); }
             }
         }
 

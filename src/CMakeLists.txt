@@ -229,6 +229,7 @@ set(RENDER3D_SOURCES
     render3d/Camera3D.cpp
     render3d/RayPicker.cpp
     render3d/Scene3D.cpp
+    render3d/PolyhedraBuilder.cpp
     render3d/cpu/SoftwareRasterizer.cpp
     render3d/cpu/CpuRenderEngine.cpp
     render3d/RenderEngineFactory.cpp

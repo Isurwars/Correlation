@@ -50,12 +50,33 @@ void main() {
     vec3 halfway = normalize(light_dir_view + view_dir);
 
     float diff = max(dot(normal, light_dir_view), 0.0);
-    float spec = pow(max(dot(normal, halfway), 0.0), 32.0);
+    float lighting_mode = ubo.light_dir.w;
     float hemi = 0.5 + 0.5 * normal.y;
-    vec3 ambient_rgb = mix(vec3(0.22, 0.24, 0.30), vec3(0.42, 0.44, 0.48), hemi);
-    float rim = pow(1.0 - max(dot(normal, view_dir), 0.0), 3.0) * 0.16;
 
-    vec3 shaded = (ambient_rgb + 0.65 * diff) * in_color.rgb * dim + (0.30 * spec + rim * dim) * vec3(1.0);
+    float shininess = (lighting_mode >= 1.5) ? 48.0 : ((lighting_mode >= 0.5) ? 12.0 : 32.0);
+    float spec = pow(max(dot(normal, halfway), 0.0), shininess);
+
+    vec3 ambient_rgb = mix(vec3(0.22, 0.24, 0.30), vec3(0.42, 0.44, 0.48), hemi);
+    float diff_weight = 0.65;
+    float spec_weight = 0.30;
+    float rim_weight = 0.16;
+
+    if (lighting_mode >= 1.5) {
+        // High-Contrast dramatic key light
+        ambient_rgb = mix(vec3(0.11, 0.12, 0.16), vec3(0.24, 0.26, 0.30), hemi);
+        diff_weight = 0.90;
+        spec_weight = 0.52;
+        rim_weight = 0.24;
+    } else if (lighting_mode >= 0.5) {
+        // Flat Publication shading for clean white-background figures
+        ambient_rgb = vec3(0.58, 0.59, 0.61);
+        diff_weight = 0.44;
+        spec_weight = 0.06;
+        rim_weight = 0.02;
+    }
+
+    float rim = pow(1.0 - max(dot(normal, view_dir), 0.0), 3.0) * rim_weight;
+    vec3 shaded = (ambient_rgb + diff_weight * diff) * in_color.rgb * dim + (spec_weight * spec + rim * dim) * vec3(1.0);
 
     if (ubo.fog_params.x > 0.5) {
         float view_depth = -hit_point.z;

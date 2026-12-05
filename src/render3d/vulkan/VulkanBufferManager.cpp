@@ -40,10 +40,12 @@ void VulkanBufferManager::moveFrom(VulkanBufferManager &other) noexcept {
   atom_instance_buffer_ = std::move(other.atom_instance_buffer_);
   bond_instance_buffer_ = std::move(other.bond_instance_buffer_);
   wireframe_vertex_buffer_ = std::move(other.wireframe_vertex_buffer_);
+  polyhedron_vertex_buffer_ = std::move(other.polyhedron_vertex_buffer_);
 
   atom_instance_count_ = std::exchange(other.atom_instance_count_, 0);
   bond_instance_count_ = std::exchange(other.bond_instance_count_, 0);
   wireframe_vertex_count_ = std::exchange(other.wireframe_vertex_count_, 0);
+  polyhedron_vertex_count_ = std::exchange(other.polyhedron_vertex_count_, 0);
 }
 
 bool VulkanBufferManager::initialize(VkDevice device, VkPhysicalDevice physical_device,
@@ -74,10 +76,12 @@ void VulkanBufferManager::destroy() noexcept {
   atom_instance_count_ = 0;
   bond_instance_count_ = 0;
   wireframe_vertex_count_ = 0;
+  polyhedron_vertex_count_ = 0;
 
   atom_instance_buffer_.destroy();
   bond_instance_buffer_.destroy();
   wireframe_vertex_buffer_.destroy();
+  polyhedron_vertex_buffer_.destroy();
   sphere_quad_buffer_.destroy();
   cylinder_quad_buffer_.destroy();
   scene_ubo_.destroy();
@@ -202,6 +206,7 @@ void VulkanBufferManager::uploadScene(const Scene3D &scene, const Camera3D &came
     combined.insert(combined.end(), scene.guideLines().begin(), scene.guideLines().end());
     uploadWireframeLines(combined);
   }
+  uploadPolyhedra(scene.polyhedra());
 }
 
 void VulkanBufferManager::uploadUbo(const Camera3D &camera, const ViewportDimensions &dimensions,
@@ -218,7 +223,7 @@ void VulkanBufferManager::uploadUbo(const Camera3D &camera, const ViewportDimens
       .view = camera.viewMatrix().data(),
       .proj = proj.data(),
       .camera_pos = {eye.x(), eye.y(), eye.z(), 1.0F},
-      .light_dir = {0.0F, 0.5F, 1.0F, 0.0F},
+      .light_dir = {0.0F, 0.5F, 1.0F, static_cast<float>(style.lighting_preset)},
       .viewport_size =
           {
               static_cast<float>(dimensions.width),
@@ -320,6 +325,37 @@ void VulkanBufferManager::uploadWireframeLines(const std::vector<LineSegment> &l
 
   wireframe_vertex_buffer_.ensureCapacity(device_, physical_device_, desc);
   wireframe_vertex_buffer_.upload(byte_span);
+}
+
+void VulkanBufferManager::uploadPolyhedra(const std::vector<PolyhedronFace> &faces) {
+  polyhedron_vertex_count_ = static_cast<uint32_t>(faces.size() * 3);
+  if (faces.empty()) {
+    return;
+  }
+
+  std::vector<PolyhedronVertexData> vertices;
+  vertices.reserve(faces.size() * 3);
+  for (const auto &face : faces) {
+    const std::array<float, 4> color = toFloatRgba(face.color);
+    const std::array<float, 3> normal{face.normal.x(), face.normal.y(), face.normal.z()};
+    for (const auto &vert : face.vertices) {
+      vertices.push_back(PolyhedronVertexData{
+          .position = {vert.x(), vert.y(), vert.z()},
+          .normal = normal,
+          .color = color,
+      });
+    }
+  }
+
+  const auto byte_span = std::as_bytes(std::span{vertices.data(), vertices.size()});
+  const BufferAllocationDesc desc{
+      .size = static_cast<VkDeviceSize>(byte_span.size()),
+      .usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
+      .properties = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+  };
+
+  polyhedron_vertex_buffer_.ensureCapacity(device_, physical_device_, desc);
+  polyhedron_vertex_buffer_.upload(byte_span);
 }
 
 #endif // CORRELATION_USE_VULKAN

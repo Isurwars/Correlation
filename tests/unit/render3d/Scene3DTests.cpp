@@ -8,6 +8,7 @@
 
 #include "core/Cell.hpp"
 #include "render3d/ElementColors.hpp"
+#include "render3d/PolyhedraBuilder.hpp"
 #include "render3d/Scene3D.hpp"
 #include <gtest/gtest.h>
 
@@ -198,6 +199,71 @@ TEST(Scene3DTests, SetAtomScaleUpdatesRadiiAndClamps) {
   EXPECT_FLOAT_EQ(scene->atomScale(), 2.0F);
   scene->setAtomScale(0.01F);
   EXPECT_FLOAT_EQ(scene->atomScale(), 0.05F);
+}
+
+TEST(Scene3DTests, RepresentationPresetsUpdateRadii) {
+  core::Cell cell;
+  cell.addAtom("Si", math::Vector3<real_t>(0.0F, 0.0F, 0.0F));
+  cell.addAtom("O", math::Vector3<real_t>(1.6F, 0.0F, 0.0F));
+  const auto scene = Scene3D::fromCell(cell, 1.15, true, false);
+  ASSERT_NE(scene, nullptr);
+
+  scene->applyRepresentationPreset(RepresentationPreset::SpaceFilling);
+  EXPECT_FLOAT_EQ(scene->atomScale(), 1.0F);
+
+  scene->applyRepresentationPreset(RepresentationPreset::Licorice);
+  EXPECT_FLOAT_EQ(scene->atoms()[0].radius, 0.14F);
+  if (!scene->bonds().empty()) {
+    EXPECT_FLOAT_EQ(scene->bonds()[0].radius, 0.14F);
+  }
+
+  scene->applyRepresentationPreset(RepresentationPreset::BallAndStick);
+  EXPECT_FLOAT_EQ(scene->atomScale(), 0.35F);
+}
+
+TEST(Scene3DTests, PolyhedraBuilderGeneratesFourFacesForIdealTetrahedron) {
+  core::Cell cell;
+  cell.addAtom("Si", math::Vector3<real_t>(0.0F, 0.0F, 0.0F));
+  cell.addAtom("O", math::Vector3<real_t>(0.9F, 0.9F, 0.9F));
+  cell.addAtom("O", math::Vector3<real_t>(0.9F, -0.9F, -0.9F));
+  cell.addAtom("O", math::Vector3<real_t>(-0.9F, 0.9F, -0.9F));
+  cell.addAtom("O", math::Vector3<real_t>(-0.9F, -0.9F, 0.9F));
+
+  const auto scene = Scene3D::fromCell(cell, 1.25, true, false);
+  ASSERT_NE(scene, nullptr);
+  const auto faces = buildCoordinationPolyhedra(*scene, PolyhedraConfig{
+                                                            .bond_cutoff_scale = 1.25,
+                                                            .min_coordination = 4,
+                                                            .max_coordination = 8,
+                                                            .face_alpha = 110,
+                                                        });
+  // Central Si has CN=4 -> 4 triangular faces; O atoms have CN=1 -> skipped
+  EXPECT_EQ(faces.size(), 4UL);
+  for (const auto &face : faces) {
+    EXPECT_EQ(face.color.a, 110U);
+    EXPECT_NEAR(math::norm(face.normal), 1.0F, 1e-4F);
+  }
+}
+
+TEST(Scene3DTests, PolyhedraBuilderGeneratesEightFacesForIdealOctahedron) {
+  core::Cell cell;
+  cell.addAtom("Ti", math::Vector3<real_t>(0.0F, 0.0F, 0.0F));
+  cell.addAtom("O", math::Vector3<real_t>(1.8F, 0.0F, 0.0F));
+  cell.addAtom("O", math::Vector3<real_t>(-1.8F, 0.0F, 0.0F));
+  cell.addAtom("O", math::Vector3<real_t>(0.0F, 1.8F, 0.0F));
+  cell.addAtom("O", math::Vector3<real_t>(0.0F, -1.8F, 0.0F));
+  cell.addAtom("O", math::Vector3<real_t>(0.0F, 0.0F, 1.8F));
+  cell.addAtom("O", math::Vector3<real_t>(0.0F, 0.0F, -1.8F));
+
+  const auto scene = Scene3D::fromCell(cell, 1.2, true, false);
+  ASSERT_NE(scene, nullptr);
+  const auto faces = buildCoordinationPolyhedra(*scene, PolyhedraConfig{
+                                                            .bond_cutoff_scale = 1.2,
+                                                            .min_coordination = 4,
+                                                            .max_coordination = 8,
+                                                            .face_alpha = 110,
+                                                        });
+  EXPECT_EQ(faces.size(), 8UL);
 }
 
 } // namespace correlation::render3d

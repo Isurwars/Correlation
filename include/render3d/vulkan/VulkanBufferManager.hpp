@@ -73,6 +73,16 @@ struct WireframeVertexData {
 };
 
 /**
+ * @struct PolyhedronVertexData
+ * @brief Vertex attributes for translucent coordination polyhedron triangular faces.
+ */
+struct PolyhedronVertexData {
+  std::array<float, 3> position{0.0F, 0.0F, 0.0F};
+  std::array<float, 3> normal{0.0F, 1.0F, 0.0F};
+  std::array<float, 4> color{1.0F, 1.0F, 1.0F, 0.45F};
+};
+
+/**
  * @class VulkanBufferManager
  * @brief Coordinates GPU memory allocation, dynamic growth, and scene geometric data marshaling.
  */
@@ -143,6 +153,10 @@ public:
     return wireframe_vertex_buffer_.buffer();
   }
   [[nodiscard]] uint32_t wireframeVertexCount() const noexcept { return wireframe_vertex_count_; }
+  [[nodiscard]] VkBuffer polyhedronBuffer() const noexcept {
+    return polyhedron_vertex_buffer_.buffer();
+  }
+  [[nodiscard]] uint32_t polyhedronVertexCount() const noexcept { return polyhedron_vertex_count_; }
   [[nodiscard]] bool isValid() const noexcept { return descriptor_set_ != VK_NULL_HANDLE; }
 
 private:
@@ -153,6 +167,7 @@ private:
   void uploadAtomInstances(const std::vector<AtomInstance> &atoms);
   void uploadBondInstances(const std::vector<BondInstance> &bonds);
   void uploadWireframeLines(const std::vector<LineSegment> &lines);
+  void uploadPolyhedra(const std::vector<PolyhedronFace> &faces);
 
   VkDevice device_{VK_NULL_HANDLE};
   VkPhysicalDevice physical_device_{VK_NULL_HANDLE};
@@ -165,10 +180,12 @@ private:
   VulkanBuffer atom_instance_buffer_;
   VulkanBuffer bond_instance_buffer_;
   VulkanBuffer wireframe_vertex_buffer_;
+  VulkanBuffer polyhedron_vertex_buffer_;
 
   uint32_t atom_instance_count_{0};
   uint32_t bond_instance_count_{0};
   uint32_t wireframe_vertex_count_{0};
+  uint32_t polyhedron_vertex_count_{0};
 };
 
 #endif // CORRELATION_USE_VULKAN

@@ -498,5 +498,58 @@ TEST_F(Structure3DControllerTests, IsolateShellCameraBookmarksLoopRangeAndSlabGu
   EXPECT_GE(controller.scene()->guideLines().size(), 12UL);
 }
 
+TEST_F(Structure3DControllerTests, RepresentationPresetsCoreColoringTrailsAndMiniHud) {
+  const ProgramOptions options;
+  Structure3DController controller(window(), options);
+  controller.handleViewportResized(320.0F, 240.0F);
+
+  const auto traj = std::make_shared<core::Trajectory>();
+  traj->addFrame(createTestCell(0.0F));
+  traj->addFrame(createTestCell(0.3F));
+  traj->addFrame(createTestCell(0.6F));
+  controller.setTrajectory(traj);
+
+  // Representation presets: SpaceFilling disables bonds, BallAndStick re-enables
+  controller.handleSetRepresentationPreset(1);
+  EXPECT_EQ(controller.representationPreset(), 1);
+  EXPECT_FALSE(window().get_structure_3d_bonds_enabled());
+  controller.handleSetRepresentationPreset(2);
+  EXPECT_EQ(controller.representationPreset(), 2);
+  EXPECT_TRUE(window().get_structure_3d_bonds_enabled());
+  controller.handleSetRepresentationPreset(3);
+  EXPECT_EQ(controller.representationPreset(), 3);
+  controller.handleSetRepresentationPreset(0);
+
+  // Direct core atom coloring modes (CPK -> CN -> Displacement -> Z-Height -> CPK)
+  controller.handleSetAtomColorMode(1);
+  EXPECT_EQ(controller.atomColorMode(), 1);
+  controller.handleSetAtomColorMode(2);
+  EXPECT_EQ(controller.atomColorMode(), 2);
+  controller.handleSetAtomColorMode(3);
+  EXPECT_EQ(controller.atomColorMode(), 3);
+  controller.handleSetAtomColorMode(0);
+  EXPECT_EQ(controller.atomColorMode(), 0);
+
+  // WYSIWYG background & lighting presets
+  controller.handleSetViewportBackground(1);
+  EXPECT_EQ(window().get_structure_3d_viewport_bg(), 1);
+  controller.handleSetLightingPreset(1);
+  EXPECT_EQ(window().get_structure_3d_lighting_preset(), 1);
+
+  // Motion trails emit polyline guide segments on frame > 0
+  controller.handleSeekFrame(2);
+  controller.handleToggleMotionTrails(true);
+  EXPECT_TRUE(controller.isMotionTrailsEnabled());
+  ASSERT_NE(controller.scene(), nullptr);
+  EXPECT_FALSE(controller.scene()->guideLines().empty());
+  controller.handleToggleMotionTrails(false);
+
+  // Mini-HUD click triggers and clears radial shell brushing
+  controller.handleMiniHudClick(0.25F);
+  EXPECT_FALSE(std::string_view(window().get_structure_3d_radial_brush_text().data()).empty());
+  controller.handleMiniHudClick(-1.0F);
+  EXPECT_TRUE(std::string_view(window().get_structure_3d_radial_brush_text().data()).empty());
+}
+
 } // namespace
 } // namespace correlation::app

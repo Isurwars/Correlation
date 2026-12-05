@@ -266,6 +266,24 @@ void AppController::registerCameraCallbacks() {
     structure_3d_controller_->handleSetLoopRange(start_frame, end_frame);
   });
 
+  window_.on_set_rep_preset_3d(
+      [this](int preset_idx) { structure_3d_controller_->handleSetRepresentationPreset(preset_idx); });
+
+  window_.on_set_color_mode_3d(
+      [this](int mode) { structure_3d_controller_->handleSetAtomColorMode(mode); });
+
+  window_.on_set_viewport_bg_3d(
+      [this](int bg_mode) { structure_3d_controller_->handleSetViewportBackground(bg_mode); });
+
+  window_.on_set_lighting_preset_3d(
+      [this](int preset_idx) { structure_3d_controller_->handleSetLightingPreset(preset_idx); });
+
+  window_.on_toggle_motion_trails_3d(
+      [this](bool enabled) { structure_3d_controller_->handleToggleMotionTrails(enabled); });
+
+  window_.on_mini_hud_clicked_3d(
+      [this](float norm_x) { structure_3d_controller_->handleMiniHudClick(norm_x); });
+
   window_.on_set_slab_clip_3d([this](const SlabClipState &state) {
     structure_3d_controller_->setSlabClipConfig(SlabClipConfig{
         .enabled = state.enabled,

@@ -10,6 +10,7 @@
 
 #include "core/Cell.hpp"
 #include "render3d/ElementColors.hpp"
+#include <array>
 #include <memory>
 #include <vector>
 
@@ -42,6 +43,27 @@ struct BondInstance {
   math::Vector3<float> end;   ///< Ending atom position.
   float radius{0.12F};        ///< Cylinder visual radius.
   RgbaColor color;            ///< Bond color (interpolated or neutral).
+};
+
+/**
+ * @enum RepresentationPreset
+ * @brief High-level visual representation presets for atomic structures.
+ */
+enum class RepresentationPreset : std::uint8_t {
+  BallAndStick = 0, ///< Standard covalent-scaled balls (0.35x) + bond cylinders.
+  SpaceFilling = 1, ///< Van der Waals / covalent space-filling spheres (1.0x), bonds hidden.
+  Licorice = 2,     ///< Uniform-radius sticks and nodes highlighting network topology.
+  Polyhedra = 3,    ///< Ball-and-stick augmented with shaded coordination polyhedra.
+};
+
+/**
+ * @struct PolyhedronFace
+ * @brief Single triangular face of a coordination polyhedron for 3D visualization.
+ */
+struct PolyhedronFace {
+  std::array<math::Vector3<float>, 3> vertices; ///< Triangle corner positions (Angstroms).
+  math::Vector3<float> normal;                  ///< Outward unit surface normal.
+  RgbaColor color;                              ///< Translucent face RGBA tint.
 };
 
 /**
@@ -118,6 +140,26 @@ public:
    * @param[in] lines New guide lines.
    */
   void setGuideLines(std::vector<LineSegment> lines) noexcept { guide_lines_ = std::move(lines); }
+
+  /**
+   * @brief Gets translucent coordination polyhedron triangular faces.
+   * @return Immutable reference to polyhedron faces.
+   */
+  [[nodiscard]] const std::vector<PolyhedronFace> &polyhedra() const noexcept {
+    return polyhedra_;
+  }
+
+  /**
+   * @brief Replaces coordination polyhedron faces in the scene.
+   * @param[in] faces New triangular polyhedron faces.
+   */
+  void setPolyhedra(std::vector<PolyhedronFace> faces) noexcept { polyhedra_ = std::move(faces); }
+
+  /**
+   * @brief Applies a visual representation preset to atom and bond radii in-place.
+   * @param[in] preset Target representation style.
+   */
+  void applyRepresentationPreset(RepresentationPreset preset) noexcept;
 
   /**
    * @brief Gets the minimum 3D coordinate bounding box limits.
@@ -243,6 +285,7 @@ private:
   std::vector<BondInstance> bonds_;
   std::vector<LineSegment> unit_cell_lines_;
   std::vector<LineSegment> guide_lines_;
+  std::vector<PolyhedronFace> polyhedra_;
   math::Vector3<float> bounds_min_{0.0F, 0.0F, 0.0F};
   math::Vector3<float> bounds_max_{0.0F, 0.0F, 0.0F};
 

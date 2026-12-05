@@ -275,6 +275,28 @@ void rasterizeSphere(const AtomInstance &atom, const Matrix4<float> &view,
 
 } // namespace
 
+namespace {
+
+void rasterizePolyhedraWireframe(const std::vector<PolyhedronFace> &faces,
+                                 const Matrix4<float> &view_proj,
+                                 SoftwareFramebuffer &framebuffer) noexcept {
+  for (const auto &face : faces) {
+    const RgbaColor edge_color{.r = face.color.r, .g = face.color.g, .b = face.color.b, .a = 210};
+    for (std::size_t edge = 0; edge < 3; ++edge) {
+      math::Vector3<float> p0_screen;
+      math::Vector3<float> p1_screen;
+      const auto &vert_a = face.vertices.at(edge);
+      const auto &vert_b = face.vertices.at((edge + 1) % 3);
+      if (projectPoint(vert_a, view_proj, framebuffer.width(), framebuffer.height(), p0_screen) &&
+          projectPoint(vert_b, view_proj, framebuffer.width(), framebuffer.height(), p1_screen)) {
+        drawLineSegment(p0_screen, p1_screen, edge_color, framebuffer);
+      }
+    }
+  }
+}
+
+} // namespace
+
 SoftwareRasterizer::SoftwareRasterizer(RasterizerOptions options) noexcept : options_(options) {}
 
 void SoftwareRasterizer::render(const Scene3D &scene, const Camera3D &camera,
@@ -302,7 +324,7 @@ void SoftwareRasterizer::render(const Scene3D &scene, const Camera3D &camera,
     }
   }
 
-  // 1b. Render 3D overlay guide lines (distance/angle ruler)
+  // 1b. Render 3D overlay guide lines (distance/angle ruler, slab slice, motion trails)
   for (const auto &line : scene.guideLines()) {
     math::Vector3<float> p0_screen;
     math::Vector3<float> p1_screen;
@@ -311,6 +333,9 @@ void SoftwareRasterizer::render(const Scene3D &scene, const Camera3D &camera,
       drawLineSegment(p0_screen, p1_screen, line.color, framebuffer);
     }
   }
+
+  // 1c. CPU Hybrid Fallback: Render coordination polyhedra as crisp wireframe edges
+  rasterizePolyhedraWireframe(scene.polyhedra(), view_proj, framebuffer);
 
   // 2. Render covalent bonds
   if (options_.render_bonds) {

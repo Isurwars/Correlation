@@ -57,6 +57,7 @@ public:
   [[nodiscard]] VkPipeline haloPipeline() const noexcept { return halo_pipeline_; }
   [[nodiscard]] VkPipeline cylinderPipeline() const noexcept { return cylinder_pipeline_; }
   [[nodiscard]] VkPipeline wireframePipeline() const noexcept { return wireframe_pipeline_; }
+  [[nodiscard]] VkPipeline polyhedronPipeline() const noexcept { return polyhedron_pipeline_; }
   [[nodiscard]] VkPipelineLayout pipelineLayout() const noexcept { return pipeline_layout_; }
   [[nodiscard]] VkDescriptorSetLayout descriptorSetLayout() const noexcept {
     return descriptor_set_layout_;
@@ -75,6 +76,7 @@ private:
                                                 bool depth_write_enable, VkPipeline &out_pipeline);
   [[nodiscard]] bool createCylinderPipeline(VkRenderPass render_pass);
   [[nodiscard]] bool createWireframePipeline(VkRenderPass render_pass);
+  [[nodiscard]] bool createPolyhedronPipeline(VkRenderPass render_pass);
 
   VkDevice device_{VK_NULL_HANDLE};
   VkDescriptorSetLayout descriptor_set_layout_{VK_NULL_HANDLE};
@@ -83,6 +85,7 @@ private:
   VkPipeline halo_pipeline_{VK_NULL_HANDLE};
   VkPipeline cylinder_pipeline_{VK_NULL_HANDLE};
   VkPipeline wireframe_pipeline_{VK_NULL_HANDLE};
+  VkPipeline polyhedron_pipeline_{VK_NULL_HANDLE};
 };
 
 #endif // CORRELATION_USE_VULKAN

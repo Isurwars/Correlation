@@ -296,6 +296,66 @@ public:
   }
 
   /**
+   * @brief Applies a visual representation preset (0: Ball&Stick, 1: SpaceFilling, 2: Licorice, 3: Polyhedra).
+   * @param[in] preset_idx Representation preset index.
+   */
+  void handleSetRepresentationPreset(int preset_idx);
+
+  /**
+   * @brief Returns active representation preset index.
+   */
+  [[nodiscard]] int representationPreset() const noexcept {
+    const std::scoped_lock lock(mutex_);
+    return rep_preset_;
+  }
+
+  /**
+   * @brief Sets direct core atom coloring mode (0: Element CPK, 1: CN, 2: Displacement, 3: Z-Height).
+   * @param[in] mode Color mode index.
+   */
+  void handleSetAtomColorMode(int mode);
+
+  /**
+   * @brief Returns active direct core atom coloring mode.
+   */
+  [[nodiscard]] int atomColorMode() const noexcept {
+    const std::scoped_lock lock(mutex_);
+    return atom_color_mode_;
+  }
+
+  /**
+   * @brief Sets live WYSIWYG viewport background mode (0: Dark, 1: Paper White, 2: Light Gray).
+   * @param[in] bg_mode Background mode index.
+   */
+  void handleSetViewportBackground(int bg_mode);
+
+  /**
+   * @brief Sets live viewport lighting preset (0: Studio, 1: Flat Publication, 2: High Contrast).
+   * @param[in] preset_idx Lighting preset index.
+   */
+  void handleSetLightingPreset(int preset_idx);
+
+  /**
+   * @brief Toggles fading atomic displacement trails during multi-frame trajectory inspection.
+   * @param[in] enabled True to render motion trails.
+   */
+  void handleToggleMotionTrails(bool enabled);
+
+  /**
+   * @brief Queries whether trajectory motion trails are enabled.
+   */
+  [[nodiscard]] bool isMotionTrailsEnabled() const noexcept {
+    const std::scoped_lock lock(mutex_);
+    return motion_trails_enabled_;
+  }
+
+  /**
+   * @brief Handles a click on the Distribution Mini-HUD chart to brush radial shells in 3D.
+   * @param[in] norm_x Normalized horizontal click position in [0, 1] (negative clears brush).
+   */
+  void handleMiniHudClick(float norm_x);
+
+  /**
    * @brief Advances active smooth camera interpolation by one frame tick.
    */
   void tickCameraAnimation();
@@ -762,6 +822,9 @@ private:
   void applyRadialBrushHighlightLocked(std::size_t &matched_atoms);
   void applyElementVisibilityLocked();
   void applySlabClippingLocked();
+  void applyCoreAtomColoringLocked();
+  void applyPolyhedraLocked();
+  void applyMotionTrailsLocked();
   void syncInspectedAtomToWindow();
   void syncMeasurementToWindow();
   void syncCameraBookmarksToWindow();
@@ -820,6 +883,11 @@ private:
   int next_bookmark_id_{1};
   int loop_start_frame_{0};
   int loop_end_frame_{-1};
+  int rep_preset_{0};
+  int atom_color_mode_{0};
+  int viewport_bg_mode_{0};
+  int lighting_preset_{0};
+  bool motion_trails_enabled_{false};
 
   mutable std::mutex mutex_;
   std::thread::id main_thread_id_{std::this_thread::get_id()};

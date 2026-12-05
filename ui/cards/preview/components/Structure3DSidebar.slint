@@ -54,6 +54,11 @@ export component Structure3DSidebar inherits Rectangle {
     in property <bool> is_isometric: false;
     in property <bool> depth_cueing_enabled: true;
     in property <bool> ssao_enabled: true;
+    in property <int> rep_preset: 0;
+    in property <int> color_mode: 0;
+    in property <int> viewport_bg: 0;
+    in property <int> lighting_preset: 0;
+    in property <bool> motion_trails: false;
     in property <int> supercell_x: 1;
     in property <int> supercell_y: 1;
     in property <int> supercell_z: 1;
@@ -101,6 +106,11 @@ export component Structure3DSidebar inherits Rectangle {
     callback toggle_projection(bool);
     callback toggle_depth_cueing(bool);
     callback toggle_ssao(bool);
+    callback set_rep_preset(int);
+    callback set_color_mode(int);
+    callback set_viewport_bg(int);
+    callback set_lighting_preset(int);
+    callback toggle_motion_trails(bool);
     callback set_visual_supercell(int, int, int);
     callback reset_visual_supercell();
     callback export_trajectory_animation(bool, int);
@@ -210,6 +220,11 @@ export component Structure3DSidebar inherits Rectangle {
             is_isometric: root.is_isometric;
             depth_cueing_enabled: root.depth_cueing_enabled;
             ssao_enabled: root.ssao_enabled;
+            rep_preset: root.rep_preset;
+            color_mode: root.color_mode;
+            viewport_bg: root.viewport_bg;
+            lighting_preset: root.lighting_preset;
+            motion_trails: root.motion_trails;
             supercell_x: root.supercell_x;
             supercell_y: root.supercell_y;
             supercell_z: root.supercell_z;
@@ -233,6 +248,11 @@ export component Structure3DSidebar inherits Rectangle {
             toggle_projection(en) => { root.toggle_projection(en); }
             toggle_depth_cueing(en) => { root.toggle_depth_cueing(en); }
             toggle_ssao(en) => { root.toggle_ssao(en); }
+            set_rep_preset(p) => { root.set_rep_preset(p); }
+            set_color_mode(m) => { root.set_color_mode(m); }
+            set_viewport_bg(bg) => { root.set_viewport_bg(bg); }
+            set_lighting_preset(lp) => { root.set_lighting_preset(lp); }
+            toggle_motion_trails(en) => { root.toggle_motion_trails(en); }
             set_visual_supercell(nx, ny, nz) => { root.set_visual_supercell(nx, ny, nz); }
             reset_visual_supercell => { root.reset_visual_supercell(); }
             export_trajectory_animation(as_gif, bg) => { root.export_trajectory_animation(as_gif, bg); }

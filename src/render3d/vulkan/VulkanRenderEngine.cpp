@@ -231,6 +231,20 @@ void VulkanRenderEngine::drawAtoms() {
 #endif
 }
 
+void VulkanRenderEngine::drawPolyhedra() {
+#ifdef CORRELATION_USE_VULKAN
+  if (buffer_manager_->polyhedronVertexCount() > 0 &&
+      pipeline_manager_->polyhedronPipeline() != VK_NULL_HANDLE) {
+    vkCmdBindPipeline(render_command_buffer_, VK_PIPELINE_BIND_POINT_GRAPHICS,
+                      pipeline_manager_->polyhedronPipeline());
+    VkBuffer vertex_buffer = buffer_manager_->polyhedronBuffer();
+    const VkDeviceSize offset = 0;
+    vkCmdBindVertexBuffers(render_command_buffer_, 0, 1, &vertex_buffer, &offset);
+    vkCmdDraw(render_command_buffer_, buffer_manager_->polyhedronVertexCount(), 1, 0, 0);
+  }
+#endif
+}
+
 void VulkanRenderEngine::drawHalos() {
 #ifdef CORRELATION_USE_VULKAN
   if (buffer_manager_->atomInstanceCount() > 0 &&
@@ -273,6 +287,7 @@ void VulkanRenderEngine::recordRenderCommands() {
   drawWireframe();
   drawBonds();
   drawAtoms();
+  drawPolyhedra();
   drawHalos();
 
   vulkan::VulkanOffscreenTarget::endRenderPass(render_command_buffer_);

@@ -223,6 +223,16 @@ export component SidePanelHost inherits Vertical {
     callback save_camera_bookmark();
     callback recall_camera_bookmark(int);
     callback delete_camera_bookmark(int);
+    in property <int> rep_preset: 0;
+    in property <int> color_mode: 0;
+    in property <int> viewport_bg: 0;
+    in property <int> lighting_preset: 0;
+    in property <bool> motion_trails: false;
+    callback set_rep_preset(int);
+    callback set_color_mode(int);
+    callback set_viewport_bg(int);
+    callback set_lighting_preset(int);
+    callback toggle_motion_trails(bool);
 
     // Header with Title and Close Button
     Horizontal {
@@ -495,6 +505,16 @@ export component SidePanelHost inherits Vertical {
             save_camera_bookmark => { root.save_camera_bookmark(); }
             recall_camera_bookmark(id) => { root.recall_camera_bookmark(id); }
             delete_camera_bookmark(id) => { root.delete_camera_bookmark(id); }
+            rep_preset: root.rep_preset;
+            color_mode: root.color_mode;
+            viewport_bg: root.viewport_bg;
+            lighting_preset: root.lighting_preset;
+            motion_trails: root.motion_trails;
+            set_rep_preset(p) => { root.set_rep_preset(p); }
+            set_color_mode(m) => { root.set_color_mode(m); }
+            set_viewport_bg(bg) => { root.set_viewport_bg(bg); }
+            set_lighting_preset(lp) => { root.set_lighting_preset(lp); }
+            toggle_motion_trails(en) => { root.toggle_motion_trails(en); }
         }
 
         // Panel 5: Export

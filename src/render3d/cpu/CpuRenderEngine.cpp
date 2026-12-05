@@ -43,6 +43,27 @@ void CpuRenderEngine::setRenderStyle(const RenderStyleConfig &style) {
   auto opts = rasterizer_.options();
   opts.depth_cueing = style.depth_cueing;
   opts.background_color = style.background_color;
+  switch (style.lighting_preset) {
+  case LightingPreset::FlatPublication:
+    opts.ambient = 0.58F;
+    opts.diffuse = 0.44F;
+    opts.specular = 0.06F;
+    opts.shininess = 12.0F;
+    break;
+  case LightingPreset::HighContrast:
+    opts.ambient = 0.14F;
+    opts.diffuse = 0.90F;
+    opts.specular = 0.52F;
+    opts.shininess = 48.0F;
+    break;
+  case LightingPreset::Studio:
+  default:
+    opts.ambient = 0.25F;
+    opts.diffuse = 0.72F;
+    opts.specular = 0.35F;
+    opts.shininess = 32.0F;
+    break;
+  }
   rasterizer_.setOptions(opts);
 }
 

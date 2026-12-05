@@ -22,6 +22,7 @@ export component DistributionHUDCard inherits Rectangle {
 
     callback set_metric(int);
     callback close_hud();
+    callback chart_clicked(float);
 
     width: 308px;
     height: 184px;
@@ -101,6 +102,20 @@ export component DistributionHUDCard inherits Rectangle {
                 height: 100%;
                 source: root.chart_image;
                 image-fit: fill;
+            }
+
+            // Click on g(r) mini-plot to brush radial shells directly in 3D (right-click clears)
+            if (root.active_metric == 0): TouchArea {
+                mouse-cursor: crosshair;
+                pointer-event(event) => {
+                    if (event.kind == PointerEventKind.down && self.width > 4px) {
+                        if (event.button == PointerEventButton.right) {
+                            root.chart_clicked(-1.0);
+                        } else if (event.button == PointerEventButton.left) {
+                            root.chart_clicked(Math.clamp(self.mouse-x / self.width, 0.0, 1.0));
+                        }
+                    }
+                }
             }
         }
 

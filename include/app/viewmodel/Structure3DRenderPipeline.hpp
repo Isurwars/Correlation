@@ -40,6 +40,8 @@ struct RenderPipelineSnapshot {
   bool depth_cueing{true};                  ///< Atmospheric depth cueing toggle.
   bool ssao_enabled{true};                  ///< Screen-space ambient occlusion toggle.
   bool is_interacting{false};               ///< True during active user orbit/pan drag.
+  render3d::RgbaColor background_color{.r = 25, .g = 25, .b = 31, .a = 255};
+  render3d::LightingPreset lighting_preset{render3d::LightingPreset::Studio};
 
   // GPU Halo Highlight configuration
   bool gpu_halos_enabled{false};
