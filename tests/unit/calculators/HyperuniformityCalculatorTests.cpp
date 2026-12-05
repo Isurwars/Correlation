@@ -410,9 +410,8 @@ TEST_F(HyperuniformityCalculatorTests, ReciprocalDiagnosticsComputeTorquatoHAndA
     q_bins.push_back(q);
     // Peak at q = 2.5 Å⁻¹ (S_peak ≈ 2.5)
     const double peak = 2.5 * std::exp(-std::pow((static_cast<double>(q) - 2.5) / 0.35, 2.0));
-    const double low_q_hu = (q <= static_cast<real_t>(1.2))
-                                ? (1e-4 * static_cast<double>(q) * static_cast<double>(q))
-                                : 0.0;
+    const double low_q_hu =
+        (i <= 12) ? (1e-4 * static_cast<double>(q) * static_cast<double>(q)) : 0.0;
     const double low_q_liq = 0.15;
     sq_hu.push_back(static_cast<real_t>(low_q_hu + peak));
     sq_liquid.push_back(static_cast<real_t>(low_q_liq + peak));

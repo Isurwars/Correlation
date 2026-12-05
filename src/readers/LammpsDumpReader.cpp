@@ -17,6 +17,7 @@
 #include <charconv>
 #include <cstdlib>
 #include <cstring>
+#include <numeric>
 #include <optional>
 #include <span>
 #include <sstream>
@@ -304,13 +305,21 @@ struct LammpsFrameParser {
       }
     }
 
-    if (layout.col_id >= 0) {
-      std::ranges::stable_sort(records, {}, &ParsedAtomRecord::id);
-    }
-
     frame.reserveAtoms(records.size());
-    for (const auto &rec : records) {
-      frame.addAtom(rec.symbol, rec.pos);
+    if (layout.col_id >= 0 && records.size() > 1) {
+      // Sort lightweight indices rather than ParsedAtomRecord (which carries over-aligned
+      // alignas(32) Vector3<double> in double precision, triggering GCC 13 libstdc++
+      // _Temporary_buffer under-alignment SIGSEGV in std::ranges::stable_sort).
+      std::vector<size_t> order(records.size());
+      std::ranges::iota(order, size_t{0});
+      std::ranges::stable_sort(order, {}, [&](size_t idx) { return records[idx].id; });
+      for (const size_t idx : order) {
+        frame.addAtom(records[idx].symbol, records[idx].pos);
+      }
+    } else {
+      for (const auto &rec : records) {
+        frame.addAtom(rec.symbol, rec.pos);
+      }
     }
   }
 };
