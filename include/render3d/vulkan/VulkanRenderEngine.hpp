@@ -11,7 +11,6 @@
 #include "render3d/Camera3D.hpp"
 #include "render3d/IRenderEngine.hpp"
 #include "render3d/Scene3D.hpp"
-#include "render3d/vulkan/compute/VulkanComputeService.hpp"
 #include <memory>
 #include <string>
 #include <vector>
@@ -74,9 +73,9 @@ private:
   bool render_bonds_{true};
   bool render_wireframe_{true};
   bool initialized_{false};
-  uint32_t active_staging_index_{0};
 
 #ifdef CORRELATION_USE_VULKAN
+  uint32_t active_staging_index_{0};
   std::unique_ptr<vulkan::VulkanDevice> device_;
   std::unique_ptr<vulkan::VulkanOffscreenTarget> target_;
   std::unique_ptr<vulkan::VulkanPipelineManager> pipeline_manager_;

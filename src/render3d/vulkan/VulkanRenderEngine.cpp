@@ -7,13 +7,7 @@
  */
 
 #include "render3d/vulkan/VulkanRenderEngine.hpp"
-#include "render3d/vulkan/VulkanBufferManager.hpp"
 #include "render3d/vulkan/VulkanContext.hpp"
-#include "render3d/vulkan/VulkanDevice.hpp"
-#include "render3d/vulkan/VulkanOffscreenTarget.hpp"
-#include "render3d/vulkan/VulkanPipelineManager.hpp"
-#include <algorithm>
-#include <array>
 #include <cstdint>
 #include <tbb/blocked_range.h>
 #include <tbb/parallel_for.h>
@@ -152,6 +146,7 @@ void VulkanRenderEngine::setFeatureVisibility(bool render_bonds, bool render_wir
 }
 
 void VulkanRenderEngine::setGpuHaloConfig(const GpuHaloConfig &config) {
+#ifdef CORRELATION_USE_VULKAN
   gpu_halos_enabled_ = config.enabled;
   halo_settings_.descriptor = config.descriptor;
   halo_settings_.min_threshold = config.min_threshold;
@@ -161,6 +156,9 @@ void VulkanRenderEngine::setGpuHaloConfig(const GpuHaloConfig &config) {
   halo_settings_.halo_color = config.halo_color;
   halo_settings_.dim_non_matching = config.dim_non_matching;
   halo_settings_.hide_non_matching = config.hide_non_matching;
+#else
+  (void)config;
+#endif
 }
 
 void VulkanRenderEngine::setRenderStyle(const RenderStyleConfig &style) { render_style_ = style; }
@@ -297,6 +295,7 @@ void VulkanRenderEngine::recordRenderCommands() {
 #endif
 }
 
+#ifdef CORRELATION_USE_VULKAN
 namespace {
 
 void applyDepthSsaoPass(std::span<uint8_t> rgba, std::span<const float> depth, uint32_t width,
@@ -354,6 +353,7 @@ void applyDepthSsaoPass(std::span<uint8_t> rgba, std::span<const float> depth, u
 }
 
 } // namespace
+#endif
 
 std::span<const uint8_t> VulkanRenderEngine::renderFrame() {
   if (!initialized_) {
