@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <stdexcept>
 #include <tbb/blocked_range.h>
 #include <tbb/enumerable_thread_specific.h>
@@ -115,6 +116,33 @@ void precomputePlanesD(size_t idx_b, std::span<const correlation::core::Neighbor
   }
 }
 
+[[nodiscard]] size_t computeDihedralBin(const PrecomputedPlaneA &plane_a,
+                                        const PrecomputedPlaneD &plane_d,
+                                        const DihedralBinParams &params,
+                                        real_t rad_to_deg) noexcept {
+  const real_t dot_x = correlation::math::dot(plane_a.n1_hat, plane_d.n2_hat);
+  const real_t raw_dot_y = correlation::math::dot(plane_a.vec_m, plane_d.n2_hat);
+  constexpr real_t K_ZERO_EPS = std::numeric_limits<real_t>::epsilon() * static_cast<real_t>(8.0);
+  const real_t dot_y = (std::abs(raw_dot_y) <= K_ZERO_EPS) ? static_cast<real_t>(0.0) : raw_dot_y;
+  const real_t angle_rad = std::atan2(dot_y, dot_x);
+  if (!std::isfinite(angle_rad)) {
+    return params.num_bins;
+  }
+
+  real_t angle_deg = std::remainder(angle_rad * rad_to_deg, static_cast<real_t>(360.0));
+  constexpr real_t K_BRANCH_EPS =
+      std::numeric_limits<real_t>::epsilon() * static_cast<real_t>(256.0);
+  if (angle_deg <= static_cast<real_t>(-180.0) + K_BRANCH_EPS) {
+    angle_deg = static_cast<real_t>(180.0);
+  }
+  if (angle_deg < params.min_deg || angle_deg > params.max_deg) {
+    return params.num_bins;
+  }
+
+  const auto bin = static_cast<size_t>((angle_deg - params.min_deg) * params.inv_bin_width);
+  return std::min(bin, params.num_bins - 1U);
+}
+
 void accumulateBondDihedrals(size_t type_b, size_t type_c, const DihedralBinParams &params,
                              DihedralThreadState &state) noexcept {
   const size_t num_e = params.num_elements;
@@ -130,25 +158,9 @@ void accumulateBondDihedrals(size_t type_b, size_t type_c, const DihedralBinPara
       if (plane_d.atom_idx == plane_a.atom_idx) {
         continue;
       }
-
-      const real_t dot_x = correlation::math::dot(plane_a.n1_hat, plane_d.n2_hat);
-      const real_t dot_y = correlation::math::dot(plane_a.vec_m, plane_d.n2_hat);
-      const real_t angle_rad = std::atan2(dot_y, dot_x);
-      if (!std::isfinite(angle_rad)) {
-        continue;
-      }
-
-      real_t angle_deg = std::remainder(angle_rad * rad_to_deg, static_cast<real_t>(360.0));
-      if (angle_deg <= static_cast<real_t>(-180.0)) {
-        angle_deg = static_cast<real_t>(180.0);
-      }
-      if (angle_deg < params.min_deg || angle_deg > params.max_deg) {
-        continue;
-      }
-
-      auto bin = static_cast<size_t>((angle_deg - params.min_deg) * params.inv_bin_width);
+      const size_t bin = computeDihedralBin(plane_a, plane_d, params, rad_to_deg);
       if (bin >= num_bins) {
-        bin = num_bins - 1U;
+        continue;
       }
 
       ++state.flat_counts[base_abc + plane_d.type_d * num_bins + bin];
