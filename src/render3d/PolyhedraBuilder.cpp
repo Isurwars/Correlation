@@ -30,7 +30,8 @@ constexpr float K_PLANE_EPS = 1e-4F;
   frac.y() -= std::round(frac.y());
   frac.z() -= std::round(frac.z());
   const math::Vector3<real_t> cart = scene.latticeVectors() * frac;
-  return {cart.x(), cart.y(), cart.z()};
+  const math::Vector3<float> cart_f(cart);
+  return cart_f;
 }
 
 [[nodiscard]] bool isHullFace(const std::vector<math::Vector3<float>> &pts, std::size_t idx_a,

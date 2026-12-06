@@ -33,15 +33,23 @@ namespace {
 // Static registration of the calculator in the factory
 const bool REGISTERED = CalculatorFactory::registerTypeSafe<VoronoiCalculator>("VoronoiCalculator");
 
+struct TopologyScratch {
+  std::vector<double> face_areas_double;
+  std::vector<int> face_verts;
+  std::vector<double> pts;
+};
+
 /**
  * @brief Evaluates face topology and polyhedral signature of a single Voronoi cell.
  * @param[in] voro_cell Computed voronoi cell object.
+ * @param[in,out] scratch Reusable per-worker scratch buffers.
  * @return Pair containing the count of significant faces and the polyhedral signature string.
  */
-std::pair<int, std::string> processCellTopology(voro::voronoicell &voro_cell) {
-  thread_local std::vector<double> face_areas_double;
-  thread_local std::vector<int> face_verts;
-  thread_local std::vector<double> pts;
+std::pair<int, std::string> processCellTopology(voro::voronoicell &voro_cell,
+                                                TopologyScratch &scratch) {
+  auto &face_areas_double = scratch.face_areas_double;
+  auto &face_verts = scratch.face_verts;
+  auto &pts = scratch.pts;
 
   voro_cell.face_areas(face_areas_double);
   voro_cell.face_vertices(face_verts);
@@ -263,6 +271,7 @@ void extractVoronoiCellDataParallel(ContainerT &con, size_t num_atoms, std::vect
         voro::voro_compute<ContainerT> local_vc(con, 2 * con.nx + 1, 2 * con.ey + 1,
                                                 2 * con.ez + 1);
         voro::voronoicell voro_cell;
+        TopologyScratch scratch;
         for (size_t idx = range.begin(); idx != range.end(); ++idx) {
           const auto &slot = slots[idx];
           if (!local_vc.compute_cell(voro_cell, slot.ijk, slot.q_idx, slot.bx, slot.by, slot.bz)) {
@@ -282,7 +291,7 @@ void extractVoronoiCellDataParallel(ContainerT &con, size_t num_atoms, std::vect
                         area
                   : static_cast<real_t>(0.0);
 
-          auto [significant_faces, signature] = processCellTopology(voro_cell);
+          auto [significant_faces, signature] = processCellTopology(voro_cell, scratch);
 
           volumes[pid] = vol;
           sphericities[pid] = sphericity;

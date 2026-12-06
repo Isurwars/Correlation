@@ -386,50 +386,22 @@ struct alignas(64) ThreadLocalDistances {
 using DistanceEts = tbb::enumerable_thread_specific<ThreadLocalDistances>;
 
 /**
- * @brief Thread-safe reusable pool of DistanceEts instances to eliminate per-frame heap churn.
+ * @brief RAII owner of a per-call DistanceEts instance ensuring deterministic cleanup on exit.
  */
 class ScopedDistanceEts {
 public:
-  ScopedDistanceEts() {
-    std::scoped_lock const lock(poolMutex());
-    auto &pool = poolStorage();
-    if (!pool.empty()) {
-      ets_ = std::move(pool.back());
-      pool.pop_back();
-    } else {
-      ets_ = std::make_unique<DistanceEts>([] { return ThreadLocalDistances(); });
-    }
-  }
-
-  ~ScopedDistanceEts() {
-    if (ets_) {
-      std::scoped_lock const lock(poolMutex());
-      auto &pool = poolStorage();
-      if (pool.size() < 16U) {
-        pool.push_back(std::move(ets_));
-      }
-    }
-  }
+  ScopedDistanceEts() : ets_([] { return ThreadLocalDistances(); }) {}
+  ~ScopedDistanceEts() = default;
 
   ScopedDistanceEts(const ScopedDistanceEts &) = delete;
   ScopedDistanceEts &operator=(const ScopedDistanceEts &) = delete;
   ScopedDistanceEts(ScopedDistanceEts &&) = delete;
   ScopedDistanceEts &operator=(ScopedDistanceEts &&) = delete;
 
-  [[nodiscard]] DistanceEts &get() noexcept { return *ets_; }
+  [[nodiscard]] DistanceEts &get() noexcept { return ets_; }
 
 private:
-  static std::mutex &poolMutex() noexcept {
-    static std::mutex mutex;
-    return mutex;
-  }
-
-  static std::vector<std::unique_ptr<DistanceEts>> &poolStorage() noexcept {
-    static std::vector<std::unique_ptr<DistanceEts>> storage;
-    return storage;
-  }
-
-  std::unique_ptr<DistanceEts> ets_;
+  DistanceEts ets_;
 };
 
 [[nodiscard]] std::vector<FlatBondCutoff>

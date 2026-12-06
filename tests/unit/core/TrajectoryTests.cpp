@@ -10,9 +10,12 @@
 #include "physics/PhysicalData.hpp"
 #include "readers/FileReader.hpp"
 
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
+#include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -30,9 +33,25 @@ public:
   }
 
 protected:
-  void SetUp() override { std::filesystem::create_directory("test_data"); }
+  void SetUp() override {
+    const auto *info = ::testing::UnitTest::GetInstance()->current_test_info();
+    const std::string test_name = info != nullptr ? info->name() : "unknown";
+    const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+    test_dir_ = std::filesystem::temp_directory_path() /
+                ("correlation_traj_" + test_name + "_" + std::to_string(stamp));
+    std::filesystem::create_directories(test_dir_);
+  }
 
-  void TearDown() override { std::filesystem::remove_all("test_data"); }
+  void TearDown() override {
+    std::error_code err_code;
+    std::filesystem::remove_all(test_dir_, err_code);
+  }
+
+  [[nodiscard]] std::string testFile(std::string_view name) const {
+    return (test_dir_ / name).string();
+  }
+
+  std::filesystem::path test_dir_;
 };
 } // namespace
 
@@ -255,7 +274,7 @@ TEST_F(TrajectoryTests, CalculateVelocitiesDoesNotCrashOnEmptyTrajectory) {
 // --- I/O Integration Tests ---
 
 TEST_F(TrajectoryTests, ParseEnergyFromArc) {
-  std::string const filename = "test_data/energy_test.arc";
+  std::string const filename = testFile("energy_test.arc");
   std::ofstream out(filename);
   out << "!BIOSYM archive 3\nPBC=ON\n                                      -12345.6789\n!DATE\nPBC 10.0 10.0 10.0 90.0 90.0 90.0\nHe 0.0 0.0 0.0 XXXX 1 xx He 0.0\nend\nend\n";
   out.close();
@@ -265,7 +284,7 @@ TEST_F(TrajectoryTests, ParseEnergyFromArc) {
 }
 
 TEST_F(TrajectoryTests, ParseMultipleFramesWithEnergy) {
-  std::string const filename = "test_data/multi.arc";
+  std::string const filename = testFile("multi.arc");
   std::ofstream out(filename);
   out << "!BIOSYM archive 3\nPBC=ON\n -100.0\n!DATE\nPBC 10.0 10.0 10.0 90.0 90.0 90.0\nHe 0.0 0.0 0.0 XXXX 1 xx He 0.0\nend\nend\n";
   out << "!BIOSYM archive 3\nPBC=ON\n -200.5\n!DATE\nPBC 10.0 10.0 10.0 90.0 90.0 90.0\nHe 1.0 1.0 1.0 XXXX 1 xx He 0.0\nend\nend\n";
@@ -316,7 +335,7 @@ TEST_F(TrajectoryTests, GetBondCutoffOutOfBoundsReturnsZero) {
 }
 
 TEST_F(TrajectoryTests, LazyTrajectoryLoadingAndAccess) {
-  std::string const filename = "test_data/lazy_test.xyz";
+  std::string const filename = testFile("lazy_test.xyz");
   std::ofstream out(filename);
   out << "1\nLattice=\"10 0 0 0 10 0 0 0 10\" energy=-1.0\nSi 1.0 1.0 1.0\n";
   out << "1\nLattice=\"10 0 0 0 10 0 0 0 10\" energy=-2.0\nSi 2.0 2.0 2.0\n";
@@ -408,7 +427,7 @@ TEST_F(TrajectoryTests, RemoveDuplicatedFramesAlternating) {
 }
 
 TEST_F(TrajectoryTests, FirstFrameConcurrentThreadSafe) {
-  std::string const test_file = "test_data/lazy_traj.xyz";
+  std::string const test_file = testFile("lazy_traj.xyz");
   std::ofstream out(test_file);
   out << "1\ncomment\nH 1.0 2.0 3.0\n";
   out << "1\ncomment\nH 4.0 5.0 6.0\n";
@@ -484,7 +503,7 @@ TEST_F(TrajectoryTests, TracksLatticeParametersAndVolumePerCell) {
 }
 
 TEST_F(TrajectoryTests, RenameElementUpdatesMaterializedAndLazyFramesAndBondCutoffs) {
-  std::string const filename = "test_data/lazy_rename.xyz";
+  std::string const filename = testFile("lazy_rename.xyz");
   std::ofstream out(filename);
   out << "2\nLattice=\"10 0 0 0 10 0 0 0 10\"\n1 1.0 1.0 1.0\n2 4.0 4.0 4.0\n";
   out << "2\nLattice=\"10 0 0 0 10 0 0 0 10\"\n1 1.2 1.0 1.0\n2 4.2 4.0 4.0\n";
