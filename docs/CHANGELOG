@@ -1,6 +1,38 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+## [4.12.0] - 2026-12-07
+
+### 🚀 Features & UI / 3D Enhancements
+- **Quick-Run Setup Workflow, Pre-Run Readouts, Jump-to-Error & Parameter Undo/Redo (`SetupPanel.slint`, `PreviewHeader.slint`, `RDFOptionsCard.slint`, `TrajectoryOptionsCard.slint`, `BondAngleOptionsCard.slint`, `OnboardingController`, `InputValidator`, `AnalysisRunner`, `FileIOHandler`)**:
+  - Reordered `SetupPanel` to place minimal sampling controls (trajectory range/stride, radial & angular bin widths) above the fold with secondary cards (Bond Cutoffs, Material Type, Parameter Presets) collapsed by default, added a sticky Run/Re-run/Cancel footer, and preserved the active sidebar panel after analysis completion (`9c5f41e2`, `a1d433e4`).
+  - Added live pre-run parameter readouts (effective frame count, RDF/PAD/DAD bin counts, and a non-blocking $r_{\max} > L/2$ PBC warning with one-click **Use L/2** suggestion) and fixed the Workflow Stepper Export panel link and pre-load `min_frame` default (`9c5f41e2`).
+  - Added panel-aware jump-to-error validation routing from both `SetupPanel`'s sticky footer and `PreviewHeader` (`a1d433e4`).
+  - Added 50-step `AnalysisOptions` undo/redo (`Ctrl+Z` / `Ctrl+Shift+Z` / `Ctrl+Y`), stale changed-parameter diffs (`r_bin`, `stride`, etc.) on Re-run indicators, and one-click **Copy CLI** command export via `SetupPanel` and the Command Palette (`d3b638d5`).
+- **3D Structure Visualization: Coordination Polyhedra, Shell Isolation, Camera Bookmarks & Lighting Presets (`Structure3DController`, `Structure3DSceneTab.slint`, `Structure3DOverlays.slint`, `OrientationGizmo.slint`, `TrajectoryPlaybackBar.slint`)**:
+  - Added a 3D coordination polyhedra builder, lighting & representation presets, and scene UI controls (`2382e735`).
+  - Added coordination shell isolation, atom hover tooltips, camera bookmarks, and trajectory playback loop ranges (`5b35ccc5`).
+  - Added camera preset axis flipping on second click and 3D orientation gizmo improvements (`8de119be`).
+- **Comprehensive Fuzz Testing Infrastructure (`tests/fuzz/`)**:
+  - Added fuzz testing infrastructure and targets for structure readers and parsers (`44777b0e`).
+
+### 🐛 Bug Fixes
+- **LAMMPS Dump Reader Crash & Windows `NOMINMAX` Guard (`LammpsDumpReader`, `MappedFile.hpp`)**:
+  - Fixed a `SIGSEGV` in `LammpsDumpReader` by sorting via index indirection (`19616053`).
+  - Defined `NOMINMAX` before `<Windows.h>` in `MappedFile.hpp` to prevent macro collisions on MSVC builds (`be966f5b`).
+
+### ♻️ Code Refactoring & Performance
+- **Single-Column Sidebar Architecture & Unified Preview Header (`AppWindow.slint`, `SidePanelHost.slint`, `PreviewHeader.slint`, `CurveSidebar.slint`, `Types.slint`)**:
+  - Removed the redundant right-side panel and column geometry settings, unified the preview header layout, moved shared structs to `Types.slint`, added the `SidebarPanel` enum with automatic view-tab inspector syncing, renamed parameter panels/cards for clarity, and removed redundant properties from hero empty-state components (`24d01b19`, `e2ea9b9f`, `941ab73d`, `67904dc5`, `824ae520`, `83561be2`).
+- **Spatial Calculators, Lattice Math, Vulkan Guards & Legacy Tensor Cleanup (`Cell`, `StructureAnalyzer`, `GPUBackend`, `DADCalculator`, `src/render3d/`, `src/bindings/`)**:
+  - Optimized cell lattice calculations, reader memory reservations, and thread safety/allocations across spatial calculators (`dedf5b27`, `afa7e714`).
+  - Conditionalized Vulkan headers and engine implementation behind `CORRELATION_USE_VULKAN` (`453c807f`).
+  - Removed legacy angle/dihedral tensors and bindings from `StructureAnalyzer` and `GPUBackend`, extracted `computeDihedralBin`, and refactored `MLP3RMSNorm` weight loading to use an output parameter and dims struct (`ba63f28e`, `1f128d9b`, `a998690c`, `0daf5448`).
+
+### 🧪 Testing & CI
+- **TSan oneTBB Caching, Parallel CTest & Round-Trip Helpers (`.github/workflows/`, `tests/`)**:
+  - Built and cached TSan-instrumented oneTBB in the sanitizers CI workflow, parallelized CI `ctest` execution with updated coverage timeouts and `Atom` size assertions, and extracted `structureWriterThrowsOnPath` in `RoundTripTests` (`d45aaa38`, `96ec463b`, `b49d74fd`).
+
 ## [4.11.0] - 2026-11-30
 
 ### 🚀 Features & Architecture
