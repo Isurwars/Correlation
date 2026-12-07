@@ -329,6 +329,14 @@ export component SetupPanel inherits Rectangle {
                 }
             }
 
+            if root.file_loaded && root.workflow_state.results_stale && OnboardingState.stale_diff_text != "": MaterialText {
+                text: "⚡ " + OnboardingState.stale_diff_text;
+                style: MaterialTypography.label_small;
+                color: MaterialPalette.warning;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+
             if root.file_loaded: MaterialText {
                 text: (root.file_metadata.num_frames > 1 && OnboardingState.effective_frames_text != ""
                     ? OnboardingState.effective_frames_text + "  ·  "
@@ -368,13 +376,108 @@ export component SetupPanel inherits Rectangle {
                         : (root.workflow_state.has_validation_errors
                             ? "Cannot run: " + OnboardingState.validation_blocker
                             : (root.workflow_state.results_stale
-                                ? "Parameters changed — click to re-run (Ctrl+R)."
+                                ? (OnboardingState.stale_diff_text != "" ? "Changed: " + OnboardingState.stale_diff_text + " — click to re-run (Ctrl+R)." : "Parameters changed — click to re-run (Ctrl+R).")
                                 : "Execute all enabled analyses (Ctrl+R).")));
                 clicked => {
                     if (root.workflow_state.analysis_running) {
                         root.cancel_analysis();
                     } else {
                         root.run_analysis();
+                    }
+                }
+            }
+
+            if root.file_loaded: HorizontalLayout {
+                alignment: space-between;
+                spacing: MaterialStyleMetrics.spacing_6;
+
+                HorizontalLayout {
+                    spacing: MaterialStyleMetrics.spacing_4;
+
+                    Rectangle {
+                        width: undo_lbl.preferred-width + 10px;
+                        height: 22px;
+                        border-radius: MaterialStyleMetrics.border_radius_4;
+                        background: (OnboardingState.can_undo_options && undo_touch.has-hover)
+                            ? MaterialPalette.surface_container_high : transparent;
+
+                        undo_touch := TooltipTarget {
+                            mouse-cursor: OnboardingState.can_undo_options ? pointer : default;
+                            accessible-role: button;
+                            accessible-label: "Undo parameter change";
+                            tooltip_text: "Undo last parameter change (Ctrl+Z).";
+                            clicked => {
+                                if (OnboardingState.can_undo_options) {
+                                    OnboardingState.undo_options();
+                                }
+                            }
+
+                            undo_lbl := MaterialText {
+                                text: "↶ Undo";
+                                style: MaterialTypography.label_small;
+                                color: OnboardingState.can_undo_options
+                                    ? MaterialPalette.on_surface_variant
+                                    : MaterialPalette.outline_variant;
+                                vertical-alignment: center;
+                                horizontal-alignment: center;
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        width: redo_lbl.preferred-width + 10px;
+                        height: 22px;
+                        border-radius: MaterialStyleMetrics.border_radius_4;
+                        background: (OnboardingState.can_redo_options && redo_touch.has-hover)
+                            ? MaterialPalette.surface_container_high : transparent;
+
+                        redo_touch := TooltipTarget {
+                            mouse-cursor: OnboardingState.can_redo_options ? pointer : default;
+                            accessible-role: button;
+                            accessible-label: "Redo parameter change";
+                            tooltip_text: "Redo parameter change (Ctrl+Shift+Z / Ctrl+Y).";
+                            clicked => {
+                                if (OnboardingState.can_redo_options) {
+                                    OnboardingState.redo_options();
+                                }
+                            }
+
+                            redo_lbl := MaterialText {
+                                text: "↷ Redo";
+                                style: MaterialTypography.label_small;
+                                color: OnboardingState.can_redo_options
+                                    ? MaterialPalette.on_surface_variant
+                                    : MaterialPalette.outline_variant;
+                                vertical-alignment: center;
+                                horizontal-alignment: center;
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    width: cli_lbl.preferred-width + 10px;
+                    height: 22px;
+                    border-radius: MaterialStyleMetrics.border_radius_4;
+                    background: cli_touch.has-hover
+                        ? MaterialPalette.surface_container_high : transparent;
+
+                    cli_touch := TooltipTarget {
+                        mouse-cursor: pointer;
+                        accessible-role: button;
+                        accessible-label: "Copy configuration as CLI command";
+                        tooltip_text: "Copy the current file and parameters as a correlation_cli command.";
+                        clicked => { OnboardingState.copy_cli_command(); }
+
+                        cli_lbl := MaterialText {
+                            text: "Copy CLI";
+                            style: MaterialTypography.label_small;
+                            color: cli_touch.has-hover
+                                ? MaterialPalette.primary
+                                : MaterialPalette.on_surface_variant;
+                            vertical-alignment: center;
+                            horizontal-alignment: center;
+                        }
                     }
                 }
             }

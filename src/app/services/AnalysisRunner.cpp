@@ -91,13 +91,13 @@ void AnalysisRunner::handleAnalysisCompletion(const std::string &err) {
   const bool successful = err.empty() && !cancelled;
 
   window_.set_analysis_running(false);
-  if (auto *onboarding = controller_.getOnboardingController(); onboarding != nullptr) {
-    onboarding->endRun();
-  }
   window_.set_analysis_status_text(slint::SharedString(determineStatusMessage(err, cancelled)));
   window_.set_analysis_done(successful);
   if (successful) {
     window_.set_results_stale(false);
+  }
+  if (auto *onboarding = controller_.getOnboardingController(); onboarding != nullptr) {
+    onboarding->endRun();
   }
   window_.set_progress(successful ? 1.0F : 0.0F);
 

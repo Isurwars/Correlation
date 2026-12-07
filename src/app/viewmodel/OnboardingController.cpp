@@ -15,14 +15,18 @@
 #include "app/viewmodel/PresetController.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <filesystem>
 #include <format>
+#include <string_view>
 #include <vector>
 
 namespace correlation::app {
 
 namespace {
+
+constexpr size_t MAX_UNDO_HISTORY = 50;
 
 [[nodiscard]] std::string formatSpecies(const std::vector<std::pair<std::string, int>> &counts) {
   std::string out;
@@ -33,6 +37,118 @@ namespace {
     out += std::format("{} {}", symbol, count);
   }
   return out;
+}
+
+[[nodiscard]] OptionsSnapshot captureSnapshot(const AnalysisOptions &opts) {
+  return {
+      .r_max = std::string(opts.r_max.data()),
+      .r_bin_width = std::string(opts.r_bin_width.data()),
+      .q_max = std::string(opts.q_max.data()),
+      .q_bin_width = std::string(opts.q_bin_width.data()),
+      .r_int_max = std::string(opts.r_int_max.data()),
+      .sq_exact_direct = opts.sq_exact_direct,
+      .angle_bin_width = std::string(opts.angle_bin_width.data()),
+      .dihedral_bin_width = std::string(opts.dihedral_bin_width.data()),
+      .max_ring_size = std::string(opts.max_ring_size.data()),
+      .smoothing_sigma = std::string(opts.smoothing_sigma.data()),
+      .smoothing_enabled = opts.smoothing_enabled,
+      .min_frame = std::string(opts.min_frame.data()),
+      .max_frame = std::string(opts.max_frame.data()),
+      .time_step = std::string(opts.time_step.data()),
+      .frame_stride = std::string(opts.frame_stride.data()),
+      .material_type = opts.material_type,
+  };
+}
+
+[[nodiscard]] std::string formatStaleDiff(const OptionsSnapshot &prev,
+                                          const OptionsSnapshot &curr) {
+  struct StringField {
+    std::string_view name;
+    const std::string *before;
+    const std::string *after;
+  };
+  const std::array<StringField, 13> fields{{
+      {.name = "r_max", .before = &prev.r_max, .after = &curr.r_max},
+      {.name = "r_bin", .before = &prev.r_bin_width, .after = &curr.r_bin_width},
+      {.name = "angle_bin", .before = &prev.angle_bin_width, .after = &curr.angle_bin_width},
+      {.name = "dihedral_bin",
+       .before = &prev.dihedral_bin_width,
+       .after = &curr.dihedral_bin_width},
+      {.name = "start", .before = &prev.min_frame, .after = &curr.min_frame},
+      {.name = "end", .before = &prev.max_frame, .after = &curr.max_frame},
+      {.name = "stride", .before = &prev.frame_stride, .after = &curr.frame_stride},
+      {.name = "dt", .before = &prev.time_step, .after = &curr.time_step},
+      {.name = "q_max", .before = &prev.q_max, .after = &curr.q_max},
+      {.name = "q_bin", .before = &prev.q_bin_width, .after = &curr.q_bin_width},
+      {.name = "r_int", .before = &prev.r_int_max, .after = &curr.r_int_max},
+      {.name = "rings", .before = &prev.max_ring_size, .after = &curr.max_ring_size},
+      {.name = "sigma", .before = &prev.smoothing_sigma, .after = &curr.smoothing_sigma},
+  }};
+
+  std::vector<std::string> changes;
+  for (const auto &entry : fields) {
+    if (*entry.before != *entry.after) {
+      changes.push_back(std::format("{} {} → {}", entry.name, *entry.before, *entry.after));
+    }
+  }
+  if (prev.smoothing_enabled != curr.smoothing_enabled) {
+    changes.emplace_back(curr.smoothing_enabled ? "smoothing on" : "smoothing off");
+  }
+  if (prev.sq_exact_direct != curr.sq_exact_direct) {
+    changes.emplace_back(curr.sq_exact_direct ? "S(Q) exact" : "S(Q) FFT");
+  }
+  if (prev.material_type != curr.material_type) {
+    changes.emplace_back("material preset");
+  }
+  if (changes.empty()) {
+    return {};
+  }
+
+  constexpr size_t MAX_SHOWN = 3;
+  std::string out;
+  const size_t shown = std::min(changes.size(), MAX_SHOWN);
+  for (size_t i = 0; i < shown; ++i) {
+    if (i > 0) {
+      out += " · ";
+    }
+    out += changes[i];
+  }
+  if (changes.size() > MAX_SHOWN) {
+    out += std::format(" (+{} more)", changes.size() - MAX_SHOWN);
+  }
+  return out;
+}
+
+[[nodiscard]] std::string buildCliCommand(std::string_view input_file, const OptionsSnapshot &snap,
+                                          int total_frames) {
+  std::string cmd = std::format("correlation_cli \"{}\"", input_file);
+  if (!snap.r_max.empty()) {
+    cmd += std::format(" --r-max {}", snap.r_max);
+  }
+  if (!snap.r_bin_width.empty()) {
+    cmd += std::format(" --r-bin {}", snap.r_bin_width);
+  }
+  if (!snap.angle_bin_width.empty()) {
+    cmd += std::format(" --angle-bin {}", snap.angle_bin_width);
+  }
+  if (!snap.dihedral_bin_width.empty()) {
+    cmd += std::format(" --dihedral-bin {}", snap.dihedral_bin_width);
+  }
+  if (total_frames > 1) {
+    if (!snap.min_frame.empty()) {
+      cmd += std::format(" --min-frame {}", snap.min_frame);
+    }
+    if (!snap.max_frame.empty()) {
+      cmd += std::format(" --max-frame {}", snap.max_frame);
+    }
+    if (!snap.time_step.empty()) {
+      cmd += std::format(" --time-step {}", snap.time_step);
+    }
+  }
+  if (snap.sq_exact_direct) {
+    cmd += " --sq-exact";
+  }
+  return cmd;
 }
 
 } // namespace
@@ -61,7 +177,10 @@ std::string OnboardingController::formatEta(float progress, double elapsed_s) {
 
 void OnboardingController::beginRun() {
   run_start_ = std::chrono::steady_clock::now();
-  window_.global<OnboardingState>().set_eta_text("");
+  last_run_snapshot_ = captureSnapshot(window_.get_analysis_options());
+  const auto &state = window_.global<OnboardingState>();
+  state.set_eta_text("");
+  state.set_stale_diff_text("");
 }
 
 void OnboardingController::updateProgress(float progress) {
@@ -70,7 +189,104 @@ void OnboardingController::updateProgress(float progress) {
       slint::SharedString(formatEta(progress, elapsed.count())));
 }
 
-void OnboardingController::endRun() { window_.global<OnboardingState>().set_eta_text(""); }
+void OnboardingController::endRun() {
+  const auto &state = window_.global<OnboardingState>();
+  state.set_eta_text("");
+  if (window_.get_analysis_done()) {
+    has_last_run_ = true;
+    state.set_stale_diff_text("");
+  }
+}
+
+void OnboardingController::onOptionsChanged() {
+  const OptionsSnapshot current = captureSnapshot(window_.get_analysis_options());
+  const auto &state = window_.global<OnboardingState>();
+
+  if (has_last_run_ && window_.get_results_stale()) {
+    state.set_stale_diff_text(slint::SharedString(formatStaleDiff(last_run_snapshot_, current)));
+  } else {
+    state.set_stale_diff_text("");
+  }
+
+  if (applying_history_ || !window_.get_file_loaded()) {
+    return;
+  }
+  if (undo_stack_.empty() || undo_stack_.back() != current) {
+    undo_stack_.push_back(current);
+    if (undo_stack_.size() > MAX_UNDO_HISTORY) {
+      undo_stack_.erase(undo_stack_.begin());
+    }
+    redo_stack_.clear();
+    syncHistoryFlags();
+  }
+}
+
+void OnboardingController::applySnapshotToUI(const OptionsSnapshot &snap) {
+  applying_history_ = true;
+  auto opts = window_.get_analysis_options();
+  opts.r_max = slint::SharedString(snap.r_max);
+  opts.r_bin_width = slint::SharedString(snap.r_bin_width);
+  opts.q_max = slint::SharedString(snap.q_max);
+  opts.q_bin_width = slint::SharedString(snap.q_bin_width);
+  opts.r_int_max = slint::SharedString(snap.r_int_max);
+  opts.sq_exact_direct = snap.sq_exact_direct;
+  opts.angle_bin_width = slint::SharedString(snap.angle_bin_width);
+  opts.dihedral_bin_width = slint::SharedString(snap.dihedral_bin_width);
+  opts.max_ring_size = slint::SharedString(snap.max_ring_size);
+  opts.smoothing_sigma = slint::SharedString(snap.smoothing_sigma);
+  opts.smoothing_enabled = snap.smoothing_enabled;
+  opts.min_frame = slint::SharedString(snap.min_frame);
+  opts.max_frame = slint::SharedString(snap.max_frame);
+  opts.time_step = slint::SharedString(snap.time_step);
+  opts.frame_stride = slint::SharedString(snap.frame_stride);
+  opts.material_type = snap.material_type;
+  window_.set_analysis_options(opts);
+  controller_.markResultsStaleIfDone();
+  if (auto *validator = controller_.getInputValidator(); validator != nullptr) {
+    static_cast<void>(validator->validateInputs());
+  }
+  applying_history_ = false;
+  syncHistoryFlags();
+}
+
+void OnboardingController::syncHistoryFlags() const {
+  const auto &state = window_.global<OnboardingState>();
+  state.set_can_undo_options(undo_stack_.size() > 1);
+  state.set_can_redo_options(!redo_stack_.empty());
+}
+
+void OnboardingController::undoOptions() {
+  if (undo_stack_.size() <= 1) {
+    return;
+  }
+  redo_stack_.push_back(std::move(undo_stack_.back()));
+  undo_stack_.pop_back();
+  applySnapshotToUI(undo_stack_.back());
+  window_.invoke_show_toast("Undid parameter change", 0);
+}
+
+void OnboardingController::redoOptions() {
+  if (redo_stack_.empty()) {
+    return;
+  }
+  undo_stack_.push_back(std::move(redo_stack_.back()));
+  redo_stack_.pop_back();
+  applySnapshotToUI(undo_stack_.back());
+  window_.invoke_show_toast("Redid parameter change", 0);
+}
+
+void OnboardingController::copyCliCommand() {
+  if (!window_.get_file_loaded()) {
+    return;
+  }
+  const auto input_str = window_.get_in_file_text();
+  const OptionsSnapshot snap = captureSnapshot(window_.get_analysis_options());
+  const std::string cmd =
+      buildCliCommand(std::string_view(input_str.data()), snap, window_.get_num_frames());
+  window_.set_clipboard_payload(slint::SharedString(cmd));
+  window_.invoke_copy_clipboard_to_system();
+  window_.invoke_show_toast("CLI command copied to clipboard", 1);
+}
 
 void OnboardingController::applySuggestedPreset() {
   const int preset_id = window_.global<OnboardingState>().get_preset_suggestion_id();
@@ -107,6 +323,13 @@ void OnboardingController::onLoadSuccess() {
   state.set_preset_suggestion_dismissed(false);
   state.set_preset_suggestion_id(def != nullptr ? static_cast<int>(suggested) : -1);
   state.set_preset_suggestion_name(slint::SharedString(def != nullptr ? def->name : ""));
+
+  has_last_run_ = false;
+  state.set_stale_diff_text("");
+  undo_stack_.clear();
+  redo_stack_.clear();
+  undo_stack_.push_back(captureSnapshot(window_.get_analysis_options()));
+  syncHistoryFlags();
 
   if (quick_start_pending_) {
     quick_start_pending_ = false;
@@ -152,6 +375,10 @@ void OnboardingController::registerCallbacks() {
       window_.set_left_col_width(last_w >= 220.0F ? last_w : 300.0F);
     }
   });
+
+  state.on_undo_options([this] { undoOptions(); });
+  state.on_redo_options([this] { redoOptions(); });
+  state.on_copy_cli_command([this] { copyCliCommand(); });
 
   state.on_can_drop([](const slint::DataTransfer &data) { return data.has_file_paths(); });
 

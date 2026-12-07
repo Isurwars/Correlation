@@ -29,11 +29,19 @@ export global OnboardingState {
     in-out property <float> box_half_min: 0.0;
     in-out property <string> box_half_min_text: "";
     in-out property <bool> r_max_exceeds_pbc: false;
+    /// Concise diff of parameters changed since the last completed run.
+    in-out property <string> stale_diff_text: "";
+    /// Parameter undo/redo availability.
+    in-out property <bool> can_undo_options: false;
+    in-out property <bool> can_redo_options: false;
 
     callback quick_start(string);
     callback apply_suggested_preset();
     callback apply_half_box_rmax();
     callback jump_to_validation_error();
+    callback undo_options();
+    callback redo_options();
+    callback copy_cli_command();
     callback files_dropped(data-transfer);
     pure callback can_drop(data-transfer) -> bool;
 }

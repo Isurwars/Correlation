@@ -11,6 +11,7 @@
 
 #include <chrono>
 #include <string>
+#include <vector>
 
 class AppWindow;
 
@@ -18,6 +19,31 @@ namespace correlation::app {
 
 class AppController;
 class TrajectoryLoader;
+
+/**
+ * @struct OptionsSnapshot
+ * @brief Value-type snapshot of key AnalysisOptions for stale-diff and undo/redo tracking.
+ */
+struct OptionsSnapshot {
+  std::string r_max;
+  std::string r_bin_width;
+  std::string q_max;
+  std::string q_bin_width;
+  std::string r_int_max;
+  bool sq_exact_direct = false;
+  std::string angle_bin_width;
+  std::string dihedral_bin_width;
+  std::string max_ring_size;
+  std::string smoothing_sigma;
+  bool smoothing_enabled = true;
+  std::string min_frame;
+  std::string max_frame;
+  std::string time_step;
+  std::string frame_stride;
+  int material_type = 0;
+
+  [[nodiscard]] bool operator==(const OptionsSnapshot &) const = default;
+};
 
 /**
  * @class OnboardingController
@@ -45,7 +71,7 @@ public:
   /// @brief Refreshes summary, warnings and preset suggestion; continues a pending quick start.
   void onLoadSuccess();
 
-  /// @brief Marks the start of an analysis run for ETA estimation.
+  /// @brief Marks the start of an analysis run for ETA estimation and snapshots run options.
   void beginRun();
 
   /**
@@ -54,8 +80,20 @@ public:
    */
   void updateProgress(float progress);
 
-  /// @brief Clears the progress/ETA text.
+  /// @brief Clears the progress/ETA text and commits the completed run snapshot.
   void endRun();
+
+  /// @brief Refreshes stale parameter diff and records undo history when options change.
+  void onOptionsChanged();
+
+  /// @brief Restores the previous parameter snapshot from the undo stack.
+  void undoOptions();
+
+  /// @brief Re-applies a previously undone parameter snapshot from the redo stack.
+  void redoOptions();
+
+  /// @brief Formats the active configuration as a `correlation_cli` command and copies it.
+  void copyCliCommand();
 
   /**
    * @brief Formats an ETA string such as "42% · ~12 s left".
@@ -67,12 +105,20 @@ public:
 
 private:
   void applySuggestedPreset();
+  void applySnapshotToUI(const OptionsSnapshot &snap);
+  void syncHistoryFlags() const;
 
   ::AppWindow &window_;
   TrajectoryLoader &loader_;
   AppController &controller_;
   bool quick_start_pending_ = false;
   std::chrono::steady_clock::time_point run_start_{};
+
+  bool has_last_run_ = false;
+  OptionsSnapshot last_run_snapshot_{};
+  bool applying_history_ = false;
+  std::vector<OptionsSnapshot> undo_stack_;
+  std::vector<OptionsSnapshot> redo_stack_;
 };
 
 } // namespace correlation::app

@@ -15,6 +15,7 @@
 #include "app/core/AppController.hpp"
 #include "app/services/InputValidator.hpp"
 #include "app/services/ValidationRuleService.hpp"
+#include "app/viewmodel/OnboardingController.hpp"
 
 #include <algorithm>
 #include <array>
@@ -495,6 +496,10 @@ bool InputValidator::validateInputs() {
   const auto current_errs = window_->get_app_errors();
   if (areErrorsDifferent(current_errs, errs)) {
     window_->set_app_errors(errs);
+  }
+
+  if (auto *onboarding = controller_->getOnboardingController(); onboarding != nullptr) {
+    onboarding->onOptionsChanged();
   }
 
   return valid;

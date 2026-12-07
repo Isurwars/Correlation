@@ -208,7 +208,7 @@ export component PreviewHeader inherits Horizontal {
                 : (root.has_validation_errors
                     ? "Run Analysis (Ctrl+R)\n\n⚠️ " + (OnboardingState.validation_blocker != "" ? OnboardingState.validation_blocker : "Fix invalid input parameters before running.")
                     : (root.results_stale
-                        ? "Re-run Analysis (Ctrl+R)\n\n⚡ Parameters changed since the last run — click to refresh plots."
+                        ? "Re-run Analysis (Ctrl+R)\n\n⚡ " + (OnboardingState.stale_diff_text != "" ? "Changed: " + OnboardingState.stale_diff_text : "Parameters changed since the last run — click to refresh plots.")
                         : "Run Analysis (Ctrl+R)\n\n▶️ Execute all selected analyses on the trajectory.")));
         clicked => {
             if (root.analysis_running) {

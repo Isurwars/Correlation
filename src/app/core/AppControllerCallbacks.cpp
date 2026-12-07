@@ -38,7 +38,7 @@ struct CommandSpec {
   std::string_view shortcut;
 };
 
-constexpr std::array<CommandSpec, 24> COMMAND_CATALOG{{
+constexpr std::array<CommandSpec, 27> COMMAND_CATALOG{{
     {.id = "open_file",
      .title = "Open Structure / Trajectory File",
      .category = "File",
@@ -51,6 +51,18 @@ constexpr std::array<CommandSpec, 24> COMMAND_CATALOG{{
      .title = "Cancel Running Analysis",
      .category = "Analysis",
      .shortcut = "Esc"},
+    {.id = "undo_options",
+     .title = "Undo Parameter Change",
+     .category = "Analysis",
+     .shortcut = "Ctrl+Z"},
+    {.id = "redo_options",
+     .title = "Redo Parameter Change",
+     .category = "Analysis",
+     .shortcut = "Ctrl+Shift+Z"},
+    {.id = "copy_cli",
+     .title = "Copy Configuration as CLI Command",
+     .category = "Analysis",
+     .shortcut = ""},
     {.id = "export_data",
      .title = "Export All Data Files",
      .category = "Export",
@@ -153,8 +165,14 @@ constexpr std::array<CommandSpec, 24> COMMAND_CATALOG{{
   if (cmd_id == "export_plot" || cmd_id == "copy_svg") {
     return window.get_selected_plot_index() >= 0;
   }
-  if (cmd_id == "export_structure") {
+  if (cmd_id == "export_structure" || cmd_id == "copy_cli") {
     return window.get_file_loaded();
+  }
+  if (cmd_id == "undo_options") {
+    return window.global<OnboardingState>().get_can_undo_options();
+  }
+  if (cmd_id == "redo_options") {
+    return window.global<OnboardingState>().get_can_redo_options();
   }
   return true;
 }

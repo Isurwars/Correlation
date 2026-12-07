@@ -405,6 +405,15 @@ export component AppWindow inherits Window {
         else if (cmd_id == "cancel_analysis") {
             if (root.analysis_running) { root.cancel_analysis(); }
         }
+        else if (cmd_id == "undo_options") {
+            OnboardingState.undo_options();
+        }
+        else if (cmd_id == "redo_options") {
+            OnboardingState.redo_options();
+        }
+        else if (cmd_id == "copy_cli") {
+            OnboardingState.copy_cli_command();
+        }
         else if (cmd_id == "export_data") {
             if (root.analysis_done) {
                 root.write_files();
@@ -778,6 +787,18 @@ export component AppWindow inherits Window {
                 if (root.file_loaded && !root.has_validation_errors && !root.analysis_running) {
                     root.run_analysis();
                 }
+                return accept;
+            }
+            if (event.modifiers.control && event.modifiers.shift && (event.text == "z" || event.text == "Z")) {
+                OnboardingState.redo_options();
+                return accept;
+            }
+            if (event.modifiers.control && (event.text == "z" || event.text == "Z")) {
+                OnboardingState.undo_options();
+                return accept;
+            }
+            if (event.modifiers.control && (event.text == "y" || event.text == "Y")) {
+                OnboardingState.redo_options();
                 return accept;
             }
             if (event.modifiers.control && event.modifiers.shift && (event.text == "s" || event.text == "S")) {
