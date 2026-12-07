@@ -2,7 +2,7 @@
 # Prebuilt binary variant: repackages the release AppImage (no Rust/Arrow/Slint compile).
 pkgname=correlation-bin
 _pkgname=correlation
-pkgver=4.12.0
+pkgver=4.12.1
 pkgrel=1
 pkgdesc="Analysis tool for liquid and amorphous solid structures (prebuilt binary)"
 arch=('x86_64')
