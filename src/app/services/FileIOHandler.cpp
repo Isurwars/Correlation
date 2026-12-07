@@ -516,6 +516,14 @@ void FileIOHandler::updateBoxDiagnostics(const core::Cell *cell) {
       std::format("a: {:.2f}  b: {:.2f}  c: {:.2f} Å", params[0], params[1], params[2]);
   window_.set_box_dimensions(slint::SharedString(dims_str));
 
+  const real_t min_edge = std::min({params[0], params[1], params[2]});
+  const float half_min = (vol > 0.0 && min_edge > 0.0) ? static_cast<float>(min_edge * 0.5) : 0.0F;
+  const auto &onboarding = window_.global<OnboardingState>();
+  onboarding.set_box_half_min(half_min);
+  onboarding.set_box_half_min_text(
+      half_min > 0.0F ? slint::SharedString(std::format("{:.2f} Å", half_min))
+                      : slint::SharedString{});
+
   real_t total_mass = 0.0;
   for (const auto &atom : cell->atoms()) {
     const auto *elem_data = physics::detail::find(atom.element().symbol);

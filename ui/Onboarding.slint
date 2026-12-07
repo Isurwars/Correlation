@@ -20,9 +20,17 @@ export global OnboardingState {
     in-out property <int> preset_suggestion_id: -1;
     in-out property <string> preset_suggestion_name: "";
     in-out property <bool> preset_suggestion_dismissed: false;
+    /// Live pre-run parameter readouts.
+    in-out property <string> effective_frames_text: "";
+    in-out property <string> rdf_bins_text: "";
+    in-out property <string> angle_bins_text: "";
+    in-out property <float> box_half_min: 0.0;
+    in-out property <string> box_half_min_text: "";
+    in-out property <bool> r_max_exceeds_pbc: false;
 
     callback quick_start(string);
     callback apply_suggested_preset();
+    callback apply_half_box_rmax();
     callback files_dropped(data-transfer);
     pure callback can_drop(data-transfer) -> bool;
 }

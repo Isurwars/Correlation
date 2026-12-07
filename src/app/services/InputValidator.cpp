@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <format>
 #include <string>
 #include <string_view>
@@ -116,6 +117,66 @@ void resetAppErrors(AppErrors &errs) {
          lhs.xrd_theta_min_error != rhs.xrd_theta_min_error ||
          lhs.xrd_theta_max_error != rhs.xrd_theta_max_error ||
          lhs.xrd_bin_width_error != rhs.xrd_bin_width_error;
+}
+
+[[nodiscard]] std::string formatEffectiveFrames(const AnalysisOptions &opts, int total_frames) {
+  if (total_frames <= 1) {
+    return {};
+  }
+  const auto min_res = ValidationRuleService::parseMinFrame(opts.min_frame.data(), total_frames);
+  const auto max_res = ValidationRuleService::parseMaxFrame(opts.max_frame.data(), total_frames);
+  const auto stride_res = ValidationRuleService::parseFrameStride(opts.frame_stride.data());
+  if (!min_res || !max_res || !stride_res || *min_res > *max_res) {
+    return {};
+  }
+  const int span = *max_res - *min_res + 1;
+  const int effective = (span + *stride_res - 1) / *stride_res;
+  if (effective == total_frames) {
+    return std::format("→ {} frames (all)", effective);
+  }
+  return std::format("→ {} / {} frames", effective, total_frames);
+}
+
+[[nodiscard]] std::string formatAngleBins(const AnalysisOptions &opts) {
+  const auto pad_res = ValidationRuleService::parsePositiveFloat(opts.angle_bin_width.data());
+  const auto dad_res = ValidationRuleService::parsePositiveFloat(opts.dihedral_bin_width.data());
+  const bool pad_ok = pad_res && *pad_res <= 180.0F;
+  const bool dad_ok = dad_res && *dad_res <= 360.0F;
+  if (pad_ok && dad_ok) {
+    const int pad_bins = std::max(1, static_cast<int>(std::ceil(180.0F / *pad_res)));
+    const int dad_bins = std::max(1, static_cast<int>(std::ceil(360.0F / *dad_res)));
+    return std::format("→ {} PAD bins · {} DAD bins", pad_bins, dad_bins);
+  }
+  if (pad_ok) {
+    return std::format("→ {} PAD bins", std::max(1, static_cast<int>(std::ceil(180.0F / *pad_res))));
+  }
+  if (dad_ok) {
+    return std::format("→ {} DAD bins", std::max(1, static_cast<int>(std::ceil(360.0F / *dad_res))));
+  }
+  return {};
+}
+
+void updatePreRunReadouts(const ::AppWindow &window, const AnalysisOptions &opts) {
+  const auto &onboarding = window.global<OnboardingState>();
+
+  onboarding.set_effective_frames_text(
+      slint::SharedString(formatEffectiveFrames(opts, window.get_num_frames())));
+
+  const auto r_max_res = ValidationRuleService::parsePositiveFloat(opts.r_max.data());
+  const auto r_bin_res = ValidationRuleService::parsePositiveFloat(opts.r_bin_width.data());
+  if (r_max_res && r_bin_res && *r_bin_res <= *r_max_res) {
+    const int bins = std::max(1, static_cast<int>(std::ceil(*r_max_res / *r_bin_res)));
+    onboarding.set_rdf_bins_text(slint::SharedString(std::format("→ {} bins", bins)));
+  } else {
+    onboarding.set_rdf_bins_text("");
+  }
+
+  const float half_min = onboarding.get_box_half_min();
+  constexpr float PBC_EPSILON = 0.01F;
+  onboarding.set_r_max_exceeds_pbc(r_max_res.has_value() && half_min > 0.0F &&
+                                   *r_max_res > half_min + PBC_EPSILON);
+
+  onboarding.set_angle_bins_text(slint::SharedString(formatAngleBins(opts)));
 }
 
 } // namespace
@@ -404,6 +465,7 @@ bool InputValidator::validateInputs() {
 
   window_->global<OnboardingState>().set_validation_blocker(
       slint::SharedString(firstBlockingError(errs)));
+  updatePreRunReadouts(*window_, opts);
 
   const auto current_errs = window_->get_app_errors();
   if (areErrorsDifferent(current_errs, errs)) {

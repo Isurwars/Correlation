@@ -10,6 +10,7 @@
 #include "AppWindow.h"
 #include "app/core/AppController.hpp"
 #include "app/services/DomainPresetRegistry.hpp"
+#include "app/services/InputValidator.hpp"
 #include "app/services/TrajectoryLoader.hpp"
 #include "app/viewmodel/PresetController.hpp"
 
@@ -123,6 +124,20 @@ void OnboardingController::registerCallbacks() {
   });
 
   state.on_apply_suggested_preset([this] { applySuggestedPreset(); });
+
+  state.on_apply_half_box_rmax([this] {
+    const float half_min = window_.global<OnboardingState>().get_box_half_min();
+    if (half_min <= 0.0F) {
+      return;
+    }
+    auto opts = window_.get_analysis_options();
+    opts.r_max = slint::SharedString(std::format("{:.2f}", half_min));
+    window_.set_analysis_options(opts);
+    controller_.markResultsStaleIfDone();
+    if (auto *validator = controller_.getInputValidator(); validator != nullptr) {
+      static_cast<void>(validator->validateInputs());
+    }
+  });
 
   state.on_can_drop([](const slint::DataTransfer &data) { return data.has_file_paths(); });
 

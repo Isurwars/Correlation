@@ -128,7 +128,7 @@ export component WorkflowStepper inherits Rectangle {
             tooltip_text: root.analysis_done ? "Open Export & Presentation panel for CSV, HDF5, Parquet, or figures (Ctrl+S)." : "Run a calculation to enable export.";
             clicked => {
                 if (root.analysis_done) {
-                    root.open_panel(3);
+                    root.open_panel(5);
                 }
             }
         }

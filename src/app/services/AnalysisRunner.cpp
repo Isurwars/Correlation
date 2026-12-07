@@ -106,11 +106,6 @@ void AnalysisRunner::handleAnalysisCompletion(const std::string &err) {
   }
 
   window_.set_preview_active_tab(0);
-  window_.set_active_panel(static_cast<int>(SidebarPanel::Plot2D));
-  if (window_.get_left_col_width() < 220.0F) {
-    const float last_w = window_.get_last_col_width();
-    window_.set_left_col_width(last_w >= 220.0F ? last_w : 300.0F);
-  }
   if (const auto traj_shared = loader_.trajectoryShared()) {
     dispatcher_.bindPerFrameTrajectory(traj_shared);
   }

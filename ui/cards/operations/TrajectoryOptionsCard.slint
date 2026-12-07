@@ -5,8 +5,12 @@
 
 import {
     MaterialStyleMetrics,
+    MaterialPalette,
+    MaterialText,
+    MaterialTypography,
     Horizontal,
 } from "../../material/material.slint";
+import { OnboardingState } from "../../Onboarding.slint";
 import { OptionSection } from "../common/OptionSection.slint";
 import { ValidatedField } from "../common/ValidatedField.slint";
 
@@ -81,5 +85,11 @@ export component TrajectoryOptionsCard inherits OptionSection {
         maximum: 10000.0;
         decimals: 0;
         tooltip_text: "Sampling stride between frames (e.g. 10 evaluates every 10th frame).\n\n🔬 Physics: Useful for rapid preliminary screening of long trajectories to save compute time while maintaining statistical convergence.";
+    }
+
+    if root.file_loaded && OnboardingState.effective_frames_text != "": MaterialText {
+        text: OnboardingState.effective_frames_text;
+        style: MaterialTypography.label_small;
+        color: MaterialPalette.on_surface_variant;
     }
 }

@@ -1,3 +1,9 @@
+import {
+    MaterialPalette,
+    MaterialText,
+    MaterialTypography,
+} from "../../material/material.slint";
+import { OnboardingState } from "../../Onboarding.slint";
 import { OptionSection } from "OptionSection.slint";
 import { ValidatedField } from "ValidatedField.slint";
 
@@ -33,5 +39,11 @@ export component BondAngleOptionsCard inherits OptionSection {
         minimum: 0.1;
         maximum: 30.0;
         tooltip_text: "Bin width for the Dihedral-Angle Distribution (DAD).\n\n📏 Recommended: 1.0°.\n\n🔬 Physics: Dihedral angles measure torsion across four-atom chains (A–B–C–D). They reveal rotational conformations and ring puckering. 1° is sufficient for most amorphous systems; use finer bins for molecular crystals with distinct torsional states.";
+    }
+
+    if root.file_loaded && OnboardingState.angle_bins_text != "": MaterialText {
+        text: OnboardingState.angle_bins_text;
+        style: MaterialTypography.label_small;
+        color: MaterialPalette.on_surface_variant;
     }
 }

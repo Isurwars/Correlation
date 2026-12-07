@@ -1,3 +1,11 @@
+import {
+    MaterialPalette,
+    MaterialStyleMetrics,
+    MaterialText,
+    MaterialTypography,
+    TooltipTarget,
+} from "../../material/material.slint";
+import { OnboardingState } from "../../Onboarding.slint";
 import { OptionSection } from "OptionSection.slint";
 import { ValidatedField } from "ValidatedField.slint";
 
@@ -22,6 +30,50 @@ export component RDFOptionsCard inherits OptionSection {
         tooltip_text: "Maximum radius for RDF calculations g(r), J(r), G(r).\n\n📏 Recommended: 20 Å (half the simulation box length).\n\n🔬 Physics: Should be ≤ L/2 to avoid self-correlation artifacts from periodic boundary conditions. For liquids, g(r) converges to 1.0 well before this limit.";
     }
 
+    if root.file_loaded && OnboardingState.box_half_min_text != "": HorizontalLayout {
+        alignment: space-between;
+        spacing: MaterialStyleMetrics.spacing_6;
+
+        MaterialText {
+            text: OnboardingState.r_max_exceeds_pbc
+                ? "⚠ Exceeds L/2 (" + OnboardingState.box_half_min_text + ")"
+                : "PBC limit L/2 = " + OnboardingState.box_half_min_text;
+            style: MaterialTypography.label_small;
+            color: OnboardingState.r_max_exceeds_pbc
+                ? MaterialPalette.error
+                : MaterialPalette.on_surface_variant;
+            vertical-alignment: center;
+        }
+
+        Rectangle {
+            width: l2_lbl.preferred-width + 12px;
+            height: 20px;
+            border-radius: MaterialStyleMetrics.border_radius_4;
+            background: l2_touch.has-hover
+                ? MaterialPalette.primary_container
+                : MaterialPalette.surface_container_high;
+
+            l2_touch := TooltipTarget {
+                mouse-cursor: pointer;
+                accessible-role: button;
+                accessible-label: "Set RDF Max r to half the minimum box length";
+                tooltip_text: "Set RDF Max r to L/2 (" + OnboardingState.box_half_min_text + ") to avoid periodic boundary self-correlation artifacts.";
+                clicked => { OnboardingState.apply_half_box_rmax(); }
+
+                l2_lbl := MaterialText {
+                    text: "Use L/2";
+                    style: MaterialTypography.label_small;
+                    font_weight: 600;
+                    color: l2_touch.has-hover
+                        ? MaterialPalette.on_primary_container
+                        : MaterialPalette.primary;
+                    vertical-alignment: center;
+                    horizontal-alignment: center;
+                }
+            }
+        }
+    }
+
     ValidatedField {
         field_enabled: root.file_loaded;
         label: "RDF Bin Width (Å)";
@@ -33,5 +85,11 @@ export component RDFOptionsCard inherits OptionSection {
         maximum: 1.0;
         decimals: 3;
         tooltip_text: "Bin width for the RDF histograms g(r), J(r), G(r).\n\n📏 Recommended: 0.02 Å.\n\n🔬 Physics: Smaller bins resolve finer features in the pair distribution but increase noise for small systems. 0.02 Å balances resolution and statistical quality for most simulations (>500 atoms).";
+    }
+
+    if root.file_loaded && OnboardingState.rdf_bins_text != "": MaterialText {
+        text: OnboardingState.rdf_bins_text;
+        style: MaterialTypography.label_small;
+        color: MaterialPalette.on_surface_variant;
     }
 }

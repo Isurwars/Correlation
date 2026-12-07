@@ -11,6 +11,7 @@ import {
     Icons,
     TooltipTarget,
 } from "../../../material/material.slint";
+import { OnboardingState } from "../../../Onboarding.slint";
 
 export component PreviewHeader inherits Horizontal {
     in property <[MenuItem]> plot_items: [];
@@ -178,7 +179,7 @@ export component PreviewHeader inherits Horizontal {
             : (!root.file_loaded
                 ? "Run Analysis (Ctrl+R)\n\n⚠️ Load a structure file first before running calculations."
                 : (root.has_validation_errors
-                    ? "Run Analysis (Ctrl+R)\n\n⚠️ Fix invalid input parameters before running."
+                    ? "Run Analysis (Ctrl+R)\n\n⚠️ " + (OnboardingState.validation_blocker != "" ? OnboardingState.validation_blocker : "Fix invalid input parameters before running.")
                     : (root.results_stale
                         ? "Re-run Analysis (Ctrl+R)\n\n⚡ Parameters changed since the last run — click to refresh plots."
                         : "Run Analysis (Ctrl+R)\n\n▶️ Execute all selected analyses on the trajectory.")));
