@@ -45,6 +45,20 @@ namespace {
   return std::string(raw);
 }
 
+[[nodiscard]] real_t cosDegrees(real_t angle_deg) noexcept {
+  if (angle_deg == static_cast<real_t>(90.0)) {
+    return static_cast<real_t>(0.0);
+  }
+  return std::cos(angle_deg * static_cast<real_t>(math::DEG_TO_RAD));
+}
+
+[[nodiscard]] real_t sinDegrees(real_t angle_deg) noexcept {
+  if (angle_deg == static_cast<real_t>(90.0)) {
+    return static_cast<real_t>(1.0);
+  }
+  return std::sin(angle_deg * static_cast<real_t>(math::DEG_TO_RAD));
+}
+
 } // namespace
 
 Cell::Cell(const math::Vector3<real_t> &vec_a, const math::Vector3<real_t> &vec_b,
@@ -59,9 +73,6 @@ void Cell::setLatticeParameters(const std::array<real_t, 6> &params) {
   const real_t len_a = params[0];
   const real_t len_b = params[1];
   const real_t len_c = params[2];
-  const real_t alpha = params[3] * static_cast<real_t>(math::DEG_TO_RAD);
-  const real_t beta = params[4] * static_cast<real_t>(math::DEG_TO_RAD);
-  const real_t gamma = params[5] * static_cast<real_t>(math::DEG_TO_RAD);
 
   if (std::isnan(len_a) || std::isnan(len_b) || std::isnan(len_c) || len_a <= 0 || len_b <= 0 ||
       len_c <= 0) {
@@ -74,18 +85,18 @@ void Cell::setLatticeParameters(const std::array<real_t, 6> &params) {
     throw std::invalid_argument("Lattice angles must be between 0 and 180 degrees.");
   }
 
-  const real_t cos_g = std::cos(gamma);
-  const real_t sin_g = std::sin(gamma);
+  const real_t cos_a = cosDegrees(params[3]);
+  const real_t cos_b = cosDegrees(params[4]);
+  const real_t cos_g = cosDegrees(params[5]);
+  const real_t sin_g = sinDegrees(params[5]);
 
   math::Vector3<real_t> const v_a = {len_a, 0.0, 0.0};
   math::Vector3<real_t> const v_b = {len_b * cos_g, len_b * sin_g, 0.0};
-  math::Vector3<real_t> v_c = {len_c * std::cos(beta),
-                               len_c * (std::cos(alpha) - std::cos(beta) * cos_g) / sin_g, 0.0};
-  const auto volume =
-      static_cast<real_t>(len_a * len_b * len_c *
-                          std::sqrt(1.0 - std::pow(std::cos(alpha), 2) -
-                                    std::pow(std::cos(beta), 2) - std::pow(std::cos(gamma), 2) +
-                                    2.0 * std::cos(alpha) * std::cos(beta) * std::cos(gamma)));
+  math::Vector3<real_t> v_c = {len_c * cos_b, len_c * (cos_a - cos_b * cos_g) / sin_g, 0.0};
+  const auto volume = static_cast<real_t>(
+      len_a * len_b * len_c *
+      std::sqrt(1.0 - (cos_a * cos_a) - (cos_b * cos_b) - (cos_g * cos_g) +
+                2.0 * cos_a * cos_b * cos_g));
   v_c.z() = volume / (len_a * len_b * sin_g);
   updateLattice(math::Matrix3<real_t>(v_a, v_b, v_c));
 }

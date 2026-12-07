@@ -7,7 +7,13 @@
  */
 
 #include "render3d/vulkan/VulkanRenderEngine.hpp"
+#include "render3d/vulkan/VulkanBufferManager.hpp"
 #include "render3d/vulkan/VulkanContext.hpp"
+#include "render3d/vulkan/VulkanDevice.hpp"
+#include "render3d/vulkan/VulkanOffscreenTarget.hpp"
+#include "render3d/vulkan/VulkanPipelineManager.hpp"
+#include <algorithm>
+#include <array>
 #include <cstdint>
 #include <tbb/blocked_range.h>
 #include <tbb/parallel_for.h>

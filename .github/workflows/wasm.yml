@@ -1,26 +1,8 @@
 name: WebAssembly CI & Pages Deployment
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - "include/**"
-      - "src/**"
-      - "web/**"
-      - "CMakeLists.txt"
-      - "cmake/**"
-      - ".github/workflows/wasm.yml"
-  pull_request:
-    branches:
-      - main
-    paths:
-      - "include/**"
-      - "src/**"
-      - "web/**"
-      - "CMakeLists.txt"
-      - "cmake/**"
-      - ".github/workflows/wasm.yml"
+  schedule:
+    - cron: "0 3 * * *"
   workflow_dispatch:
 
 env:

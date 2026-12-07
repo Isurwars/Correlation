@@ -16,6 +16,7 @@
 #include <vector>
 
 #ifdef CORRELATION_USE_VULKAN
+#include "render3d/vulkan/compute/VulkanComputeService.hpp"
 #include <vulkan/vulkan.h>
 #endif
 

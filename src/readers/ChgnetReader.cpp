@@ -221,7 +221,9 @@ correlation::core::Cell ChgnetReader::parseChgnetFrame(const char *data, size_t 
     cell.setEnergy(*comm_data.energy);
   }
 
-  cell.reserveAtoms(static_cast<size_t>(num_atoms));
+  constexpr size_t K_MAX_INITIAL_RESERVE = 65536U;
+  cell.reserveAtoms(
+      std::min<size_t>({static_cast<size_t>(num_atoms), size, K_MAX_INITIAL_RESERVE}));
 
   for (int i = 0; i < num_atoms; ++i) {
     if (!std::getline(stream, line)) {

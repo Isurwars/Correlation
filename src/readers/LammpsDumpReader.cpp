@@ -296,7 +296,11 @@ struct LammpsFrameParser {
     std::vector<std::string_view> fields;
     fields.reserve(12);
     std::vector<ParsedAtomRecord> records;
-    records.reserve(static_cast<size_t>(num_atoms));
+    constexpr size_t K_MAX_INITIAL_RESERVE = 65536U;
+    const size_t remaining_bytes = (offset < size) ? (size - offset) : 0U;
+    const auto safe_reserve = std::min<size_t>(
+        {static_cast<size_t>(std::max(0, num_atoms)), remaining_bytes, K_MAX_INITIAL_RESERVE});
+    records.reserve(safe_reserve);
 
     for (int i = 0; i < num_atoms && offset < size; ++i) {
       tokenizeLine(nextLineView(), fields);
