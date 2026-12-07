@@ -4,6 +4,7 @@
 // Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
 
 import {
+    FilledButton,
     MaterialPalette,
     MaterialStyleMetrics,
     MaterialTypography,
@@ -15,10 +16,12 @@ import {
     Vertical,
     Icons,
 } from "../../material/material.slint";
+import { OnboardingState } from "../../Onboarding.slint";
 import {
     AtomCount,
     BondCutoff,
     FileMetadata,
+    WorkflowState,
     AnalysisOptions,
     AppErrors,
     SanityBadgeState,
@@ -40,10 +43,13 @@ import {
 export component SetupPanel inherits Rectangle {
     in property <bool> file_loaded: false;
     in property <FileMetadata> file_metadata;
+    in property <WorkflowState> workflow_state;
     in property <int> total_calculator_count: 0;
     in property <int> enabled_calculator_count: 0;
     callback open_structure_panel();
     callback open_analyses_panel();
+    callback run_analysis();
+    callback cancel_analysis();
 
     // Active domain flags
     in property <bool> has_radial_active: true;
@@ -79,194 +85,298 @@ export component SetupPanel inherits Rectangle {
     callback reset_rdf_options();
     callback reset_angle_options();
 
-    ScrollView {
-        width: 100%;
-        height: 100%;
-        content_height: setup_content.preferred-height;
+    VerticalLayout {
+        ScrollView {
+            vertical-stretch: 1;
+            min-height: 0px;
+            content_height: setup_content.preferred-height;
 
-        setup_content := Vertical {
-            padding: 0;
-            spacing: MaterialStyleMetrics.spacing_8;
+            setup_content := Vertical {
+                padding: 0;
+                spacing: MaterialStyleMetrics.spacing_8;
 
-            // 1. Compact Structure Metadata Header
-            if root.file_loaded: OutlinedCard {
-                Vertical {
-                    padding: MaterialStyleMetrics.spacing_8;
-                    spacing: MaterialStyleMetrics.spacing_4;
+                // 1. Compact Structure Metadata Header
+                if root.file_loaded: OutlinedCard {
+                    Vertical {
+                        padding: MaterialStyleMetrics.spacing_8;
+                        spacing: MaterialStyleMetrics.spacing_4;
 
-                    HorizontalLayout {
-                        alignment: space-between;
-                        spacing: MaterialStyleMetrics.spacing_6;
+                        HorizontalLayout {
+                            alignment: space-between;
+                            spacing: MaterialStyleMetrics.spacing_6;
 
-                        MaterialText {
-                            text: root.file_metadata.basename != "" ? root.file_metadata.basename : "Loaded Structure";
-                            style: MaterialTypography.label_large;
-                            font_weight: 600;
-                            color: MaterialPalette.on_surface;
-                            vertical-alignment: center;
-                            horizontal-stretch: 1;
-                        }
+                            MaterialText {
+                                text: root.file_metadata.basename != "" ? root.file_metadata.basename : "Loaded Structure";
+                                style: MaterialTypography.label_large;
+                                font_weight: 600;
+                                color: MaterialPalette.on_surface;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                            }
 
-                        Rectangle {
-                            width: details_lbl.preferred-width + 8px;
-                            height: 20px;
-                            border-radius: MaterialStyleMetrics.border_radius_4;
-                            background: details_touch.has-hover ? MaterialPalette.surface_container_high : transparent;
+                            Rectangle {
+                                width: details_lbl.preferred-width + 8px;
+                                height: 20px;
+                                border-radius: MaterialStyleMetrics.border_radius_4;
+                                background: details_touch.has-hover ? MaterialPalette.surface_container_high : transparent;
 
-                            details_touch := TooltipTarget {
-                                mouse-cursor: pointer;
-                                accessible-role: button;
-                                accessible-label: "Inspect structure details";
-                                tooltip_text: "Open Structure panel to inspect per-element counts, rename species, or reload file.";
-                                clicked => { root.open_structure_panel(); }
+                                details_touch := TooltipTarget {
+                                    mouse-cursor: pointer;
+                                    accessible-role: button;
+                                    accessible-label: "Inspect structure details";
+                                    tooltip_text: "Open Structure panel to inspect per-element counts, rename species, or reload file.";
+                                    clicked => { root.open_structure_panel(); }
 
-                                details_lbl := MaterialText {
-                                    width: 100%;
-                                    height: 100%;
-                                    text: "Structure →";
-                                    style: MaterialTypography.label_small;
-                                    color: details_touch.has-hover ? MaterialPalette.primary : MaterialPalette.on_surface_variant;
-                                    vertical-alignment: center;
-                                    horizontal-alignment: center;
+                                    details_lbl := MaterialText {
+                                        width: 100%;
+                                        height: 100%;
+                                        text: "Structure →";
+                                        style: MaterialTypography.label_small;
+                                        color: details_touch.has-hover ? MaterialPalette.primary : MaterialPalette.on_surface_variant;
+                                        vertical-alignment: center;
+                                        horizontal-alignment: center;
+                                    }
                                 }
                             }
                         }
-                    }
 
-                    MaterialText {
-                        text: "Frames: " + root.file_metadata.num_frames +
-                            "  ·  Atoms: " + root.file_metadata.total_atoms +
-                            (root.file_metadata.box_density != "" ? "  ·  " + root.file_metadata.box_density : "");
-                        style: MaterialTypography.label_small;
-                        color: MaterialPalette.on_surface_variant;
-                    }
+                        MaterialText {
+                            text: "Frames: " + root.file_metadata.num_frames +
+                                "  ·  Atoms: " + root.file_metadata.total_atoms +
+                                (root.file_metadata.box_density != "" ? "  ·  " + root.file_metadata.box_density : "");
+                            style: MaterialTypography.label_small;
+                            color: MaterialPalette.on_surface_variant;
+                        }
 
-                    if root.file_metadata.box_dimensions != "": MaterialText {
-                        text: root.file_metadata.box_dimensions;
-                        style: MaterialTypography.label_small;
-                        color: MaterialPalette.on_surface_variant;
+                        if root.file_metadata.box_dimensions != "": MaterialText {
+                            text: root.file_metadata.box_dimensions;
+                            style: MaterialTypography.label_small;
+                            color: MaterialPalette.on_surface_variant;
+                        }
                     }
                 }
-            }
 
-            // 2. Discoverable Analyses Summary & Customize Link
-            OutlinedCard {
-                Rectangle {
-                    height: 38px;
-                    background: analyses_link_touch.has-hover ? MaterialPalette.surface_container_high : transparent;
+                // 2. Discoverable Analyses Summary & Customize Link
+                OutlinedCard {
+                    Rectangle {
+                        height: 38px;
+                        background: analyses_link_touch.has-hover ? MaterialPalette.surface_container_high : transparent;
 
-                    analyses_link_touch := TooltipTarget {
-                        mouse-cursor: pointer;
-                        accessible-role: button;
-                        accessible-label: "Customize selected analyses and advanced options";
-                        tooltip_text: "Choose which calculators to run and tune calculator-specific options (S(Q), XRD, Rings, Smoothing, Dynamics).";
-                        clicked => { root.open_analyses_panel(); }
-
-                        HorizontalLayout {
-                            padding-left: 10px;
-                            padding-right: 10px;
-                            spacing: MaterialStyleMetrics.spacing_8;
-                            alignment: space-between;
+                        analyses_link_touch := TooltipTarget {
+                            mouse-cursor: pointer;
+                            accessible-role: button;
+                            accessible-label: "Customize selected analyses and advanced options";
+                            tooltip_text: "Choose which calculators to run and tune calculator-specific options (S(Q), XRD, Rings, Smoothing, Dynamics).";
+                            clicked => { root.open_analyses_panel(); }
 
                             HorizontalLayout {
-                                spacing: 6px;
-                                alignment: start;
+                                padding-left: 10px;
+                                padding-right: 10px;
+                                spacing: MaterialStyleMetrics.spacing_8;
+                                alignment: space-between;
 
-                                Image {
-                                    width: 16px;
-                                    height: 16px;
-                                    y: (parent.height - self.height) / 2;
-                                    source: Icons.science;
-                                    colorize: MaterialPalette.primary;
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    alignment: start;
+
+                                    Image {
+                                        width: 16px;
+                                        height: 16px;
+                                        y: (parent.height - self.height) / 2;
+                                        source: Icons.science;
+                                        colorize: MaterialPalette.primary;
+                                    }
+
+                                    MaterialText {
+                                        text: root.enabled_calculator_count + " / " + root.total_calculator_count + " Analyses Active";
+                                        style: MaterialTypography.label_medium;
+                                        color: MaterialPalette.on_surface;
+                                        vertical-alignment: center;
+                                    }
                                 }
 
                                 MaterialText {
-                                    text: root.enabled_calculator_count + " / " + root.total_calculator_count + " Analyses Active";
-                                    style: MaterialTypography.label_medium;
-                                    color: MaterialPalette.on_surface;
+                                    text: "Customize →";
+                                    style: MaterialTypography.label_small;
+                                    font_weight: 600;
+                                    color: MaterialPalette.primary;
                                     vertical-alignment: center;
                                 }
                             }
+                        }
+                    }
+                }
 
-                            MaterialText {
-                                text: "Customize →";
-                                style: MaterialTypography.label_small;
-                                font_weight: 600;
-                                color: MaterialPalette.primary;
-                                vertical-alignment: center;
-                            }
+                // 3. Minimal Core Sampling Parameters (above the fold)
+                if root.file_metadata.num_frames > 1: TrajectoryOptionsCard {
+                    file_loaded: root.file_loaded;
+                    num_frames: root.file_metadata.num_frames;
+                    time_step <=> root.analysis_options.time_step;
+                    time_step_error: root.app_errors.time_step_error;
+                    min_frame <=> root.analysis_options.min_frame;
+                    max_frame <=> root.analysis_options.max_frame;
+                    min_frame_error: root.app_errors.min_frame_error;
+                    max_frame_error: root.app_errors.max_frame_error;
+                    frame_stride <=> root.analysis_options.frame_stride;
+                    frame_stride_error: root.app_errors.frame_stride_error;
+                    reset => { root.reset_trajectory_options(); }
+                }
+
+                RDFOptionsCard {
+                    file_loaded: root.file_loaded;
+                    r_max <=> root.analysis_options.r_max;
+                    r_bin_width <=> root.analysis_options.r_bin_width;
+                    r_max_error: root.app_errors.r_max_error;
+                    r_bin_error: root.app_errors.r_bin_error;
+                    reset => { root.reset_rdf_options(); }
+                    visible: root.has_radial_active;
+                }
+
+                BondAngleOptionsCard {
+                    file_loaded: root.file_loaded;
+                    angle_bin_width <=> root.analysis_options.angle_bin_width;
+                    dihedral_bin_width <=> root.analysis_options.dihedral_bin_width;
+                    angle_bin_error: root.app_errors.angle_bin_error;
+                    dihedral_bin_error: root.app_errors.dihedral_bin_error;
+                    reset => { root.reset_angle_options(); }
+                    visible: root.has_angular_active;
+                }
+
+                // 4. Secondary / Set-Once Parameters (collapsed by default)
+                BondCutoffsCard {
+                    expanded: false;
+                    file_loaded: root.file_loaded;
+                    atom_counts: root.atom_counts;
+                    bond_cutoffs <=> root.bond_cutoffs;
+                    bond_cutoffs_reset_trigger: root.bond_cutoffs_reset_trigger;
+                    sanity_badge_state: root.sanity_badge_state;
+                    fix_sanity_issue(action) => { root.fix_sanity_issue(action); }
+                    reset_bond_cutoffs => { root.reset_bond_cutoffs(); }
+                    apply_min_factor(factor) => { root.apply_min_factor(factor); }
+                    apply_max_factor(factor) => { root.apply_max_factor(factor); }
+                    apply_global_cutoff(cutoff) => { root.apply_global_cutoff(cutoff); }
+                    apply_scaled_cutoffs(factor) => { root.apply_scaled_cutoffs(factor); }
+                    set_uniform_cutoff(max_val) => { root.set_uniform_cutoff(max_val); }
+                }
+
+                MaterialTypeCard {
+                    expanded: false;
+                    file_loaded: root.file_loaded;
+                    material_type <=> root.material_type;
+                    reset => { root.reset_material_type(); }
+                }
+
+                PresetManagerCard {
+                    enabled: root.file_loaded;
+                    preset_items: root.preset_items;
+                    selected_preset <=> root.selected_preset;
+                    load_preset(idx) => { root.load_preset(idx); }
+                    save_preset(name) => { root.save_preset(name); }
+                    delete_preset(idx) => { root.delete_preset(idx); }
+                    reset => { root.reset_presets(); }
+                }
+            }
+        }
+
+        // Sticky Quick Run Footer
+        Rectangle {
+            height: 1px;
+            background: MaterialPalette.outline_variant;
+        }
+
+        Vertical {
+            padding-top: MaterialStyleMetrics.spacing_8;
+            padding-bottom: MaterialStyleMetrics.spacing_4;
+            spacing: MaterialStyleMetrics.spacing_6;
+
+            if root.file_loaded && root.workflow_state.has_validation_errors && OnboardingState.validation_blocker != "": Rectangle {
+                height: err_row.preferred-height + 8px;
+                border-radius: MaterialStyleMetrics.border_radius_6;
+                background: err_touch.has-hover
+                    ? MaterialPalette.error_container
+                    : MaterialPalette.error_container.with_alpha(85%);
+
+                err_touch := TooltipTarget {
+                    mouse-cursor: pointer;
+                    accessible-role: button;
+                    accessible-label: "Jump to invalid parameter";
+                    tooltip_text: "Click to open the panel containing this invalid parameter.";
+                    clicked => { OnboardingState.jump_to_validation_error(); }
+
+                    err_row := HorizontalLayout {
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        spacing: 6px;
+                        alignment: space-between;
+
+                        MaterialText {
+                            horizontal-stretch: 1;
+                            text: "⚠ " + OnboardingState.validation_blocker;
+                            style: MaterialTypography.label_small;
+                            color: MaterialPalette.on_error_container;
+                            vertical-alignment: center;
+                            wrap: word-wrap;
+                        }
+
+                        MaterialText {
+                            text: "Fix →";
+                            style: MaterialTypography.label_small;
+                            font_weight: 600;
+                            color: MaterialPalette.on_error_container;
+                            vertical-alignment: center;
                         }
                     }
                 }
             }
 
-            // 3. Trajectory Slicing & Time Step (auto-hidden for single-frame structures)
-            if root.file_metadata.num_frames > 1: TrajectoryOptionsCard {
-                file_loaded: root.file_loaded;
-                num_frames: root.file_metadata.num_frames;
-                time_step <=> root.analysis_options.time_step;
-                time_step_error: root.app_errors.time_step_error;
-                min_frame <=> root.analysis_options.min_frame;
-                max_frame <=> root.analysis_options.max_frame;
-                min_frame_error: root.app_errors.min_frame_error;
-                max_frame_error: root.app_errors.max_frame_error;
-                frame_stride <=> root.analysis_options.frame_stride;
-                frame_stride_error: root.app_errors.frame_stride_error;
-                reset => { root.reset_trajectory_options(); }
+            if root.file_loaded: MaterialText {
+                text: (root.file_metadata.num_frames > 1 && OnboardingState.effective_frames_text != ""
+                    ? OnboardingState.effective_frames_text + "  ·  "
+                    : "Single frame  ·  ") + root.enabled_calculator_count + " analyses";
+                style: MaterialTypography.label_small;
+                color: MaterialPalette.on_surface_variant;
+                horizontal-alignment: center;
             }
 
-            // 4. Material Type & Parameter Presets
-            MaterialTypeCard {
-                file_loaded: root.file_loaded;
-                material_type <=> root.material_type;
-                reset => { root.reset_material_type(); }
-            }
-
-            PresetManagerCard {
-                enabled: root.file_loaded;
-                preset_items: root.preset_items;
-                selected_preset <=> root.selected_preset;
-                load_preset(idx) => { root.load_preset(idx); }
-                save_preset(name) => { root.save_preset(name); }
-                delete_preset(idx) => { root.delete_preset(idx); }
-                reset => { root.reset_presets(); }
-            }
-
-            // 5. Bond Cutoffs & Calibration
-            BondCutoffsCard {
-                file_loaded: root.file_loaded;
-                atom_counts: root.atom_counts;
-                bond_cutoffs <=> root.bond_cutoffs;
-                bond_cutoffs_reset_trigger: root.bond_cutoffs_reset_trigger;
-                sanity_badge_state: root.sanity_badge_state;
-                fix_sanity_issue(action) => { root.fix_sanity_issue(action); }
-                reset_bond_cutoffs => { root.reset_bond_cutoffs(); }
-                apply_min_factor(factor) => { root.apply_min_factor(factor); }
-                apply_max_factor(factor) => { root.apply_max_factor(factor); }
-                apply_global_cutoff(cutoff) => { root.apply_global_cutoff(cutoff); }
-                apply_scaled_cutoffs(factor) => { root.apply_scaled_cutoffs(factor); }
-                set_uniform_cutoff(max_val) => { root.set_uniform_cutoff(max_val); }
-            }
-
-            // 6. Basic Radial & Angular Distribution Options
-            RDFOptionsCard {
-                file_loaded: root.file_loaded;
-                r_max <=> root.analysis_options.r_max;
-                r_bin_width <=> root.analysis_options.r_bin_width;
-                r_max_error: root.app_errors.r_max_error;
-                r_bin_error: root.app_errors.r_bin_error;
-                reset => { root.reset_rdf_options(); }
-                visible: root.has_radial_active;
-            }
-
-            BondAngleOptionsCard {
-                file_loaded: root.file_loaded;
-                angle_bin_width <=> root.analysis_options.angle_bin_width;
-                dihedral_bin_width <=> root.analysis_options.dihedral_bin_width;
-                angle_bin_error: root.app_errors.angle_bin_error;
-                dihedral_bin_error: root.app_errors.dihedral_bin_error;
-                reset => { root.reset_angle_options(); }
-                visible: root.has_angular_active;
+            FilledButton {
+                height: 38px;
+                enabled: root.workflow_state.analysis_running || (root.file_loaded && !root.workflow_state.has_validation_errors);
+                icon: root.workflow_state.analysis_running
+                    ? Icons.stop
+                    : (root.workflow_state.results_stale ? Icons.restart_alt : Icons.play_arrow);
+                text: root.workflow_state.analysis_running
+                    ? (OnboardingState.eta_text != "" ? "Cancel (" + OnboardingState.eta_text + ")" : "Cancel")
+                    : (root.workflow_state.results_stale ? "Re-run Analysis" : "Run Analysis");
+                background: root.workflow_state.analysis_running
+                    ? MaterialPalette.error_container
+                    : (root.workflow_state.results_stale
+                        ? MaterialPalette.warning_container
+                        : ((root.file_loaded && !root.workflow_state.has_validation_errors)
+                            ? MaterialPalette.run
+                            : MaterialPalette.surface_container_highest));
+                text_color: root.workflow_state.analysis_running
+                    ? MaterialPalette.on_error_container
+                    : (root.workflow_state.results_stale
+                        ? MaterialPalette.on_warning_container
+                        : ((root.file_loaded && !root.workflow_state.has_validation_errors)
+                            ? MaterialPalette.on_run
+                            : MaterialPalette.on_surface_variant));
+                tooltip: root.workflow_state.analysis_running
+                    ? "Cancel Analysis (Esc)"
+                    : (!root.file_loaded
+                        ? "Load a structure file first (Ctrl+O)."
+                        : (root.workflow_state.has_validation_errors
+                            ? "Cannot run: " + OnboardingState.validation_blocker
+                            : (root.workflow_state.results_stale
+                                ? "Parameters changed — click to re-run (Ctrl+R)."
+                                : "Execute all enabled analyses (Ctrl+R).")));
+                clicked => {
+                    if (root.workflow_state.analysis_running) {
+                        root.cancel_analysis();
+                    } else {
+                        root.run_analysis();
+                    }
+                }
             }
         }
     }

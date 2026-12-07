@@ -152,6 +152,33 @@ export component PreviewHeader inherits Horizontal {
         }
     }
 
+    // Clickable Jump-to-Error Pill when validation blocks Run
+    if root.file_loaded && root.has_validation_errors && !root.analysis_running && OnboardingState.validation_blocker != "": Rectangle {
+        height: 32px;
+        y: (parent.height - self.height) / 2;
+        width: err_pill_lbl.preferred-width + 16px;
+        border-radius: MaterialStyleMetrics.border_radius_full;
+        background: err_pill_touch.has-hover
+            ? MaterialPalette.error_container
+            : MaterialPalette.error_container.with_alpha(85%);
+
+        err_pill_touch := TooltipTarget {
+            mouse-cursor: pointer;
+            accessible-role: button;
+            accessible-label: "Jump to invalid parameter";
+            tooltip_text: "Click to open the panel containing the invalid parameter:\n" + OnboardingState.validation_blocker;
+            clicked => { OnboardingState.jump_to_validation_error(); }
+
+            err_pill_lbl := MaterialText {
+                text: "⚠ Fix input";
+                style: MaterialTypography.label_small_prominent;
+                color: MaterialPalette.on_error_container;
+                vertical-alignment: center;
+                horizontal-alignment: center;
+            }
+        }
+    }
+
     // Canonical Run / Re-run / Cancel Action
     FilledButton {
         width: 112px;

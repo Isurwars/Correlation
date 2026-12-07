@@ -294,8 +294,11 @@ export component SidePanelHost inherits Vertical {
             visible: root.active_panel == 1;
             file_loaded: root.file_metadata.loaded;
             file_metadata: root.file_metadata;
+            workflow_state: root.workflow_state;
             total_calculator_count: root.total_calculator_count;
             enabled_calculator_count: root.enabled_calculator_count;
+            run_analysis => { root.run_analysis(); }
+            cancel_analysis => { root.cancel_analysis(); }
             open_structure_panel => {
                 root.active_panel = 0;
                 root.last_active_panel = 0;

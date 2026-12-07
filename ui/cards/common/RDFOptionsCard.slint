@@ -35,38 +35,41 @@ export component RDFOptionsCard inherits OptionSection {
         spacing: MaterialStyleMetrics.spacing_6;
 
         MaterialText {
+            horizontal-stretch: 1;
             text: OnboardingState.r_max_exceeds_pbc
-                ? "⚠ Exceeds L/2 (" + OnboardingState.box_half_min_text + ")"
+                ? "⚠ > L/2 (" + OnboardingState.box_half_min_text + ") — L/2 recommended"
                 : "PBC limit L/2 = " + OnboardingState.box_half_min_text;
             style: MaterialTypography.label_small;
             color: OnboardingState.r_max_exceeds_pbc
-                ? MaterialPalette.error
+                ? MaterialPalette.warning
                 : MaterialPalette.on_surface_variant;
             vertical-alignment: center;
+            wrap: word-wrap;
         }
 
         Rectangle {
             width: l2_lbl.preferred-width + 12px;
             height: 20px;
+            y: (parent.height - self.height) / 2;
             border-radius: MaterialStyleMetrics.border_radius_4;
-            background: l2_touch.has-hover
-                ? MaterialPalette.primary_container
-                : MaterialPalette.surface_container_high;
+            background: OnboardingState.r_max_exceeds_pbc
+                ? (l2_touch.has-hover ? MaterialPalette.warning : MaterialPalette.warning_container)
+                : (l2_touch.has-hover ? MaterialPalette.primary_container : MaterialPalette.surface_container_high);
 
             l2_touch := TooltipTarget {
                 mouse-cursor: pointer;
                 accessible-role: button;
                 accessible-label: "Set RDF Max r to half the minimum box length";
-                tooltip_text: "Set RDF Max r to L/2 (" + OnboardingState.box_half_min_text + ") to avoid periodic boundary self-correlation artifacts.";
+                tooltip_text: "Suggestion: set RDF Max r to L/2 (" + OnboardingState.box_half_min_text + ") to avoid periodic boundary self-correlation artifacts (non-blocking warning).";
                 clicked => { OnboardingState.apply_half_box_rmax(); }
 
                 l2_lbl := MaterialText {
                     text: "Use L/2";
                     style: MaterialTypography.label_small;
                     font_weight: 600;
-                    color: l2_touch.has-hover
-                        ? MaterialPalette.on_primary_container
-                        : MaterialPalette.primary;
+                    color: OnboardingState.r_max_exceeds_pbc
+                        ? (l2_touch.has-hover ? MaterialPalette.on_warning : MaterialPalette.on_warning_container)
+                        : (l2_touch.has-hover ? MaterialPalette.on_primary_container : MaterialPalette.primary);
                     vertical-alignment: center;
                     horizontal-alignment: center;
                 }

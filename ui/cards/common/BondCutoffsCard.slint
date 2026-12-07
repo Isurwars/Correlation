@@ -68,6 +68,12 @@ export component BondCutoffsCard inherits OutlinedCard {
             }
         }
 
+        if !root.expanded && root.file_loaded && root.sanity_badge_state.severity > 0: MaterialText {
+            text: "⚠ " + root.sanity_badge_state.title;
+            style: MaterialTypography.label_small;
+            color: root.sanity_badge_state.severity >= 2 ? MaterialPalette.error : MaterialPalette.warning;
+        }
+
         Vertical {
             height: root.expanded ? self.preferred-height : 0px;
             visible: self.height > 0px;

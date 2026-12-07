@@ -27,41 +27,64 @@ namespace correlation::app {
 
 namespace {
 
-/// Returns "<field>: <message>" for the first invalid field, or an empty string.
-[[nodiscard]] std::string firstBlockingError(const AppErrors &errs) {
-  const std::array<std::pair<std::string_view, const slint::SharedString *>, 25> fields{{
-      {"R max", &errs.r_max_error},
-      {"R bin width", &errs.r_bin_error},
-      {"Q max", &errs.q_max_error},
-      {"Q bin width", &errs.q_bin_error},
-      {"Integration R max", &errs.r_int_max_error},
-      {"Angle bin width", &errs.angle_bin_error},
-      {"Dihedral bin width", &errs.dihedral_bin_error},
-      {"Max ring size", &errs.max_ring_error},
-      {"Smoothing sigma", &errs.smoothing_sigma_error},
-      {"Min frame", &errs.min_frame_error},
-      {"Max frame", &errs.max_frame_error},
-      {"Time step", &errs.time_step_error},
-      {"Frame stride", &errs.frame_stride_error},
-      {"Export font scale", &errs.export_font_scale_error},
-      {"Export line width", &errs.export_line_width_error},
-      {"Export marker size", &errs.export_marker_size_error},
-      {"LEF cutoff", &errs.lef_cutoff_error},
-      {"LEF sigma", &errs.lef_sigma_error},
-      {"Hyperuniformity samples", &errs.hyper_samples_error},
-      {"VACF max lag", &errs.vacf_max_lag_error},
-      {"VDOS zero padding", &errs.vdos_zero_pad_error},
-      {"XRD wavelength", &errs.xrd_lambda_error},
-      {"XRD θ min", &errs.xrd_theta_min_error},
-      {"XRD θ max", &errs.xrd_theta_max_error},
-      {"XRD bin width", &errs.xrd_bin_width_error},
+struct BlockingError {
+  std::string message;
+  int panel = -1;
+};
+
+/// Returns "<field>: <message>" and owning sidebar panel index for the first invalid field.
+[[nodiscard]] BlockingError firstBlockingError(const AppErrors &errs) {
+  struct FieldEntry {
+    std::string_view label;
+    const slint::SharedString *message;
+    int panel;
+  };
+  constexpr int PANEL_SETUP = 1;
+  constexpr int PANEL_ANALYSES = 2;
+  constexpr int PANEL_PLOT2D = 3;
+  const std::array<FieldEntry, 25> fields{{
+      {.label = "R max", .message = &errs.r_max_error, .panel = PANEL_SETUP},
+      {.label = "R bin width", .message = &errs.r_bin_error, .panel = PANEL_SETUP},
+      {.label = "Q max", .message = &errs.q_max_error, .panel = PANEL_ANALYSES},
+      {.label = "Q bin width", .message = &errs.q_bin_error, .panel = PANEL_ANALYSES},
+      {.label = "Integration R max", .message = &errs.r_int_max_error, .panel = PANEL_ANALYSES},
+      {.label = "Angle bin width", .message = &errs.angle_bin_error, .panel = PANEL_SETUP},
+      {.label = "Dihedral bin width", .message = &errs.dihedral_bin_error, .panel = PANEL_SETUP},
+      {.label = "Max ring size", .message = &errs.max_ring_error, .panel = PANEL_ANALYSES},
+      {.label = "Smoothing sigma", .message = &errs.smoothing_sigma_error, .panel = PANEL_ANALYSES},
+      {.label = "Min frame", .message = &errs.min_frame_error, .panel = PANEL_SETUP},
+      {.label = "Max frame", .message = &errs.max_frame_error, .panel = PANEL_SETUP},
+      {.label = "Time step", .message = &errs.time_step_error, .panel = PANEL_SETUP},
+      {.label = "Frame stride", .message = &errs.frame_stride_error, .panel = PANEL_SETUP},
+      {.label = "Export font scale",
+       .message = &errs.export_font_scale_error,
+       .panel = PANEL_PLOT2D},
+      {.label = "Export line width",
+       .message = &errs.export_line_width_error,
+       .panel = PANEL_PLOT2D},
+      {.label = "Export marker size",
+       .message = &errs.export_marker_size_error,
+       .panel = PANEL_PLOT2D},
+      {.label = "LEF cutoff", .message = &errs.lef_cutoff_error, .panel = PANEL_ANALYSES},
+      {.label = "LEF sigma", .message = &errs.lef_sigma_error, .panel = PANEL_ANALYSES},
+      {.label = "Hyperuniformity samples",
+       .message = &errs.hyper_samples_error,
+       .panel = PANEL_ANALYSES},
+      {.label = "VACF max lag", .message = &errs.vacf_max_lag_error, .panel = PANEL_ANALYSES},
+      {.label = "VDOS zero padding",
+       .message = &errs.vdos_zero_pad_error,
+       .panel = PANEL_ANALYSES},
+      {.label = "XRD wavelength", .message = &errs.xrd_lambda_error, .panel = PANEL_ANALYSES},
+      {.label = "XRD θ min", .message = &errs.xrd_theta_min_error, .panel = PANEL_ANALYSES},
+      {.label = "XRD θ max", .message = &errs.xrd_theta_max_error, .panel = PANEL_ANALYSES},
+      {.label = "XRD bin width", .message = &errs.xrd_bin_width_error, .panel = PANEL_ANALYSES},
   }};
-  for (const auto &[label, message] : fields) {
-    if (!message->empty()) {
-      std::string result(label);
+  for (const auto &entry : fields) {
+    if (!entry.message->empty()) {
+      std::string result(entry.label);
       result += ": ";
-      result += std::string_view(message->data(), message->size());
-      return result;
+      result += std::string_view(entry.message->data(), entry.message->size());
+      return {.message = std::move(result), .panel = entry.panel};
     }
   }
   return {};
@@ -463,8 +486,10 @@ bool InputValidator::validateInputs() {
     window_->set_has_validation_errors(has_errors);
   }
 
-  window_->global<OnboardingState>().set_validation_blocker(
-      slint::SharedString(firstBlockingError(errs)));
+  const auto blocker = firstBlockingError(errs);
+  const auto &onboarding = window_->global<OnboardingState>();
+  onboarding.set_validation_blocker(slint::SharedString(blocker.message));
+  onboarding.set_validation_blocker_panel(blocker.panel);
   updatePreRunReadouts(*window_, opts);
 
   const auto current_errs = window_->get_app_errors();

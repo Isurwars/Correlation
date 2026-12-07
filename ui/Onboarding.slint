@@ -8,6 +8,8 @@
 export global OnboardingState {
     /// First blocking validation message ("" when the run is allowed).
     in-out property <string> validation_blocker: "";
+    /// SidebarPanel index containing the blocking field (-1 when none).
+    in-out property <int> validation_blocker_panel: -1;
     /// Live progress text while an analysis runs, e.g. "42% · ~12 s left".
     in-out property <string> eta_text: "";
     /// One-line species breakdown of the loaded structure.
@@ -31,6 +33,7 @@ export global OnboardingState {
     callback quick_start(string);
     callback apply_suggested_preset();
     callback apply_half_box_rmax();
+    callback jump_to_validation_error();
     callback files_dropped(data-transfer);
     pure callback can_drop(data-transfer) -> bool;
 }

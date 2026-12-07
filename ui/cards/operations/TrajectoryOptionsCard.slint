@@ -32,21 +32,6 @@ export component TrajectoryOptionsCard inherits OptionSection {
     in-out property <string> frame_stride: "1";
     in property <string> frame_stride_error: "";
 
-    ValidatedField {
-        accessible-role: text-input;
-        accessible-label: "Time Step in femtoseconds";
-        field_enabled: root.file_loaded && root.num_frames > 1;
-        label: "Time Step (fs)";
-        text <=> root.time_step;
-        error: root.time_step_error;
-        stepper: true;
-        step: 0.5;
-        minimum: 0.01;
-        maximum: 1000.0;
-        decimals: 2;
-        tooltip_text: "Time interval between parsed frames in femtoseconds (fs).\n\n📏 Auto-calculated from atomic masses using √(9m/5), where m is the lightest element's mass.\n\n🔬 Physics: The time step determines the time axis for dynamic properties (MSD, VACF, vDoS). Verify this matches your simulation's actual time step for accurate diffusion coefficients and vibrational spectra.";
-    }
-
     Horizontal {
         spacing: MaterialStyleMetrics.spacing_8;
 
@@ -91,5 +76,20 @@ export component TrajectoryOptionsCard inherits OptionSection {
         text: OnboardingState.effective_frames_text;
         style: MaterialTypography.label_small;
         color: MaterialPalette.on_surface_variant;
+    }
+
+    ValidatedField {
+        accessible-role: text-input;
+        accessible-label: "Time Step in femtoseconds";
+        field_enabled: root.file_loaded && root.num_frames > 1;
+        label: "Time Step (fs)";
+        text <=> root.time_step;
+        error: root.time_step_error;
+        stepper: true;
+        step: 0.5;
+        minimum: 0.01;
+        maximum: 1000.0;
+        decimals: 2;
+        tooltip_text: "Time interval between parsed frames in femtoseconds (fs).\n\n📏 Auto-calculated from atomic masses using √(9m/5), where m is the lightest element's mass.\n\n🔬 Physics: The time step determines the time axis for dynamic properties (MSD, VACF, vDoS). Verify this matches your simulation's actual time step for accurate diffusion coefficients and vibrational spectra.";
     }
 }

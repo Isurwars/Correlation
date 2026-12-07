@@ -139,6 +139,20 @@ void OnboardingController::registerCallbacks() {
     }
   });
 
+  state.on_jump_to_validation_error([this] {
+    const int panel = window_.global<OnboardingState>().get_validation_blocker_panel();
+    if (panel < 0) {
+      return;
+    }
+    window_.set_zen_mode(false);
+    window_.set_active_panel(panel);
+    window_.set_last_active_panel(panel);
+    if (window_.get_left_col_width() < 220.0F) {
+      const float last_w = window_.get_last_col_width();
+      window_.set_left_col_width(last_w >= 220.0F ? last_w : 300.0F);
+    }
+  });
+
   state.on_can_drop([](const slint::DataTransfer &data) { return data.has_file_paths(); });
 
   state.on_files_dropped([this](const slint::DataTransfer &data) {
