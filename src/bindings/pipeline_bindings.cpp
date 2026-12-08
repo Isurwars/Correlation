@@ -13,6 +13,7 @@
 #include "pipeline/ExpressionVM.hpp"
 #include "pipeline/IModifier.hpp"
 #include "pipeline/PipelineEngine.hpp"
+#include "pipeline/PipelineSerializer.hpp"
 #include "pipeline/PipelineState.hpp"
 
 #include <pybind11/pybind11.h>
@@ -204,6 +205,56 @@ void init_pipeline(py::module_ &mod) {
       },
       py::arg("cell"), py::arg("expression"), py::arg("frame_index") = 0U,
       "Compiles and evaluates a vectorized per-atom expression over a Cell.");
+
+  py::class_<PipelineSession>(mod, "PipelineSession",
+                              "Serializable Correlation .corr pipeline session snapshot.")
+      .def(py::init<>())
+      .def_readwrite("schema_version", &PipelineSession::schema_version)
+      .def_readwrite("source_path", &PipelineSession::source_path)
+      .def_readwrite("frame_index", &PipelineSession::frame_index)
+      .def_readwrite("modifiers", &PipelineSession::modifiers);
+
+  mod.def(
+      "pipeline_to_json",
+      [](const PipelineEngine &engine, const std::string &source_path, std::size_t frame_index) {
+        return PipelineSerializer::toJson(engine, source_path, frame_index);
+      },
+      py::arg("engine"), py::arg("source_path") = "", py::arg("frame_index") = 0U,
+      "Serializes a PipelineEngine modifier stack to .corr JSON text.");
+
+  mod.def(
+      "pipeline_from_json",
+      [](const std::string &json_text) {
+        auto parsed = PipelineSerializer::fromJson(json_text);
+        if (!parsed.has_value()) {
+          throw std::invalid_argument(parsed.error());
+        }
+        return std::move(*parsed);
+      },
+      py::arg("json_text"), "Deserializes a .corr JSON document into a PipelineSession.");
+
+  mod.def(
+      "save_pipeline_session",
+      [](const std::string &file_path, const PipelineEngine &engine, const std::string &source_path,
+         std::size_t frame_index) {
+        const auto res = PipelineSerializer::saveToFile(file_path, engine, source_path, frame_index);
+        if (!res.has_value()) {
+          throw std::runtime_error(res.error());
+        }
+      },
+      py::arg("file_path"), py::arg("engine"), py::arg("source_path") = "",
+      py::arg("frame_index") = 0U, "Saves a PipelineEngine to a .corr JSON file.");
+
+  mod.def(
+      "load_pipeline_session",
+      [](const std::string &file_path) {
+        auto res = PipelineSerializer::loadFromFile(file_path);
+        if (!res.has_value()) {
+          throw std::runtime_error(res.error());
+        }
+        return std::move(*res);
+      },
+      py::arg("file_path"), "Loads a .corr JSON session file from disk.");
 
   py::class_<PipelineEngine>(mod, "PipelineEngine",
                              "Non-destructive modifier stack evaluator with prefix LRU caching.")

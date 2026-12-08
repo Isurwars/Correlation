@@ -295,6 +295,7 @@ add_library(correlation_lib STATIC
     pipeline/CoreModifiers.cpp
     pipeline/ExpressionVM.cpp
     pipeline/PipelineEngine.cpp
+    pipeline/PipelineSerializer.cpp
     utils/ZipArchiveWriter.cpp
     $<TARGET_OBJECTS:readers_obj>
     $<TARGET_OBJECTS:calculators_obj>

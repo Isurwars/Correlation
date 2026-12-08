@@ -225,6 +225,10 @@ public:
     return "modifier.freeze_property";
   }
   [[nodiscard]] std::string_view displayName() const override { return "Freeze Property"; }
+  [[nodiscard]] const std::string &sourceProperty() const noexcept { return source_property_; }
+  [[nodiscard]] const std::string &destinationProperty() const noexcept {
+    return destination_property_;
+  }
   [[nodiscard]] std::uint64_t paramHash() const noexcept override;
   void apply(PipelineState &state, const EvalContext &ctx) const override;
 
@@ -277,6 +281,9 @@ public:
 
   [[nodiscard]] std::string_view typeId() const noexcept override { return "modifier.replicate"; }
   [[nodiscard]] std::string_view displayName() const override { return "Replicate"; }
+  [[nodiscard]] std::size_t repX() const noexcept { return rep_x_; }
+  [[nodiscard]] std::size_t repY() const noexcept { return rep_y_; }
+  [[nodiscard]] std::size_t repZ() const noexcept { return rep_z_; }
   [[nodiscard]] std::uint64_t paramHash() const noexcept override;
   void apply(PipelineState &state, const EvalContext &ctx) const override;
 
