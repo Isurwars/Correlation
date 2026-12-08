@@ -20,12 +20,8 @@ concurrency:
 
 jobs:
   build:
-    name: Build on ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-2022, macos-latest]
+    name: Build on Linux (ubuntu-latest)
+    runs-on: ubuntu-latest
 
     steps:
       - uses: actions/checkout@v6
@@ -35,9 +31,6 @@ jobs:
 
       - name: Configure and build
         uses: ./.github/actions/cmake-build
-        with:
-          # PRs on Windows/macOS skip the Slint (Rust) build; Linux + main keep full GUI coverage.
-          cmake-flags: ${{ github.event_name == 'pull_request' && matrix.os != 'ubuntu-latest' && '-DBUILD_GUI=OFF' || '' }}
 
       - name: Run tests and verifications
         uses: ./.github/actions/run-tests

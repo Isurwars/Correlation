@@ -1,0 +1,34 @@
+name: Nightly Cross-Platform CI (Windows & macOS)
+
+on:
+  schedule:
+    - cron: "0 5 * * *"
+  workflow_dispatch:
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, macos-latest]
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Set up dependencies
+        uses: ./.github/actions/setup-dependencies
+
+      - name: Configure and build
+        uses: ./.github/actions/cmake-build
+
+      - name: Run tests and verifications
+        uses: ./.github/actions/run-tests
