@@ -15,7 +15,9 @@
 #include "pipeline/PipelineEngine.hpp"
 #include "pipeline/PipelineSerializer.hpp"
 #include "pipeline/PipelineState.hpp"
+#include "render3d/PublicationRayTracer.hpp"
 
+#include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
@@ -255,6 +257,50 @@ void init_pipeline(py::module_ &mod) {
         return std::move(*res);
       },
       py::arg("file_path"), "Loads a .corr JSON session file from disk.");
+
+  py::class_<correlation::render3d::PublicationRenderParams>(
+      mod, "PublicationRenderParams",
+      "Quality, AO, PBR, and Depth-of-Field settings for publication ray tracing.")
+      .def(py::init<>())
+      .def_readwrite("samples_per_pixel",
+                     &correlation::render3d::PublicationRenderParams::samples_per_pixel)
+      .def_readwrite("ao_samples", &correlation::render3d::PublicationRenderParams::ao_samples)
+      .def_readwrite("ao_radius", &correlation::render3d::PublicationRenderParams::ao_radius)
+      .def_readwrite("ao_strength", &correlation::render3d::PublicationRenderParams::ao_strength)
+      .def_readwrite("max_bounces", &correlation::render3d::PublicationRenderParams::max_bounces)
+      .def_readwrite("roughness", &correlation::render3d::PublicationRenderParams::roughness)
+      .def_readwrite("metallic", &correlation::render3d::PublicationRenderParams::metallic)
+      .def_readwrite("dof_aperture", &correlation::render3d::PublicationRenderParams::dof_aperture)
+      .def_readwrite("dof_focus_distance",
+                     &correlation::render3d::PublicationRenderParams::dof_focus_distance);
+
+  mod.def(
+      "render_publication_image",
+      [](const Cell &cell, std::uint32_t width, std::uint32_t height,
+         const correlation::render3d::PublicationRenderParams &params) {
+        correlation::render3d::PublicationRenderResult res;
+        {
+          const py::gil_scoped_release release;
+          const auto scene = correlation::render3d::Scene3D::fromCell(cell, 1.05, true, false);
+          scene->applyPropertyOverrides(cell);
+          correlation::render3d::Camera3D camera;
+          camera.setViewport(static_cast<float>(width), static_cast<float>(height));
+          const auto center = (scene->boundsMin() + scene->boundsMax()) * 0.5F;
+          const float span = correlation::math::norm(scene->boundsMax() - scene->boundsMin());
+          camera.setTarget(center);
+          camera.setDistance(std::max(span * 1.6F, 5.0F));
+          res = correlation::render3d::PublicationRayTracer::render(*scene, camera, width, height,
+                                                                    params);
+        }
+        py::array_t<std::uint8_t> arr(
+            {static_cast<py::ssize_t>(res.height), static_cast<py::ssize_t>(res.width),
+             py::ssize_t{4}});
+        std::ranges::copy(res.rgba_pixels, arr.mutable_data());
+        return arr;
+      },
+      py::arg("cell"), py::arg("width") = 256U, py::arg("height") = 256U,
+      py::arg("params") = correlation::render3d::PublicationRenderParams(),
+      "Renders a publication-grade ray-traced AO/PBR RGBA8 image as a (H, W, 4) uint8 NumPy array.");
 
   py::class_<PipelineEngine>(mod, "PipelineEngine",
                              "Non-destructive modifier stack evaluator with prefix LRU caching.")
