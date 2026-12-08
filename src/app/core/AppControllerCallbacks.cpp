@@ -114,10 +114,7 @@ constexpr std::array<CommandSpec, 27> COMMAND_CATALOG{{
      .title = "Open 3D Scene Inspector",
      .category = "Workspace",
      .shortcut = ""},
-    {.id = "panel_export",
-     .title = "Open Export Panel",
-     .category = "Workspace",
-     .shortcut = ""},
+    {.id = "panel_export", .title = "Open Export Panel", .category = "Workspace", .shortcut = ""},
     {.id = "toggle_theme",
      .title = "Toggle Dark / Light Theme",
      .category = "Workspace",
@@ -467,13 +464,16 @@ void AppController::registerPresetAndOptionCallbacks() {
 
   window_.on_fix_sanity_issue([this](int action) {
     bond_cutoff_controller_.handleFixSanityIssue(action);
+    if (structure_3d_controller_) {
+      structure_3d_controller_->refreshBonds();
+    }
     markResultsStaleIfDone();
   });
 
   window_.on_reset_bond_cutoffs([this] {
     setBondCutoffs();
     if (structure_3d_controller_) {
-      structure_3d_controller_->updateBondCutoffScale(1.15);
+      structure_3d_controller_->updateBondCutoffScale(1.05);
     }
     markResultsStaleIfDone();
   });
@@ -511,18 +511,30 @@ void AppController::registerPresetAndOptionCallbacks() {
   });
   window_.on_set_uniform_cutoff([this](float max_val) {
     bond_cutoff_controller_.setUniformCutoff(max_val);
+    if (structure_3d_controller_) {
+      structure_3d_controller_->refreshBonds();
+    }
     markResultsStaleIfDone();
   });
   window_.on_apply_min_factor([this](float factor) {
     bond_cutoff_controller_.applyCovalentFactor(factor, FactorBound::Min);
+    if (structure_3d_controller_) {
+      structure_3d_controller_->refreshBonds();
+    }
     markResultsStaleIfDone();
   });
   window_.on_apply_max_factor([this](float factor) {
     bond_cutoff_controller_.applyCovalentFactor(factor, FactorBound::Max);
+    if (structure_3d_controller_) {
+      structure_3d_controller_->refreshBonds();
+    }
     markResultsStaleIfDone();
   });
   window_.on_apply_global_cutoff([this](float cutoff) {
     bond_cutoff_controller_.applyGlobalCutoff(cutoff);
+    if (structure_3d_controller_) {
+      structure_3d_controller_->refreshBonds();
+    }
     markResultsStaleIfDone();
   });
   window_.on_reset_rings_options([this] {

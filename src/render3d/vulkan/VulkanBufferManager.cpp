@@ -277,11 +277,14 @@ void VulkanBufferManager::uploadBondInstances(const std::vector<BondInstance> &b
   std::vector<BondInstanceData> instances;
   instances.reserve(bonds.size());
   for (const auto &bond : bonds) {
+    const RgbaColor end_col = (bond.color_end.a > 0) ? bond.color_end : bond.color;
     instances.push_back(BondInstanceData{
         .start = {bond.start.x(), bond.start.y(), bond.start.z()},
         .end = {bond.end.x(), bond.end.y(), bond.end.z()},
         .radius = bond.radius,
-        .color = toFloatRgba(bond.color),
+        .split_ratio = bond.split_ratio,
+        .color_start = toFloatRgba(bond.color),
+        .color_end = toFloatRgba(end_col),
     });
   }
 

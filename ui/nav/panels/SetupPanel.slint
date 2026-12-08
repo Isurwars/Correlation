@@ -87,7 +87,6 @@ export component SetupPanel inherits Rectangle {
 
     VerticalLayout {
         ScrollView {
-            vertical-stretch: 1;
             min-height: 0px;
             content_height: setup_content.preferred-height;
 
@@ -358,26 +357,26 @@ export component SetupPanel inherits Rectangle {
                 background: root.workflow_state.analysis_running
                     ? MaterialPalette.error_container
                     : (root.workflow_state.results_stale
-                        ? MaterialPalette.warning_container
-                        : ((root.file_loaded && !root.workflow_state.has_validation_errors)
-                            ? MaterialPalette.run
-                            : MaterialPalette.surface_container_highest));
+                    ? MaterialPalette.warning_container
+                    : ((root.file_loaded && !root.workflow_state.has_validation_errors)
+                    ? MaterialPalette.run
+                    : MaterialPalette.surface_container_highest));
                 text_color: root.workflow_state.analysis_running
                     ? MaterialPalette.on_error_container
                     : (root.workflow_state.results_stale
-                        ? MaterialPalette.on_warning_container
-                        : ((root.file_loaded && !root.workflow_state.has_validation_errors)
-                            ? MaterialPalette.on_run
-                            : MaterialPalette.on_surface_variant));
+                    ? MaterialPalette.on_warning_container
+                    : ((root.file_loaded && !root.workflow_state.has_validation_errors)
+                    ? MaterialPalette.on_run
+                    : MaterialPalette.on_surface_variant));
                 tooltip: root.workflow_state.analysis_running
                     ? "Cancel Analysis (Esc)"
                     : (!root.file_loaded
-                        ? "Load a structure file first (Ctrl+O)."
-                        : (root.workflow_state.has_validation_errors
-                            ? "Cannot run: " + OnboardingState.validation_blocker
-                            : (root.workflow_state.results_stale
-                                ? (OnboardingState.stale_diff_text != "" ? "Changed: " + OnboardingState.stale_diff_text + " — click to re-run (Ctrl+R)." : "Parameters changed — click to re-run (Ctrl+R).")
-                                : "Execute all enabled analyses (Ctrl+R).")));
+                    ? "Load a structure file first (Ctrl+O)."
+                    : (root.workflow_state.has_validation_errors
+                    ? "Cannot run: " + OnboardingState.validation_blocker
+                    : (root.workflow_state.results_stale
+                    ? (OnboardingState.stale_diff_text != "" ? "Changed: " + OnboardingState.stale_diff_text + " — click to re-run (Ctrl+R)." : "Parameters changed — click to re-run (Ctrl+R).")
+                    : "Execute all enabled analyses (Ctrl+R).")));
                 clicked => {
                     if (root.workflow_state.analysis_running) {
                         root.cancel_analysis();

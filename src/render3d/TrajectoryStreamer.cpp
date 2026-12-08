@@ -27,48 +27,53 @@ std::size_t TrajectoryStreamer::totalFrames() const noexcept {
 }
 
 bool TrajectoryStreamer::seekFrame(std::size_t frame_index, Scene3D &scene, bool recompute_bonds,
-                                   double bond_cutoff_scale, bool in_cell) {
+                                   double bond_cutoff_scale, bool in_cell,
+                                   const analysis::BondCutoffMatrix *bond_cutoffs) {
   if (trajectory_ == nullptr || frame_index >= trajectory_->getFrameCount()) {
     return false;
   }
 
   const core::Cell frame = trajectory_->getFrame(frame_index);
-  scene.updateFromCell(frame, recompute_bonds, bond_cutoff_scale, in_cell);
+  scene.updateFromCell(frame, recompute_bonds, bond_cutoff_scale, in_cell, bond_cutoffs);
   current_frame_ = frame_index;
   return true;
 }
 
 bool TrajectoryStreamer::stepNext(Scene3D &scene, bool loop, bool recompute_bonds,
-                                  double bond_cutoff_scale, bool in_cell) {
+                                  double bond_cutoff_scale, bool in_cell,
+                                  const analysis::BondCutoffMatrix *bond_cutoffs) {
   const std::size_t total = totalFrames();
   if (total == 0) {
     return false;
   }
 
   if (current_frame_ + 1 < total) {
-    return seekFrame(current_frame_ + 1, scene, recompute_bonds, bond_cutoff_scale, in_cell);
+    return seekFrame(current_frame_ + 1, scene, recompute_bonds, bond_cutoff_scale, in_cell,
+                     bond_cutoffs);
   }
 
   if (loop) {
-    return seekFrame(0, scene, recompute_bonds, bond_cutoff_scale, in_cell);
+    return seekFrame(0, scene, recompute_bonds, bond_cutoff_scale, in_cell, bond_cutoffs);
   }
 
   return false;
 }
 
 bool TrajectoryStreamer::stepPrev(Scene3D &scene, bool loop, bool recompute_bonds,
-                                  double bond_cutoff_scale, bool in_cell) {
+                                  double bond_cutoff_scale, bool in_cell,
+                                  const analysis::BondCutoffMatrix *bond_cutoffs) {
   const std::size_t total = totalFrames();
   if (total == 0) {
     return false;
   }
 
   if (current_frame_ > 0) {
-    return seekFrame(current_frame_ - 1, scene, recompute_bonds, bond_cutoff_scale, in_cell);
+    return seekFrame(current_frame_ - 1, scene, recompute_bonds, bond_cutoff_scale, in_cell,
+                     bond_cutoffs);
   }
 
   if (loop) {
-    return seekFrame(total - 1, scene, recompute_bonds, bond_cutoff_scale, in_cell);
+    return seekFrame(total - 1, scene, recompute_bonds, bond_cutoff_scale, in_cell, bond_cutoffs);
   }
 
   return false;

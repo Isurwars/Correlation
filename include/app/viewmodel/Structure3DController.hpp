@@ -296,7 +296,8 @@ public:
   }
 
   /**
-   * @brief Applies a visual representation preset (0: Ball&Stick, 1: SpaceFilling, 2: Licorice, 3: Polyhedra).
+   * @brief Applies a visual representation preset (0: Ball&Stick, 1: SpaceFilling, 2: Licorice, 3:
+   * Polyhedra).
    * @param[in] preset_idx Representation preset index.
    */
   void handleSetRepresentationPreset(int preset_idx);
@@ -310,7 +311,8 @@ public:
   }
 
   /**
-   * @brief Sets direct core atom coloring mode (0: Element CPK, 1: CN, 2: Displacement, 3: Z-Height).
+   * @brief Sets direct core atom coloring mode (0: Element CPK, 1: CN, 2: Displacement, 3:
+   * Z-Height).
    * @param[in] mode Color mode index.
    */
   void handleSetAtomColorMode(int mode);
@@ -577,6 +579,26 @@ public:
   void setAtomScale(float scale);
 
   /**
+   * @brief Sets the uniform bond cylinder radius in Angstroms.
+   * @param[in] radius Bond radius clamped to [0.02, 0.40].
+   */
+  void setBondRadius(float radius);
+
+  /**
+   * @brief Queries the active bond cylinder radius in Angstroms.
+   * @return Bond radius in Angstroms.
+   */
+  [[nodiscard]] float bondRadius() const noexcept {
+    const std::scoped_lock lock(mutex_);
+    return bond_radius_;
+  }
+
+  /**
+   * @brief Recomputes 3D scene bonds using the current BondCutoffMatrix and cutoff scale.
+   */
+  void refreshBonds();
+
+  /**
    * @brief Gets current uniform atom ball radius scaling multiplier.
    * @return Atom radius scale multiplier.
    */
@@ -828,6 +850,9 @@ private:
   void syncInspectedAtomToWindow();
   void syncMeasurementToWindow();
   void syncCameraBookmarksToWindow();
+  [[nodiscard]] const analysis::BondCutoffMatrix *activeBondCutoffsLocked() const noexcept {
+    return options_.bond_cutoffs.empty() ? nullptr : &options_.bond_cutoffs;
+  }
   void syncElementLegendToWindow();
 
   template <typename F> void safeInvokeOnWindow(F &&action) {
@@ -865,7 +890,8 @@ private:
   std::array<int, 3> supercell_dims_{1, 1, 1};
   CameraAnimState camera_anim_{};
   std::unordered_set<std::string> hidden_elements_;
-  double bond_cutoff_scale_{1.15};
+  double bond_cutoff_scale_{1.05};
+  float bond_radius_{0.12F};
   core::Cell current_cell_;
   std::shared_ptr<const core::Trajectory> current_trajectory_;
 

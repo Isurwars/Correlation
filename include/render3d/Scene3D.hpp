@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include "analysis/AnalysisTypes.hpp"
 #include "core/Cell.hpp"
 #include "render3d/ElementColors.hpp"
 #include <array>
@@ -26,6 +27,7 @@ struct AtomInstance {
   float covalent_radius{0.75F};  ///< Physical covalent radius for bonding (Angstroms).
   RgbaColor color;               ///< CPK element color.
   uint32_t id{0};                ///< Atom index or identifier.
+  uint32_t element_id{0};        ///< Element pool ID for BondCutoffMatrix lookup.
   int atomic_number{0};          ///< Atomic number (Z).
 
   // Phase Search Halo and styling attributes
@@ -42,7 +44,9 @@ struct BondInstance {
   math::Vector3<float> start; ///< Starting atom position.
   math::Vector3<float> end;   ///< Ending atom position.
   float radius{0.12F};        ///< Cylinder visual radius.
-  RgbaColor color;            ///< Bond color (interpolated or neutral).
+  RgbaColor color;            ///< Starting half-bond color (start atom CPK color).
+  RgbaColor color_end{};   ///< Ending half-bond color (end atom CPK color; alpha 0 = match color).
+  float split_ratio{0.5F}; ///< Normalized [0, 1] transition point from color to color_end.
 };
 
 /**
@@ -93,10 +97,9 @@ public:
    * bonds.
    * @return Shared pointer to initialized Scene3D.
    */
-  [[nodiscard]] static std::shared_ptr<Scene3D> fromCell(const core::Cell &cell,
-                                                         double bond_cutoff_scale = 1.15,
-                                                         bool generate_bonds = true,
-                                                         bool in_cell = false);
+  [[nodiscard]] static std::shared_ptr<Scene3D>
+  fromCell(const core::Cell &cell, double bond_cutoff_scale = 1.05, bool generate_bonds = true,
+           bool in_cell = false, const analysis::BondCutoffMatrix *bond_cutoffs = nullptr);
 
   /**
    * @brief Clears all geometry in the scene.
@@ -145,9 +148,7 @@ public:
    * @brief Gets translucent coordination polyhedron triangular faces.
    * @return Immutable reference to polyhedron faces.
    */
-  [[nodiscard]] const std::vector<PolyhedronFace> &polyhedra() const noexcept {
-    return polyhedra_;
-  }
+  [[nodiscard]] const std::vector<PolyhedronFace> &polyhedra() const noexcept { return polyhedra_; }
 
   /**
    * @brief Replaces coordination polyhedron faces in the scene.
@@ -235,14 +236,17 @@ public:
    * @return True if update succeeded without rebuilding the scene graph.
    */
   bool updateFromCell(const core::Cell &cell, bool recompute_bonds = false,
-                      double bond_cutoff_scale = 1.15, bool in_cell = false);
+                      double bond_cutoff_scale = 1.05, bool in_cell = false,
+                      const analysis::BondCutoffMatrix *bond_cutoffs = nullptr);
 
   /**
    * @brief Recomputes covalent bonds for current atomic coordinates.
-   * @param[in] bond_cutoff_scale Scaling multiplier for covalent radius cutoff.
+   * @param[in] bond_cutoff_scale Scaling multiplier for covalent radius fallback cutoff.
    * @param[in] in_cell Flag enabling periodic minimum image convention and boundary clipping.
+   * @param[in] bond_cutoffs Optional pairwise BondCutoffMatrix overriding covalent fallback.
    */
-  void recomputeBonds(double bond_cutoff_scale = 1.15, bool in_cell = false);
+  void recomputeBonds(double bond_cutoff_scale = 1.05, bool in_cell = false,
+                      const analysis::BondCutoffMatrix *bond_cutoffs = nullptr);
 
   /**
    * @brief Fast in-place update of atom coordinates from Cell atoms vector.
@@ -262,6 +266,18 @@ public:
    * @return Active atom radius scale multiplier.
    */
   [[nodiscard]] float atomScale() const noexcept { return atom_scale_; }
+
+  /**
+   * @brief Sets the uniform cylinder radius for bond visualization in Angstroms.
+   * @param[in] bond_radius Cylinder radius in [0.02, 0.40] (default 0.12).
+   */
+  void setBondRadius(float bond_radius) noexcept;
+
+  /**
+   * @brief Gets the current bond cylinder radius in Angstroms.
+   * @return Active bond radius.
+   */
+  [[nodiscard]] float bondRadius() const noexcept { return bond_radius_; }
 
   /**
    * @brief Recomputes axis-aligned bounding box from atoms and unit cell vertices.
@@ -292,6 +308,7 @@ private:
   math::Matrix3<real_t> lattice_vectors_;
   math::Matrix3<real_t> inv_lattice_vectors_;
   float atom_scale_{0.35F};
+  float bond_radius_{0.12F};
   bool has_lattice_{false};
   bool in_cell_{false};
 };

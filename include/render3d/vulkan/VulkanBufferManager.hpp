@@ -60,7 +60,9 @@ struct BondInstanceData {
   std::array<float, 3> start{0.0F, 0.0F, 0.0F};
   std::array<float, 3> end{0.0F, 0.0F, 0.0F};
   float radius{0.12F};
-  std::array<float, 4> color{1.0F, 1.0F, 1.0F, 1.0F};
+  float split_ratio{0.5F};
+  std::array<float, 4> color_start{1.0F, 1.0F, 1.0F, 1.0F};
+  std::array<float, 4> color_end{1.0F, 1.0F, 1.0F, 1.0F};
 };
 
 /**

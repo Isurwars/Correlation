@@ -44,7 +44,8 @@ public:
    * @return True if frame exists and scene was updated.
    */
   bool seekFrame(std::size_t frame_index, Scene3D &scene, bool recompute_bonds = false,
-                 double bond_cutoff_scale = 1.15, bool in_cell = false);
+                 double bond_cutoff_scale = 1.05, bool in_cell = false,
+                 const analysis::BondCutoffMatrix *bond_cutoffs = nullptr);
 
   /**
    * @brief Advances to the next frame.
@@ -53,10 +54,12 @@ public:
    * @param[in] recompute_bonds Whether to re-evaluate bonds.
    * @param[in] bond_cutoff_scale Multiplier for covalent radius bond cutoff.
    * @param[in] in_cell If true, wraps coordinates into [0, 1) and generates boundary-clipped bonds.
+   * @param[in] bond_cutoffs Optional pairwise BondCutoffMatrix overriding covalent fallback.
    * @return True if advance succeeded.
    */
   bool stepNext(Scene3D &scene, bool loop = true, bool recompute_bonds = false,
-                double bond_cutoff_scale = 1.15, bool in_cell = false);
+                double bond_cutoff_scale = 1.05, bool in_cell = false,
+                const analysis::BondCutoffMatrix *bond_cutoffs = nullptr);
 
   /**
    * @brief Steps backward to the previous frame.
@@ -65,10 +68,12 @@ public:
    * @param[in] recompute_bonds Whether to re-evaluate bonds.
    * @param[in] bond_cutoff_scale Multiplier for covalent radius bond cutoff.
    * @param[in] in_cell If true, wraps coordinates into [0, 1) and generates boundary-clipped bonds.
+   * @param[in] bond_cutoffs Optional pairwise BondCutoffMatrix overriding covalent fallback.
    * @return True if step succeeded.
    */
   bool stepPrev(Scene3D &scene, bool loop = true, bool recompute_bonds = false,
-                double bond_cutoff_scale = 1.15, bool in_cell = false);
+                double bond_cutoff_scale = 1.05, bool in_cell = false,
+                const analysis::BondCutoffMatrix *bond_cutoffs = nullptr);
 
   /**
    * @brief Gets current active frame index.

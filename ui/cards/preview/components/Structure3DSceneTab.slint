@@ -16,11 +16,16 @@ import {
     ExpandableHeader,
     TooltipTarget,
 } from "../../../material/material.slint";
-import { SlabClipState, ElementLegendItem, CameraBookmarkItem } from "../../../Types.slint";
+import {
+    SlabClipState,
+    ElementLegendItem,
+    CameraBookmarkItem,
+} from "../../../Types.slint";
 
 /// Tab 1 of Structure3DSidebar: camera reset, atomic representation, slab clipping, and HUD overlay toggles.
 export component Structure3DSceneTab inherits ScrollView {
     in property <float> atom_scale: 0.35;
+    in property <float> bond_radius: 0.12;
     in property <bool> bonds_enabled: true;
     in property <bool> wireframe_enabled: true;
     in property <bool> in_cell_enabled: true;
@@ -43,9 +48,12 @@ export component Structure3DSceneTab inherits ScrollView {
     in property <bool> dist_hud_visible: true;
     in property <SlabClipState> slab_clip: {
         enabled: false,
-        x_min: 0.0, x_max: 1.0,
-        y_min: 0.0, y_max: 1.0,
-        z_min: 0.0, z_max: 1.0,
+        x_min: 0.0,
+        x_max: 1.0,
+        y_min: 0.0,
+        y_max: 1.0,
+        z_min: 0.0,
+        z_max: 1.0,
     };
     in property <[CameraBookmarkItem]> camera_bookmarks: [];
 
@@ -54,6 +62,7 @@ export component Structure3DSceneTab inherits ScrollView {
     callback recall_camera_bookmark(int);
     callback delete_camera_bookmark(int);
     callback set_atom_scale(float);
+    callback set_bond_radius(float);
     callback toggle_bonds(bool);
     callback toggle_wireframe(bool);
     callback toggle_in_cell(bool);
@@ -218,6 +227,16 @@ export component Structure3DSceneTab inherits ScrollView {
                 display_text: "" + (Math.round(root.atom_scale * 100) / 100) + "x";
                 tooltip_text: "Scale atomic sphere radii relative to covalent radii.";
                 changed(val) => { root.set_atom_scale(val); }
+            }
+
+            MaterialSlider {
+                label: "Bond Radius";
+                value: root.bond_radius;
+                minimum: 0.04;
+                maximum: 0.30;
+                display_text: "" + (Math.round(root.bond_radius * 100) / 100) + " Å";
+                tooltip_text: "Adjust covalent bond cylinder radius in Ångströms.";
+                changed(val) => { root.set_bond_radius(val); }
             }
 
             CheckBoxRow {
@@ -470,9 +489,12 @@ export component Structure3DSceneTab inherits ScrollView {
                 checked_state_changed(en) => {
                     root.set_slab_clip({
                         enabled: en,
-                        x_min: root.slab_clip.x_min, x_max: root.slab_clip.x_max,
-                        y_min: root.slab_clip.y_min, y_max: root.slab_clip.y_max,
-                        z_min: root.slab_clip.z_min, z_max: root.slab_clip.z_max,
+                        x_min: root.slab_clip.x_min,
+                        x_max: root.slab_clip.x_max,
+                        y_min: root.slab_clip.y_min,
+                        y_max: root.slab_clip.y_max,
+                        z_min: root.slab_clip.z_min,
+                        z_max: root.slab_clip.z_max,
                     });
                 }
             }
@@ -519,8 +541,6 @@ export component Structure3DSceneTab inherits ScrollView {
                     MaterialSlider {
                         label: "Slice Position";
                         value: root.slab_sweep_pos;
-                        minimum: 0.0;
-                        maximum: 1.0;
                         display_text: "" + Math.round(root.slab_sweep_pos * 100) + "%";
                         tooltip_text: "Sweep the locked-thickness slab across the simulation box.";
                         changed(val) => {
@@ -547,100 +567,130 @@ export component Structure3DSceneTab inherits ScrollView {
                     spacing: MaterialStyleMetrics.spacing_6;
 
                     HorizontalLayout {
-                    spacing: MaterialStyleMetrics.spacing_6;
-                    MaterialSlider {
-                        horizontal-stretch: 1;
-                        label: "X Min";
-                        value: root.slab_clip.x_min;
-                        maximum: Math.max(0.01, root.slab_clip.x_max);
-                        display_text: "" + Math.round(root.slab_clip.x_min * 100) + "%";
-                        changed(val) => {
-                            root.set_slab_clip({
-                                enabled: true, x_min: val, x_max: root.slab_clip.x_max,
-                                y_min: root.slab_clip.y_min, y_max: root.slab_clip.y_max,
-                                z_min: root.slab_clip.z_min, z_max: root.slab_clip.z_max,
-                            });
-                        }
-                    }
-                    MaterialSlider {
-                        horizontal-stretch: 1;
-                        label: "X Max";
-                        value: root.slab_clip.x_max;
-                        minimum: Math.min(0.99, root.slab_clip.x_min);
-                        display_text: "" + Math.round(root.slab_clip.x_max * 100) + "%";
-                        changed(val) => {
-                            root.set_slab_clip({
-                                enabled: true, x_min: root.slab_clip.x_min, x_max: val,
-                                y_min: root.slab_clip.y_min, y_max: root.slab_clip.y_max,
-                                z_min: root.slab_clip.z_min, z_max: root.slab_clip.z_max,
-                            });
-                        }
-                    }
-                }
+                        spacing: MaterialStyleMetrics.spacing_6;
 
-                HorizontalLayout {
-                    spacing: MaterialStyleMetrics.spacing_6;
-                    MaterialSlider {
-                        horizontal-stretch: 1;
-                        label: "Y Min";
-                        value: root.slab_clip.y_min;
-                        maximum: Math.max(0.01, root.slab_clip.y_max);
-                        display_text: "" + Math.round(root.slab_clip.y_min * 100) + "%";
-                        changed(val) => {
-                            root.set_slab_clip({
-                                enabled: true, x_min: root.slab_clip.x_min, x_max: root.slab_clip.x_max,
-                                y_min: val, y_max: root.slab_clip.y_max,
-                                z_min: root.slab_clip.z_min, z_max: root.slab_clip.z_max,
-                            });
+                        MaterialSlider {
+                            horizontal-stretch: 1;
+                            label: "X Min";
+                            value: root.slab_clip.x_min;
+                            maximum: Math.max(0.01, root.slab_clip.x_max);
+                            display_text: "" + Math.round(root.slab_clip.x_min * 100) + "%";
+                            changed(val) => {
+                                root.set_slab_clip({
+                                    enabled: true,
+                                    x_min: val,
+                                    x_max: root.slab_clip.x_max,
+                                    y_min: root.slab_clip.y_min,
+                                    y_max: root.slab_clip.y_max,
+                                    z_min: root.slab_clip.z_min,
+                                    z_max: root.slab_clip.z_max,
+                                });
+                            }
                         }
-                    }
-                    MaterialSlider {
-                        horizontal-stretch: 1;
-                        label: "Y Max";
-                        value: root.slab_clip.y_max;
-                        minimum: Math.min(0.99, root.slab_clip.y_min);
-                        display_text: "" + Math.round(root.slab_clip.y_max * 100) + "%";
-                        changed(val) => {
-                            root.set_slab_clip({
-                                enabled: true, x_min: root.slab_clip.x_min, x_max: root.slab_clip.x_max,
-                                y_min: root.slab_clip.y_min, y_max: val,
-                                z_min: root.slab_clip.z_min, z_max: root.slab_clip.z_max,
-                            });
-                        }
-                    }
-                }
 
-                HorizontalLayout {
-                    spacing: MaterialStyleMetrics.spacing_6;
-                    MaterialSlider {
-                        horizontal-stretch: 1;
-                        label: "Z Min";
-                        value: root.slab_clip.z_min;
-                        maximum: Math.max(0.01, root.slab_clip.z_max);
-                        display_text: "" + Math.round(root.slab_clip.z_min * 100) + "%";
-                        changed(val) => {
-                            root.set_slab_clip({
-                                enabled: true, x_min: root.slab_clip.x_min, x_max: root.slab_clip.x_max,
-                                y_min: root.slab_clip.y_min, y_max: root.slab_clip.y_max,
-                                z_min: val, z_max: root.slab_clip.z_max,
-                            });
+                        MaterialSlider {
+                            horizontal-stretch: 1;
+                            label: "X Max";
+                            value: root.slab_clip.x_max;
+                            minimum: Math.min(0.99, root.slab_clip.x_min);
+                            display_text: "" + Math.round(root.slab_clip.x_max * 100) + "%";
+                            changed(val) => {
+                                root.set_slab_clip({
+                                    enabled: true,
+                                    x_min: root.slab_clip.x_min,
+                                    x_max: val,
+                                    y_min: root.slab_clip.y_min,
+                                    y_max: root.slab_clip.y_max,
+                                    z_min: root.slab_clip.z_min,
+                                    z_max: root.slab_clip.z_max,
+                                });
+                            }
                         }
                     }
-                    MaterialSlider {
-                        horizontal-stretch: 1;
-                        label: "Z Max";
-                        value: root.slab_clip.z_max;
-                        minimum: Math.min(0.99, root.slab_clip.z_min);
-                        display_text: "" + Math.round(root.slab_clip.z_max * 100) + "%";
-                        changed(val) => {
-                            root.set_slab_clip({
-                                enabled: true, x_min: root.slab_clip.x_min, x_max: root.slab_clip.x_max,
-                                y_min: root.slab_clip.y_min, y_max: root.slab_clip.y_max,
-                                z_min: root.slab_clip.z_min, z_max: val,
-                            });
+
+                    HorizontalLayout {
+                        spacing: MaterialStyleMetrics.spacing_6;
+
+                        MaterialSlider {
+                            horizontal-stretch: 1;
+                            label: "Y Min";
+                            value: root.slab_clip.y_min;
+                            maximum: Math.max(0.01, root.slab_clip.y_max);
+                            display_text: "" + Math.round(root.slab_clip.y_min * 100) + "%";
+                            changed(val) => {
+                                root.set_slab_clip({
+                                    enabled: true,
+                                    x_min: root.slab_clip.x_min,
+                                    x_max: root.slab_clip.x_max,
+                                    y_min: val,
+                                    y_max: root.slab_clip.y_max,
+                                    z_min: root.slab_clip.z_min,
+                                    z_max: root.slab_clip.z_max,
+                                });
+                            }
+                        }
+
+                        MaterialSlider {
+                            horizontal-stretch: 1;
+                            label: "Y Max";
+                            value: root.slab_clip.y_max;
+                            minimum: Math.min(0.99, root.slab_clip.y_min);
+                            display_text: "" + Math.round(root.slab_clip.y_max * 100) + "%";
+                            changed(val) => {
+                                root.set_slab_clip({
+                                    enabled: true,
+                                    x_min: root.slab_clip.x_min,
+                                    x_max: root.slab_clip.x_max,
+                                    y_min: root.slab_clip.y_min,
+                                    y_max: val,
+                                    z_min: root.slab_clip.z_min,
+                                    z_max: root.slab_clip.z_max,
+                                });
+                            }
                         }
                     }
-                }
+
+                    HorizontalLayout {
+                        spacing: MaterialStyleMetrics.spacing_6;
+
+                        MaterialSlider {
+                            horizontal-stretch: 1;
+                            label: "Z Min";
+                            value: root.slab_clip.z_min;
+                            maximum: Math.max(0.01, root.slab_clip.z_max);
+                            display_text: "" + Math.round(root.slab_clip.z_min * 100) + "%";
+                            changed(val) => {
+                                root.set_slab_clip({
+                                    enabled: true,
+                                    x_min: root.slab_clip.x_min,
+                                    x_max: root.slab_clip.x_max,
+                                    y_min: root.slab_clip.y_min,
+                                    y_max: root.slab_clip.y_max,
+                                    z_min: val,
+                                    z_max: root.slab_clip.z_max,
+                                });
+                            }
+                        }
+
+                        MaterialSlider {
+                            horizontal-stretch: 1;
+                            label: "Z Max";
+                            value: root.slab_clip.z_max;
+                            minimum: Math.min(0.99, root.slab_clip.z_min);
+                            display_text: "" + Math.round(root.slab_clip.z_max * 100) + "%";
+                            changed(val) => {
+                                root.set_slab_clip({
+                                    enabled: true,
+                                    x_min: root.slab_clip.x_min,
+                                    x_max: root.slab_clip.x_max,
+                                    y_min: root.slab_clip.y_min,
+                                    y_max: root.slab_clip.y_max,
+                                    z_min: root.slab_clip.z_min,
+                                    z_max: val,
+                                });
+                            }
+                        }
+                    }
                 }
             }
         }

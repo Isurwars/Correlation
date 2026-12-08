@@ -277,6 +277,156 @@ void rasterizeSphere(const AtomInstance &atom, const Matrix4<float> &view,
 
 namespace {
 
+struct CylinderRasterParams {
+  math::Vector3<float> p0;
+  math::Vector3<float> p1;
+  float axis_dx{0.0F};
+  float axis_dy{0.0F};
+  float inv_axis_len_sq{0.0F};
+  float perp_x{0.0F};
+  float perp_y{0.0F};
+  float r0{1.0F};
+  float r1{1.0F};
+  float z_offset_factor{0.0F};
+  float fog_factor{0.0F};
+  float split_ratio{0.5F};
+  RgbaColor color_start;
+  RgbaColor color_end;
+};
+
+void rasterizeCylinderPixel(uint32_t pixel_x, uint32_t pixel_y, const CylinderRasterParams &params,
+                            const RasterizerOptions &options,
+                            SoftwareFramebuffer &framebuffer) noexcept {
+  const float rel_x = static_cast<float>(pixel_x) - params.p0.x();
+  const float rel_y = static_cast<float>(pixel_y) - params.p0.y();
+  const float t_param = (rel_x * params.axis_dx + rel_y * params.axis_dy) * params.inv_axis_len_sq;
+  if (t_param < 0.0F || t_param > 1.0F) {
+    return;
+  }
+
+  const float d_perp = rel_x * params.perp_x + rel_y * params.perp_y;
+  const float r_t = params.r0 + (params.r1 - params.r0) * t_param;
+  if (std::abs(d_perp) > r_t || r_t <= 1e-4F) {
+    return;
+  }
+
+  const float u_cyl = d_perp / r_t;
+  const float w_cyl = std::sqrt(std::max(0.0F, 1.0F - u_cyl * u_cyl));
+  const float norm_x = u_cyl * params.perp_x;
+  const float norm_y = -u_cyl * params.perp_y;
+  const float norm_z = w_cyl;
+
+  const float depth =
+      (params.p0.z() + (params.p1.z() - params.p0.z()) * t_param) - w_cyl * params.z_offset_factor;
+  const RgbaColor base_color =
+      (t_param <= params.split_ratio) ? params.color_start : params.color_end;
+  const RgbaColor lit_color =
+      shadeColor(base_color, norm_x, norm_y, norm_z, params.fog_factor, options);
+  framebuffer.testAndSetPixel(pixel_x, pixel_y, depth, lit_color);
+}
+
+void drawSplitLineFallback(const math::Vector3<float> &start_pt, const math::Vector3<float> &end_pt,
+                           float split_ratio, RgbaColor color_start, RgbaColor color_end,
+                           SoftwareFramebuffer &framebuffer) noexcept {
+  const float split = std::clamp(split_ratio, 0.0F, 1.0F);
+  const math::Vector3<float> mid = start_pt + (end_pt - start_pt) * split;
+  drawLineSegment(start_pt, mid, color_start, framebuffer);
+  if (split < 1.0F) {
+    drawLineSegment(mid, end_pt, color_end, framebuffer);
+  }
+}
+
+void rasterizeCylinder(const BondInstance &bond, const Matrix4<float> &view,
+                       const Matrix4<float> &view_proj, float fov_rad, bool is_ortho,
+                       float camera_dist, const RasterizerOptions &options,
+                       SoftwareFramebuffer &framebuffer) noexcept {
+  const math::Vector3<float> view_start = view.transformPoint(bond.start);
+  const math::Vector3<float> view_end = view.transformPoint(bond.end);
+  const float dist_start = -view_start.z();
+  const float dist_end = -view_end.z();
+  if (!is_ortho && (dist_start <= 0.1F || dist_end <= 0.1F)) {
+    return;
+  }
+
+  math::Vector3<float> screen_start;
+  math::Vector3<float> screen_end;
+  if (!projectPoint(bond.start, view_proj, framebuffer.width(), framebuffer.height(),
+                    screen_start) ||
+      !projectPoint(bond.end, view_proj, framebuffer.width(), framebuffer.height(), screen_end)) {
+    return;
+  }
+
+  const RgbaColor color_start = bond.color;
+  const RgbaColor color_end = (bond.color_end.a > 0) ? bond.color_end : bond.color;
+  const float tan_half_fov = std::tan(fov_rad * 0.5F);
+  const float eff_d0 = is_ortho ? camera_dist : dist_start;
+  const float eff_d1 = is_ortho ? camera_dist : dist_end;
+  const float rad_start =
+      (bond.radius * static_cast<float>(framebuffer.height())) / (2.0F * tan_half_fov * eff_d0);
+  const float rad_end =
+      (bond.radius * static_cast<float>(framebuffer.height())) / (2.0F * tan_half_fov * eff_d1);
+  const float max_r = std::max(rad_start, rad_end);
+
+  const float axis_dx = screen_end.x() - screen_start.x();
+  const float axis_dy = screen_end.y() - screen_start.y();
+  const float axis_len_sq = axis_dx * axis_dx + axis_dy * axis_dy;
+  if (max_r < 0.75F || axis_len_sq < 1e-3F) {
+    drawSplitLineFallback(screen_start, screen_end, bond.split_ratio, color_start, color_end,
+                          framebuffer);
+    return;
+  }
+
+  const float inv_axis_len = 1.0F / std::sqrt(axis_len_sq);
+  const float avg_dist = 0.5F * (eff_d0 + eff_d1);
+  float fog_factor = 0.0F;
+  if (options.depth_cueing && options.background_color.a > 0) {
+    const float fog_start = camera_dist * 0.65F;
+    const float fog_end = camera_dist * 1.95F;
+    const float fog_span = std::max(fog_end - fog_start, 1e-3F);
+    fog_factor = std::clamp((avg_dist - fog_start) / fog_span, 0.0F, 1.0F) * 0.52F;
+  }
+
+  const CylinderRasterParams params{
+      .p0 = screen_start,
+      .p1 = screen_end,
+      .axis_dx = axis_dx,
+      .axis_dy = axis_dy,
+      .inv_axis_len_sq = 1.0F / axis_len_sq,
+      .perp_x = -axis_dy * inv_axis_len,
+      .perp_y = axis_dx * inv_axis_len,
+      .r0 = rad_start,
+      .r1 = rad_end,
+      .z_offset_factor = (bond.radius / std::max(avg_dist, 1e-3F)) * 0.5F,
+      .fog_factor = fog_factor,
+      .split_ratio = bond.split_ratio,
+      .color_start = color_start,
+      .color_end = color_end,
+  };
+
+  const auto width_bound = static_cast<int>(framebuffer.width());
+  const auto height_bound = static_cast<int>(framebuffer.height());
+  const float pad = max_r + 1.0F;
+  const int min_x =
+      std::clamp(static_cast<int>(std::floor(std::min(screen_start.x(), screen_end.x()) - pad)), 0,
+                 width_bound - 1);
+  const int max_x =
+      std::clamp(static_cast<int>(std::ceil(std::max(screen_start.x(), screen_end.x()) + pad)), 0,
+                 width_bound - 1);
+  const int min_y =
+      std::clamp(static_cast<int>(std::floor(std::min(screen_start.y(), screen_end.y()) - pad)), 0,
+                 height_bound - 1);
+  const int max_y =
+      std::clamp(static_cast<int>(std::ceil(std::max(screen_start.y(), screen_end.y()) + pad)), 0,
+                 height_bound - 1);
+
+  for (int pixel_y = min_y; pixel_y <= max_y; ++pixel_y) {
+    for (int pixel_x = min_x; pixel_x <= max_x; ++pixel_x) {
+      rasterizeCylinderPixel(static_cast<uint32_t>(pixel_x), static_cast<uint32_t>(pixel_y), params,
+                             options, framebuffer);
+    }
+  }
+}
+
 void rasterizePolyhedraWireframe(const std::vector<PolyhedronFace> &faces,
                                  const Matrix4<float> &view_proj,
                                  SoftwareFramebuffer &framebuffer) noexcept {
@@ -337,23 +487,17 @@ void SoftwareRasterizer::render(const Scene3D &scene, const Camera3D &camera,
   // 1c. CPU Hybrid Fallback: Render coordination polyhedra as crisp wireframe edges
   rasterizePolyhedraWireframe(scene.polyhedra(), view_proj, framebuffer);
 
-  // 2. Render covalent bonds
+  // 2. Render covalent bonds as shaded bi-colored 3D cylinders
+  const bool is_ortho = camera.isOrthographic();
+  const float cam_dist = camera.distance();
   if (options_.render_bonds) {
     for (const auto &bond : scene.bonds()) {
-      math::Vector3<float> p0_screen;
-      math::Vector3<float> p1_screen;
-      if (projectPoint(bond.start, view_proj, framebuffer.width(), framebuffer.height(),
-                       p0_screen) &&
-          projectPoint(bond.end, view_proj, framebuffer.width(), framebuffer.height(), p1_screen)) {
-        drawLineSegment(p0_screen, p1_screen, bond.color, framebuffer);
-      }
+      rasterizeCylinder(bond, view, view_proj, fov_rad, is_ortho, cam_dist, options_, framebuffer);
     }
   }
 
   // 3. Render spherical atoms
   if (options_.render_atoms) {
-    const bool is_ortho = camera.isOrthographic();
-    const float cam_dist = camera.distance();
     for (const auto &atom : scene.atoms()) {
       rasterizeSphere(atom, view, view_proj, fov_rad, is_ortho, cam_dist, options_, framebuffer);
     }

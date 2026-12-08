@@ -7,17 +7,84 @@
  */
 
 #include "render3d/Scene3D.hpp"
+#include "core/BondCutoffEngine.hpp"
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace correlation::render3d {
 
 namespace {
 
 constexpr RgbaColor K_UNIT_CELL_COLOR{.r = 190, .g = 195, .b = 205, .a = 220};
-constexpr RgbaColor K_DEFAULT_BOND_COLOR{.r = 200, .g = 200, .b = 200, .a = 255};
 constexpr float K_MIN_BOND_DISTANCE = 0.4F;
-constexpr std::size_t K_MAX_ATOMS_FOR_FULL_BONDS = 5000;
+constexpr float K_MIN_BOND_DISTANCE_SQ = K_MIN_BOND_DISTANCE * K_MIN_BOND_DISTANCE;
+constexpr std::size_t K_MAX_BONDS = 500000;
+constexpr int K_MAX_GRID_DIM = 96;
+constexpr int K_MAX_PBC_GRID_DIM = 64;
+constexpr uint32_t K_EMPTY_CELL = std::numeric_limits<uint32_t>::max();
+
+struct CutoffRangeSq {
+  float min_sq{K_MIN_BOND_DISTANCE_SQ};
+  float max_sq{0.0F};
+};
+
+[[nodiscard]] RgbaColor applyDimFactor(const RgbaColor &color, float dim_factor) noexcept {
+  const float dim = std::clamp(dim_factor, 0.0F, 1.0F);
+  return RgbaColor{
+      .r = static_cast<uint8_t>(std::clamp(static_cast<float>(color.r) * dim, 0.0F, 255.0F)),
+      .g = static_cast<uint8_t>(std::clamp(static_cast<float>(color.g) * dim, 0.0F, 255.0F)),
+      .b = static_cast<uint8_t>(std::clamp(static_cast<float>(color.b) * dim, 0.0F, 255.0F)),
+      .a = color.a,
+  };
+}
+
+[[nodiscard]] CutoffRangeSq
+resolveBondCutoffSq(const AtomInstance &atom_i, const AtomInstance &atom_j, double cutoff_scale,
+                    const analysis::BondCutoffMatrix *bond_cutoffs) noexcept {
+  if (bond_cutoffs != nullptr && atom_i.element_id < bond_cutoffs->size() &&
+      atom_j.element_id < (*bond_cutoffs)[atom_i.element_id].size()) {
+    const auto &range = core::BondCutoffEngine::getBondCutoffRange(
+        *bond_cutoffs, static_cast<size_t>(atom_i.element_id),
+        static_cast<size_t>(atom_j.element_id));
+    if (range.max_sq <= static_cast<real_t>(0.0)) {
+      return CutoffRangeSq{.min_sq = K_MIN_BOND_DISTANCE_SQ, .max_sq = 0.0F};
+    }
+    return CutoffRangeSq{
+        .min_sq = std::max(K_MIN_BOND_DISTANCE_SQ, static_cast<float>(range.min_sq)),
+        .max_sq = static_cast<float>(range.max_sq),
+    };
+  }
+  const auto max_cutoff =
+      static_cast<float>((atom_i.covalent_radius + atom_j.covalent_radius) * cutoff_scale);
+  return CutoffRangeSq{
+      .min_sq = K_MIN_BOND_DISTANCE_SQ,
+      .max_sq = max_cutoff * max_cutoff,
+  };
+}
+
+[[nodiscard]] float
+computeMaxSearchCutoff(const std::vector<AtomInstance> &atoms, double cutoff_scale,
+                       const analysis::BondCutoffMatrix *bond_cutoffs) noexcept {
+  float max_cutoff = 0.0F;
+  if (bond_cutoffs != nullptr && !bond_cutoffs->empty()) {
+    for (const auto &row : *bond_cutoffs) {
+      for (const auto &entry : row) {
+        if (entry.max_sq > static_cast<real_t>(0.0)) {
+          max_cutoff = std::max(max_cutoff, std::sqrt(static_cast<float>(entry.max_sq)));
+        }
+      }
+    }
+  }
+  if (max_cutoff <= 0.0F) {
+    float max_cov = 0.0F;
+    for (const auto &atom : atoms) {
+      max_cov = std::max(max_cov, atom.covalent_radius);
+    }
+    max_cutoff = static_cast<float>(2.0 * static_cast<double>(max_cov) * cutoff_scale);
+  }
+  return std::max(max_cutoff, 0.5F);
+}
 
 void generateBoxEdges(const std::array<math::Vector3<float>, 8> &vertices,
                       std::vector<LineSegment> &lines) {
@@ -98,39 +165,158 @@ void extractAtoms(const std::vector<core::Atom> &cell_atoms, const math::Matrix3
         .covalent_radius = cov_radius,
         .color = getElementColor(symbol),
         .id = static_cast<uint32_t>(atom.id()),
+        .element_id = static_cast<uint32_t>(atom.element().id.value),
         .atomic_number = 0,
     });
   }
 }
 
-void extractBonds(const std::vector<AtomInstance> &atoms, double cutoff_scale,
-                  std::vector<BondInstance> &out_bonds) {
-  if (atoms.size() > K_MAX_ATOMS_FOR_FULL_BONDS) {
-    return;
+struct SpatialGrid {
+  math::Vector3<float> origin{0.0F, 0.0F, 0.0F};
+  math::Vector3<float> inv_cell_size{1.0F, 1.0F, 1.0F};
+  int nx{1};
+  int ny{1};
+  int nz{1};
+  std::vector<uint32_t> head;
+  std::vector<uint32_t> next;
+
+  [[nodiscard]] std::size_t cellIndex(int cell_x, int cell_y, int cell_z) const noexcept {
+    return (static_cast<std::size_t>(cell_z) * static_cast<std::size_t>(ny) +
+            static_cast<std::size_t>(cell_y)) *
+               static_cast<std::size_t>(nx) +
+           static_cast<std::size_t>(cell_x);
   }
 
-  const auto num_atoms = atoms.size();
-  for (std::size_t i = 0; i < num_atoms; ++i) {
+  [[nodiscard]] std::array<int, 3> locate(const math::Vector3<float> &pos) const noexcept {
+    const int cell_x = std::clamp(
+        static_cast<int>(std::floor((pos.x() - origin.x()) * inv_cell_size.x())), 0, nx - 1);
+    const int cell_y = std::clamp(
+        static_cast<int>(std::floor((pos.y() - origin.y()) * inv_cell_size.y())), 0, ny - 1);
+    const int cell_z = std::clamp(
+        static_cast<int>(std::floor((pos.z() - origin.z()) * inv_cell_size.z())), 0, nz - 1);
+    return {cell_x, cell_y, cell_z};
+  }
+};
+
+[[nodiscard]] SpatialGrid buildCartesianGrid(const std::vector<AtomInstance> &atoms,
+                                             float max_cutoff) {
+  float min_x = std::numeric_limits<float>::max();
+  float min_y = min_x;
+  float min_z = min_x;
+  float max_x = std::numeric_limits<float>::lowest();
+  float max_y = max_x;
+  float max_z = max_x;
+
+  for (const auto &atom : atoms) {
+    min_x = std::min(min_x, atom.position.x());
+    min_y = std::min(min_y, atom.position.y());
+    min_z = std::min(min_z, atom.position.z());
+    max_x = std::max(max_x, atom.position.x());
+    max_y = std::max(max_y, atom.position.y());
+    max_z = std::max(max_z, atom.position.z());
+  }
+
+  const float span_x = std::max(max_x - min_x, max_cutoff);
+  const float span_y = std::max(max_y - min_y, max_cutoff);
+  const float span_z = std::max(max_z - min_z, max_cutoff);
+
+  const float cell_x = std::max(max_cutoff, span_x / static_cast<float>(K_MAX_GRID_DIM));
+  const float cell_y = std::max(max_cutoff, span_y / static_cast<float>(K_MAX_GRID_DIM));
+  const float cell_z = std::max(max_cutoff, span_z / static_cast<float>(K_MAX_GRID_DIM));
+
+  SpatialGrid grid;
+  grid.origin = math::Vector3<float>(min_x, min_y, min_z);
+  grid.inv_cell_size = math::Vector3<float>(1.0F / cell_x, 1.0F / cell_y, 1.0F / cell_z);
+  grid.nx = std::clamp(static_cast<int>(std::ceil(span_x / cell_x)), 1, K_MAX_GRID_DIM);
+  grid.ny = std::clamp(static_cast<int>(std::ceil(span_y / cell_y)), 1, K_MAX_GRID_DIM);
+  grid.nz = std::clamp(static_cast<int>(std::ceil(span_z / cell_z)), 1, K_MAX_GRID_DIM);
+
+  const auto total_cells = static_cast<std::size_t>(grid.nx) * static_cast<std::size_t>(grid.ny) *
+                           static_cast<std::size_t>(grid.nz);
+  grid.head.assign(total_cells, K_EMPTY_CELL);
+  grid.next.assign(atoms.size(), K_EMPTY_CELL);
+
+  for (std::size_t i = 0; i < atoms.size(); ++i) {
     if (atoms[i].dim_factor <= 0.0F) {
       continue;
     }
-    for (std::size_t j = i + 1; j < num_atoms; ++j) {
-      if (atoms[j].dim_factor <= 0.0F) {
-        continue;
-      }
-      const math::Vector3<float> diff = atoms[i].position - atoms[j].position;
-      const float dist = math::norm(diff);
-      const auto max_cutoff =
-          static_cast<float>((atoms[i].covalent_radius + atoms[j].covalent_radius) * cutoff_scale);
+    const auto [bin_x, bin_y, bin_z] = grid.locate(atoms[i].position);
+    const std::size_t idx = grid.cellIndex(bin_x, bin_y, bin_z);
+    grid.next[i] = grid.head[idx];
+    grid.head[idx] = static_cast<uint32_t>(i);
+  }
+  return grid;
+}
 
-      if (dist >= K_MIN_BOND_DISTANCE && dist <= max_cutoff) {
-        out_bonds.push_back(BondInstance{
-            .start = atoms[i].position,
-            .end = atoms[j].position,
-            .radius = 0.08F,
-            .color = K_DEFAULT_BOND_COLOR,
-        });
+void tryAppendCartesianBond(const AtomInstance &atom_i, const AtomInstance &atom_j,
+                            double cutoff_scale, float bond_radius,
+                            const analysis::BondCutoffMatrix *bond_cutoffs,
+                            std::vector<BondInstance> &out_bonds) {
+  const CutoffRangeSq range = resolveBondCutoffSq(atom_i, atom_j, cutoff_scale, bond_cutoffs);
+  if (range.max_sq <= 0.0F) {
+    return;
+  }
+  const math::Vector3<float> diff = atom_i.position - atom_j.position;
+  const float dist_sq = math::dot(diff, diff);
+  if (dist_sq >= range.min_sq && dist_sq <= range.max_sq) {
+    out_bonds.push_back(BondInstance{
+        .start = atom_i.position,
+        .end = atom_j.position,
+        .radius = bond_radius,
+        .color = applyDimFactor(atom_i.color, atom_i.dim_factor),
+        .color_end = applyDimFactor(atom_j.color, atom_j.dim_factor),
+        .split_ratio = 0.5F,
+    });
+  }
+}
+
+void scanCartesianAtomNeighbors(std::size_t idx_i, const std::vector<AtomInstance> &atoms,
+                                const SpatialGrid &grid, double cutoff_scale, float bond_radius,
+                                const analysis::BondCutoffMatrix *bond_cutoffs,
+                                std::vector<BondInstance> &out_bonds) {
+  const auto [cell_x, cell_y, cell_z] = grid.locate(atoms[idx_i].position);
+  const int min_cx = std::max(0, cell_x - 1);
+  const int max_cx = std::min(grid.nx - 1, cell_x + 1);
+  const int min_cy = std::max(0, cell_y - 1);
+  const int max_cy = std::min(grid.ny - 1, cell_y + 1);
+  const int min_cz = std::max(0, cell_z - 1);
+  const int max_cz = std::min(grid.nz - 1, cell_z + 1);
+
+  for (int nbr_z = min_cz; nbr_z <= max_cz; ++nbr_z) {
+    for (int nbr_y = min_cy; nbr_y <= max_cy; ++nbr_y) {
+      for (int nbr_x = min_cx; nbr_x <= max_cx; ++nbr_x) {
+        for (uint32_t j = grid.head[grid.cellIndex(nbr_x, nbr_y, nbr_z)]; j != K_EMPTY_CELL;
+             j = grid.next[j]) {
+          if (static_cast<std::size_t>(j) > idx_i) {
+            tryAppendCartesianBond(atoms[idx_i], atoms[j], cutoff_scale, bond_radius, bond_cutoffs,
+                                   out_bonds);
+            if (out_bonds.size() >= K_MAX_BONDS) {
+              return;
+            }
+          }
+        }
       }
+    }
+  }
+}
+
+void extractBonds(const std::vector<AtomInstance> &atoms, double cutoff_scale, float bond_radius,
+                  const analysis::BondCutoffMatrix *bond_cutoffs,
+                  std::vector<BondInstance> &out_bonds) {
+  if (atoms.size() < 2) {
+    return;
+  }
+
+  const float max_cutoff = computeMaxSearchCutoff(atoms, cutoff_scale, bond_cutoffs);
+  const SpatialGrid grid = buildCartesianGrid(atoms, max_cutoff);
+
+  for (std::size_t i = 0; i < atoms.size(); ++i) {
+    if (atoms[i].dim_factor <= 0.0F) {
+      continue;
+    }
+    scanCartesianAtomNeighbors(i, atoms, grid, cutoff_scale, bond_radius, bond_cutoffs, out_bonds);
+    if (out_bonds.size() >= K_MAX_BONDS) {
+      return;
     }
   }
 }
@@ -187,12 +373,41 @@ math::Vector3<float> toCartesian(const math::Vector3<float> &frac,
                               lattice[2] * frac.z());
 }
 
+void appendClippedStub(const math::Vector3<float> &atom_pos, const math::Vector3<float> &frac_start,
+                       const math::Vector3<float> &frac_end, const math::Matrix3<real_t> &lattice,
+                       float full_dist, float bond_radius, const RgbaColor &color_near,
+                       const RgbaColor &color_far, std::vector<BondInstance> &out_bonds) {
+  math::Vector3<float> clipped_start;
+  math::Vector3<float> clipped_end;
+  if (!clipSegmentToUnitBox(frac_start, frac_end, clipped_start, clipped_end)) {
+    return;
+  }
+  const math::Vector3<float> end_cart = toCartesian(clipped_end, lattice);
+  const float stub_len = math::norm(end_cart - atom_pos);
+  if (stub_len < 1e-4F) {
+    return;
+  }
+  const float half_dist = 0.5F * full_dist;
+  const float split = (stub_len > half_dist) ? std::clamp(half_dist / stub_len, 0.0F, 1.0F) : 1.0F;
+  out_bonds.push_back(BondInstance{
+      .start = atom_pos,
+      .end = end_cart,
+      .radius = bond_radius,
+      .color = color_near,
+      .color_end = (split < 1.0F) ? color_far : color_near,
+      .split_ratio = split,
+  });
+}
+
 void appendInCellBonds(const AtomInstance &atom_i, const AtomInstance &atom_j,
                        const math::Vector3<float> &frac_i, const math::Vector3<float> &frac_j,
-                       const math::Matrix3<real_t> &lattice, double cutoff_scale,
+                       const math::Matrix3<real_t> &lattice, double cutoff_scale, float bond_radius,
+                       const analysis::BondCutoffMatrix *bond_cutoffs,
                        std::vector<BondInstance> &out_bonds) {
-  const auto max_cutoff =
-      static_cast<float>((atom_i.covalent_radius + atom_j.covalent_radius) * cutoff_scale);
+  const CutoffRangeSq range = resolveBondCutoffSq(atom_i, atom_j, cutoff_scale, bond_cutoffs);
+  if (range.max_sq <= 0.0F) {
+    return;
+  }
 
   const math::Vector3<float> delta = frac_j - frac_i;
   const float shift_x = -std::round(delta.x());
@@ -203,56 +418,84 @@ void appendInCellBonds(const AtomInstance &atom_i, const AtomInstance &atom_j,
   const math::Vector3<float> mic_delta = delta + shift_vec;
   const math::Vector3<float> cart_diff = toCartesian(mic_delta, lattice);
 
-  const float dist = math::norm(cart_diff);
-  if (dist < K_MIN_BOND_DISTANCE || dist > max_cutoff) {
+  const float dist_sq = math::dot(cart_diff, cart_diff);
+  if (dist_sq < range.min_sq || dist_sq > range.max_sq) {
     return;
   }
+
+  const RgbaColor color_i = applyDimFactor(atom_i.color, atom_i.dim_factor);
+  const RgbaColor color_j = applyDimFactor(atom_j.color, atom_j.dim_factor);
 
   // Intra-cell bond (no periodic boundary crossing)
   if (std::abs(shift_x) < 0.5F && std::abs(shift_y) < 0.5F && std::abs(shift_z) < 0.5F) {
     out_bonds.push_back(BondInstance{
         .start = atom_i.position,
         .end = atom_j.position,
-        .radius = 0.08F,
-        .color = K_DEFAULT_BOND_COLOR,
+        .radius = bond_radius,
+        .color = color_i,
+        .color_end = color_j,
+        .split_ratio = 0.5F,
     });
     return;
   }
 
-  // Crossing bond: create boundary-clipped stubs
-  math::Vector3<float> clipped_start;
-  math::Vector3<float> clipped_end;
-  if (clipSegmentToUnitBox(frac_i, frac_j + shift_vec, clipped_start, clipped_end)) {
-    out_bonds.push_back(BondInstance{
-        .start = atom_i.position,
-        .end = toCartesian(clipped_end, lattice),
-        .radius = 0.08F,
-        .color = K_DEFAULT_BOND_COLOR,
-    });
-  }
-
-  if (clipSegmentToUnitBox(frac_j, frac_i - shift_vec, clipped_start, clipped_end)) {
-    out_bonds.push_back(BondInstance{
-        .start = atom_j.position,
-        .end = toCartesian(clipped_end, lattice),
-        .radius = 0.08F,
-        .color = K_DEFAULT_BOND_COLOR,
-    });
-  }
+  // Crossing bond: create boundary-clipped stubs with geometrically accurate midpoint split
+  const float dist = std::sqrt(dist_sq);
+  appendClippedStub(atom_i.position, frac_i, frac_j + shift_vec, lattice, dist, bond_radius,
+                    color_i, color_j, out_bonds);
+  appendClippedStub(atom_j.position, frac_j, frac_i - shift_vec, lattice, dist, bond_radius,
+                    color_j, color_i, out_bonds);
 }
 
-void extractInCellBonds(const std::vector<AtomInstance> &atoms,
-                        const math::Matrix3<real_t> &lattice,
-                        const math::Matrix3<real_t> &inv_lattice, double cutoff_scale,
-                        std::vector<BondInstance> &out_bonds) {
-  if (atoms.size() > K_MAX_ATOMS_FOR_FULL_BONDS) {
-    return;
+[[nodiscard]] std::array<int, 3> computePeriodicGridDims(const math::Matrix3<real_t> &lattice,
+                                                         float max_cutoff) noexcept {
+  const math::Vector3<float> basis_a(lattice[0]);
+  const math::Vector3<float> basis_b(lattice[1]);
+  const math::Vector3<float> basis_c(lattice[2]);
+  const float volume = std::abs(math::dot(basis_a, math::cross(basis_b, basis_c)));
+  if (volume < 1e-4F || max_cutoff <= 0.0F) {
+    return {1, 1, 1};
+  }
+  const float area_bc = std::max(math::norm(math::cross(basis_b, basis_c)), 1e-4F);
+  const float area_ca = std::max(math::norm(math::cross(basis_c, basis_a)), 1e-4F);
+  const float area_ab = std::max(math::norm(math::cross(basis_a, basis_b)), 1e-4F);
+  const int dim_x = std::clamp(static_cast<int>(std::floor((volume / area_bc) / max_cutoff)), 1,
+                               K_MAX_PBC_GRID_DIM);
+  const int dim_y = std::clamp(static_cast<int>(std::floor((volume / area_ca) / max_cutoff)), 1,
+                               K_MAX_PBC_GRID_DIM);
+  const int dim_z = std::clamp(static_cast<int>(std::floor((volume / area_ab) / max_cutoff)), 1,
+                               K_MAX_PBC_GRID_DIM);
+  return {dim_x, dim_y, dim_z};
+}
+
+struct PeriodicGrid {
+  int nx{1};
+  int ny{1};
+  int nz{1};
+  std::vector<uint32_t> head;
+  std::vector<uint32_t> next;
+
+  [[nodiscard]] std::size_t cellIndex(int cell_x, int cell_y, int cell_z) const noexcept {
+    return (static_cast<std::size_t>(cell_z) * static_cast<std::size_t>(ny) +
+            static_cast<std::size_t>(cell_y)) *
+               static_cast<std::size_t>(nx) +
+           static_cast<std::size_t>(cell_x);
   }
 
-  const auto num_atoms = atoms.size();
-  std::vector<math::Vector3<float>> frac_coords;
-  frac_coords.reserve(num_atoms);
+  [[nodiscard]] std::array<int, 3> locate(const math::Vector3<float> &frac) const noexcept {
+    return {
+        std::clamp(static_cast<int>(frac.x() * static_cast<float>(nx)), 0, nx - 1),
+        std::clamp(static_cast<int>(frac.y() * static_cast<float>(ny)), 0, ny - 1),
+        std::clamp(static_cast<int>(frac.z() * static_cast<float>(nz)), 0, nz - 1),
+    };
+  }
+};
 
+[[nodiscard]] std::vector<math::Vector3<float>>
+computeWrappedFractionalCoords(const std::vector<AtomInstance> &atoms,
+                               const math::Matrix3<real_t> &inv_lattice) {
+  std::vector<math::Vector3<float>> frac_coords;
+  frac_coords.reserve(atoms.size());
   for (const auto &atom : atoms) {
     const math::Vector3<real_t> cart(atom.position.x(), atom.position.y(), atom.position.z());
     math::Vector3<real_t> frac_raw = inv_lattice * cart;
@@ -260,16 +503,116 @@ void extractInCellBonds(const std::vector<AtomInstance> &atoms,
     frac_raw.y() -= std::floor(frac_raw.y());
     frac_raw.z() -= std::floor(frac_raw.z());
     const auto frac_float = math::Vector3<float>(frac_raw);
-    const float clamped_x = std::clamp(frac_float.x(), 0.0F, 0.999999F);
-    const float clamped_y = std::clamp(frac_float.y(), 0.0F, 0.999999F);
-    const float clamped_z = std::clamp(frac_float.z(), 0.0F, 0.999999F);
-    frac_coords.emplace_back(clamped_x, clamped_y, clamped_z);
+    frac_coords.emplace_back(std::clamp(frac_float.x(), 0.0F, 0.999999F),
+                             std::clamp(frac_float.y(), 0.0F, 0.999999F),
+                             std::clamp(frac_float.z(), 0.0F, 0.999999F));
+  }
+  return frac_coords;
+}
+
+[[nodiscard]] PeriodicGrid buildPeriodicGrid(const std::vector<AtomInstance> &atoms,
+                                             const std::vector<math::Vector3<float>> &frac_coords,
+                                             const math::Matrix3<real_t> &lattice,
+                                             float max_cutoff) {
+  const auto [dim_x, dim_y, dim_z] = computePeriodicGridDims(lattice, max_cutoff);
+  const auto total_cells = static_cast<std::size_t>(dim_x) * static_cast<std::size_t>(dim_y) *
+                           static_cast<std::size_t>(dim_z);
+
+  PeriodicGrid grid{.nx = dim_x, .ny = dim_y, .nz = dim_z, .head = {}, .next = {}};
+  grid.head.assign(total_cells, K_EMPTY_CELL);
+  grid.next.assign(atoms.size(), K_EMPTY_CELL);
+
+  for (std::size_t i = 0; i < atoms.size(); ++i) {
+    if (atoms[i].dim_factor <= 0.0F) {
+      continue;
+    }
+    const auto [cell_x, cell_y, cell_z] = grid.locate(frac_coords[i]);
+    const std::size_t idx = grid.cellIndex(cell_x, cell_y, cell_z);
+    grid.next[i] = grid.head[idx];
+    grid.head[idx] = static_cast<uint32_t>(i);
+  }
+  return grid;
+}
+
+struct PeriodicBondContext {
+  const std::vector<AtomInstance> *atoms{nullptr};
+  const std::vector<math::Vector3<float>> *frac_coords{nullptr};
+  const math::Matrix3<real_t> *lattice{nullptr};
+  const PeriodicGrid *grid{nullptr};
+  double cutoff_scale{1.05};
+  float bond_radius{0.12F};
+  const analysis::BondCutoffMatrix *bond_cutoffs{nullptr};
+};
+
+void scanPeriodicCellBucket(std::size_t idx_i, std::size_t bucket_idx,
+                            const PeriodicBondContext &ctx, std::vector<BondInstance> &out_bonds) {
+  for (uint32_t j = ctx.grid->head[bucket_idx]; j != K_EMPTY_CELL; j = ctx.grid->next[j]) {
+    if (static_cast<std::size_t>(j) > idx_i) {
+      appendInCellBonds((*ctx.atoms)[idx_i], (*ctx.atoms)[j], (*ctx.frac_coords)[idx_i],
+                        (*ctx.frac_coords)[j], *ctx.lattice, ctx.cutoff_scale, ctx.bond_radius,
+                        ctx.bond_cutoffs, out_bonds);
+      if (out_bonds.size() >= K_MAX_BONDS) {
+        return;
+      }
+    }
+  }
+}
+
+void scanPeriodicAtomNeighbors(std::size_t idx_i, const PeriodicBondContext &ctx,
+                               std::vector<BondInstance> &out_bonds) {
+  const auto [cell_x, cell_y, cell_z] = ctx.grid->locate((*ctx.frac_coords)[idx_i]);
+  const int dx_min = (ctx.grid->nx >= 3) ? -1 : 0;
+  const int dx_max = (ctx.grid->nx >= 3) ? 1 : (ctx.grid->nx - 1);
+  const int dy_min = (ctx.grid->ny >= 3) ? -1 : 0;
+  const int dy_max = (ctx.grid->ny >= 3) ? 1 : (ctx.grid->ny - 1);
+  const int dz_min = (ctx.grid->nz >= 3) ? -1 : 0;
+  const int dz_max = (ctx.grid->nz >= 3) ? 1 : (ctx.grid->nz - 1);
+
+  for (int dz = dz_min; dz <= dz_max; ++dz) {
+    const int gcz = (ctx.grid->nz >= 3) ? ((cell_z + dz + ctx.grid->nz) % ctx.grid->nz) : dz;
+    for (int dy = dy_min; dy <= dy_max; ++dy) {
+      const int gcy = (ctx.grid->ny >= 3) ? ((cell_y + dy + ctx.grid->ny) % ctx.grid->ny) : dy;
+      for (int dx = dx_min; dx <= dx_max; ++dx) {
+        const int gcx = (ctx.grid->nx >= 3) ? ((cell_x + dx + ctx.grid->nx) % ctx.grid->nx) : dx;
+        scanPeriodicCellBucket(idx_i, ctx.grid->cellIndex(gcx, gcy, gcz), ctx, out_bonds);
+        if (out_bonds.size() >= K_MAX_BONDS) {
+          return;
+        }
+      }
+    }
+  }
+}
+
+void extractInCellBonds(const std::vector<AtomInstance> &atoms,
+                        const math::Matrix3<real_t> &lattice,
+                        const math::Matrix3<real_t> &inv_lattice, double cutoff_scale,
+                        float bond_radius, const analysis::BondCutoffMatrix *bond_cutoffs,
+                        std::vector<BondInstance> &out_bonds) {
+  if (atoms.size() < 2) {
+    return;
   }
 
-  for (std::size_t i = 0; i < num_atoms; ++i) {
-    for (std::size_t j = i + 1; j < num_atoms; ++j) {
-      appendInCellBonds(atoms[i], atoms[j], frac_coords[i], frac_coords[j], lattice, cutoff_scale,
-                        out_bonds);
+  const std::vector<math::Vector3<float>> frac_coords =
+      computeWrappedFractionalCoords(atoms, inv_lattice);
+  const float max_cutoff = computeMaxSearchCutoff(atoms, cutoff_scale, bond_cutoffs);
+  const PeriodicGrid grid = buildPeriodicGrid(atoms, frac_coords, lattice, max_cutoff);
+  const PeriodicBondContext ctx{
+      .atoms = &atoms,
+      .frac_coords = &frac_coords,
+      .lattice = &lattice,
+      .grid = &grid,
+      .cutoff_scale = cutoff_scale,
+      .bond_radius = bond_radius,
+      .bond_cutoffs = bond_cutoffs,
+  };
+
+  for (std::size_t i = 0; i < atoms.size(); ++i) {
+    if (atoms[i].dim_factor <= 0.0F) {
+      continue;
+    }
+    scanPeriodicAtomNeighbors(i, ctx, out_bonds);
+    if (out_bonds.size() >= K_MAX_BONDS) {
+      return;
     }
   }
 }
@@ -298,6 +641,13 @@ void Scene3D::setAtomScale(float atom_scale) noexcept {
   atom_scale_ = std::clamp(atom_scale, 0.05F, 2.0F);
   for (auto &atom : atoms_) {
     atom.radius = atom.covalent_radius * atom_scale_;
+  }
+}
+
+void Scene3D::setBondRadius(float bond_radius) noexcept {
+  bond_radius_ = std::clamp(bond_radius, 0.02F, 0.40F);
+  for (auto &bond : bonds_) {
+    bond.radius = bond_radius_;
   }
 }
 
@@ -353,18 +703,20 @@ void Scene3D::updateAtomPositions(const std::vector<core::Atom> &cell_atoms, boo
   }
 }
 
-void Scene3D::recomputeBonds(double bond_cutoff_scale, bool in_cell) {
+void Scene3D::recomputeBonds(double bond_cutoff_scale, bool in_cell,
+                             const analysis::BondCutoffMatrix *bond_cutoffs) {
   in_cell_ = in_cell;
   bonds_.clear();
   if (in_cell_ && has_lattice_) {
-    extractInCellBonds(atoms_, lattice_vectors_, inv_lattice_vectors_, bond_cutoff_scale, bonds_);
+    extractInCellBonds(atoms_, lattice_vectors_, inv_lattice_vectors_, bond_cutoff_scale,
+                       bond_radius_, bond_cutoffs, bonds_);
   } else {
-    extractBonds(atoms_, bond_cutoff_scale, bonds_);
+    extractBonds(atoms_, bond_cutoff_scale, bond_radius_, bond_cutoffs, bonds_);
   }
 }
 
 bool Scene3D::updateFromCell(const core::Cell &cell, bool recompute_bonds, double bond_cutoff_scale,
-                             bool in_cell) {
+                             bool in_cell, const analysis::BondCutoffMatrix *bond_cutoffs) {
   lattice_vectors_ = cell.latticeVectors();
   inv_lattice_vectors_ = cell.inverseLatticeVectors();
   has_lattice_ = (cell.volume() > 1e-4);
@@ -379,7 +731,7 @@ bool Scene3D::updateFromCell(const core::Cell &cell, bool recompute_bonds, doubl
     extractAtoms(cell_atoms, lattice_vectors_, inv_lattice_vectors_, has_lattice_, in_cell_,
                  atom_scale_, atoms_);
     if (recompute_bonds) {
-      recomputeBonds(bond_cutoff_scale, in_cell_);
+      recomputeBonds(bond_cutoff_scale, in_cell_, bond_cutoffs);
     }
     updateBounds();
     return false;
@@ -391,7 +743,7 @@ bool Scene3D::updateFromCell(const core::Cell &cell, bool recompute_bonds, doubl
   extractUnitCellLines(lattice_vectors_, unit_cell_lines_);
 
   if (recompute_bonds) {
-    recomputeBonds(bond_cutoff_scale, in_cell_);
+    recomputeBonds(bond_cutoff_scale, in_cell_, bond_cutoffs);
   }
 
   updateBounds();
@@ -399,7 +751,8 @@ bool Scene3D::updateFromCell(const core::Cell &cell, bool recompute_bonds, doubl
 }
 
 std::shared_ptr<Scene3D> Scene3D::fromCell(const core::Cell &cell, double bond_cutoff_scale,
-                                           bool generate_bonds, bool in_cell) {
+                                           bool generate_bonds, bool in_cell,
+                                           const analysis::BondCutoffMatrix *bond_cutoffs) {
   auto scene = std::make_shared<Scene3D>();
   scene->lattice_vectors_ = cell.latticeVectors();
   scene->inv_lattice_vectors_ = cell.inverseLatticeVectors();
@@ -411,7 +764,7 @@ std::shared_ptr<Scene3D> Scene3D::fromCell(const core::Cell &cell, double bond_c
                scene->has_lattice_, scene->in_cell_, scene->atom_scale_, scene->atoms_);
 
   if (generate_bonds) {
-    scene->recomputeBonds(bond_cutoff_scale, scene->in_cell_);
+    scene->recomputeBonds(bond_cutoff_scale, scene->in_cell_, bond_cutoffs);
   }
 
   scene->updateBounds();
@@ -428,30 +781,33 @@ void Scene3D::applyRepresentationPreset(RepresentationPreset preset) noexcept {
     break;
   case RepresentationPreset::Licorice:
     atom_scale_ = 0.22F;
+    bond_radius_ = 0.16F;
     for (auto &atom : atoms_) {
-      atom.radius = 0.14F;
+      atom.radius = 0.16F;
     }
     for (auto &bond : bonds_) {
-      bond.radius = 0.14F;
+      bond.radius = bond_radius_;
     }
     break;
   case RepresentationPreset::Polyhedra:
     atom_scale_ = 0.30F;
+    bond_radius_ = 0.10F;
     for (auto &atom : atoms_) {
       atom.radius = std::max(0.15F, atom.covalent_radius * atom_scale_);
     }
     for (auto &bond : bonds_) {
-      bond.radius = 0.08F;
+      bond.radius = bond_radius_;
     }
     break;
   case RepresentationPreset::BallAndStick:
   default:
     atom_scale_ = 0.35F;
+    bond_radius_ = 0.12F;
     for (auto &atom : atoms_) {
       atom.radius = std::max(0.15F, atom.covalent_radius * atom_scale_);
     }
     for (auto &bond : bonds_) {
-      bond.radius = 0.08F;
+      bond.radius = bond_radius_;
     }
     break;
   }
@@ -462,8 +818,7 @@ namespace {
 void appendShiftedGeometry(const std::vector<AtomInstance> &src_atoms,
                            const std::vector<BondInstance> &src_bonds,
                            const std::vector<PolyhedronFace> &src_polyhedra,
-                           const math::Vector3<float> &shift,
-                           std::vector<AtomInstance> &dst_atoms,
+                           const math::Vector3<float> &shift, std::vector<AtomInstance> &dst_atoms,
                            std::vector<BondInstance> &dst_bonds,
                            std::vector<PolyhedronFace> &dst_polyhedra) {
   for (const auto &atom : src_atoms) {
@@ -503,6 +858,7 @@ std::shared_ptr<Scene3D> Scene3D::buildVisualSupercell(int rep_a, int rep_b, int
   result->has_lattice_ = has_lattice_;
   result->in_cell_ = in_cell_;
   result->atom_scale_ = atom_scale_;
+  result->bond_radius_ = bond_radius_;
   result->guide_lines_ = guide_lines_;
 
   const math::Vector3<float> vec_a(lattice_vectors_[0]);

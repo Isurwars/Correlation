@@ -49,6 +49,7 @@ export component Structure3DSidebar inherits Rectangle {
 
     // Scene / Render properties
     in property <bool> bonds_enabled: true;
+    in property <float> bond_radius: 0.12;
     in property <bool> wireframe_enabled: true;
     in property <bool> in_cell_enabled: true;
     in property <bool> is_isometric: false;
@@ -89,6 +90,7 @@ export component Structure3DSidebar inherits Rectangle {
     callback set_intensity(float);
     callback set_radius_ratio(float);
     callback set_atom_scale(float);
+    callback set_bond_radius(float);
     callback set_dim_non_matching(bool);
     callback set_hide_non_matching(bool);
 
@@ -214,6 +216,7 @@ export component Structure3DSidebar inherits Rectangle {
         // 3. Tab 1: Display & Scene Configuration
         if root.active_tab == 1: Structure3DSceneTab {
             atom_scale: root.atom_scale;
+            bond_radius: root.bond_radius;
             bonds_enabled: root.bonds_enabled;
             wireframe_enabled: root.wireframe_enabled;
             in_cell_enabled: root.in_cell_enabled;
@@ -242,6 +245,7 @@ export component Structure3DSidebar inherits Rectangle {
             recall_camera_bookmark(id) => { root.recall_camera_bookmark(id); }
             delete_camera_bookmark(id) => { root.delete_camera_bookmark(id); }
             set_atom_scale(val) => { root.set_atom_scale(val); }
+            set_bond_radius(val) => { root.set_bond_radius(val); }
             toggle_bonds(en) => { root.toggle_bonds(en); }
             toggle_wireframe(en) => { root.toggle_wireframe(en); }
             toggle_in_cell(en) => { root.toggle_in_cell(en); }

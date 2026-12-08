@@ -197,6 +197,7 @@ export component SidePanelHost inherits Vertical {
     callback set_intensity(float);
     callback set_radius_ratio(float);
     callback set_atom_scale(float);
+    callback set_bond_radius(float);
     callback set_dim_non_matching(bool);
     callback set_hide_non_matching(bool);
     callback set_2d_mode(bool);
@@ -450,6 +451,7 @@ export component SidePanelHost inherits Vertical {
             crystal_markers: root.phase_search_state.crystal_markers;
 
             bonds_enabled: root.scene_3d_state.bonds_enabled;
+            bond_radius: root.scene_3d_state.bond_radius;
             wireframe_enabled: root.scene_3d_state.wireframe_enabled;
             in_cell_enabled: root.scene_3d_state.in_cell;
             is_isometric: root.scene_3d_state.isometric;
@@ -480,6 +482,7 @@ export component SidePanelHost inherits Vertical {
             set_intensity(val) => { root.set_intensity(val); }
             set_radius_ratio(val) => { root.set_radius_ratio(val); }
             set_atom_scale(val) => { root.set_atom_scale(val); }
+            set_bond_radius(val) => { root.set_bond_radius(val); }
             set_dim_non_matching(dim) => { root.set_dim_non_matching(dim); }
             set_hide_non_matching(hide) => { root.set_hide_non_matching(hide); }
             set_2d_mode(is_2d) => { root.set_2d_mode(is_2d); }

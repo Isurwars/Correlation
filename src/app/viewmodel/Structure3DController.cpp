@@ -580,9 +580,19 @@ bool Structure3DController::exportTrajectoryAnimation(const std::string &filepat
   std::vector<std::vector<std::uint8_t>> rendered_frames;
   rendered_frames.reserve(frame_span);
 
+  const analysis::BondCutoffMatrix *bond_cutoffs = nullptr;
+  float export_bond_radius = 0.12F;
+  {
+    const std::scoped_lock lock(mutex_);
+    bond_cutoffs = activeBondCutoffsLocked();
+    export_bond_radius = bond_radius_;
+  }
+
   for (std::size_t frame_idx = start_frame; frame_idx <= end_frame; ++frame_idx) {
     const auto &cell = traj->getFrame(frame_idx);
-    const auto frame_scene = render3d::Scene3D::fromCell(cell, cutoff_scale, bonds, in_cell);
+    const auto frame_scene =
+        render3d::Scene3D::fromCell(cell, cutoff_scale, bonds, in_cell, bond_cutoffs);
+    frame_scene->setBondRadius(export_bond_radius);
     if (phase_service_ != nullptr && phase_service_->isEnabled()) {
       static_cast<void>(phase_service_->getOrComputeDescriptors(frame_idx));
       phase_service_->applyVisualsToScene(*frame_scene, frame_idx);
@@ -624,7 +634,7 @@ void Structure3DController::handleToggleElementVisibility(const std::string &sym
     }
     updateScenePhaseVisualsLocked();
     if (scene_ != nullptr && render_bonds_) {
-      scene_->recomputeBonds(bond_cutoff_scale_, in_cell_mode_);
+      scene_->recomputeBonds(bond_cutoff_scale_, in_cell_mode_, activeBondCutoffsLocked());
       scene_dirty_ = true;
     }
   }
@@ -641,7 +651,7 @@ void Structure3DController::handleShowAllElements() {
     hidden_elements_.clear();
     updateScenePhaseVisualsLocked();
     if (scene_ != nullptr && render_bonds_) {
-      scene_->recomputeBonds(bond_cutoff_scale_, in_cell_mode_);
+      scene_->recomputeBonds(bond_cutoff_scale_, in_cell_mode_, activeBondCutoffsLocked());
       scene_dirty_ = true;
     }
   }
@@ -666,8 +676,8 @@ bool Structure3DController::exportSnapshotPng(const std::string &filepath, int s
     }
     if (scene_dirty_ || published_scene_ == nullptr) {
       if (supercell_dims_[0] > 1 || supercell_dims_[1] > 1 || supercell_dims_[2] > 1) {
-        published_scene_ =
-            scene_->buildVisualSupercell(supercell_dims_[0], supercell_dims_[1], supercell_dims_[2]);
+        published_scene_ = scene_->buildVisualSupercell(supercell_dims_[0], supercell_dims_[1],
+                                                        supercell_dims_[2]);
       } else {
         published_scene_ = std::make_shared<render3d::Scene3D>(*scene_);
       }
@@ -733,7 +743,7 @@ void Structure3DController::handleToggleBonds(bool enabled) {
     const std::scoped_lock lock(mutex_);
     render_bonds_ = enabled;
     if (render_bonds_ && scene_ != nullptr) {
-      scene_->recomputeBonds(bond_cutoff_scale_, in_cell_mode_);
+      scene_->recomputeBonds(bond_cutoff_scale_, in_cell_mode_, activeBondCutoffsLocked());
       scene_dirty_ = true;
     }
   }
@@ -757,10 +767,14 @@ void Structure3DController::handleToggleInCell(bool enabled) {
     if (scene_ != nullptr) {
       if (streamer_.hasTrajectory() && streamer_.totalFrames() > 0) {
         static_cast<void>(streamer_.seekFrame(streamer_.currentFrameIndex(), *scene_, render_bonds_,
-                                              bond_cutoff_scale_, in_cell_mode_));
+                                              bond_cutoff_scale_, in_cell_mode_,
+                                              activeBondCutoffsLocked()));
       } else {
         scene_ = render3d::Scene3D::fromCell(current_cell_, bond_cutoff_scale_, render_bonds_,
-                                             in_cell_mode_);
+                                             in_cell_mode_, activeBondCutoffsLocked());
+        if (scene_ != nullptr) {
+          scene_->setBondRadius(bond_radius_);
+        }
       }
       updateScenePhaseVisualsLocked();
     }
@@ -808,8 +822,8 @@ void Structure3DController::handleSeekFrame(int frame_index) {
     const std::scoped_lock lock(mutex_);
     if (streamer_.totalFrames() > 0 && scene_ != nullptr) {
       const auto target = std::min(static_cast<size_t>(frame_index), streamer_.totalFrames() - 1);
-      static_cast<void>(
-          streamer_.seekFrame(target, *scene_, render_bonds_, bond_cutoff_scale_, in_cell_mode_));
+      static_cast<void>(streamer_.seekFrame(target, *scene_, render_bonds_, bond_cutoff_scale_,
+                                            in_cell_mode_, activeBondCutoffsLocked()));
       actual_frame = static_cast<int>(streamer_.currentFrameIndex());
       updateScenePhaseVisualsLocked();
       has_picked = picked_atom_index_.has_value();
@@ -841,10 +855,9 @@ namespace {
   }
   const std::size_t lo_frame =
       std::min<std::size_t>(static_cast<std::size_t>(std::max(0, loop_start)), total_frames - 1);
-  const std::size_t hi_frame =
-      (loop_end >= 0 && std::cmp_less(loop_end, total_frames))
-          ? std::max(lo_frame, static_cast<std::size_t>(loop_end))
-          : (total_frames - 1);
+  const std::size_t hi_frame = (loop_end >= 0 && std::cmp_less(loop_end, total_frames))
+                                   ? std::max(lo_frame, static_cast<std::size_t>(loop_end))
+                                   : (total_frames - 1);
   if (forward) {
     return (cur_frame >= hi_frame || cur_frame < lo_frame) ? lo_frame : cur_frame + 1;
   }
@@ -871,7 +884,8 @@ void Structure3DController::handleStepFrame(bool forward) {
             computeNextLoopFrame(streamer_.currentFrameIndex(), streamer_.totalFrames(),
                                  loop_start_frame_, loop_end_frame_, forward);
         static_cast<void>(streamer_.seekFrame(next_frame, *scene_, render_bonds_,
-                                              bond_cutoff_scale_, in_cell_mode_));
+                                              bond_cutoff_scale_, in_cell_mode_,
+                                              activeBondCutoffsLocked()));
         current_idx = static_cast<int>(streamer_.currentFrameIndex());
         updateScenePhaseVisualsLocked();
         has_picked = picked_atom_index_.has_value();
@@ -908,7 +922,7 @@ void Structure3DController::updateBondCutoffScale(double cutoff_scale) {
     const std::scoped_lock lock(mutex_);
     bond_cutoff_scale_ = cutoff_scale;
     if (scene_ != nullptr && render_bonds_) {
-      scene_->recomputeBonds(bond_cutoff_scale_, in_cell_mode_);
+      scene_->recomputeBonds(bond_cutoff_scale_, in_cell_mode_, activeBondCutoffsLocked());
       scene_dirty_ = true;
     }
   }
@@ -927,8 +941,10 @@ void Structure3DController::setCell(const core::Cell &cell) {
     if (phase_service_ != nullptr) {
       phase_service_->clearCache();
     }
-    scene_ = render3d::Scene3D::fromCell(cell, bond_cutoff_scale_, render_bonds_, in_cell_mode_);
+    scene_ = render3d::Scene3D::fromCell(cell, bond_cutoff_scale_, render_bonds_, in_cell_mode_,
+                                         activeBondCutoffsLocked());
     if (scene_ != nullptr) {
+      scene_->setBondRadius(bond_radius_);
       camera_.fitToBox(scene_->boundsMin(), scene_->boundsMax());
       updateScenePhaseVisualsLocked();
     }
@@ -967,9 +983,10 @@ void Structure3DController::setTrajectory(std::shared_ptr<const core::Trajectory
     }
     const auto &first_cell = trajectory->getFrame(0);
     current_cell_ = first_cell;
-    scene_ =
-        render3d::Scene3D::fromCell(first_cell, bond_cutoff_scale_, render_bonds_, in_cell_mode_);
+    scene_ = render3d::Scene3D::fromCell(first_cell, bond_cutoff_scale_, render_bonds_,
+                                         in_cell_mode_, activeBondCutoffsLocked());
     if (scene_ != nullptr) {
+      scene_->setBondRadius(bond_radius_);
       camera_.fitToBox(scene_->boundsMin(), scene_->boundsMax());
     }
     streamer_.setTrajectory(std::move(trajectory));
@@ -1103,6 +1120,31 @@ void Structure3DController::setAtomScale(float scale) {
   }
   requestRender();
   syncPhaseSearchToWindow();
+}
+
+void Structure3DController::setBondRadius(float radius) {
+  const float clamped = std::clamp(radius, 0.02F, 0.40F);
+  {
+    const std::scoped_lock lock(mutex_);
+    bond_radius_ = clamped;
+    if (scene_ != nullptr) {
+      scene_->setBondRadius(clamped);
+      scene_dirty_ = true;
+    }
+  }
+  safeInvokeOnWindow([this, clamped] { window_.set_structure_3d_bond_radius(clamped); });
+  requestRender(true);
+}
+
+void Structure3DController::refreshBonds() {
+  {
+    const std::scoped_lock lock(mutex_);
+    if (scene_ != nullptr && render_bonds_) {
+      scene_->recomputeBonds(bond_cutoff_scale_, in_cell_mode_, activeBondCutoffsLocked());
+      scene_dirty_ = true;
+    }
+  }
+  requestRender();
 }
 
 float Structure3DController::atomScale() const noexcept {
@@ -1509,9 +1551,8 @@ void Structure3DController::syncCameraBookmarksToWindow() {
       });
     }
   }
-  safeInvokeOnWindow([this, model = std::move(model)] {
-    window_.set_structure_3d_camera_bookmarks(model);
-  });
+  safeInvokeOnWindow(
+      [this, model = std::move(model)] { window_.set_structure_3d_camera_bookmarks(model); });
 }
 
 void Structure3DController::handleSetLoopRange(int start_frame, int end_frame) {
@@ -1542,6 +1583,7 @@ void Structure3DController::handleSetRepresentationPreset(int preset_idx) {
   const int clamped = std::clamp(preset_idx, 0, 3);
   const auto preset = static_cast<render3d::RepresentationPreset>(clamped);
   float next_scale = 0.35F;
+  float next_bond_radius = bond_radius_;
   bool next_bonds = true;
   {
     const std::scoped_lock lock(mutex_);
@@ -1551,12 +1593,15 @@ void Structure3DController::handleSetRepresentationPreset(int preset_idx) {
     if (scene_ != nullptr) {
       scene_->applyRepresentationPreset(preset);
       next_scale = scene_->atomScale();
+      bond_radius_ = scene_->bondRadius();
+      next_bond_radius = bond_radius_;
       updateScenePhaseVisualsLocked();
     }
   }
-  safeInvokeOnWindow([this, clamped, next_scale, next_bonds] {
+  safeInvokeOnWindow([this, clamped, next_scale, next_bond_radius, next_bonds] {
     window_.set_structure_3d_rep_preset(clamped);
     window_.set_structure_3d_atom_scale(next_scale);
+    window_.set_structure_3d_bond_radius(next_bond_radius);
     window_.set_structure_3d_bonds_enabled(next_bonds);
   });
   requestRender(true);
@@ -1663,8 +1708,8 @@ void colorAtomsByDisplacement(std::vector<render3d::AtomInstance> &atoms,
     max_disp = std::max(max_disp, disps[idx]);
   }
   for (std::size_t idx = 0; idx < count; ++idx) {
-    atoms[idx].color = plotters::ColormapService::sample(
-        static_cast<double>(disps[idx] / max_disp), plotters::ColormapType::Viridis);
+    atoms[idx].color = plotters::ColormapService::sample(static_cast<double>(disps[idx] / max_disp),
+                                                         plotters::ColormapType::Viridis);
   }
 }
 
@@ -1691,17 +1736,16 @@ void Structure3DController::applyCoreAtomColoringLocked() {
   if (atom_color_mode_ == 1) {
     colorAtomsByCoordination(atoms, static_cast<float>(bond_cutoff_scale_));
   } else if (atom_color_mode_ == 2) {
-    const core::Cell &ref_cell =
-        (current_trajectory_ && current_trajectory_->getFrameCount() > 0)
-            ? current_trajectory_->getFrame(0)
-            : active_cell;
+    const core::Cell &ref_cell = (current_trajectory_ && current_trajectory_->getFrameCount() > 0)
+                                     ? current_trajectory_->getFrame(0)
+                                     : active_cell;
     colorAtomsByDisplacement(atoms, ref_cell);
   } else if (atom_color_mode_ == 3) {
     const float z_min = scene_->boundsMin().z();
     const float z_span = std::max(scene_->boundsMax().z() - z_min, 1e-4F);
     for (auto &atom : atoms) {
-      const double z_norm = std::clamp(static_cast<double>((atom.position.z() - z_min) / z_span),
-                                       0.0, 1.0);
+      const double z_norm =
+          std::clamp(static_cast<double>((atom.position.z() - z_min) / z_span), 0.0, 1.0);
       atom.color = plotters::ColormapService::sample(z_norm, plotters::ColormapType::Viridis);
     }
   }
@@ -1759,7 +1803,8 @@ void Structure3DController::applyMotionTrailsLocked() {
     const core::Cell &frame_b = current_trajectory_->getFrame(frame + 1);
     const auto &cell_a = frame_a.atoms();
     const auto &cell_b = frame_b.atoms();
-    const float age_frac = static_cast<float>(frame + 1 - first_frame) / std::max(1.0F, span_frames);
+    const float age_frac =
+        static_cast<float>(frame + 1 - first_frame) / std::max(1.0F, span_frames);
     const auto alpha = static_cast<std::uint8_t>(std::clamp(age_frac * 230.0F, 40.0F, 230.0F));
     const render3d::RgbaColor trail_col{.r = 86, .g = 211, .b = 250, .a = alpha};
     for (const std::size_t atom_idx : tracked) {
@@ -1853,8 +1898,7 @@ projectWorldToNorm(const render3d::Camera3D &camera, const math::Vector3<float> 
 }
 
 void appendProjectedLabel(const render3d::Camera3D &camera, const math::Vector3<float> &anchor,
-                          const std::string &text,
-                          std::vector<MeasurementLabelItem> &out_labels) {
+                          const std::string &text, std::vector<MeasurementLabelItem> &out_labels) {
   if (const auto projected = projectWorldToNorm(camera, anchor); projected.has_value()) {
     out_labels.push_back(MeasurementLabelItem{
         .text = slint::SharedString(text),
@@ -1934,9 +1978,8 @@ void Structure3DController::syncMeasurementToWindow() {
         const auto &pos2 = atoms[measured_atom_indices_[2]].position;
         const float d12 = math::norm(pos0 - pos1);
         const float d23 = math::norm(pos2 - pos1);
-        const float cos_theta =
-            std::clamp(math::dot(pos0 - pos1, pos2 - pos1) / std::max(d12 * d23, 1e-6F), -1.0F,
-                       1.0F);
+        const float cos_theta = std::clamp(
+            math::dot(pos0 - pos1, pos2 - pos1) / std::max(d12 * d23, 1e-6F), -1.0F, 1.0F);
         const float angle_deg = std::acos(cos_theta) * (180.0F / 3.14159265F);
         label = std::format("θ(1–2–3) = {:.2f}°  •  d₁₂ = {:.2f} Å  •  Click 4th for dihedral",
                             angle_deg, d12);
@@ -2034,8 +2077,7 @@ void Structure3DController::setRadialBrushDistance(std::optional<double> r_angst
 namespace {
 
 void markBondedShell(const std::vector<render3d::AtomInstance> &atoms, std::size_t source_idx,
-                     float scale, std::vector<std::uint8_t> &shell_rank,
-                     std::uint8_t target_rank) {
+                     float scale, std::vector<std::uint8_t> &shell_rank, std::uint8_t target_rank) {
   const auto &src = atoms[source_idx];
   for (std::size_t idx = 0; idx < atoms.size(); ++idx) {
     if (shell_rank[idx] != 0) {
@@ -2281,9 +2323,18 @@ void Structure3DController::applySlabClippingLocked() {
       {lo_x, hi_y, hi_z},
   }};
   constexpr std::array<std::pair<std::size_t, std::size_t>, 12> K_EDGES{{
-      {0, 1}, {1, 2}, {2, 3}, {3, 0},
-      {4, 5}, {5, 6}, {6, 7}, {7, 4},
-      {0, 4}, {1, 5}, {2, 6}, {3, 7},
+      {0, 1},
+      {1, 2},
+      {2, 3},
+      {3, 0},
+      {4, 5},
+      {5, 6},
+      {6, 7},
+      {7, 4},
+      {0, 4},
+      {1, 5},
+      {2, 6},
+      {3, 7},
   }};
   for (const auto &[idx_a, idx_b] : K_EDGES) {
     guides.push_back(render3d::LineSegment{

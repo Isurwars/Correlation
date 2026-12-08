@@ -249,4 +249,39 @@ TEST(SoftwareRasterizerTests, SphereDimFactorModulatesCoreLuminance) {
   EXPECT_LT(lum_dimmed, lum_normal / 2);
 }
 
+TEST(SoftwareRasterizerTests, BiColoredShadedCylinderRendersDistinctHalvesAndThickness) {
+  Camera3D camera;
+  camera.setViewport(160.0F, 120.0F);
+  camera.setTarget(math::Vector3<float>(0.0F, 0.0F, 0.0F));
+  camera.setDistance(10.0F);
+
+  const SoftwareRasterizer rasterizer;
+  SoftwareFramebuffer framebuffer(160, 120);
+
+  Scene3D scene;
+  scene.addBond(BondInstance{
+      .start = math::Vector3<float>(-2.0F, 0.0F, 0.0F),
+      .end = math::Vector3<float>(2.0F, 0.0F, 0.0F),
+      .radius = 0.35F,
+      .color = RgbaColor{.r = 240, .g = 20, .b = 20, .a = 255},
+      .color_end = RgbaColor{.r = 20, .g = 20, .b = 240, .a = 255},
+      .split_ratio = 0.5F,
+  });
+
+  rasterizer.render(scene, camera, framebuffer);
+
+  // Left half (x = 65, y = 60) should be red-dominant
+  const std::size_t left_idx = pixelOffset(65, 60, 160);
+  EXPECT_GT(framebuffer.colorBuffer()[left_idx], framebuffer.colorBuffer()[left_idx + 2] + 40);
+
+  // Right half (x = 95, y = 60) should be blue-dominant
+  const std::size_t right_idx = pixelOffset(95, 60, 160);
+  EXPECT_GT(framebuffer.colorBuffer()[right_idx + 2], framebuffer.colorBuffer()[right_idx] + 40);
+
+  // Cylinder thickness > 1px: pixel vertically offset by 2px from centerline should also be lit
+  const std::size_t off_center_idx = pixelOffset(65, 58, 160);
+  EXPECT_GT(framebuffer.colorBuffer()[off_center_idx],
+            framebuffer.colorBuffer()[off_center_idx + 2] + 40);
+}
+
 } // namespace correlation::render3d

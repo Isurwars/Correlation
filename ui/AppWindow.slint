@@ -305,6 +305,7 @@ export component AppWindow inherits Window {
     in property <float> structure_3d_phase_halo_intensity: 0.85;
     in property <float> structure_3d_phase_halo_radius_ratio: 2.70;
     in property <float> structure_3d_atom_scale: 0.35;
+    in property <float> structure_3d_bond_radius: 0.12;
     in property <bool> structure_3d_phase_dim_non_matching: false;
     in property <bool> structure_3d_phase_hide_non_matching: false;
     in property <[float]> structure_3d_phase_histogram_counts: [];
@@ -584,6 +585,7 @@ export component AppWindow inherits Window {
     callback set_phase_intensity_3d(float);
     callback set_phase_radius_ratio_3d(float);
     callback set_atom_scale_3d(float);
+    callback set_bond_radius_3d(float);
     callback set_phase_dim_non_matching_3d(bool);
     callback set_phase_hide_non_matching_3d(bool);
     callback set_phase_2d_mode_3d(bool);
@@ -1145,6 +1147,7 @@ export component AppWindow inherits Window {
                     };
                     scene_3d_state: {
                         bonds_enabled: root.structure_3d_bonds_enabled,
+                        bond_radius: root.structure_3d_bond_radius,
                         wireframe_enabled: root.structure_3d_wireframe_enabled,
                         in_cell: root.structure_3d_in_cell,
                         isometric: root.structure_3d_isometric,
@@ -1170,6 +1173,7 @@ export component AppWindow inherits Window {
                     set_intensity(val) => { root.set_phase_intensity_3d(val); }
                     set_radius_ratio(val) => { root.set_phase_radius_ratio_3d(val); }
                     set_atom_scale(val) => { root.set_atom_scale_3d(val); }
+                    set_bond_radius(val) => { root.set_bond_radius_3d(val); }
                     set_dim_non_matching(dim) => { root.set_phase_dim_non_matching_3d(dim); }
                     set_hide_non_matching(hide) => { root.set_phase_hide_non_matching_3d(hide); }
                     set_2d_mode(is_2d) => { root.set_phase_2d_mode_3d(is_2d); }

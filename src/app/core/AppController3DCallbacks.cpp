@@ -37,43 +37,42 @@ void handleExportTrajectoryAnimation(const AppWindow &window, Structure3DControl
   const std::string ext = as_gif ? ".gif" : "_frames.zip";
   const std::string default_name = (base.empty() ? "trajectory" : base) + ext;
 
-  worker_thread = std::jthread(
-      [&window, &controller, alive = std::move(alive), &busy_flag, as_gif, bg_mode, default_name] {
-        const std::array<nfdfilteritem_t, 1> filters =
-            as_gif ? std::array<nfdfilteritem_t, 1>{{{.name = "Animated GIF", .spec = "gif"}}}
-                   : std::array<nfdfilteritem_t, 1>{{{.name = "PNG Sequence ZIP", .spec = "zip"}}};
-        nfdu8char_t *out_path = nullptr;
-        const nfdresult_t res = NFD_SaveDialogU8(&out_path, filters.data(), filters.size(), nullptr,
-                                                 default_name.c_str());
-        if (res != NFD_OKAY || out_path == nullptr) {
-          busy_flag.store(false);
-          return;
-        }
-        std::string target_path(out_path);
-        NFD_FreePathU8(out_path);
-        const std::string suffix = as_gif ? ".gif" : ".zip";
-        if (!target_path.ends_with(suffix)) {
-          target_path += suffix;
-        }
-        std::size_t exported_frames = 0;
-        const bool exported = controller.exportTrajectoryAnimation(target_path, as_gif, 15, bg_mode,
-                                                                   &exported_frames);
-        busy_flag.store(false);
-        slint::invoke_from_event_loop([&window, alive, exported, exported_frames, as_gif] {
-          if (!alive->load(std::memory_order_acquire)) {
-            return;
-          }
-          if (exported) {
-            window.invoke_show_toast(
-                slint::SharedString(std::format("Exported {} frames ({})", exported_frames,
-                                                as_gif ? "GIF" : "PNG ZIP")),
-                1);
-          } else {
-            window.invoke_show_toast(slint::SharedString("Failed to export trajectory animation"),
-                                     2);
-          }
-        });
-      });
+  worker_thread = std::jthread([&window, &controller, alive = std::move(alive), &busy_flag, as_gif,
+                                bg_mode, default_name] {
+    const std::array<nfdfilteritem_t, 1> filters =
+        as_gif ? std::array<nfdfilteritem_t, 1>{{{.name = "Animated GIF", .spec = "gif"}}}
+               : std::array<nfdfilteritem_t, 1>{{{.name = "PNG Sequence ZIP", .spec = "zip"}}};
+    nfdu8char_t *out_path = nullptr;
+    const nfdresult_t res =
+        NFD_SaveDialogU8(&out_path, filters.data(), filters.size(), nullptr, default_name.c_str());
+    if (res != NFD_OKAY || out_path == nullptr) {
+      busy_flag.store(false);
+      return;
+    }
+    std::string target_path(out_path);
+    NFD_FreePathU8(out_path);
+    const std::string suffix = as_gif ? ".gif" : ".zip";
+    if (!target_path.ends_with(suffix)) {
+      target_path += suffix;
+    }
+    std::size_t exported_frames = 0;
+    const bool exported =
+        controller.exportTrajectoryAnimation(target_path, as_gif, 15, bg_mode, &exported_frames);
+    busy_flag.store(false);
+    slint::invoke_from_event_loop([&window, alive, exported, exported_frames, as_gif] {
+      if (!alive->load(std::memory_order_acquire)) {
+        return;
+      }
+      if (exported) {
+        window.invoke_show_toast(
+            slint::SharedString(std::format("Exported {} frames ({})", exported_frames,
+                                            as_gif ? "GIF" : "PNG ZIP")),
+            1);
+      } else {
+        window.invoke_show_toast(slint::SharedString("Failed to export trajectory animation"), 2);
+      }
+    });
+  });
 }
 
 void handleExportSnapshot(const AppWindow &window, Structure3DController &controller,
@@ -88,39 +87,38 @@ void handleExportSnapshot(const AppWindow &window, Structure3DController &contro
   const std::string base = std::string(window.get_file_basename());
   const std::string default_name = base.empty() ? "structure_3d.png" : (base + "_3d.png");
 
-  worker_thread = std::jthread(
-      [&window, &controller, alive = std::move(alive), &busy_flag, scale_idx, bg_mode,
-       default_name] {
-        constexpr std::array<nfdfilteritem_t, 1> K_FILTERS{{{.name = "PNG Image", .spec = "png"}}};
-        nfdu8char_t *out_path = nullptr;
-        const nfdresult_t res = NFD_SaveDialogU8(&out_path, K_FILTERS.data(), K_FILTERS.size(),
-                                                 nullptr, default_name.c_str());
-        if (res != NFD_OKAY || out_path == nullptr) {
-          busy_flag.store(false);
-          return;
-        }
-        std::string target_path(out_path);
-        NFD_FreePathU8(out_path);
-        if (!target_path.ends_with(".png") && !target_path.ends_with(".PNG")) {
-          target_path += ".png";
-        }
-        std::uint32_t width = 0;
-        std::uint32_t height = 0;
-        const bool exported =
-            controller.exportSnapshotPng(target_path, scale_idx, bg_mode, &width, &height);
-        busy_flag.store(false);
-        slint::invoke_from_event_loop([&window, alive, exported, width, height] {
-          if (!alive->load(std::memory_order_acquire)) {
-            return;
-          }
-          if (exported) {
-            window.invoke_show_toast(
-                slint::SharedString(std::format("Saved 3D snapshot ({}×{})", width, height)), 1);
-          } else {
-            window.invoke_show_toast(slint::SharedString("Failed to export 3D snapshot"), 2);
-          }
-        });
-      });
+  worker_thread = std::jthread([&window, &controller, alive = std::move(alive), &busy_flag,
+                                scale_idx, bg_mode, default_name] {
+    constexpr std::array<nfdfilteritem_t, 1> K_FILTERS{{{.name = "PNG Image", .spec = "png"}}};
+    nfdu8char_t *out_path = nullptr;
+    const nfdresult_t res = NFD_SaveDialogU8(&out_path, K_FILTERS.data(), K_FILTERS.size(), nullptr,
+                                             default_name.c_str());
+    if (res != NFD_OKAY || out_path == nullptr) {
+      busy_flag.store(false);
+      return;
+    }
+    std::string target_path(out_path);
+    NFD_FreePathU8(out_path);
+    if (!target_path.ends_with(".png") && !target_path.ends_with(".PNG")) {
+      target_path += ".png";
+    }
+    std::uint32_t width = 0;
+    std::uint32_t height = 0;
+    const bool exported =
+        controller.exportSnapshotPng(target_path, scale_idx, bg_mode, &width, &height);
+    busy_flag.store(false);
+    slint::invoke_from_event_loop([&window, alive, exported, width, height] {
+      if (!alive->load(std::memory_order_acquire)) {
+        return;
+      }
+      if (exported) {
+        window.invoke_show_toast(
+            slint::SharedString(std::format("Saved 3D snapshot ({}×{})", width, height)), 1);
+      } else {
+        window.invoke_show_toast(slint::SharedString("Failed to export 3D snapshot"), 2);
+      }
+    });
+  });
 }
 
 } // namespace
@@ -256,18 +254,21 @@ void AppController::registerCameraCallbacks() {
   window_.on_save_camera_bookmark_3d(
       [this] { structure_3d_controller_->handleSaveCameraBookmark(); });
 
-  window_.on_recall_camera_bookmark_3d(
-      [this](int bookmark_id) { structure_3d_controller_->handleRecallCameraBookmark(bookmark_id); });
+  window_.on_recall_camera_bookmark_3d([this](int bookmark_id) {
+    structure_3d_controller_->handleRecallCameraBookmark(bookmark_id);
+  });
 
-  window_.on_delete_camera_bookmark_3d(
-      [this](int bookmark_id) { structure_3d_controller_->handleDeleteCameraBookmark(bookmark_id); });
+  window_.on_delete_camera_bookmark_3d([this](int bookmark_id) {
+    structure_3d_controller_->handleDeleteCameraBookmark(bookmark_id);
+  });
 
   window_.on_set_loop_range_3d([this](int start_frame, int end_frame) {
     structure_3d_controller_->handleSetLoopRange(start_frame, end_frame);
   });
 
-  window_.on_set_rep_preset_3d(
-      [this](int preset_idx) { structure_3d_controller_->handleSetRepresentationPreset(preset_idx); });
+  window_.on_set_rep_preset_3d([this](int preset_idx) {
+    structure_3d_controller_->handleSetRepresentationPreset(preset_idx);
+  });
 
   window_.on_set_color_mode_3d(
       [this](int mode) { structure_3d_controller_->handleSetAtomColorMode(mode); });
@@ -403,6 +404,9 @@ void AppController::registerPhaseSearchCallbacks() {
 
   window_.on_set_atom_scale_3d(
       [this](float scale) { structure_3d_controller_->setAtomScale(scale); });
+
+  window_.on_set_bond_radius_3d(
+      [this](float radius) { structure_3d_controller_->setBondRadius(radius); });
 
   window_.on_set_phase_dim_non_matching_3d(
       [this](bool dim) { structure_3d_controller_->setPhaseDimNonMatching(dim); });

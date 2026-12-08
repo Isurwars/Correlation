@@ -212,13 +212,93 @@ TEST(Scene3DTests, RepresentationPresetsUpdateRadii) {
   EXPECT_FLOAT_EQ(scene->atomScale(), 1.0F);
 
   scene->applyRepresentationPreset(RepresentationPreset::Licorice);
-  EXPECT_FLOAT_EQ(scene->atoms()[0].radius, 0.14F);
+  EXPECT_FLOAT_EQ(scene->atoms()[0].radius, 0.16F);
+  EXPECT_FLOAT_EQ(scene->bondRadius(), 0.16F);
   if (!scene->bonds().empty()) {
-    EXPECT_FLOAT_EQ(scene->bonds()[0].radius, 0.14F);
+    EXPECT_FLOAT_EQ(scene->bonds()[0].radius, 0.16F);
   }
+
+  scene->applyRepresentationPreset(RepresentationPreset::Polyhedra);
+  EXPECT_FLOAT_EQ(scene->bondRadius(), 0.10F);
 
   scene->applyRepresentationPreset(RepresentationPreset::BallAndStick);
   EXPECT_FLOAT_EQ(scene->atomScale(), 0.35F);
+  EXPECT_FLOAT_EQ(scene->bondRadius(), 0.12F);
+}
+
+TEST(Scene3DTests, BiColoredHalfBondsMatchAtomColorsAndBondRadius) {
+  core::Cell cell;
+  cell.addAtom("Si", math::Vector3<real_t>(0.0F, 0.0F, 0.0F));
+  cell.addAtom("O", math::Vector3<real_t>(1.6F, 0.0F, 0.0F));
+  const auto scene = Scene3D::fromCell(cell, 1.05, true, false);
+  ASSERT_NE(scene, nullptr);
+  ASSERT_EQ(scene->bonds().size(), 1UL);
+
+  const auto &bond = scene->bonds()[0];
+  EXPECT_FLOAT_EQ(bond.radius, 0.12F);
+  EXPECT_FLOAT_EQ(bond.split_ratio, 0.5F);
+  EXPECT_EQ(bond.color.r, scene->atoms()[0].color.r);
+  EXPECT_EQ(bond.color.g, scene->atoms()[0].color.g);
+  EXPECT_EQ(bond.color.b, scene->atoms()[0].color.b);
+  EXPECT_EQ(bond.color_end.r, scene->atoms()[1].color.r);
+  EXPECT_EQ(bond.color_end.g, scene->atoms()[1].color.g);
+  EXPECT_EQ(bond.color_end.b, scene->atoms()[1].color.b);
+
+  scene->setBondRadius(0.22F);
+  EXPECT_FLOAT_EQ(scene->bondRadius(), 0.22F);
+  EXPECT_FLOAT_EQ(scene->bonds()[0].radius, 0.22F);
+
+  scene->setBondRadius(5.0F);
+  EXPECT_FLOAT_EQ(scene->bondRadius(), 0.40F);
+  scene->setBondRadius(0.001F);
+  EXPECT_FLOAT_EQ(scene->bondRadius(), 0.02F);
+}
+
+TEST(Scene3DTests, BondCutoffMatrixOverridesCovalentFallback) {
+  core::Cell cell;
+  cell.addAtom("Si", math::Vector3<real_t>(0.0F, 0.0F, 0.0F));
+  cell.addAtom("O", math::Vector3<real_t>(1.6F, 0.0F, 0.0F));
+
+  const auto id_si = static_cast<std::size_t>(cell.atoms()[0].element().id.value);
+  const auto id_o = static_cast<std::size_t>(cell.atoms()[1].element().id.value);
+  const std::size_t mat_dim = std::max(id_si, id_o) + 1;
+
+  // Tight matrix excluding 1.6 A Si-O bond
+  analysis::BondCutoffMatrix tight_cutoffs(
+      mat_dim, std::vector<analysis::BondCutoffRange>(mat_dim, {.min_sq = 0.0, .max_sq = 0.0}));
+  tight_cutoffs[id_si][id_o] = {.min_sq = static_cast<real_t>(0.25),
+                                .max_sq = static_cast<real_t>(1.4 * 1.4)};
+  tight_cutoffs[id_o][id_si] = tight_cutoffs[id_si][id_o];
+
+  const auto scene_none = Scene3D::fromCell(cell, 1.05, true, false, &tight_cutoffs);
+  ASSERT_NE(scene_none, nullptr);
+  EXPECT_TRUE(scene_none->bonds().empty());
+
+  // Matrix allowing 1.6 A Si-O bond
+  tight_cutoffs[id_si][id_o] = {.min_sq = static_cast<real_t>(0.25),
+                                .max_sq = static_cast<real_t>(1.8 * 1.8)};
+  tight_cutoffs[id_o][id_si] = tight_cutoffs[id_si][id_o];
+
+  scene_none->recomputeBonds(1.05, false, &tight_cutoffs);
+  EXPECT_EQ(scene_none->bonds().size(), 1UL);
+}
+
+TEST(Scene3DTests, SpatialGridBuildsBondsForLargeSystemsOver5000Atoms) {
+  core::Cell cell;
+  // 5,040 atoms arranged as 2,520 isolated dimers spaced 5.0 A apart
+  constexpr int K_DIMERS = 2520;
+  for (int i = 0; i < K_DIMERS; ++i) {
+    const auto x_base = static_cast<real_t>((i % 30) * 5.0);
+    const auto y_base = static_cast<real_t>(((i / 30) % 12) * 5.0);
+    const auto z_base = static_cast<real_t>((i / 360) * 5.0);
+    cell.addAtom("C", math::Vector3<real_t>(x_base, y_base, z_base));
+    cell.addAtom("C", math::Vector3<real_t>(x_base + static_cast<real_t>(1.4), y_base, z_base));
+  }
+
+  const auto scene = Scene3D::fromCell(cell, 1.05, true, false);
+  ASSERT_NE(scene, nullptr);
+  EXPECT_EQ(scene->atoms().size(), static_cast<std::size_t>(K_DIMERS) * 2);
+  EXPECT_EQ(scene->bonds().size(), static_cast<std::size_t>(K_DIMERS));
 }
 
 TEST(Scene3DTests, PolyhedraBuilderGeneratesFourFacesForIdealTetrahedron) {

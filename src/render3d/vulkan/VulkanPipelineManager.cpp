@@ -435,12 +435,12 @@ bool VulkanPipelineManager::createCylinderPipeline(VkRenderPass render_pass) {
       },
       VkVertexInputBindingDescription{
           .binding = 1,
-          .stride = 44,
+          .stride = 64,
           .inputRate = VK_VERTEX_INPUT_RATE_INSTANCE,
       },
   };
 
-  const std::array<VkVertexInputAttributeDescription, 5> attributes{
+  const std::array<VkVertexInputAttributeDescription, 7> attributes{
       VkVertexInputAttributeDescription{
           .location = 0,
           .binding = 0,
@@ -468,8 +468,20 @@ bool VulkanPipelineManager::createCylinderPipeline(VkRenderPass render_pass) {
       VkVertexInputAttributeDescription{
           .location = 4,
           .binding = 1,
-          .format = VK_FORMAT_R32G32B32A32_SFLOAT,
+          .format = VK_FORMAT_R32_SFLOAT,
           .offset = 28,
+      },
+      VkVertexInputAttributeDescription{
+          .location = 5,
+          .binding = 1,
+          .format = VK_FORMAT_R32G32B32A32_SFLOAT,
+          .offset = 32,
+      },
+      VkVertexInputAttributeDescription{
+          .location = 6,
+          .binding = 1,
+          .format = VK_FORMAT_R32G32B32A32_SFLOAT,
+          .offset = 48,
       },
   };
 
