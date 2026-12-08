@@ -277,6 +277,23 @@ void VulkanRenderEngine::drawTranslucentMeshes() {
 #endif
 }
 
+void VulkanRenderEngine::drawTranslucentAtoms() {
+#ifdef CORRELATION_USE_VULKAN
+  if (buffer_manager_->translucentAtomInstanceCount() > 0 &&
+      pipeline_manager_->translucentSpherePipeline() != VK_NULL_HANDLE) {
+    vkCmdBindPipeline(render_command_buffer_, VK_PIPELINE_BIND_POINT_GRAPHICS,
+                      pipeline_manager_->translucentSpherePipeline());
+    const std::array<VkBuffer, 2> vertex_buffers{
+        buffer_manager_->sphereQuadBuffer(),
+        buffer_manager_->translucentAtomInstanceBuffer(),
+    };
+    const std::array<VkDeviceSize, 2> offsets{0, 0};
+    vkCmdBindVertexBuffers(render_command_buffer_, 0, 2, vertex_buffers.data(), offsets.data());
+    vkCmdDraw(render_command_buffer_, 4, buffer_manager_->translucentAtomInstanceCount(), 0, 0);
+  }
+#endif
+}
+
 void VulkanRenderEngine::drawHalos() {
 #ifdef CORRELATION_USE_VULKAN
   if (buffer_manager_->atomInstanceCount() > 0 &&
@@ -322,6 +339,7 @@ void VulkanRenderEngine::recordRenderCommands() {
   drawOpaqueMeshes();
   drawPolyhedra();
   drawTranslucentMeshes();
+  drawTranslucentAtoms();
   drawHalos();
 
   vulkan::VulkanOffscreenTarget::endRenderPass(render_command_buffer_);

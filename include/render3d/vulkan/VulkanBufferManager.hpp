@@ -147,6 +147,12 @@ public:
     return atom_instance_buffer_.buffer();
   }
   [[nodiscard]] uint32_t atomInstanceCount() const noexcept { return atom_instance_count_; }
+  [[nodiscard]] VkBuffer translucentAtomInstanceBuffer() const noexcept {
+    return translucent_atom_instance_buffer_.buffer();
+  }
+  [[nodiscard]] uint32_t translucentAtomInstanceCount() const noexcept {
+    return translucent_atom_instance_count_;
+  }
   [[nodiscard]] VkBuffer bondInstanceBuffer() const noexcept {
     return bond_instance_buffer_.buffer();
   }
@@ -198,6 +204,7 @@ private:
   VulkanBuffer sphere_quad_buffer_;
   VulkanBuffer cylinder_quad_buffer_;
   VulkanBuffer atom_instance_buffer_;
+  VulkanBuffer translucent_atom_instance_buffer_;
   VulkanBuffer bond_instance_buffer_;
   VulkanBuffer wireframe_vertex_buffer_;
   VulkanBuffer polyhedron_vertex_buffer_;
@@ -205,6 +212,7 @@ private:
   VulkanBuffer translucent_mesh_vertex_buffer_;
 
   uint32_t atom_instance_count_{0};
+  uint32_t translucent_atom_instance_count_{0};
   uint32_t bond_instance_count_{0};
   uint32_t wireframe_vertex_count_{0};
   uint32_t polyhedron_vertex_count_{0};

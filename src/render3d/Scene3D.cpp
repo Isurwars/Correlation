@@ -1154,4 +1154,77 @@ void Scene3D::buildArrowsFromProperty(const core::PropertyColumn &vec3_column,
   }
 }
 
+namespace {
+
+[[nodiscard]] uint8_t normalizedToByte(double val) noexcept {
+  return static_cast<uint8_t>(std::clamp(std::lround(val * 255.0), 0L, 255L));
+}
+
+void applyScalarRadiusOverride(const core::PropertyColumn &col, std::vector<AtomInstance> &atoms) {
+  const std::size_t n_atoms = atoms.size();
+  if (col.type() == core::PropertyType::Float32) {
+    const auto vals = col.asFloat32();
+    for (std::size_t idx = 0U; idx < n_atoms; ++idx) {
+      if (vals[idx] > 1e-4F) {
+        atoms[idx].radius = vals[idx];
+      }
+    }
+  } else if (col.type() == core::PropertyType::Float64) {
+    const auto vals = col.asFloat64();
+    for (std::size_t idx = 0U; idx < n_atoms; ++idx) {
+      if (vals[idx] > 1e-4) {
+        atoms[idx].radius = static_cast<float>(vals[idx]);
+      }
+    }
+  }
+}
+
+void applyScalarTransparencyOverride(const core::PropertyColumn &col,
+                                     std::vector<AtomInstance> &atoms) {
+  const std::size_t n_atoms = atoms.size();
+  if (col.type() == core::PropertyType::Float32) {
+    const auto vals = col.asFloat32();
+    for (std::size_t idx = 0U; idx < n_atoms; ++idx) {
+      atoms[idx].color.a =
+          normalizedToByte(1.0 - std::clamp(static_cast<double>(vals[idx]), 0.0, 1.0));
+    }
+  } else if (col.type() == core::PropertyType::Float64) {
+    const auto vals = col.asFloat64();
+    for (std::size_t idx = 0U; idx < n_atoms; ++idx) {
+      atoms[idx].color.a = normalizedToByte(1.0 - std::clamp(vals[idx], 0.0, 1.0));
+    }
+  }
+}
+
+} // namespace
+
+void Scene3D::applyPropertyOverrides(const core::Cell &cell) {
+  const auto &props = cell.properties();
+  const std::size_t n_atoms = atoms_.size();
+  if (n_atoms == 0U || props.empty()) {
+    return;
+  }
+
+  if (const auto *color_col = props.find("Color");
+      color_col != nullptr && color_col->type() == core::PropertyType::Vec3f &&
+      color_col->rowCount() >= n_atoms) {
+    const auto rgb = color_col->asFloat32();
+    for (std::size_t idx = 0U; idx < n_atoms; ++idx) {
+      atoms_[idx].color.r = normalizedToByte(static_cast<double>(rgb[(idx * 3U) + 0U]));
+      atoms_[idx].color.g = normalizedToByte(static_cast<double>(rgb[(idx * 3U) + 1U]));
+      atoms_[idx].color.b = normalizedToByte(static_cast<double>(rgb[(idx * 3U) + 2U]));
+    }
+  }
+
+  if (const auto *rad_col = props.find("Radius");
+      rad_col != nullptr && rad_col->rowCount() >= n_atoms) {
+    applyScalarRadiusOverride(*rad_col, atoms_);
+  }
+
+  if (const auto *trans_col = props.find("Transparency");
+      trans_col != nullptr && trans_col->rowCount() >= n_atoms) {
+    applyScalarTransparencyOverride(*trans_col, atoms_);
+  }
+}
+
 } // namespace correlation::render3d

@@ -38,6 +38,7 @@ void VulkanBufferManager::moveFrom(VulkanBufferManager &other) noexcept {
   sphere_quad_buffer_ = std::move(other.sphere_quad_buffer_);
   cylinder_quad_buffer_ = std::move(other.cylinder_quad_buffer_);
   atom_instance_buffer_ = std::move(other.atom_instance_buffer_);
+  translucent_atom_instance_buffer_ = std::move(other.translucent_atom_instance_buffer_);
   bond_instance_buffer_ = std::move(other.bond_instance_buffer_);
   wireframe_vertex_buffer_ = std::move(other.wireframe_vertex_buffer_);
   polyhedron_vertex_buffer_ = std::move(other.polyhedron_vertex_buffer_);
@@ -45,6 +46,7 @@ void VulkanBufferManager::moveFrom(VulkanBufferManager &other) noexcept {
   translucent_mesh_vertex_buffer_ = std::move(other.translucent_mesh_vertex_buffer_);
 
   atom_instance_count_ = std::exchange(other.atom_instance_count_, 0);
+  translucent_atom_instance_count_ = std::exchange(other.translucent_atom_instance_count_, 0);
   bond_instance_count_ = std::exchange(other.bond_instance_count_, 0);
   wireframe_vertex_count_ = std::exchange(other.wireframe_vertex_count_, 0);
   polyhedron_vertex_count_ = std::exchange(other.polyhedron_vertex_count_, 0);
@@ -78,6 +80,7 @@ bool VulkanBufferManager::initialize(VkDevice device, VkPhysicalDevice physical_
 
 void VulkanBufferManager::destroy() noexcept {
   atom_instance_count_ = 0;
+  translucent_atom_instance_count_ = 0;
   bond_instance_count_ = 0;
   wireframe_vertex_count_ = 0;
   polyhedron_vertex_count_ = 0;
@@ -85,6 +88,7 @@ void VulkanBufferManager::destroy() noexcept {
   translucent_mesh_vertex_count_ = 0;
 
   atom_instance_buffer_.destroy();
+  translucent_atom_instance_buffer_.destroy();
   bond_instance_buffer_.destroy();
   wireframe_vertex_buffer_.destroy();
   polyhedron_vertex_buffer_.destroy();
@@ -272,34 +276,52 @@ void VulkanBufferManager::uploadUbo(const Camera3D &camera, const ViewportDimens
 
 void VulkanBufferManager::uploadAtomInstances(const std::vector<AtomInstance> &atoms,
                                               const SlicePlaneConfig &slice_plane) {
-  std::vector<AtomInstanceData> instances;
-  instances.reserve(atoms.size());
+  std::vector<AtomInstanceData> opaque_instances;
+  std::vector<AtomInstanceData> translucent_instances;
+  opaque_instances.reserve(atoms.size());
   for (const auto &atom : atoms) {
-    if (!slice_plane.isPointVisible(atom.position)) {
+    if (atom.color.a == 0U || !slice_plane.isPointVisible(atom.position)) {
       continue;
     }
-    instances.push_back(AtomInstanceData{
+    const AtomInstanceData inst{
         .center = {atom.position.x(), atom.position.y(), atom.position.z()},
         .radius = atom.radius,
         .color = toFloatRgba(atom.color),
         .halo_color = toFloatRgba(atom.halo_color),
         .style = {atom.halo_radius_ratio, atom.dim_factor},
-    });
-  }
-  atom_instance_count_ = static_cast<uint32_t>(instances.size());
-  if (instances.empty()) {
-    return;
+    };
+    if (atom.color.a < 255U) {
+      translucent_instances.push_back(inst);
+    } else {
+      opaque_instances.push_back(inst);
+    }
   }
 
-  const auto byte_span = std::as_bytes(std::span{instances.data(), instances.size()});
-  const BufferAllocationDesc desc{
-      .size = static_cast<VkDeviceSize>(byte_span.size()),
-      .usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
-      .properties = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
-  };
+  atom_instance_count_ = static_cast<uint32_t>(opaque_instances.size());
+  if (!opaque_instances.empty()) {
+    const auto byte_span =
+        std::as_bytes(std::span{opaque_instances.data(), opaque_instances.size()});
+    const BufferAllocationDesc desc{
+        .size = static_cast<VkDeviceSize>(byte_span.size()),
+        .usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
+        .properties = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+    };
+    atom_instance_buffer_.ensureCapacity(device_, physical_device_, desc);
+    atom_instance_buffer_.upload(byte_span);
+  }
 
-  atom_instance_buffer_.ensureCapacity(device_, physical_device_, desc);
-  atom_instance_buffer_.upload(byte_span);
+  translucent_atom_instance_count_ = static_cast<uint32_t>(translucent_instances.size());
+  if (!translucent_instances.empty()) {
+    const auto byte_span =
+        std::as_bytes(std::span{translucent_instances.data(), translucent_instances.size()});
+    const BufferAllocationDesc desc{
+        .size = static_cast<VkDeviceSize>(byte_span.size()),
+        .usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
+        .properties = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+    };
+    translucent_atom_instance_buffer_.ensureCapacity(device_, physical_device_, desc);
+    translucent_atom_instance_buffer_.upload(byte_span);
+  }
 }
 
 void VulkanBufferManager::uploadBondInstances(const std::vector<BondInstance> &bonds,

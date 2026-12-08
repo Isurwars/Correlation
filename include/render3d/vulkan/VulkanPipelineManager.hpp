@@ -54,6 +54,9 @@ public:
   void destroy() noexcept;
 
   [[nodiscard]] VkPipeline spherePipeline() const noexcept { return sphere_pipeline_; }
+  [[nodiscard]] VkPipeline translucentSpherePipeline() const noexcept {
+    return translucent_sphere_pipeline_;
+  }
   [[nodiscard]] VkPipeline haloPipeline() const noexcept { return halo_pipeline_; }
   [[nodiscard]] VkPipeline cylinderPipeline() const noexcept { return cylinder_pipeline_; }
   [[nodiscard]] VkPipeline wireframePipeline() const noexcept { return wireframe_pipeline_; }
@@ -88,6 +91,7 @@ private:
   VkDescriptorSetLayout descriptor_set_layout_{VK_NULL_HANDLE};
   VkPipelineLayout pipeline_layout_{VK_NULL_HANDLE};
   VkPipeline sphere_pipeline_{VK_NULL_HANDLE};
+  VkPipeline translucent_sphere_pipeline_{VK_NULL_HANDLE};
   VkPipeline halo_pipeline_{VK_NULL_HANDLE};
   VkPipeline cylinder_pipeline_{VK_NULL_HANDLE};
   VkPipeline wireframe_pipeline_{VK_NULL_HANDLE};

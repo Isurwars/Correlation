@@ -83,6 +83,25 @@ struct LineSegment {
 };
 
 /**
+ * @struct ViewportAnnotation
+ * @brief 3D or screen-space overlay annotation (text label, distance/angle callout, timestamp HUD).
+ */
+struct ViewportAnnotation {
+  enum class Kind : std::uint8_t {
+    TextLabel = 0,
+    DistanceCallout = 1,
+    AngleCallout = 2,
+    TimestampHud = 3,
+  };
+
+  Kind kind{Kind::TextLabel};
+  math::Vector3<float> world_position{0.0F, 0.0F, 0.0F};
+  std::string text;
+  RgbaColor color{.r = 240, .g = 240, .b = 240, .a = 255};
+  bool screen_space{false};
+};
+
+/**
  * @struct MeshVertex
  * @brief Single vertex of an indexed 3D surface or isosurface triangle mesh.
  */
@@ -477,6 +496,24 @@ public:
                              std::span<const RgbaColor, 256> lut,
                              const PropertyColoringOptions &opts = {});
 
+  /**
+   * @brief Applies per-atom visual overrides ("Color" Vec3f, "Radius" Float32/64, "Transparency"
+   * Float32/64 in [0, 1]) from cell.properties() onto the scene's AtomInstances.
+   * @param[in] cell Source Cell carrying optional visual override columns.
+   */
+  void applyPropertyOverrides(const core::Cell &cell);
+
+  /** @name 3D Viewport Annotations */
+  ///@{
+  void addAnnotation(ViewportAnnotation annotation) {
+    annotations_.push_back(std::move(annotation));
+  }
+  void clearAnnotations() noexcept { annotations_.clear(); }
+  [[nodiscard]] const std::vector<ViewportAnnotation> &annotations() const noexcept {
+    return annotations_;
+  }
+  ///@}
+
 private:
   std::vector<AtomInstance> atoms_;
   std::vector<BondInstance> bonds_;
@@ -485,6 +522,7 @@ private:
   std::vector<PolyhedronFace> polyhedra_;
   std::vector<MeshInstance> meshes_;
   std::vector<ArrowInstance> arrows_;
+  std::vector<ViewportAnnotation> annotations_;
   SlicePlaneConfig slice_plane_;
   math::Vector3<float> bounds_min_{0.0F, 0.0F, 0.0F};
   math::Vector3<float> bounds_max_{0.0F, 0.0F, 0.0F};

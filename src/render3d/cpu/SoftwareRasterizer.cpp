@@ -148,9 +148,14 @@ void rasterizeCoreSpherePixel(uint32_t pixel_x, uint32_t pixel_y, float diff_x, 
   const float z_offset = norm_z * params.z_offset_factor;
   const float depth = params.screen_center.z() - z_offset;
 
-  const RgbaColor lit_color =
+  RgbaColor lit_color =
       shadeColor(params.base_color, norm_x, norm_y, norm_z, params.fog_factor, options);
-  framebuffer.testAndSetPixel(pixel_x, pixel_y, depth, lit_color);
+  lit_color.a = params.base_color.a;
+  if (lit_color.a >= 255U) {
+    framebuffer.testAndSetPixel(pixel_x, pixel_y, depth, lit_color);
+  } else if (lit_color.a > 0U) {
+    framebuffer.blendAlphaPixel(pixel_x, pixel_y, depth, lit_color);
+  }
 }
 
 void rasterizeHaloPixel(uint32_t pixel_x, uint32_t pixel_y, float dist_sq, const HaloParams &params,
@@ -646,6 +651,40 @@ void rasterizeSceneMeshes(const std::vector<MeshInstance> &meshes,
   }
 }
 
+void rasterizeAtomsWithTransparency(const std::vector<AtomInstance> &atoms,
+                                    const SlicePlaneConfig &slice_plane, const Matrix4<float> &view,
+                                    const Matrix4<float> &view_proj, float fov_rad, bool is_ortho,
+                                    float camera_dist, const RasterizerOptions &options,
+                                    SoftwareFramebuffer &framebuffer,
+                                    std::vector<std::pair<float, const AtomInstance *>> &translucent) {
+  for (const auto &atom : atoms) {
+    if (atom.color.a == 0U || !slice_plane.isPointVisible(atom.position)) {
+      continue;
+    }
+    if (atom.color.a < 255U) {
+      translucent.emplace_back(view.transformPoint(atom.position).z(), &atom);
+      continue;
+    }
+    rasterizeSphere(atom, view, view_proj, fov_rad, is_ortho, camera_dist, options, framebuffer);
+  }
+}
+
+void flushTranslucentAtoms(std::vector<std::pair<float, const AtomInstance *>> &translucent,
+                           const Matrix4<float> &view, const Matrix4<float> &view_proj,
+                           float fov_rad, bool is_ortho, float camera_dist,
+                           const RasterizerOptions &options, SoftwareFramebuffer &framebuffer) {
+  if (translucent.empty()) {
+    return;
+  }
+  std::ranges::sort(translucent,
+                    [](const auto &lhs, const auto &rhs) { return lhs.first < rhs.first; });
+  for (const auto &[z_view, atom_ptr] : translucent) {
+    (void)z_view;
+    rasterizeSphere(*atom_ptr, view, view_proj, fov_rad, is_ortho, camera_dist, options,
+                    framebuffer);
+  }
+}
+
 } // namespace
 
 SoftwareRasterizer::SoftwareRasterizer(RasterizerOptions options) noexcept : options_(options) {}
@@ -701,14 +740,11 @@ void SoftwareRasterizer::render(const Scene3D &scene, const Camera3D &camera,
     }
   }
 
-  // 3. Render spherical atoms
+  // 3. Render spherical atoms (opaque pass first, collecting translucent atoms)
+  std::vector<std::pair<float, const AtomInstance *>> translucent_atoms;
   if (options_.render_atoms) {
-    for (const auto &atom : scene.atoms()) {
-      if (!slice_plane.isPointVisible(atom.position)) {
-        continue;
-      }
-      rasterizeSphere(atom, view, view_proj, fov_rad, is_ortho, cam_dist, options_, framebuffer);
-    }
+    rasterizeAtomsWithTransparency(scene.atoms(), slice_plane, view, view_proj, fov_rad, is_ortho,
+                                   cam_dist, options_, framebuffer, translucent_atoms);
   }
 
   // 4. Render opaque 3D arrow/tube glyphs and surface meshes (opaque pass, then translucent pass)
@@ -722,6 +758,10 @@ void SoftwareRasterizer::render(const Scene3D &scene, const Camera3D &camera,
   };
   rasterizeArrows(scene.arrows(), base_ctx, framebuffer);
   rasterizeSceneMeshes(scene.meshes(), base_ctx, framebuffer);
+
+  // 5. Depth-sorted translucent atoms (back-to-front alpha blend against opaque depth buffer)
+  flushTranslucentAtoms(translucent_atoms, view, view_proj, fov_rad, is_ortho, cam_dist, options_,
+                        framebuffer);
 }
 
 } // namespace correlation::render3d

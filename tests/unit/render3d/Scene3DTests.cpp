@@ -9,7 +9,10 @@
 #include "core/Cell.hpp"
 #include "render3d/ElementColors.hpp"
 #include "render3d/PolyhedraBuilder.hpp"
+#include "render3d/Camera3D.hpp"
 #include "render3d/Scene3D.hpp"
+#include "render3d/cpu/SoftwareFramebuffer.hpp"
+#include "render3d/cpu/SoftwareRasterizer.hpp"
 #include <gtest/gtest.h>
 
 namespace correlation::render3d {
@@ -287,10 +290,13 @@ TEST(Scene3DTests, SpatialGridBuildsBondsForLargeSystemsOver5000Atoms) {
   core::Cell cell;
   // 5,040 atoms arranged as 2,520 isolated dimers spaced 5.0 A apart
   constexpr int K_DIMERS = 2520;
-  for (int i = 0; i < K_DIMERS; ++i) {
-    const auto x_base = static_cast<real_t>((i % 30) * 5.0);
-    const auto y_base = static_cast<real_t>(((i / 30) % 12) * 5.0);
-    const auto z_base = static_cast<real_t>((i / 360) * 5.0);
+  for (int idx = 0; idx < K_DIMERS; ++idx) {
+    const int x_idx = idx % 30;
+    const int y_idx = (idx / 30) % 12;
+    const int z_idx = idx / 360;
+    const auto x_base = static_cast<real_t>(x_idx) * static_cast<real_t>(5.0);
+    const auto y_base = static_cast<real_t>(y_idx) * static_cast<real_t>(5.0);
+    const auto z_base = static_cast<real_t>(z_idx) * static_cast<real_t>(5.0);
     cell.addAtom("C", math::Vector3<real_t>(x_base, y_base, z_base));
     cell.addAtom("C", math::Vector3<real_t>(x_base + static_cast<real_t>(1.4), y_base, z_base));
   }
@@ -401,6 +407,65 @@ TEST(Scene3DTests, BuildArrowsFromVec3fPropertyColumn) {
   scene->buildArrowsFromProperty(disp, {.scale = 2.0F});
   ASSERT_EQ(scene->arrows().size(), 1U);
   EXPECT_FLOAT_EQ(scene->arrows()[0].vector.x(), 2.0F);
+}
+
+TEST(Scene3DTests, PropertyOverridesAndTranslucentAtomBlending) {
+  core::Cell cell;
+  cell.addAtom("Cu", {0.0, 0.0, 0.0}); // Back opaque red atom
+  cell.addAtom("Cu", {0.0, 0.0, 2.0}); // Front 50%-transparent blue atom
+
+  auto &col = cell.properties().addColumn("Color", core::PropertyType::Vec3f, 2U);
+  const auto rgb = col.asFloat32();
+  rgb[0] = 1.0F;
+  rgb[1] = 0.0F;
+  rgb[2] = 0.0F;
+  rgb[3] = 0.0F;
+  rgb[4] = 0.0F;
+  rgb[5] = 1.0F;
+
+  auto &rad = cell.properties().addColumn("Radius", core::PropertyType::Float32, 2U);
+  rad.asFloat32()[0] = 1.2F;
+  rad.asFloat32()[1] = 1.2F;
+
+  auto &trans = cell.properties().addColumn("Transparency", core::PropertyType::Float32, 2U);
+  trans.asFloat32()[0] = 0.0F; // opaque
+  trans.asFloat32()[1] = 0.5F; // 50% translucent
+
+  const auto scene = Scene3D::fromCell(cell, 1.05, false, false);
+  scene->applyPropertyOverrides(cell);
+  ASSERT_EQ(scene->atoms().size(), 2U);
+  EXPECT_EQ(scene->atoms()[0].color.r, 255U);
+  EXPECT_EQ(scene->atoms()[0].color.a, 255U);
+  EXPECT_EQ(scene->atoms()[1].color.b, 255U);
+  EXPECT_NEAR(static_cast<double>(scene->atoms()[1].color.a), 128.0, 2.0);
+  EXPECT_FLOAT_EQ(scene->atoms()[0].radius, 1.2F);
+
+  scene->addAnnotation(ViewportAnnotation{
+      .kind = ViewportAnnotation::Kind::DistanceCallout,
+      .world_position = {0.0F, 0.0F, 1.0F},
+      .text = "2.00 A",
+  });
+  EXPECT_EQ(scene->annotations().size(), 1U);
+
+  // CPU depth-sorted translucent atom blends blue over red at center pixel
+  Camera3D cam;
+  cam.setTarget({0.0F, 0.0F, 1.0F});
+  cam.setDistance(8.0F);
+  cam.setViewport(64.0F, 64.0F);
+
+  SoftwareFramebuffer framebuffer(64U, 64U);
+  RasterizerOptions opts;
+  opts.background_color = {.r = 0, .g = 0, .b = 0, .a = 255};
+  opts.render_wireframe = false;
+  opts.render_bonds = false;
+  const SoftwareRasterizer rast(opts);
+  rast.render(*scene, cam, framebuffer);
+
+  const auto *pixels = framebuffer.colorBuffer().data();
+  const std::size_t center_off = ((std::size_t{32U} * std::size_t{64U}) + std::size_t{32U}) * 4U;
+  // Both red (background opaque) and blue (foreground translucent) channels must be visible!
+  EXPECT_GT(pixels[center_off + 0U], 30U);
+  EXPECT_GT(pixels[center_off + 2U], 30U);
 }
 
 } // namespace correlation::render3d

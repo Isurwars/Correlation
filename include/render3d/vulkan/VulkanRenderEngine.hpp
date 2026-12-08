@@ -66,6 +66,7 @@ private:
   void drawOpaqueMeshes();
   void drawPolyhedra();
   void drawTranslucentMeshes();
+  void drawTranslucentAtoms();
   void drawHalos();
 
   ViewportDimensions dimensions_{.width = 800, .height = 600};

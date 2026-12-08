@@ -96,6 +96,7 @@ void VulkanPipelineManager::moveFrom(VulkanPipelineManager &other) noexcept {
   descriptor_set_layout_ = std::exchange(other.descriptor_set_layout_, VK_NULL_HANDLE);
   pipeline_layout_ = std::exchange(other.pipeline_layout_, VK_NULL_HANDLE);
   sphere_pipeline_ = std::exchange(other.sphere_pipeline_, VK_NULL_HANDLE);
+  translucent_sphere_pipeline_ = std::exchange(other.translucent_sphere_pipeline_, VK_NULL_HANDLE);
   halo_pipeline_ = std::exchange(other.halo_pipeline_, VK_NULL_HANDLE);
   cylinder_pipeline_ = std::exchange(other.cylinder_pipeline_, VK_NULL_HANDLE);
   wireframe_pipeline_ = std::exchange(other.wireframe_pipeline_, VK_NULL_HANDLE);
@@ -113,7 +114,10 @@ bool VulkanPipelineManager::initialize(VkDevice device, VkRenderPass render_pass
     return false;
   }
 
-  if (!createSpherePipeline(render_pass) || !createHaloPipeline(render_pass) ||
+  if (!createSpherePipeline(render_pass) ||
+      !createSphereOrHaloPipeline(render_pass, shaders::getSphereImpostorFragSpv(), false,
+                                  translucent_sphere_pipeline_) ||
+      !createHaloPipeline(render_pass) ||
       !createCylinderPipeline(render_pass) || !createWireframePipeline(render_pass) ||
       !createPolyhedronPipeline(render_pass) ||
       !createSurfaceMeshPipeline(render_pass, false, opaque_mesh_pipeline_) ||
@@ -130,6 +134,10 @@ void VulkanPipelineManager::destroy() noexcept {
     if (sphere_pipeline_ != VK_NULL_HANDLE) {
       vkDestroyPipeline(device_, sphere_pipeline_, nullptr);
       sphere_pipeline_ = VK_NULL_HANDLE;
+    }
+    if (translucent_sphere_pipeline_ != VK_NULL_HANDLE) {
+      vkDestroyPipeline(device_, translucent_sphere_pipeline_, nullptr);
+      translucent_sphere_pipeline_ = VK_NULL_HANDLE;
     }
     if (halo_pipeline_ != VK_NULL_HANDLE) {
       vkDestroyPipeline(device_, halo_pipeline_, nullptr);
