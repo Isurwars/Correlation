@@ -76,6 +76,7 @@ add_executable(correlation_unit_tests
     unit/calculators/G6CalculatorTests.cpp
     unit/calculators/VoronoiCalculatorTests.cpp
     unit/calculators/ChiralityCalculatorTests.cpp
+    unit/calculators/CrystalDefectCalculatorsTests.cpp
     unit/calculators/HyperuniformityCalculatorTests.cpp
     unit/calculators/MLIPCalculatorTests.cpp
     unit/calculators/EliashbergCalculatorTests.cpp

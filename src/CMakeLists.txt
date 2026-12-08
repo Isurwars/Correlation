@@ -65,7 +65,11 @@ add_library(calculators_obj OBJECT
     calculators/spatial/VoronoiCalculator.cpp
 
     # Order and symmetry calculators
+    calculators/order/AcklandJonesCalculator.cpp
+    calculators/order/AtomicStrainCalculator.cpp
     calculators/order/ChiralityCalculator.cpp
+    calculators/order/CSPCalculator.cpp
+    calculators/order/DiamondIDCalculator.cpp
     calculators/order/HyperuniformityCalculator.cpp
     calculators/order/LocalEntropyCalculator.cpp
     calculators/order/SteinhardtCalculator.cpp

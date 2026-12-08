@@ -17,6 +17,10 @@
 #include "analysis/StructureAnalyzer.hpp"
 #include "calculators/BaseCalculator.hpp"
 #include "calculators/CalculatorFactory.hpp"
+#include "calculators/order/AcklandJonesCalculator.hpp"
+#include "calculators/order/AtomicStrainCalculator.hpp"
+#include "calculators/order/CSPCalculator.hpp"
+#include "calculators/order/DiamondIDCalculator.hpp"
 #include "calculators/order/LocalEntropyCalculator.hpp"
 #include "calculators/order/TenWoldeFrenkelCalculator.hpp"
 #include "calculators/order/TetrahedralCalculator.hpp"
@@ -320,4 +324,111 @@ void init_calculators(py::module_ &mod) {
       "g6_values : numpy.ndarray\n\n"
       "Returns\n-------\n"
       "CorrelationLengthFit : Fitted correlation length xi_6, R^2, and plateau status.");
+
+  py::class_<CSPParams>(mod, "CSPParams", "Configuration for Centrosymmetry Parameter (CSP).")
+      .def(py::init<>())
+      .def_readwrite("num_neighbors", &CSPParams::num_neighbors)
+      .def_readwrite("num_bins", &CSPParams::num_bins)
+      .def_readwrite("max_domain", &CSPParams::max_domain);
+
+  py::enum_<AcklandJonesType>(mod, "AcklandJonesType",
+                              "Ackland-Jones local crystal structure classes.")
+      .value("Other", AcklandJonesType::Other)
+      .value("FCC", AcklandJonesType::FCC)
+      .value("HCP", AcklandJonesType::HCP)
+      .value("BCC", AcklandJonesType::BCC)
+      .value("ICO", AcklandJonesType::ICO);
+
+  py::enum_<DiamondStructureType>(mod, "DiamondStructureType",
+                                  "Maras et al. diamond structure classes.")
+      .value("Other", DiamondStructureType::Other)
+      .value("CubicDiamond", DiamondStructureType::CubicDiamond)
+      .value("CubicDiamondFirstNeighbor", DiamondStructureType::CubicDiamondFirstNeighbor)
+      .value("CubicDiamondSecondNeighbor", DiamondStructureType::CubicDiamondSecondNeighbor)
+      .value("HexDiamond", DiamondStructureType::HexDiamond)
+      .value("HexDiamondFirstNeighbor", DiamondStructureType::HexDiamondFirstNeighbor)
+      .value("HexDiamondSecondNeighbor", DiamondStructureType::HexDiamondSecondNeighbor);
+
+  py::class_<AtomicStrainParams>(mod, "AtomicStrainParams",
+                                 "Configuration for local Green-Lagrangian atomic strain.")
+      .def(py::init<>())
+      .def_readwrite("cutoff", &AtomicStrainParams::cutoff)
+      .def_readwrite("use_affine_mapping", &AtomicStrainParams::use_affine_mapping)
+      .def_readwrite("num_bins", &AtomicStrainParams::num_bins)
+      .def_readwrite("max_von_mises", &AtomicStrainParams::max_von_mises);
+
+  mod.def(
+      "compute_csp",
+      [](Cell &cell, const CSPParams &params, bool write_property) {
+        std::vector<real_t> res;
+        {
+          const py::gil_scoped_release release;
+          if (write_property) {
+            CSPCalculator::writeToPropertyTable(cell, params);
+            const auto span = cell.properties().at("csp").asFloat32();
+            res.assign(span.begin(), span.end());
+          } else {
+            res = CSPCalculator::calculatePerAtom(cell, params);
+          }
+        }
+        return toNumpyVector(res);
+      },
+      py::arg("cell"), py::arg("params") = CSPParams(), py::arg("write_property") = true,
+      "Computes Kelchner-Plimpton-Hamilton centrosymmetry parameter (CSP) per atom.");
+
+  mod.def(
+      "compute_ackland_jones",
+      [](Cell &cell, bool write_property) {
+        std::vector<AcklandJonesType> labels;
+        {
+          const py::gil_scoped_release release;
+          if (write_property) {
+            AcklandJonesCalculator::writeToPropertyTable(cell);
+          }
+          labels = AcklandJonesCalculator::calculatePerAtom(cell);
+        }
+        py::array_t<std::uint8_t> arr(static_cast<py::ssize_t>(labels.size()));
+        auto buf = arr.mutable_unchecked<1>();
+        for (std::size_t idx = 0U; idx < labels.size(); ++idx) {
+          buf(idx) = static_cast<std::uint8_t>(labels[idx]);
+        }
+        return arr;
+      },
+      py::arg("cell"), py::arg("write_property") = true,
+      "Classifies local crystal structure (Other/FCC/HCP/BCC/ICO) via Ackland-Jones analysis.");
+
+  mod.def(
+      "compute_diamond_id",
+      [](Cell &cell, bool write_property) {
+        std::vector<DiamondStructureType> labels;
+        {
+          const py::gil_scoped_release release;
+          if (write_property) {
+            DiamondIDCalculator::writeToPropertyTable(cell);
+          }
+          labels = DiamondIDCalculator::calculatePerAtom(cell);
+        }
+        py::array_t<std::uint8_t> arr(static_cast<py::ssize_t>(labels.size()));
+        auto buf = arr.mutable_unchecked<1>();
+        for (std::size_t idx = 0U; idx < labels.size(); ++idx) {
+          buf(idx) = static_cast<std::uint8_t>(labels[idx]);
+        }
+        return arr;
+      },
+      py::arg("cell"), py::arg("write_property") = true,
+      "Classifies cubic and hexagonal diamond (lonsdaleite/ice Ih) via 2nd-neighbor CNA.");
+
+  mod.def(
+      "compute_atomic_strain",
+      [](const Cell &reference_cell, Cell &current_cell, const AtomicStrainParams &params) {
+        {
+          const py::gil_scoped_release release;
+          (void)AtomicStrainCalculator::writeToPropertyTable(reference_cell, current_cell, params);
+        }
+        return current_cell.properties().columnNames();
+      },
+      py::arg("reference_cell"), py::arg("current_cell"),
+      py::arg("params") = AtomicStrainParams(),
+      "Computes local Green-Lagrangian strain, von Mises shear strain, D^2_min, and displacements "
+      "into current_cell.properties.");
 }
