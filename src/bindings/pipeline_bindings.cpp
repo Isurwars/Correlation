@@ -9,6 +9,8 @@
 
 #include "pipeline_bindings.hpp"
 #include "pipeline/CalculatorModifierAdapter.hpp"
+#include "pipeline/CoreModifiers.hpp"
+#include "pipeline/ExpressionVM.hpp"
 #include "pipeline/IModifier.hpp"
 #include "pipeline/PipelineEngine.hpp"
 #include "pipeline/PipelineState.hpp"
@@ -25,7 +27,7 @@ using namespace correlation::calculators;
 using namespace correlation::core;
 using namespace correlation::analysis;
 
-void init_pipeline(const py::module_ &mod) {
+void init_pipeline(py::module_ &mod) {
   py::class_<PipelineState>(mod, "PipelineState",
                             "Copy-on-Write pipeline snapshot holding Cell, properties, meshes, "
                             "arrows, histograms, and global attributes.")
@@ -105,6 +107,103 @@ void init_pipeline(const py::module_ &mod) {
 
   py::class_<DXAModifier, IModifier, std::shared_ptr<DXAModifier>>(mod, "DXAModifier")
       .def(py::init<DXAParams>(), py::arg("params") = DXAParams());
+
+  py::class_<ExpressionSelectionModifier, IModifier, std::shared_ptr<ExpressionSelectionModifier>>(
+      mod, "ExpressionSelectionModifier")
+      .def(py::init<std::string>(), py::arg("expression") = "true")
+      .def_property("expression", &ExpressionSelectionModifier::expression,
+                    &ExpressionSelectionModifier::setExpression);
+
+  py::class_<SelectTypeModifier, IModifier, std::shared_ptr<SelectTypeModifier>>(
+      mod, "SelectTypeModifier")
+      .def(py::init<std::vector<std::string>>(),
+           py::arg("element_symbols") = std::vector<std::string>{})
+      .def_property("element_symbols", &SelectTypeModifier::elementSymbols,
+                    &SelectTypeModifier::setElementSymbols);
+
+  py::class_<ExpandSelectionModifier, IModifier, std::shared_ptr<ExpandSelectionModifier>>(
+      mod, "ExpandSelectionModifier")
+      .def(py::init<double, std::size_t>(), py::arg("cutoff_radius") = 3.2,
+           py::arg("num_iterations") = 1U);
+
+  py::class_<InvertSelectionModifier, IModifier, std::shared_ptr<InvertSelectionModifier>>(
+      mod, "InvertSelectionModifier")
+      .def(py::init<>());
+
+  py::class_<DeleteSelectedModifier, IModifier, std::shared_ptr<DeleteSelectedModifier>>(
+      mod, "DeleteSelectedModifier")
+      .def(py::init<>());
+
+  py::class_<ComputePropertyModifier, IModifier, std::shared_ptr<ComputePropertyModifier>>(
+      mod, "ComputePropertyModifier")
+      .def(py::init<std::string, std::string, bool>(), py::arg("output_property") = "computed",
+           py::arg("expression") = "0", py::arg("only_selected") = false);
+
+  py::class_<ColorCodingParams>(mod, "ColorCodingParams")
+      .def(py::init<>())
+      .def_readwrite("source_property", &ColorCodingParams::source_property)
+      .def_readwrite("component", &ColorCodingParams::component)
+      .def_readwrite("min_value", &ColorCodingParams::min_value)
+      .def_readwrite("max_value", &ColorCodingParams::max_value)
+      .def_readwrite("auto_range", &ColorCodingParams::auto_range)
+      .def_readwrite("colormap", &ColorCodingParams::colormap);
+
+  py::class_<ColorCodingModifier, IModifier, std::shared_ptr<ColorCodingModifier>>(
+      mod, "ColorCodingModifier")
+      .def(py::init<ColorCodingParams>(), py::arg("params") = ColorCodingParams());
+
+  py::class_<AssignColorModifier, IModifier, std::shared_ptr<AssignColorModifier>>(
+      mod, "AssignColorModifier")
+      .def(py::init<std::array<float, 3>, bool>(),
+           py::arg("color") = std::array<float, 3>{0.2F, 0.6F, 0.95F},
+           py::arg("only_selected") = false);
+
+  py::class_<FreezePropertyModifier, IModifier, std::shared_ptr<FreezePropertyModifier>>(
+      mod, "FreezePropertyModifier")
+      .def(py::init<std::string, std::string>(), py::arg("source_property") = "ptm.structure_type",
+           py::arg("destination_property") = "");
+
+  py::class_<AffineTransformParams>(mod, "AffineTransformParams")
+      .def(py::init<>())
+      .def_readwrite("matrix", &AffineTransformParams::matrix)
+      .def_readwrite("translation", &AffineTransformParams::translation)
+      .def_readwrite("transform_atoms", &AffineTransformParams::transform_atoms)
+      .def_readwrite("transform_box", &AffineTransformParams::transform_box)
+      .def_readwrite("only_selected", &AffineTransformParams::only_selected);
+
+  py::class_<AffineTransformModifier, IModifier, std::shared_ptr<AffineTransformModifier>>(
+      mod, "AffineTransformModifier")
+      .def(py::init<AffineTransformParams>(), py::arg("params") = AffineTransformParams());
+
+  py::class_<ReplicateModifier, IModifier, std::shared_ptr<ReplicateModifier>>(mod,
+                                                                               "ReplicateModifier")
+      .def(py::init<std::size_t, std::size_t, std::size_t>(), py::arg("nx") = 1U,
+           py::arg("ny") = 1U, py::arg("nz") = 1U);
+
+  py::enum_<PbcWrapMode>(mod, "PbcWrapMode")
+      .value("Wrap", PbcWrapMode::Wrap)
+      .value("Unwrap", PbcWrapMode::Unwrap);
+
+  py::class_<WrapUnwrapPBCModifier, IModifier, std::shared_ptr<WrapUnwrapPBCModifier>>(
+      mod, "WrapUnwrapPBCModifier")
+      .def(py::init<PbcWrapMode>(), py::arg("mode") = PbcWrapMode::Wrap);
+
+  py::class_<CombineDatasetsModifier, IModifier, std::shared_ptr<CombineDatasetsModifier>>(
+      mod, "CombineDatasetsModifier")
+      .def(py::init<Cell>(), py::arg("secondary_cell"));
+
+  mod.def(
+      "evaluate_expression",
+      [](const Cell &cell, const std::string &expression, std::size_t frame_index) {
+        const auto compiled = ExpressionVM::compile(expression);
+        if (!compiled.has_value()) {
+          throw std::invalid_argument(compiled.error());
+        }
+        const py::gil_scoped_release release;
+        return compiled->evaluatePerAtom(cell, frame_index);
+      },
+      py::arg("cell"), py::arg("expression"), py::arg("frame_index") = 0U,
+      "Compiles and evaluates a vectorized per-atom expression over a Cell.");
 
   py::class_<PipelineEngine>(mod, "PipelineEngine",
                              "Non-destructive modifier stack evaluator with prefix LRU caching.")

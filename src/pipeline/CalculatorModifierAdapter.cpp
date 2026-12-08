@@ -10,6 +10,8 @@
 #include "pipeline/CalculatorModifierAdapter.hpp"
 #include "analysis/DistributionFunctions.hpp"
 #include "calculators/CalculatorFactory.hpp"
+#include "calculators/order/AcklandJonesCalculator.hpp"
+#include "calculators/order/DiamondIDCalculator.hpp"
 
 #include <cstdint>
 #include <stdexcept>

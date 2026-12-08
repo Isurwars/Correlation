@@ -7,4 +7,4 @@
 
 #include <pybind11/pybind11.h>
 
-void init_pipeline(const pybind11::module_ &mod);
+void init_pipeline(pybind11::module_ &mod);

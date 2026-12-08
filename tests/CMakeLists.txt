@@ -136,6 +136,7 @@ add_executable(correlation_unit_tests
     unit/analysis/PeakIntegrationTests.cpp
     unit/analysis/PerFrameDistributionStoreTests.cpp
     unit/analysis/StructuralElectronicCorrelationTests.cpp
+    unit/pipeline/ExpressionAndModifiersTests.cpp
     unit/pipeline/PipelineEngineTests.cpp
     unit/app/AnalysisDispatcherTests.cpp
     unit/app/BondCutoffMapperTests.cpp
