@@ -17,6 +17,7 @@
 #include "writers/structure/PoscarWriter.hpp"
 #include "writers/structure/StructureWriterFactory.hpp"
 
+#include <chrono>
 #include <filesystem>
 #include <gtest/gtest.h>
 #include <span>
@@ -55,7 +56,11 @@ void verifyLatticeParametersNear(const std::array<real_t, 6> &p_init,
 class StructureWriterTests : public ::testing::Test {
 protected:
   void SetUp() override {
-    temp_dir_ = std::filesystem::temp_directory_path() / "correlation_writer_tests";
+    const auto *test_info = ::testing::UnitTest::GetInstance()->current_test_info();
+    const std::string test_name = (test_info != nullptr) ? test_info->name() : "unknown";
+    const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+    temp_dir_ = std::filesystem::temp_directory_path() /
+                ("correlation_writer_tests_" + test_name + "_" + std::to_string(stamp));
     std::filesystem::create_directories(temp_dir_);
   }
 
