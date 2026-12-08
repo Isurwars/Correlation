@@ -59,9 +59,11 @@ add_library(calculators_obj OBJECT
     calculators/spatial/HBondCalculator.cpp
     calculators/spatial/MotifFinder.cpp
     calculators/spatial/PADCalculator.cpp
+    calculators/spatial/PorousAnalyzer.cpp
     calculators/spatial/RDCalculator.cpp
     calculators/spatial/RDFCalculator.cpp
     calculators/spatial/SDFCalculator.cpp
+    calculators/spatial/SurfaceMeshCalculator.cpp
     calculators/spatial/VoronoiCalculator.cpp
 
     # Order and symmetry calculators

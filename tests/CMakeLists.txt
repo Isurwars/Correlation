@@ -69,6 +69,8 @@ add_executable(correlation_unit_tests
     unit/calculators/CNACalculatorTests.cpp
     unit/calculators/HBondCalculatorTests.cpp
     unit/calculators/SDFCalculatorTests.cpp
+    unit/calculators/SurfaceMeshCalculatorTests.cpp
+    unit/calculators/PorousAnalyzerTests.cpp
     unit/calculators/ClusterCalculatorTests.cpp
     unit/calculators/LocalEntropyCalculatorTests.cpp
     unit/calculators/TenWoldeFrenkelCalculatorTests.cpp

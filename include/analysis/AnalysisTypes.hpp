@@ -139,7 +139,7 @@ public:
    * @param[in] cols Number of columns.
    * @param[in] default_val Initial value for all matrix entries.
    */
-  BondCutoffMatrix(size_t rows, size_t cols, BondCutoffRange default_val = {})
+  BondCutoffMatrix(size_t rows, size_t cols, const BondCutoffRange &default_val = {})
       : rows_(rows), cols_(cols), data_(rows * cols, default_val) {}
 
   /**

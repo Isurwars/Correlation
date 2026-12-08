@@ -28,6 +28,8 @@
 #include "calculators/order/TetrahedralCalculator.hpp"
 #include "calculators/order/WignerSeitzCalculator.hpp"
 #include "calculators/spatial/G6Calculator.hpp"
+#include "calculators/spatial/PorousAnalyzer.hpp"
+#include "calculators/spatial/SurfaceMeshCalculator.hpp"
 #include "core/Cell.hpp"
 
 #include <pybind11/numpy.h>
@@ -535,4 +537,106 @@ void init_calculators(py::module_ &mod) {
           py::arg("quat_a"), py::arg("quat_b"), py::arg("structure_type"),
           "Computes symmetry-reduced misorientation angle in degrees between two unit "
           "quaternions.");
+
+  py::enum_<SurfaceMeshMode>(mod, "SurfaceMeshMode", "Surface mesh extraction mode.")
+      .value("ConnollySES", SurfaceMeshMode::ConnollySES)
+      .value("SolventAccessibleSAS", SurfaceMeshMode::SolventAccessibleSAS)
+      .value("GaussianDensity", SurfaceMeshMode::GaussianDensity);
+
+  py::enum_<ProbeGas>(mod, "ProbeGas", "Standard physisorption probe gas presets.")
+      .value("Custom", ProbeGas::Custom)
+      .value("Helium", ProbeGas::Helium)
+      .value("Hydrogen", ProbeGas::Hydrogen)
+      .value("CO2", ProbeGas::CO2)
+      .value("Argon", ProbeGas::Argon)
+      .value("Nitrogen", ProbeGas::Nitrogen);
+
+  py::class_<SurfaceMeshParams>(mod, "SurfaceMeshParams",
+                                "Configuration for Connolly SES/SAS and Gaussian surface analysis.")
+      .def(py::init<>())
+      .def_readwrite("mode", &SurfaceMeshParams::mode)
+      .def_readwrite("probe_gas", &SurfaceMeshParams::probe_gas)
+      .def_readwrite("probe_radius", &SurfaceMeshParams::probe_radius)
+      .def_readwrite("grid_spacing", &SurfaceMeshParams::grid_spacing)
+      .def_readwrite("max_grid_dim", &SurfaceMeshParams::max_grid_dim)
+      .def_readwrite("radius_scale", &SurfaceMeshParams::radius_scale)
+      .def_readwrite("gaussian_isolevel", &SurfaceMeshParams::gaussian_isolevel)
+      .def_readwrite("mesh_opacity", &SurfaceMeshParams::mesh_opacity)
+      .def_readwrite("extract_mesh", &SurfaceMeshParams::extract_mesh)
+      .def_readwrite("custom_radii", &SurfaceMeshParams::custom_radii);
+
+  py::class_<SurfaceMeshResult>(mod, "SurfaceMeshResult",
+                                "Porous surface area, volume, porosity, density, and mesh stats.")
+      .def_readonly("surface_area_ang2", &SurfaceMeshResult::surface_area_ang2)
+      .def_readonly("gravimetric_surface_area_m2g",
+                    &SurfaceMeshResult::gravimetric_surface_area_m2g)
+      .def_readonly("volumetric_surface_area_m2cm3",
+                    &SurfaceMeshResult::volumetric_surface_area_m2cm3)
+      .def_readonly("cell_volume_ang3", &SurfaceMeshResult::cell_volume_ang3)
+      .def_readonly("solid_volume_ang3", &SurfaceMeshResult::solid_volume_ang3)
+      .def_readonly("void_volume_ang3", &SurfaceMeshResult::void_volume_ang3)
+      .def_readonly("accessible_volume_ang3", &SurfaceMeshResult::accessible_volume_ang3)
+      .def_readonly("inaccessible_volume_ang3", &SurfaceMeshResult::inaccessible_volume_ang3)
+      .def_readonly("connolly_open_volume_ang3", &SurfaceMeshResult::connolly_open_volume_ang3)
+      .def_readonly("connolly_closed_volume_ang3", &SurfaceMeshResult::connolly_closed_volume_ang3)
+      .def_readonly("total_porosity", &SurfaceMeshResult::total_porosity)
+      .def_readonly("open_porosity", &SurfaceMeshResult::open_porosity)
+      .def_readonly("closed_porosity", &SurfaceMeshResult::closed_porosity)
+      .def_readonly("bulk_density_gcm3", &SurfaceMeshResult::bulk_density_gcm3)
+      .def_readonly("skeletal_density_gcm3", &SurfaceMeshResult::skeletal_density_gcm3)
+      .def_readonly("open_pore_channels", &SurfaceMeshResult::open_pore_channels)
+      .def_readonly("closed_pore_cavities", &SurfaceMeshResult::closed_pore_cavities)
+      .def_property_readonly("vertex_count",
+                             [](const SurfaceMeshResult &res) { return res.mesh.vertices.size(); })
+      .def_property_readonly(
+          "triangle_count",
+          [](const SurfaceMeshResult &res) { return res.mesh.indices.size() / 3U; });
+
+  mod.def(
+      "compute_surface_mesh",
+      [](const Cell &cell, const SurfaceMeshParams &params) {
+        const py::gil_scoped_release release;
+        return SurfaceMeshCalculator::analyze(cell, params);
+      },
+      py::arg("cell"), py::arg("params") = SurfaceMeshParams(),
+      "Computes Connolly SES/SAS or Gaussian surface mesh and porous volume/area metrics.");
+
+  py::class_<PorousAnalysisParams>(
+      mod, "PorousAnalysisParams",
+      "Configuration for porous network analysis (LCD/PLD, PSD, dimensionality, tortuosity).")
+      .def(py::init<>())
+      .def_readwrite("probe_gas", &PorousAnalysisParams::probe_gas)
+      .def_readwrite("probe_radius", &PorousAnalysisParams::probe_radius)
+      .def_readwrite("grid_spacing", &PorousAnalysisParams::grid_spacing)
+      .def_readwrite("max_grid_dim", &PorousAnalysisParams::max_grid_dim)
+      .def_readwrite("radius_scale", &PorousAnalysisParams::radius_scale)
+      .def_readwrite("psd_bins", &PorousAnalysisParams::psd_bins)
+      .def_readwrite("compute_psd", &PorousAnalysisParams::compute_psd)
+      .def_readwrite("compute_tortuosity", &PorousAnalysisParams::compute_tortuosity)
+      .def_readwrite("custom_radii", &PorousAnalysisParams::custom_radii);
+
+  py::class_<PorousAnalysisResult>(mod, "PorousAnalysisResult",
+                                   "LCD/PLD/D_if diameters, dimensionality, tortuosity, and PSD.")
+      .def_readonly("lcd_ang", &PorousAnalysisResult::lcd_ang)
+      .def_readonly("pld_ang", &PorousAnalysisResult::pld_ang)
+      .def_readonly("dif_ang", &PorousAnalysisResult::dif_ang)
+      .def_readonly("lcd_center", &PorousAnalysisResult::lcd_center)
+      .def_readonly("channel_dimensionality", &PorousAnalysisResult::channel_dimensionality)
+      .def_readonly("percolates_axis", &PorousAnalysisResult::percolates_axis)
+      .def_readonly("tortuosity", &PorousAnalysisResult::tortuosity)
+      .def_readonly("psd_histogram", &PorousAnalysisResult::psd_histogram)
+      .def_readonly("cumulative_psd_histogram", &PorousAnalysisResult::cumulative_psd_histogram)
+      .def_property_readonly("skeleton_segment_count", [](const PorousAnalysisResult &res) {
+        return res.channel_skeleton.size();
+      });
+
+  mod.def(
+      "analyze_porous_network",
+      [](const Cell &cell, const PorousAnalysisParams &params) {
+        const py::gil_scoped_release release;
+        return PorousAnalyzer::analyze(cell, params);
+      },
+      py::arg("cell"), py::arg("params") = PorousAnalysisParams(),
+      "Computes LCD/PLD/D_if, Gelb-Gubbins PSD, percolation dimensionality (0D-3D), and "
+      "tortuosity.");
 }
