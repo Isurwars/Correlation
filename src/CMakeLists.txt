@@ -291,6 +291,8 @@ add_library(correlation_lib STATIC
     analysis/StructureAnalyzer.cpp
     core/Trajectory.cpp
     analysis/TrajectoryAnalyzer.cpp
+    pipeline/CalculatorModifierAdapter.cpp
+    pipeline/PipelineEngine.cpp
     utils/ZipArchiveWriter.cpp
     $<TARGET_OBJECTS:readers_obj>
     $<TARGET_OBJECTS:calculators_obj>

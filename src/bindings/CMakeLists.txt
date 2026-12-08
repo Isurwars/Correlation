@@ -6,6 +6,7 @@ if(BUILD_PYTHON_BINDINGS)
         io_bindings.cpp
         analysis_bindings.cpp
         calculator_bindings.cpp
+        pipeline_bindings.cpp
         writer_bindings.cpp
         mlip_bindings.cpp
     )
