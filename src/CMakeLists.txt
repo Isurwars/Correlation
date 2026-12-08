@@ -77,6 +77,7 @@ add_library(calculators_obj OBJECT
     calculators/order/LocalEntropyCalculator.cpp
     calculators/order/PTMCalculator.cpp
     calculators/order/SteinhardtCalculator.cpp
+    calculators/order/DXACalculator.cpp
     calculators/order/TenWoldeFrenkelCalculator.cpp
     calculators/order/TetrahedralCalculator.cpp
     calculators/order/WignerSeitzCalculator.cpp

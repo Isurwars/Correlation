@@ -20,6 +20,7 @@
 #include "calculators/order/AcklandJonesCalculator.hpp"
 #include "calculators/order/AtomicStrainCalculator.hpp"
 #include "calculators/order/CSPCalculator.hpp"
+#include "calculators/order/DXACalculator.hpp"
 #include "calculators/order/DiamondIDCalculator.hpp"
 #include "calculators/order/GrainSegmentationCalculator.hpp"
 #include "calculators/order/LocalEntropyCalculator.hpp"
@@ -639,4 +640,78 @@ void init_calculators(py::module_ &mod) {
       py::arg("cell"), py::arg("params") = PorousAnalysisParams(),
       "Computes LCD/PLD/D_if, Gelb-Gubbins PSD, percolation dimensionality (0D-3D), and "
       "tortuosity.");
+
+  py::enum_<DXACrystalStructure>(mod, "DXACrystalStructure",
+                                 "Target crystal structure for Dislocation Extraction Analysis.")
+      .value("Auto", DXACrystalStructure::Auto)
+      .value("FCC", DXACrystalStructure::FCC)
+      .value("BCC", DXACrystalStructure::BCC)
+      .value("HCP", DXACrystalStructure::HCP);
+
+  py::enum_<DislocationType>(mod, "DislocationType",
+                             "Crystallographic Burgers-vector dislocation family.")
+      .value("Other", DislocationType::Other)
+      .value("FCC_Perfect_110", DislocationType::FCC_Perfect_110)
+      .value("FCC_Shockley_112", DislocationType::FCC_Shockley_112)
+      .value("FCC_StairRod_110", DislocationType::FCC_StairRod_110)
+      .value("FCC_Hirth_100", DislocationType::FCC_Hirth_100)
+      .value("FCC_Frank_111", DislocationType::FCC_Frank_111)
+      .value("BCC_Half111", DislocationType::BCC_Half111)
+      .value("BCC_100", DislocationType::BCC_100)
+      .value("BCC_110", DislocationType::BCC_110)
+      .value("HCP_Basal_a", DislocationType::HCP_Basal_a)
+      .value("HCP_Pyramidal_ca", DislocationType::HCP_Pyramidal_ca)
+      .value("HCP_Prismatic_c", DislocationType::HCP_Prismatic_c);
+
+  py::class_<DXAParams>(mod, "DXAParams", "Configuration for Dislocation Extraction Analysis.")
+      .def(py::init<>())
+      .def_readwrite("crystal_structure", &DXAParams::crystal_structure)
+      .def_readwrite("ptm_rmsd_cutoff", &DXAParams::ptm_rmsd_cutoff)
+      .def_readwrite("max_trial_circuit_size", &DXAParams::max_trial_circuit_size)
+      .def_readwrite("line_smoothing_factor", &DXAParams::line_smoothing_factor)
+      .def_readwrite("smoothing_iterations", &DXAParams::smoothing_iterations)
+      .def_readwrite("tube_radius", &DXAParams::tube_radius);
+
+  py::class_<DislocationSegment>(mod, "DislocationSegment",
+                                 "Extracted dislocation line segment and Burgers vector.")
+      .def_readonly("id", &DislocationSegment::id)
+      .def_readonly("type", &DislocationSegment::type)
+      .def_readonly("burgers_vector_crystal", &DislocationSegment::burgers_vector_crystal)
+      .def_readonly("burgers_vector_spatial", &DislocationSegment::burgers_vector_spatial)
+      .def_readonly("length_ang", &DislocationSegment::length_ang)
+      .def_readonly("is_closed_loop", &DislocationSegment::is_closed_loop)
+      .def_readonly("points", &DislocationSegment::points)
+      .def_readonly("color", &DislocationSegment::color);
+
+  py::class_<DislocationJunction>(mod, "DislocationJunction",
+                                  "Dislocation network junction with Frank's rule net Burgers.")
+      .def_readonly("position", &DislocationJunction::position)
+      .def_readonly("incident_segment_ids", &DislocationJunction::incident_segment_ids)
+      .def_readonly("net_burgers_crystal", &DislocationJunction::net_burgers_crystal);
+
+  py::class_<DXAResult>(mod, "DXAResult",
+                        "Dislocation Extraction Analysis (DXA) network and density summary.")
+      .def_readonly("detected_structure", &DXAResult::detected_structure)
+      .def_readonly("lattice_constant_ang", &DXAResult::lattice_constant_ang)
+      .def_readonly("total_line_length_ang", &DXAResult::total_line_length_ang)
+      .def_readonly("dislocation_density_m2", &DXAResult::dislocation_density_m2)
+      .def_readonly("segments", &DXAResult::segments)
+      .def_readonly("junctions", &DXAResult::junctions)
+      .def_readonly("length_by_type_ang", &DXAResult::length_by_type_ang)
+      .def_readonly("atom_defect_mask", &DXAResult::atom_defect_mask)
+      .def_readonly("defect_atom_count", &DXAResult::defect_atom_count)
+      .def_property_readonly(
+          "tube_count", [](const DXAResult &res) { return res.dislocation_tubes.size(); });
+
+  mod.def(
+      "compute_dxa",
+      [](Cell &cell, const DXAParams &params, bool write_property) {
+        const py::gil_scoped_release release;
+        if (write_property) {
+          return DXACalculator::analyzeAndWriteProperties(cell, params);
+        }
+        return DXACalculator::analyze(cell, params);
+      },
+      py::arg("cell"), py::arg("params") = DXAParams(), py::arg("write_property") = true,
+      "Runs Dislocation Extraction Analysis (DXA) and optionally writes dxa.defect_mask.");
 }
