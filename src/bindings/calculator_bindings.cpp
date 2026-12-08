@@ -24,6 +24,7 @@
 #include "calculators/order/LocalEntropyCalculator.hpp"
 #include "calculators/order/TenWoldeFrenkelCalculator.hpp"
 #include "calculators/order/TetrahedralCalculator.hpp"
+#include "calculators/order/WignerSeitzCalculator.hpp"
 #include "calculators/spatial/G6Calculator.hpp"
 #include "core/Cell.hpp"
 
@@ -431,4 +432,37 @@ void init_calculators(py::module_ &mod) {
       py::arg("params") = AtomicStrainParams(),
       "Computes local Green-Lagrangian strain, von Mises shear strain, D^2_min, and displacements "
       "into current_cell.properties.");
+
+  py::class_<WignerSeitzParams>(mod, "WignerSeitzParams",
+                                "Configuration for Wigner-Seitz point-defect analysis.")
+      .def(py::init<>())
+      .def_readwrite("use_affine_mapping", &WignerSeitzParams::use_affine_mapping);
+
+  py::class_<WignerSeitzResult>(mod, "WignerSeitzResult",
+                                "Per-site occupancy, antisite flags, and defect totals.")
+      .def_readonly("vacancy_count", &WignerSeitzResult::vacancy_count)
+      .def_readonly("interstitial_count", &WignerSeitzResult::interstitial_count)
+      .def_readonly("antisite_count", &WignerSeitzResult::antisite_count)
+      .def_readonly("site_occupancy", &WignerSeitzResult::site_occupancy)
+      .def_readonly("site_antisite", &WignerSeitzResult::site_antisite)
+      .def_readonly("atom_assigned_site", &WignerSeitzResult::atom_assigned_site);
+
+  mod.def(
+      "compute_wigner_seitz",
+      [](const Cell &reference_cell, Cell &current_cell, const WignerSeitzParams &params,
+         bool write_property) {
+        const py::gil_scoped_release release;
+        if (write_property) {
+          return WignerSeitzCalculator::writeToPropertyTable(reference_cell, current_cell, params);
+        }
+        return WignerSeitzCalculator::calculatePerSite(reference_cell, current_cell, params);
+      },
+      py::arg("reference_cell"), py::arg("current_cell"), py::arg("params") = WignerSeitzParams(),
+      py::arg("write_property") = true,
+      "Runs Wigner-Seitz point-defect analysis comparing current_cell against reference_cell.");
+
+  mod.def("build_wigner_seitz_defect_cell", &WignerSeitzCalculator::buildDefectCell,
+          py::arg("reference_cell"), py::arg("result"),
+          "Builds a defect-only Cell containing vacancies and interstitial sites with "
+          "ws.occupancy.");
 }

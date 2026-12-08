@@ -75,6 +75,7 @@ add_library(calculators_obj OBJECT
     calculators/order/SteinhardtCalculator.cpp
     calculators/order/TenWoldeFrenkelCalculator.cpp
     calculators/order/TetrahedralCalculator.cpp
+    calculators/order/WignerSeitzCalculator.cpp
 
     # Temporal / dynamic calculators
     calculators/temporal/MSDCalculator.cpp
