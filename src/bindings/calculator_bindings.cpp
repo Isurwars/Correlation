@@ -21,7 +21,9 @@
 #include "calculators/order/AtomicStrainCalculator.hpp"
 #include "calculators/order/CSPCalculator.hpp"
 #include "calculators/order/DiamondIDCalculator.hpp"
+#include "calculators/order/GrainSegmentationCalculator.hpp"
 #include "calculators/order/LocalEntropyCalculator.hpp"
+#include "calculators/order/PTMCalculator.hpp"
 #include "calculators/order/TenWoldeFrenkelCalculator.hpp"
 #include "calculators/order/TetrahedralCalculator.hpp"
 #include "calculators/order/WignerSeitzCalculator.hpp"
@@ -465,4 +467,72 @@ void init_calculators(py::module_ &mod) {
           py::arg("reference_cell"), py::arg("result"),
           "Builds a defect-only Cell containing vacancies and interstitial sites with "
           "ws.occupancy.");
+
+  py::enum_<PTMStructureType>(mod, "PTMStructureType", "PTM crystal structure classes.")
+      .value("Other", PTMStructureType::Other)
+      .value("FCC", PTMStructureType::FCC)
+      .value("HCP", PTMStructureType::HCP)
+      .value("BCC", PTMStructureType::BCC)
+      .value("ICO", PTMStructureType::ICO)
+      .value("SC", PTMStructureType::SC)
+      .value("CubicDiamond", PTMStructureType::CubicDiamond)
+      .value("HexDiamond", PTMStructureType::HexDiamond);
+
+  py::class_<PTMParams>(mod, "PTMParams", "Configuration for Polyhedral Template Matching.")
+      .def(py::init<>())
+      .def_readwrite("rmsd_cutoff", &PTMParams::rmsd_cutoff)
+      .def_readwrite("enable_fcc", &PTMParams::enable_fcc)
+      .def_readwrite("enable_hcp", &PTMParams::enable_hcp)
+      .def_readwrite("enable_bcc", &PTMParams::enable_bcc)
+      .def_readwrite("enable_ico", &PTMParams::enable_ico)
+      .def_readwrite("enable_sc", &PTMParams::enable_sc)
+      .def_readwrite("enable_cubic_diamond", &PTMParams::enable_cubic_diamond)
+      .def_readwrite("enable_hex_diamond", &PTMParams::enable_hex_diamond)
+      .def_readwrite("ipf_axis", &PTMParams::ipf_axis);
+
+  py::class_<GrainSegmentationParams>(mod, "GrainSegmentationParams",
+                                      "Configuration for PTM-based grain segmentation.")
+      .def(py::init<>())
+      .def_readwrite("neighbor_cutoff", &GrainSegmentationParams::neighbor_cutoff)
+      .def_readwrite("misorientation_deg", &GrainSegmentationParams::misorientation_deg)
+      .def_readwrite("min_grain_size", &GrainSegmentationParams::min_grain_size)
+      .def_readwrite("ptm_params", &GrainSegmentationParams::ptm_params);
+
+  py::class_<GrainInfo>(mod, "GrainInfo", "Metadata for a single segmented crystalline grain.")
+      .def_readonly("grain_id", &GrainInfo::grain_id)
+      .def_readonly("atom_count", &GrainInfo::atom_count)
+      .def_readonly("structure_type", &GrainInfo::structure_type)
+      .def_readonly("mean_orientation", &GrainInfo::mean_orientation);
+
+  py::class_<GrainSegmentationResult>(mod, "GrainSegmentationResult",
+                                      "Per-atom grain IDs, sizes, and grain summary table.")
+      .def_readonly("grain_ids", &GrainSegmentationResult::grain_ids)
+      .def_readonly("grain_sizes", &GrainSegmentationResult::grain_sizes)
+      .def_readonly("grains", &GrainSegmentationResult::grains);
+
+  mod.def(
+      "compute_ptm",
+      [](Cell &cell, const PTMParams &params) {
+        {
+          const py::gil_scoped_release release;
+          (void)PTMCalculator::writeToPropertyTable(cell, params);
+        }
+        return cell.properties().columnNames();
+      },
+      py::arg("cell"), py::arg("params") = PTMParams(),
+      "Runs Polyhedral Template Matching and writes ptm.* columns into cell.properties.");
+
+  mod.def(
+      "compute_grain_segmentation",
+      [](Cell &cell, const GrainSegmentationParams &params) {
+        const py::gil_scoped_release release;
+        return GrainSegmentationCalculator::writeToPropertyTable(cell, params);
+      },
+      py::arg("cell"), py::arg("params") = GrainSegmentationParams(),
+      "Segments polycrystalline grains using PTM orientations and writes grain.id/grain.size.");
+
+  mod.def("compute_misorientation_deg", &GrainSegmentationCalculator::computeMisorientationDeg,
+          py::arg("quat_a"), py::arg("quat_b"), py::arg("structure_type"),
+          "Computes symmetry-reduced misorientation angle in degrees between two unit "
+          "quaternions.");
 }

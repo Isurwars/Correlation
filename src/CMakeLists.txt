@@ -70,8 +70,10 @@ add_library(calculators_obj OBJECT
     calculators/order/ChiralityCalculator.cpp
     calculators/order/CSPCalculator.cpp
     calculators/order/DiamondIDCalculator.cpp
+    calculators/order/GrainSegmentationCalculator.cpp
     calculators/order/HyperuniformityCalculator.cpp
     calculators/order/LocalEntropyCalculator.cpp
+    calculators/order/PTMCalculator.cpp
     calculators/order/SteinhardtCalculator.cpp
     calculators/order/TenWoldeFrenkelCalculator.cpp
     calculators/order/TetrahedralCalculator.cpp
