@@ -10,6 +10,7 @@
 
 #include "BaseWriter.hpp"
 #include "analysis/DistributionFunctions.hpp"
+#include "core/Cell.hpp"
 
 #include <string>
 #include <vector>
@@ -62,6 +63,22 @@ public:
   static void
   writeHistogramToStream(std::ostream &out_stream, const correlation::analysis::Histogram &hist,
                          const correlation::analysis::Histogram *raw_companion = nullptr);
+
+  /**
+   * @brief Writes per-atom coordinates and all PropertyTable columns of a Cell to a CSV stream.
+   * @param[in,out] out_stream Destination output stream.
+   * @param[in] cell Simulation cell containing atoms and optional PropertyTable columns.
+   */
+  static void writePropertiesToStream(std::ostream &out_stream,
+                                      const correlation::core::Cell &cell);
+
+  /**
+   * @brief Writes per-atom coordinates and all PropertyTable columns of a Cell to a CSV file.
+   * @param[in] filename Destination CSV file path.
+   * @param[in] cell Simulation cell containing atoms and optional PropertyTable columns.
+   */
+  static void writePropertiesToCSV(const std::string &filename,
+                                   const correlation::core::Cell &cell);
 
 private:
   /**

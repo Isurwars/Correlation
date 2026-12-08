@@ -324,6 +324,11 @@ Cell Cell::replicate(int rep_a, int rep_b, int rep_c) const {
     }
   }
 
+  if (!properties_.empty()) {
+    new_cell.properties_ = properties_;
+    new_cell.properties_.replicateRows(total_rep);
+  }
+
   return new_cell;
 }
 

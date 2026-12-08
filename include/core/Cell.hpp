@@ -9,6 +9,7 @@
 #pragma once
 
 #include "core/Atom.hpp"
+#include "core/PropertyTable.hpp"
 #include "math/Constants.hpp"
 #include "math/LinearAlgebra.hpp"
 #include "math/Precision.hpp"
@@ -203,6 +204,25 @@ public:
     }
   }
 
+  // Dynamic SoA per-atom properties (0 heap allocations when unused)
+  /**
+   * @brief Checks whether any dynamic per-atom property columns are attached to this cell.
+   * @return True if at least one property column is present.
+   */
+  [[nodiscard]] bool hasProperties() const noexcept { return !properties_.empty(); }
+
+  /**
+   * @brief Gets immutable access to the cell's dynamic per-atom PropertyTable.
+   * @return Const reference to PropertyTable.
+   */
+  [[nodiscard]] const PropertyTable &properties() const noexcept { return properties_; }
+
+  /**
+   * @brief Gets mutable access to the cell's dynamic per-atom PropertyTable.
+   * @return Mutable reference to PropertyTable.
+   */
+  [[nodiscard]] PropertyTable &properties() noexcept { return properties_; }
+
   // Elements
   /**
    * @brief Gets the list of unique chemical elements in the cell.
@@ -362,7 +382,8 @@ private:
   std::vector<Atom> atoms_;       ///< Collection of atoms in the cell.
   std::vector<Element> elements_; ///< Unique elements present in the system.
   std::vector<math::Vector3<real_t>>
-      velocities_; ///< Lazy per-atom velocities/forces (0 B when unused).
+      velocities_;            ///< Lazy per-atom velocities/forces (0 B when unused).
+  PropertyTable properties_;  ///< Dynamic SoA per-atom property columns (0 B when unused).
 };
 
 } // namespace correlation::core

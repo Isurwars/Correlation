@@ -177,4 +177,57 @@ void CSVWriter::writeHistogramToCSV(const std::string &filename,
   writeHistogramToStream(file, hist, raw_companion);
 }
 
+void CSVWriter::writePropertiesToStream(std::ostream &out_stream,
+                                        const correlation::core::Cell &cell) {
+  const auto &atoms = cell.atoms();
+  const auto &props = cell.properties();
+  const auto col_names = props.columnNames();
+
+  out_stream << "atom_id,element,x,y,z";
+  for (const auto &name : col_names) {
+    const auto &col = props.at(name);
+    if (col.componentCount() == 1U) {
+      out_stream << ',' << name;
+    } else {
+      const auto &comp_names = col.componentNames();
+      for (std::size_t comp = 0U; comp < col.componentCount(); ++comp) {
+        out_stream << ',' << name << '.';
+        if (comp < comp_names.size()) {
+          out_stream << comp_names[comp];
+        } else {
+          out_stream << comp;
+        }
+      }
+    }
+  }
+  out_stream << '\n';
+
+  out_stream << std::fixed << std::setprecision(6);
+  for (std::size_t idx = 0U; idx < atoms.size(); ++idx) {
+    const auto &atom = atoms[idx];
+    const auto &pos = atom.position();
+    out_stream << atom.id() << ',' << atom.element().symbol << ',' << pos.x() << ',' << pos.y()
+               << ',' << pos.z();
+    for (const auto &name : col_names) {
+      const auto &col = props.at(name);
+      for (std::size_t comp = 0U; comp < col.componentCount(); ++comp) {
+        out_stream << ',';
+        if (idx < col.rowCount()) {
+          out_stream << col.formatValue(idx, comp);
+        }
+      }
+    }
+    out_stream << '\n';
+  }
+}
+
+void CSVWriter::writePropertiesToCSV(const std::string &filename,
+                                     const correlation::core::Cell &cell) {
+  std::ofstream file(filename);
+  if (!file) {
+    throw std::runtime_error("Failed to open file for writing: " + filename);
+  }
+  writePropertiesToStream(file, cell);
+}
+
 } // namespace correlation::writers

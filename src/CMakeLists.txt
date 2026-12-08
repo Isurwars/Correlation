@@ -264,6 +264,7 @@ endif()
 # Add sources to library
 add_library(correlation_lib STATIC
     core/Cell.cpp
+    core/PropertyTable.cpp
     analysis/DistributionFunctions.cpp
     analysis/PerFrameDistributionStore.cpp
     analysis/DistributionPostProcessor.cpp

@@ -13,6 +13,7 @@
 #include "render3d/ElementColors.hpp"
 #include <array>
 #include <memory>
+#include <span>
 #include <vector>
 
 namespace correlation::render3d {
@@ -78,6 +79,18 @@ struct LineSegment {
   math::Vector3<float> start; ///< Starting vertex.
   math::Vector3<float> end;   ///< Ending vertex.
   RgbaColor color;            ///< Line color.
+};
+
+/**
+ * @struct PropertyColoringOptions
+ * @brief Parameter bundle configuring colormap mapping from a PropertyColumn onto Scene3D atoms.
+ */
+struct PropertyColoringOptions {
+  float min_val{0.0F};        ///< Lower bound mapped to LUT index 0 (auto-range if min >= max).
+  float max_val{0.0F};        ///< Upper bound mapped to LUT index 255.
+  int component{-1};          ///< Component index for multi-component columns, or -1 for norm.
+  bool apply_to_halos{false}; ///< True to color AtomInstance::halo_color instead of base color.
+  float halo_intensity{0.85F}; ///< Alpha multiplier in [0.0, 1.0] when apply_to_halos is true.
 };
 
 /**
@@ -295,6 +308,17 @@ public:
    */
   [[nodiscard]] std::shared_ptr<Scene3D> buildVisualSupercell(int rep_a, int rep_b, int rep_c,
                                                               std::size_t max_atoms = 250000) const;
+
+  /**
+   * @brief Maps a per-atom PropertyColumn onto atom sphere colors or phase halos via a 256-entry
+   * colormap LUT.
+   * @param[in] column Per-atom PropertyColumn (must have rowCount() >= atoms().size()).
+   * @param[in] lut 256-entry precomputed RGBA colormap LUT (e.g., ColormapService::getLut).
+   * @param[in] opts Mapping bounds, component index, and halo mode options.
+   */
+  void applyPropertyColoring(const core::PropertyColumn &column,
+                             std::span<const RgbaColor, 256> lut,
+                             const PropertyColoringOptions &opts = {});
 
 private:
   std::vector<AtomInstance> atoms_;

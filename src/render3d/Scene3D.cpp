@@ -898,4 +898,40 @@ std::shared_ptr<Scene3D> Scene3D::buildVisualSupercell(int rep_a, int rep_b, int
   return result;
 }
 
+void Scene3D::applyPropertyColoring(const core::PropertyColumn &column,
+                                    std::span<const RgbaColor, 256> lut,
+                                    const PropertyColoringOptions &opts) {
+  if (atoms_.empty() || column.rowCount() < atoms_.size()) {
+    return;
+  }
+
+  std::vector<float> scalars;
+  column.extractScalarValues(scalars, opts.component);
+
+  float low = opts.min_val;
+  float high = opts.max_val;
+  if (low >= high) {
+    const auto [min_it, max_it] = std::minmax_element(
+        scalars.begin(), scalars.begin() + static_cast<std::ptrdiff_t>(atoms_.size()));
+    low = *min_it;
+    high = *max_it;
+  }
+
+  const float span = high - low;
+  const float inv_span = (span > 1e-12F) ? (1.0F / span) : 0.0F;
+  const float alpha_scale = std::clamp(opts.halo_intensity, 0.0F, 1.0F);
+
+  for (std::size_t idx = 0U; idx < atoms_.size(); ++idx) {
+    const float norm = std::clamp((scalars[idx] - low) * inv_span, 0.0F, 1.0F);
+    const auto lut_idx = static_cast<std::size_t>(std::lround(norm * 255.0F));
+    RgbaColor mapped = lut[std::min<std::size_t>(lut_idx, 255U)];
+    if (opts.apply_to_halos) {
+      mapped.a = static_cast<std::uint8_t>(std::lround(static_cast<float>(mapped.a) * alpha_scale));
+      atoms_[idx].halo_color = mapped;
+    } else {
+      atoms_[idx].color = mapped;
+    }
+  }
+}
+
 } // namespace correlation::render3d
