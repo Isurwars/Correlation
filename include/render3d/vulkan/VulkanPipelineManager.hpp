@@ -58,6 +58,10 @@ public:
   [[nodiscard]] VkPipeline cylinderPipeline() const noexcept { return cylinder_pipeline_; }
   [[nodiscard]] VkPipeline wireframePipeline() const noexcept { return wireframe_pipeline_; }
   [[nodiscard]] VkPipeline polyhedronPipeline() const noexcept { return polyhedron_pipeline_; }
+  [[nodiscard]] VkPipeline opaqueMeshPipeline() const noexcept { return opaque_mesh_pipeline_; }
+  [[nodiscard]] VkPipeline translucentMeshPipeline() const noexcept {
+    return translucent_mesh_pipeline_;
+  }
   [[nodiscard]] VkPipelineLayout pipelineLayout() const noexcept { return pipeline_layout_; }
   [[nodiscard]] VkDescriptorSetLayout descriptorSetLayout() const noexcept {
     return descriptor_set_layout_;
@@ -77,6 +81,8 @@ private:
   [[nodiscard]] bool createCylinderPipeline(VkRenderPass render_pass);
   [[nodiscard]] bool createWireframePipeline(VkRenderPass render_pass);
   [[nodiscard]] bool createPolyhedronPipeline(VkRenderPass render_pass);
+  [[nodiscard]] bool createSurfaceMeshPipeline(VkRenderPass render_pass, bool translucent,
+                                               VkPipeline &out_pipeline);
 
   VkDevice device_{VK_NULL_HANDLE};
   VkDescriptorSetLayout descriptor_set_layout_{VK_NULL_HANDLE};
@@ -86,6 +92,8 @@ private:
   VkPipeline cylinder_pipeline_{VK_NULL_HANDLE};
   VkPipeline wireframe_pipeline_{VK_NULL_HANDLE};
   VkPipeline polyhedron_pipeline_{VK_NULL_HANDLE};
+  VkPipeline opaque_mesh_pipeline_{VK_NULL_HANDLE};
+  VkPipeline translucent_mesh_pipeline_{VK_NULL_HANDLE};
 };
 
 #endif // CORRELATION_USE_VULKAN

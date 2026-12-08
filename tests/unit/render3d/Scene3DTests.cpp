@@ -346,4 +346,61 @@ TEST(Scene3DTests, PolyhedraBuilderGeneratesEightFacesForIdealOctahedron) {
   EXPECT_EQ(faces.size(), 8UL);
 }
 
+TEST(Scene3DTests, SlicePlaneMillerIndicesAndSlabVisibility) {
+  const core::Cell cubic(math::Vector3<real_t>(4.0, 0.0, 0.0), math::Vector3<real_t>(0.0, 4.0, 0.0),
+                         math::Vector3<real_t>(0.0, 0.0, 4.0));
+  const SlicePlaneConfig plane_111 =
+      SlicePlaneConfig::fromMillerIndices({1, 1, 1}, cubic.inverseLatticeVectors(), 0.0F, 2.0F);
+  const float inv_sqrt3 = 1.0F / std::sqrt(3.0F);
+  EXPECT_NEAR(plane_111.normal.x(), inv_sqrt3, 1e-5F);
+  EXPECT_NEAR(plane_111.normal.y(), inv_sqrt3, 1e-5F);
+  EXPECT_NEAR(plane_111.normal.z(), inv_sqrt3, 1e-5F);
+  EXPECT_TRUE(plane_111.isPointVisible({0.0F, 0.0F, 0.0F}));
+  EXPECT_FALSE(plane_111.isPointVisible({2.0F, 2.0F, 2.0F}));
+
+  SlicePlaneConfig inverted = plane_111;
+  inverted.invert = true;
+  EXPECT_FALSE(inverted.isPointVisible({0.0F, 0.0F, 0.0F}));
+  EXPECT_TRUE(inverted.isPointVisible({2.0F, 2.0F, 2.0F}));
+}
+
+TEST(Scene3DTests, MeshSmoothNormalsAndArrowTessellation) {
+  MeshInstance mesh;
+  mesh.name = "unit_tri";
+  mesh.vertices = {
+      MeshVertex{.position = {0.0F, 0.0F, 0.0F}, .normal = {0.0F, 0.0F, 0.0F}},
+      MeshVertex{.position = {2.0F, 0.0F, 0.0F}, .normal = {0.0F, 0.0F, 0.0F}},
+      MeshVertex{.position = {0.0F, 2.0F, 0.0F}, .normal = {0.0F, 0.0F, 0.0F}},
+  };
+  mesh.indices = {0U, 1U, 2U};
+  mesh.computeSmoothNormals();
+  for (const auto &vert : mesh.vertices) {
+    EXPECT_NEAR(vert.normal.z(), 1.0F, 1e-5F);
+  }
+
+  std::vector<MeshVertex> arrow_verts;
+  std::vector<std::uint32_t> arrow_indices;
+  const ArrowInstance arrow{.origin = {0.0F, 0.0F, 0.0F}, .vector = {0.0F, 0.0F, 3.0F}};
+  tessellateArrowGlyph(arrow, arrow_verts, arrow_indices, 8U);
+  EXPECT_GT(arrow_verts.size(), 16U);
+  EXPECT_EQ(arrow_indices.size() % 3U, 0U);
+  EXPECT_GT(arrow_indices.size(), 24U);
+}
+
+TEST(Scene3DTests, BuildArrowsFromVec3fPropertyColumn) {
+  core::Cell cell;
+  cell.addAtom("Cu", {0.0, 0.0, 0.0});
+  cell.addAtom("Cu", {2.0, 0.0, 0.0});
+  auto &disp = cell.properties().addColumn("disp", core::PropertyType::Vec3f, 2U);
+  const auto span = disp.asFloat32();
+  span[0] = 1.0F;
+  span[1] = 0.0F;
+  span[2] = 0.0F;
+  // Second atom has zero displacement -> skipped
+  const auto scene = Scene3D::fromCell(cell, 1.05, false, false);
+  scene->buildArrowsFromProperty(disp, {.scale = 2.0F});
+  ASSERT_EQ(scene->arrows().size(), 1U);
+  EXPECT_FLOAT_EQ(scene->arrows()[0].vector.x(), 2.0F);
+}
+
 } // namespace correlation::render3d

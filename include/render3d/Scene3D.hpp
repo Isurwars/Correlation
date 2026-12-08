@@ -14,6 +14,7 @@
 #include <array>
 #include <memory>
 #include <span>
+#include <string>
 #include <vector>
 
 namespace correlation::render3d {
@@ -80,6 +81,104 @@ struct LineSegment {
   math::Vector3<float> end;   ///< Ending vertex.
   RgbaColor color;            ///< Line color.
 };
+
+/**
+ * @struct MeshVertex
+ * @brief Single vertex of an indexed 3D surface or isosurface triangle mesh.
+ */
+struct MeshVertex {
+  math::Vector3<float> position{0.0F, 0.0F, 0.0F}; ///< World coordinates (Angstroms).
+  math::Vector3<float> normal{0.0F, 1.0F, 0.0F};   ///< Unit surface normal.
+  RgbaColor color{.r = 180, .g = 210, .b = 240, .a = 255}; ///< Per-vertex RGBA color.
+};
+
+/**
+ * @struct MeshInstance
+ * @brief Indexed triangle mesh for porous surfaces (Connolly/Alpha-Shape/Gaussian) or cutaways.
+ */
+struct MeshInstance {
+  std::string name;                     ///< Identifier (e.g. "connolly_ses", "alpha_shape").
+  std::vector<MeshVertex> vertices;     ///< Vertex buffer.
+  std::vector<std::uint32_t> indices;   ///< Triangle index buffer (size multiple of 3).
+  float opacity{0.65F};                 ///< Global opacity multiplier in [0.0, 1.0].
+  bool visible{true};                   ///< Master visibility toggle.
+  bool double_sided{true};              ///< Two-sided lighting for open shells / cutaways.
+  bool wireframe{false};                ///< Optional wireframe rendering mode.
+
+  /**
+   * @brief Recomputes area-weighted smooth vertex normals from triangle indices.
+   */
+  void computeSmoothNormals() noexcept;
+};
+
+/**
+ * @struct ArrowInstance
+ * @brief 3D vector glyph (shaft + optional cone arrowhead) for displacements, forces, spins, or
+ * DXA dislocation tubes.
+ */
+struct ArrowInstance {
+  math::Vector3<float> origin{0.0F, 0.0F, 0.0F}; ///< Tail position (Angstroms).
+  math::Vector3<float> vector{0.0F, 0.0F, 1.0F}; ///< Direction * length (Angstroms).
+  float shaft_radius{0.08F};                     ///< Cylindrical shaft radius (Angstroms).
+  float head_radius{0.18F};                      ///< Cone base radius (<= 0 renders pure tube).
+  float head_length_ratio{0.28F};                ///< Cone length fraction of ||vector|| in [0, 0.8].
+  RgbaColor color{.r = 255, .g = 200, .b = 60, .a = 255}; ///< Glyph RGBA color.
+};
+
+/**
+ * @struct SlicePlaneConfig
+ * @brief Arbitrary oblique plane or slab clipping configuration in world space.
+ */
+struct SlicePlaneConfig {
+  bool enabled{false};                           ///< Master toggle for oblique slice clipping.
+  math::Vector3<float> normal{0.0F, 0.0F, 1.0F}; ///< Unit plane normal n.
+  float offset{0.0F};                            ///< Signed plane offset d along n (Angstroms).
+  float slab_width{0.0F};                        ///< <= 0: half-space; > 0: centered slab width.
+  bool invert{false};                            ///< Flips visible vs. clipped region.
+
+  /**
+   * @brief Evaluates whether a world-space point passes the oblique slice/slab predicate.
+   * @param[in] point World-space Cartesian point (Angstroms).
+   * @return True if visible (not clipped).
+   */
+  [[nodiscard]] bool isPointVisible(const math::Vector3<float> &point) const noexcept;
+
+  /**
+   * @brief Constructs a SlicePlaneConfig whose normal is perpendicular to crystallographic (hkl).
+   * @param[in] miller_hkl Miller indices {h, k, l}.
+   * @param[in] inv_lattice Cell inverse lattice matrix (A^-1).
+   * @param[in] offset Signed plane offset d (Angstroms).
+   * @param[in] slab_width Slab thickness (<= 0 for half-space).
+   * @param[in] invert Flip kept side.
+   * @return Configured SlicePlaneConfig with normalized reciprocal normal.
+   */
+  [[nodiscard]] static SlicePlaneConfig
+  fromMillerIndices(std::array<int, 3> miller_hkl, const math::Matrix3<real_t> &inv_lattice,
+                    float offset = 0.0F, float slab_width = 0.0F, bool invert = false) noexcept;
+};
+
+/**
+ * @struct ArrowBuildOptions
+ * @brief Styling options for generating per-atom ArrowInstance glyphs from a Vec3f PropertyColumn.
+ */
+struct ArrowBuildOptions {
+  float scale{1.0F};             ///< Length multiplier applied to each vector.
+  float shaft_radius{0.08F};     ///< Cylindrical shaft radius (Angstroms).
+  float head_radius{0.18F};      ///< Cone base radius (<= 0 renders pure tubes).
+  float head_length_ratio{0.28F}; ///< Fraction of total vector length used by cone head.
+  RgbaColor color{.r = 255, .g = 200, .b = 60, .a = 255}; ///< Uniform RGBA color.
+};
+
+/**
+ * @brief Tessellates an ArrowInstance into smooth-shaded triangles (shared by Vulkan and CPU).
+ * @param[in] arrow Input arrow/tube glyph specification.
+ * @param[out] out_vertices Destination vertex list (appended).
+ * @param[out] out_indices Destination triangle index list (appended).
+ * @param[in] radial_segments Number of radial facets around cylinder/cone (default 10).
+ */
+void tessellateArrowGlyph(const ArrowInstance &arrow, std::vector<MeshVertex> &out_vertices,
+                          std::vector<std::uint32_t> &out_indices,
+                          std::uint32_t radial_segments = 10U);
 
 /**
  * @struct PropertyColoringOptions
@@ -168,6 +267,64 @@ public:
    * @param[in] faces New triangular polyhedron faces.
    */
   void setPolyhedra(std::vector<PolyhedronFace> faces) noexcept { polyhedra_ = std::move(faces); }
+
+  /**
+   * @brief Gets indexed 3D surface/isosurface triangle meshes in the scene.
+   */
+  [[nodiscard]] const std::vector<MeshInstance> &meshes() const noexcept { return meshes_; }
+
+  /**
+   * @brief Gets mutable indexed 3D surface/isosurface triangle meshes in the scene.
+   */
+  [[nodiscard]] std::vector<MeshInstance> &meshes() noexcept { return meshes_; }
+
+  /**
+   * @brief Appends a surface/isosurface MeshInstance to the scene.
+   */
+  void addMesh(MeshInstance mesh);
+
+  /**
+   * @brief Removes all surface meshes from the scene.
+   */
+  void clearMeshes() noexcept { meshes_.clear(); }
+
+  /**
+   * @brief Gets 3D vector/arrow glyphs (and dislocation tubes) in the scene.
+   */
+  [[nodiscard]] const std::vector<ArrowInstance> &arrows() const noexcept { return arrows_; }
+
+  /**
+   * @brief Appends a single ArrowInstance glyph to the scene.
+   */
+  void addArrow(const ArrowInstance &arrow);
+
+  /**
+   * @brief Replaces all ArrowInstance glyphs in the scene.
+   */
+  void setArrows(std::vector<ArrowInstance> arrows) noexcept { arrows_ = std::move(arrows); }
+
+  /**
+   * @brief Removes all ArrowInstance glyphs from the scene.
+   */
+  void clearArrows() noexcept { arrows_.clear(); }
+
+  /**
+   * @brief Generates per-atom ArrowInstance glyphs from a 3-component Vec3f PropertyColumn.
+   * @param[in] vec3_column Vec3f PropertyColumn with rowCount() >= atoms().size().
+   * @param[in] opts Arrow scale, radii, head ratio, and RGBA color options.
+   */
+  void buildArrowsFromProperty(const core::PropertyColumn &vec3_column,
+                               const ArrowBuildOptions &opts = {});
+
+  /**
+   * @brief Gets the active oblique slice plane configuration.
+   */
+  [[nodiscard]] const SlicePlaneConfig &slicePlane() const noexcept { return slice_plane_; }
+
+  /**
+   * @brief Sets the active oblique slice plane configuration.
+   */
+  void setSlicePlane(const SlicePlaneConfig &plane) noexcept { slice_plane_ = plane; }
 
   /**
    * @brief Applies a visual representation preset to atom and bond radii in-place.
@@ -326,6 +483,9 @@ private:
   std::vector<LineSegment> unit_cell_lines_;
   std::vector<LineSegment> guide_lines_;
   std::vector<PolyhedronFace> polyhedra_;
+  std::vector<MeshInstance> meshes_;
+  std::vector<ArrowInstance> arrows_;
+  SlicePlaneConfig slice_plane_;
   math::Vector3<float> bounds_min_{0.0F, 0.0F, 0.0F};
   math::Vector3<float> bounds_max_{0.0F, 0.0F, 0.0F};
 

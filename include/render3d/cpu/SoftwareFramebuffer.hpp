@@ -138,6 +138,35 @@ public:
   }
 
   /**
+   * @brief Performs depth-tested standard Porter-Duff alpha blending without depth writes.
+   * @param pixel_x X pixel coordinate.
+   * @param pixel_y Y pixel coordinate.
+   * @param depth Fragment depth value.
+   * @param color Fragment RGBA color.
+   * @return True if fragment passed depth test and was blended.
+   */
+  bool blendAlphaPixel(uint32_t pixel_x, uint32_t pixel_y, float depth, RgbaColor color) noexcept {
+    if (pixel_x >= width_ || pixel_y >= height_ || color.a == 0) {
+      return false;
+    }
+    const std::size_t idx = (static_cast<std::size_t>(pixel_y) * width_) + pixel_x;
+    if (depth < depth_buffer_[idx]) {
+      const std::size_t color_idx = idx * 4U;
+      const float alpha = static_cast<float>(color.a) / 255.0F;
+      const float inv_alpha = 1.0F - alpha;
+      const auto blend_chan = [alpha, inv_alpha](uint8_t src, uint8_t dst) noexcept -> uint8_t {
+        const float val = (static_cast<float>(src) * alpha) + (static_cast<float>(dst) * inv_alpha);
+        return static_cast<uint8_t>(std::clamp(val, 0.0F, 255.0F));
+      };
+      color_buffer_[color_idx] = blend_chan(color.r, color_buffer_[color_idx]);
+      color_buffer_[color_idx + 1U] = blend_chan(color.g, color_buffer_[color_idx + 1U]);
+      color_buffer_[color_idx + 2U] = blend_chan(color.b, color_buffer_[color_idx + 2U]);
+      return true;
+    }
+    return false;
+  }
+
+  /**
    * @brief Reads depth value at pixel.
    * @param pixel_x X pixel coordinate.
    * @param pixel_y Y pixel coordinate.

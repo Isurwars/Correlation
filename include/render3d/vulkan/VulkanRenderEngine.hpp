@@ -63,7 +63,9 @@ private:
   void drawWireframe();
   void drawBonds();
   void drawAtoms();
+  void drawOpaqueMeshes();
   void drawPolyhedra();
+  void drawTranslucentMeshes();
   void drawHalos();
 
   ViewportDimensions dimensions_{.width = 800, .height = 600};

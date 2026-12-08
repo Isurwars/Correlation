@@ -428,9 +428,15 @@ void rasterizeCylinder(const BondInstance &bond, const Matrix4<float> &view,
 }
 
 void rasterizePolyhedraWireframe(const std::vector<PolyhedronFace> &faces,
+                                 const SlicePlaneConfig &slice_plane,
                                  const Matrix4<float> &view_proj,
                                  SoftwareFramebuffer &framebuffer) noexcept {
   for (const auto &face : faces) {
+    const math::Vector3<float> centroid =
+        (face.vertices[0] + face.vertices[1] + face.vertices[2]) * (1.0F / 3.0F);
+    if (!slice_plane.isPointVisible(centroid)) {
+      continue;
+    }
     const RgbaColor edge_color{.r = face.color.r, .g = face.color.g, .b = face.color.b, .a = 210};
     for (std::size_t edge = 0; edge < 3; ++edge) {
       math::Vector3<float> p0_screen;
@@ -441,6 +447,201 @@ void rasterizePolyhedraWireframe(const std::vector<PolyhedronFace> &faces,
           projectPoint(vert_b, view_proj, framebuffer.width(), framebuffer.height(), p1_screen)) {
         drawLineSegment(p0_screen, p1_screen, edge_color, framebuffer);
       }
+    }
+  }
+}
+
+struct TriangleShadeContext {
+  const Matrix4<float> *view{nullptr};
+  const Matrix4<float> *view_proj{nullptr};
+  const SlicePlaneConfig *slice_plane{nullptr};
+  const RasterizerOptions *options{nullptr};
+  float opacity{1.0F};
+  bool double_sided{true};
+};
+
+[[nodiscard]] float edgeFunction(const math::Vector3<float> &vert_a,
+                                 const math::Vector3<float> &vert_b, float sample_x,
+                                 float sample_y) noexcept {
+  return ((sample_x - vert_a.x()) * (vert_b.y() - vert_a.y())) -
+         ((sample_y - vert_a.y()) * (vert_b.x() - vert_a.x()));
+}
+
+[[nodiscard]] RgbaColor shadeMeshFragment(const math::Vector3<float> &normal_view,
+                                          const RgbaColor &base_color, float opacity,
+                                          bool double_sided,
+                                          const RasterizerOptions &options) noexcept {
+  const float n_len = math::norm(normal_view);
+  const math::Vector3<float> unit_n =
+      (n_len > 1e-6F) ? (normal_view * (1.0F / n_len)) : math::Vector3<float>{0.0F, 0.0F, 1.0F};
+  const float l_len = math::norm(options.light_dir);
+  const math::Vector3<float> unit_l =
+      (l_len > 1e-6F) ? (options.light_dir * (1.0F / l_len)) : math::Vector3<float>{0.0F, 0.5F, 1.0F};
+  const float raw_dot = math::dot(unit_n, unit_l);
+  const float diff = double_sided ? std::abs(raw_dot) : std::max(raw_dot, 0.0F);
+  const float intensity = std::clamp(options.ambient + (options.diffuse * diff), 0.0F, 1.0F);
+  const auto scale_chan = [intensity](uint8_t chan) noexcept -> uint8_t {
+    return static_cast<uint8_t>(std::clamp(static_cast<float>(chan) * intensity, 0.0F, 255.0F));
+  };
+  const auto alpha = static_cast<uint8_t>(
+      std::clamp(static_cast<float>(base_color.a) * opacity, 0.0F, 255.0F));
+  return RgbaColor{
+      .r = scale_chan(base_color.r),
+      .g = scale_chan(base_color.g),
+      .b = scale_chan(base_color.b),
+      .a = alpha,
+  };
+}
+
+void rasterizeSmoothTriangle(const MeshVertex &vert0, const MeshVertex &vert1,
+                             const MeshVertex &vert2, const TriangleShadeContext &ctx,
+                             SoftwareFramebuffer &framebuffer) noexcept {
+  const math::Vector3<float> centroid = (vert0.position + vert1.position + vert2.position) * (1.0F / 3.0F);
+  if (!ctx.slice_plane->isPointVisible(centroid)) {
+    return;
+  }
+
+  math::Vector3<float> scr0;
+  math::Vector3<float> scr1;
+  math::Vector3<float> scr2;
+  if (!projectPoint(vert0.position, *ctx.view_proj, framebuffer.width(), framebuffer.height(), scr0) ||
+      !projectPoint(vert1.position, *ctx.view_proj, framebuffer.width(), framebuffer.height(), scr1) ||
+      !projectPoint(vert2.position, *ctx.view_proj, framebuffer.width(), framebuffer.height(), scr2)) {
+    return;
+  }
+
+  const float area = edgeFunction(scr0, scr1, scr2.x(), scr2.y());
+  if (std::abs(area) < 1e-4F) {
+    return;
+  }
+  const float inv_area = 1.0F / area;
+
+  const auto max_w = static_cast<int>(framebuffer.width()) - 1;
+  const auto max_h = static_cast<int>(framebuffer.height()) - 1;
+  const int min_x = std::clamp(
+      static_cast<int>(std::floor(std::min({scr0.x(), scr1.x(), scr2.x()}))), 0, max_w);
+  const int max_x = std::clamp(
+      static_cast<int>(std::ceil(std::max({scr0.x(), scr1.x(), scr2.x()}))), 0, max_w);
+  const int min_y = std::clamp(
+      static_cast<int>(std::floor(std::min({scr0.y(), scr1.y(), scr2.y()}))), 0, max_h);
+  const int max_y = std::clamp(
+      static_cast<int>(std::ceil(std::max({scr0.y(), scr1.y(), scr2.y()}))), 0, max_h);
+
+  const math::Vector3<float> norm0 = ctx.view->transformDirection(vert0.normal);
+  const math::Vector3<float> norm1 = ctx.view->transformDirection(vert1.normal);
+  const math::Vector3<float> norm2 = ctx.view->transformDirection(vert2.normal);
+  const bool translucent = ctx.opacity < 0.99F;
+
+  for (int py = min_y; py <= max_y; ++py) {
+    const float sample_y = static_cast<float>(py) + 0.5F;
+    for (int px = min_x; px <= max_x; ++px) {
+      const float sample_x = static_cast<float>(px) + 0.5F;
+      const float weight0 = edgeFunction(scr1, scr2, sample_x, sample_y) * inv_area;
+      const float weight1 = edgeFunction(scr2, scr0, sample_x, sample_y) * inv_area;
+      const float weight2 = 1.0F - weight0 - weight1;
+      if (weight0 < 0.0F || weight1 < 0.0F || weight2 < 0.0F) {
+        continue;
+      }
+
+      const float depth = (weight0 * scr0.z()) + (weight1 * scr1.z()) + (weight2 * scr2.z());
+      const math::Vector3<float> interp_n = (norm0 * weight0) + (norm1 * weight1) + (norm2 * weight2);
+      const RgbaColor interp_c{
+          .r = static_cast<uint8_t>(std::clamp((weight0 * static_cast<float>(vert0.color.r)) +
+                                                   (weight1 * static_cast<float>(vert1.color.r)) +
+                                                   (weight2 * static_cast<float>(vert2.color.r)),
+                                               0.0F, 255.0F)),
+          .g = static_cast<uint8_t>(std::clamp((weight0 * static_cast<float>(vert0.color.g)) +
+                                                   (weight1 * static_cast<float>(vert1.color.g)) +
+                                                   (weight2 * static_cast<float>(vert2.color.g)),
+                                               0.0F, 255.0F)),
+          .b = static_cast<uint8_t>(std::clamp((weight0 * static_cast<float>(vert0.color.b)) +
+                                                   (weight1 * static_cast<float>(vert1.color.b)) +
+                                                   (weight2 * static_cast<float>(vert2.color.b)),
+                                               0.0F, 255.0F)),
+          .a = vert0.color.a,
+      };
+      const RgbaColor shaded =
+          shadeMeshFragment(interp_n, interp_c, ctx.opacity, ctx.double_sided, *ctx.options);
+      if (translucent) {
+        framebuffer.blendAlphaPixel(static_cast<uint32_t>(px), static_cast<uint32_t>(py), depth,
+                                    shaded);
+      } else {
+        framebuffer.testAndSetPixel(static_cast<uint32_t>(px), static_cast<uint32_t>(py), depth,
+                                    shaded);
+      }
+    }
+  }
+}
+
+void rasterizeIndexedMesh(const std::vector<MeshVertex> &vertices,
+                          const std::vector<std::uint32_t> &indices, bool wireframe,
+                          const TriangleShadeContext &ctx,
+                          SoftwareFramebuffer &framebuffer) noexcept {
+  const std::size_t tri_count = indices.size() / 3U;
+  for (std::size_t tri = 0U; tri < tri_count; ++tri) {
+    const std::uint32_t idx0 = indices[tri * 3U];
+    const std::uint32_t idx1 = indices[(tri * 3U) + 1U];
+    const std::uint32_t idx2 = indices[(tri * 3U) + 2U];
+    if (idx0 >= vertices.size() || idx1 >= vertices.size() || idx2 >= vertices.size()) {
+      continue;
+    }
+    const auto &vert0 = vertices[idx0];
+    const auto &vert1 = vertices[idx1];
+    const auto &vert2 = vertices[idx2];
+    if (wireframe) {
+      math::Vector3<float> scr0;
+      math::Vector3<float> scr1;
+      math::Vector3<float> scr2;
+      if (projectPoint(vert0.position, *ctx.view_proj, framebuffer.width(), framebuffer.height(),
+                       scr0) &&
+          projectPoint(vert1.position, *ctx.view_proj, framebuffer.width(), framebuffer.height(),
+                       scr1) &&
+          projectPoint(vert2.position, *ctx.view_proj, framebuffer.width(), framebuffer.height(),
+                       scr2)) {
+        drawLineSegment(scr0, scr1, vert0.color, framebuffer);
+        drawLineSegment(scr1, scr2, vert1.color, framebuffer);
+        drawLineSegment(scr2, scr0, vert2.color, framebuffer);
+      }
+    } else {
+      rasterizeSmoothTriangle(vert0, vert1, vert2, ctx, framebuffer);
+    }
+  }
+}
+
+void rasterizeArrows(const std::vector<ArrowInstance> &arrows, const TriangleShadeContext &ctx,
+                     SoftwareFramebuffer &framebuffer) {
+  if (arrows.empty()) {
+    return;
+  }
+  std::vector<MeshVertex> vertices;
+  std::vector<std::uint32_t> indices;
+  vertices.reserve(arrows.size() * 32U);
+  indices.reserve(arrows.size() * 90U);
+  for (const auto &arrow : arrows) {
+    if (!ctx.slice_plane->isPointVisible(arrow.origin)) {
+      continue;
+    }
+    tessellateArrowGlyph(arrow, vertices, indices, 10U);
+  }
+  rasterizeIndexedMesh(vertices, indices, false, ctx, framebuffer);
+}
+
+void rasterizeSceneMeshes(const std::vector<MeshInstance> &meshes,
+                          const TriangleShadeContext &base_ctx,
+                          SoftwareFramebuffer &framebuffer) noexcept {
+  for (const bool pass_translucent : {false, true}) {
+    for (const auto &mesh : meshes) {
+      if (!mesh.visible || mesh.vertices.empty() || mesh.indices.empty()) {
+        continue;
+      }
+      const bool is_translucent = mesh.opacity < 0.99F;
+      if (is_translucent != pass_translucent) {
+        continue;
+      }
+      TriangleShadeContext mesh_ctx = base_ctx;
+      mesh_ctx.opacity = mesh.opacity;
+      mesh_ctx.double_sided = mesh.double_sided;
+      rasterizeIndexedMesh(mesh.vertices, mesh.indices, mesh.wireframe, mesh_ctx, framebuffer);
     }
   }
 }
@@ -460,6 +661,7 @@ void SoftwareRasterizer::render(const Scene3D &scene, const Camera3D &camera,
   const Matrix4<float> view = camera.viewMatrix();
   const Matrix4<float> view_proj = camera.viewProjectionMatrix();
   const float fov_rad = camera.fov() * K_DEG_TO_RAD;
+  const SlicePlaneConfig &slice_plane = scene.slicePlane();
 
   // 1. Render unit cell wireframe lines
   if (options_.render_wireframe) {
@@ -485,13 +687,16 @@ void SoftwareRasterizer::render(const Scene3D &scene, const Camera3D &camera,
   }
 
   // 1c. CPU Hybrid Fallback: Render coordination polyhedra as crisp wireframe edges
-  rasterizePolyhedraWireframe(scene.polyhedra(), view_proj, framebuffer);
+  rasterizePolyhedraWireframe(scene.polyhedra(), slice_plane, view_proj, framebuffer);
 
   // 2. Render covalent bonds as shaded bi-colored 3D cylinders
   const bool is_ortho = camera.isOrthographic();
   const float cam_dist = camera.distance();
   if (options_.render_bonds) {
     for (const auto &bond : scene.bonds()) {
+      if (!slice_plane.isPointVisible((bond.start + bond.end) * 0.5F)) {
+        continue;
+      }
       rasterizeCylinder(bond, view, view_proj, fov_rad, is_ortho, cam_dist, options_, framebuffer);
     }
   }
@@ -499,9 +704,24 @@ void SoftwareRasterizer::render(const Scene3D &scene, const Camera3D &camera,
   // 3. Render spherical atoms
   if (options_.render_atoms) {
     for (const auto &atom : scene.atoms()) {
+      if (!slice_plane.isPointVisible(atom.position)) {
+        continue;
+      }
       rasterizeSphere(atom, view, view_proj, fov_rad, is_ortho, cam_dist, options_, framebuffer);
     }
   }
+
+  // 4. Render opaque 3D arrow/tube glyphs and surface meshes (opaque pass, then translucent pass)
+  const TriangleShadeContext base_ctx{
+      .view = &view,
+      .view_proj = &view_proj,
+      .slice_plane = &slice_plane,
+      .options = &options_,
+      .opacity = 1.0F,
+      .double_sided = true,
+  };
+  rasterizeArrows(scene.arrows(), base_ctx, framebuffer);
+  rasterizeSceneMeshes(scene.meshes(), base_ctx, framebuffer);
 }
 
 } // namespace correlation::render3d

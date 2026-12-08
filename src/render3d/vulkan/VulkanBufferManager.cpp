@@ -41,11 +41,15 @@ void VulkanBufferManager::moveFrom(VulkanBufferManager &other) noexcept {
   bond_instance_buffer_ = std::move(other.bond_instance_buffer_);
   wireframe_vertex_buffer_ = std::move(other.wireframe_vertex_buffer_);
   polyhedron_vertex_buffer_ = std::move(other.polyhedron_vertex_buffer_);
+  opaque_mesh_vertex_buffer_ = std::move(other.opaque_mesh_vertex_buffer_);
+  translucent_mesh_vertex_buffer_ = std::move(other.translucent_mesh_vertex_buffer_);
 
   atom_instance_count_ = std::exchange(other.atom_instance_count_, 0);
   bond_instance_count_ = std::exchange(other.bond_instance_count_, 0);
   wireframe_vertex_count_ = std::exchange(other.wireframe_vertex_count_, 0);
   polyhedron_vertex_count_ = std::exchange(other.polyhedron_vertex_count_, 0);
+  opaque_mesh_vertex_count_ = std::exchange(other.opaque_mesh_vertex_count_, 0);
+  translucent_mesh_vertex_count_ = std::exchange(other.translucent_mesh_vertex_count_, 0);
 }
 
 bool VulkanBufferManager::initialize(VkDevice device, VkPhysicalDevice physical_device,
@@ -77,11 +81,15 @@ void VulkanBufferManager::destroy() noexcept {
   bond_instance_count_ = 0;
   wireframe_vertex_count_ = 0;
   polyhedron_vertex_count_ = 0;
+  opaque_mesh_vertex_count_ = 0;
+  translucent_mesh_vertex_count_ = 0;
 
   atom_instance_buffer_.destroy();
   bond_instance_buffer_.destroy();
   wireframe_vertex_buffer_.destroy();
   polyhedron_vertex_buffer_.destroy();
+  opaque_mesh_vertex_buffer_.destroy();
+  translucent_mesh_vertex_buffer_.destroy();
   sphere_quad_buffer_.destroy();
   cylinder_quad_buffer_.destroy();
   scene_ubo_.destroy();
@@ -196,17 +204,40 @@ bool VulkanBufferManager::createStaticQuadBuffers() {
 void VulkanBufferManager::uploadScene(const Scene3D &scene, const Camera3D &camera,
                                       const ViewportDimensions &dimensions,
                                       const RenderStyleConfig &style) {
+  const SlicePlaneConfig &slice_plane = scene.slicePlane();
   uploadUbo(camera, dimensions, style);
-  uploadAtomInstances(scene.atoms());
-  uploadBondInstances(scene.bonds());
-  if (scene.guideLines().empty()) {
-    uploadWireframeLines(scene.unitCellLines());
-  } else {
-    std::vector<LineSegment> combined = scene.unitCellLines();
-    combined.insert(combined.end(), scene.guideLines().begin(), scene.guideLines().end());
-    uploadWireframeLines(combined);
+  uploadAtomInstances(scene.atoms(), slice_plane);
+  uploadBondInstances(scene.bonds(), slice_plane);
+
+  std::vector<LineSegment> combined = scene.unitCellLines();
+  combined.insert(combined.end(), scene.guideLines().begin(), scene.guideLines().end());
+  for (const auto &mesh : scene.meshes()) {
+    if (!mesh.visible || !mesh.wireframe) {
+      continue;
+    }
+    const std::size_t tri_count = mesh.indices.size() / 3U;
+    for (std::size_t tri = 0U; tri < tri_count; ++tri) {
+      const std::uint32_t idx0 = mesh.indices[tri * 3U];
+      const std::uint32_t idx1 = mesh.indices[(tri * 3U) + 1U];
+      const std::uint32_t idx2 = mesh.indices[(tri * 3U) + 2U];
+      if (idx0 >= mesh.vertices.size() || idx1 >= mesh.vertices.size() ||
+          idx2 >= mesh.vertices.size()) {
+        continue;
+      }
+      const auto &vert0 = mesh.vertices[idx0];
+      const auto &vert1 = mesh.vertices[idx1];
+      const auto &vert2 = mesh.vertices[idx2];
+      combined.push_back(
+          LineSegment{.start = vert0.position, .end = vert1.position, .color = vert0.color});
+      combined.push_back(
+          LineSegment{.start = vert1.position, .end = vert2.position, .color = vert1.color});
+      combined.push_back(
+          LineSegment{.start = vert2.position, .end = vert0.position, .color = vert2.color});
+    }
   }
-  uploadPolyhedra(scene.polyhedra());
+  uploadWireframeLines(combined);
+  uploadPolyhedra(scene.polyhedra(), slice_plane);
+  uploadMeshesAndArrows(scene.meshes(), scene.arrows(), slice_plane);
 }
 
 void VulkanBufferManager::uploadUbo(const Camera3D &camera, const ViewportDimensions &dimensions,
@@ -239,15 +270,14 @@ void VulkanBufferManager::uploadUbo(const Camera3D &camera, const ViewportDimens
   scene_ubo_.upload(byte_span);
 }
 
-void VulkanBufferManager::uploadAtomInstances(const std::vector<AtomInstance> &atoms) {
-  atom_instance_count_ = static_cast<uint32_t>(atoms.size());
-  if (atoms.empty()) {
-    return;
-  }
-
+void VulkanBufferManager::uploadAtomInstances(const std::vector<AtomInstance> &atoms,
+                                              const SlicePlaneConfig &slice_plane) {
   std::vector<AtomInstanceData> instances;
   instances.reserve(atoms.size());
   for (const auto &atom : atoms) {
+    if (!slice_plane.isPointVisible(atom.position)) {
+      continue;
+    }
     instances.push_back(AtomInstanceData{
         .center = {atom.position.x(), atom.position.y(), atom.position.z()},
         .radius = atom.radius,
@@ -255,6 +285,10 @@ void VulkanBufferManager::uploadAtomInstances(const std::vector<AtomInstance> &a
         .halo_color = toFloatRgba(atom.halo_color),
         .style = {atom.halo_radius_ratio, atom.dim_factor},
     });
+  }
+  atom_instance_count_ = static_cast<uint32_t>(instances.size());
+  if (instances.empty()) {
+    return;
   }
 
   const auto byte_span = std::as_bytes(std::span{instances.data(), instances.size()});
@@ -268,15 +302,14 @@ void VulkanBufferManager::uploadAtomInstances(const std::vector<AtomInstance> &a
   atom_instance_buffer_.upload(byte_span);
 }
 
-void VulkanBufferManager::uploadBondInstances(const std::vector<BondInstance> &bonds) {
-  bond_instance_count_ = static_cast<uint32_t>(bonds.size());
-  if (bonds.empty()) {
-    return;
-  }
-
+void VulkanBufferManager::uploadBondInstances(const std::vector<BondInstance> &bonds,
+                                              const SlicePlaneConfig &slice_plane) {
   std::vector<BondInstanceData> instances;
   instances.reserve(bonds.size());
   for (const auto &bond : bonds) {
+    if (!slice_plane.isPointVisible((bond.start + bond.end) * 0.5F)) {
+      continue;
+    }
     const RgbaColor end_col = (bond.color_end.a > 0) ? bond.color_end : bond.color;
     instances.push_back(BondInstanceData{
         .start = {bond.start.x(), bond.start.y(), bond.start.z()},
@@ -286,6 +319,10 @@ void VulkanBufferManager::uploadBondInstances(const std::vector<BondInstance> &b
         .color_start = toFloatRgba(bond.color),
         .color_end = toFloatRgba(end_col),
     });
+  }
+  bond_instance_count_ = static_cast<uint32_t>(instances.size());
+  if (instances.empty()) {
+    return;
   }
 
   const auto byte_span = std::as_bytes(std::span{instances.data(), instances.size()});
@@ -330,15 +367,16 @@ void VulkanBufferManager::uploadWireframeLines(const std::vector<LineSegment> &l
   wireframe_vertex_buffer_.upload(byte_span);
 }
 
-void VulkanBufferManager::uploadPolyhedra(const std::vector<PolyhedronFace> &faces) {
-  polyhedron_vertex_count_ = static_cast<uint32_t>(faces.size() * 3);
-  if (faces.empty()) {
-    return;
-  }
-
+void VulkanBufferManager::uploadPolyhedra(const std::vector<PolyhedronFace> &faces,
+                                          const SlicePlaneConfig &slice_plane) {
   std::vector<PolyhedronVertexData> vertices;
-  vertices.reserve(faces.size() * 3);
+  vertices.reserve(faces.size() * 3U);
   for (const auto &face : faces) {
+    const math::Vector3<float> centroid =
+        (face.vertices[0] + face.vertices[1] + face.vertices[2]) * (1.0F / 3.0F);
+    if (!slice_plane.isPointVisible(centroid)) {
+      continue;
+    }
     const std::array<float, 4> color = toFloatRgba(face.color);
     const std::array<float, 3> normal{face.normal.x(), face.normal.y(), face.normal.z()};
     for (const auto &vert : face.vertices) {
@@ -348,6 +386,10 @@ void VulkanBufferManager::uploadPolyhedra(const std::vector<PolyhedronFace> &fac
           .color = color,
       });
     }
+  }
+  polyhedron_vertex_count_ = static_cast<uint32_t>(vertices.size());
+  if (vertices.empty()) {
+    return;
   }
 
   const auto byte_span = std::as_bytes(std::span{vertices.data(), vertices.size()});
@@ -359,6 +401,96 @@ void VulkanBufferManager::uploadPolyhedra(const std::vector<PolyhedronFace> &fac
 
   polyhedron_vertex_buffer_.ensureCapacity(device_, physical_device_, desc);
   polyhedron_vertex_buffer_.upload(byte_span);
+}
+
+namespace {
+
+void appendIndexedMeshVertices(const std::vector<MeshVertex> &src_verts,
+                               const std::vector<std::uint32_t> &src_indices, float opacity,
+                               const SlicePlaneConfig &slice_plane,
+                               std::vector<PolyhedronVertexData> &dst_verts) {
+  const std::size_t tri_count = src_indices.size() / 3U;
+  for (std::size_t tri = 0U; tri < tri_count; ++tri) {
+    const std::uint32_t idx0 = src_indices[tri * 3U];
+    const std::uint32_t idx1 = src_indices[(tri * 3U) + 1U];
+    const std::uint32_t idx2 = src_indices[(tri * 3U) + 2U];
+    if (idx0 >= src_verts.size() || idx1 >= src_verts.size() || idx2 >= src_verts.size()) {
+      continue;
+    }
+    const auto &vert0 = src_verts[idx0];
+    const auto &vert1 = src_verts[idx1];
+    const auto &vert2 = src_verts[idx2];
+    const math::Vector3<float> centroid =
+        (vert0.position + vert1.position + vert2.position) * (1.0F / 3.0F);
+    if (!slice_plane.isPointVisible(centroid)) {
+      continue;
+    }
+    for (const MeshVertex *vert : {&vert0, &vert1, &vert2}) {
+      std::array<float, 4> rgba = toFloatRgba(vert->color);
+      rgba[3] *= opacity;
+      dst_verts.push_back(PolyhedronVertexData{
+          .position = {vert->position.x(), vert->position.y(), vert->position.z()},
+          .normal = {vert->normal.x(), vert->normal.y(), vert->normal.z()},
+          .color = rgba,
+      });
+    }
+  }
+}
+
+} // namespace
+
+void VulkanBufferManager::uploadMeshesAndArrows(const std::vector<MeshInstance> &meshes,
+                                                const std::vector<ArrowInstance> &arrows,
+                                                const SlicePlaneConfig &slice_plane) {
+  std::vector<PolyhedronVertexData> opaque_verts;
+  std::vector<PolyhedronVertexData> translucent_verts;
+
+  if (!arrows.empty()) {
+    std::vector<MeshVertex> arrow_verts;
+    std::vector<std::uint32_t> arrow_indices;
+    arrow_verts.reserve(arrows.size() * 32U);
+    arrow_indices.reserve(arrows.size() * 90U);
+    for (const auto &arrow : arrows) {
+      if (!slice_plane.isPointVisible(arrow.origin)) {
+        continue;
+      }
+      tessellateArrowGlyph(arrow, arrow_verts, arrow_indices, 10U);
+    }
+    appendIndexedMeshVertices(arrow_verts, arrow_indices, 1.0F, SlicePlaneConfig{}, opaque_verts);
+  }
+
+  for (const auto &mesh : meshes) {
+    if (!mesh.visible || mesh.wireframe || mesh.vertices.empty() || mesh.indices.empty()) {
+      continue;
+    }
+    auto &target = (mesh.opacity < 0.99F) ? translucent_verts : opaque_verts;
+    appendIndexedMeshVertices(mesh.vertices, mesh.indices, mesh.opacity, slice_plane, target);
+  }
+
+  opaque_mesh_vertex_count_ = static_cast<uint32_t>(opaque_verts.size());
+  if (!opaque_verts.empty()) {
+    const auto byte_span = std::as_bytes(std::span{opaque_verts.data(), opaque_verts.size()});
+    const BufferAllocationDesc desc{
+        .size = static_cast<VkDeviceSize>(byte_span.size()),
+        .usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
+        .properties = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+    };
+    opaque_mesh_vertex_buffer_.ensureCapacity(device_, physical_device_, desc);
+    opaque_mesh_vertex_buffer_.upload(byte_span);
+  }
+
+  translucent_mesh_vertex_count_ = static_cast<uint32_t>(translucent_verts.size());
+  if (!translucent_verts.empty()) {
+    const auto byte_span =
+        std::as_bytes(std::span{translucent_verts.data(), translucent_verts.size()});
+    const BufferAllocationDesc desc{
+        .size = static_cast<VkDeviceSize>(byte_span.size()),
+        .usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
+        .properties = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+    };
+    translucent_mesh_vertex_buffer_.ensureCapacity(device_, physical_device_, desc);
+    translucent_mesh_vertex_buffer_.upload(byte_span);
+  }
 }
 
 #endif // CORRELATION_USE_VULKAN

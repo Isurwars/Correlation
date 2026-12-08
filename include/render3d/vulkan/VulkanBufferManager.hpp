@@ -159,6 +159,18 @@ public:
     return polyhedron_vertex_buffer_.buffer();
   }
   [[nodiscard]] uint32_t polyhedronVertexCount() const noexcept { return polyhedron_vertex_count_; }
+  [[nodiscard]] VkBuffer opaqueMeshBuffer() const noexcept {
+    return opaque_mesh_vertex_buffer_.buffer();
+  }
+  [[nodiscard]] uint32_t opaqueMeshVertexCount() const noexcept {
+    return opaque_mesh_vertex_count_;
+  }
+  [[nodiscard]] VkBuffer translucentMeshBuffer() const noexcept {
+    return translucent_mesh_vertex_buffer_.buffer();
+  }
+  [[nodiscard]] uint32_t translucentMeshVertexCount() const noexcept {
+    return translucent_mesh_vertex_count_;
+  }
   [[nodiscard]] bool isValid() const noexcept { return descriptor_set_ != VK_NULL_HANDLE; }
 
 private:
@@ -166,10 +178,16 @@ private:
   [[nodiscard]] bool createSceneUbo();
   [[nodiscard]] bool createDescriptorPoolAndSet(VkDescriptorSetLayout ubo_layout);
   [[nodiscard]] bool createStaticQuadBuffers();
-  void uploadAtomInstances(const std::vector<AtomInstance> &atoms);
-  void uploadBondInstances(const std::vector<BondInstance> &bonds);
+  void uploadAtomInstances(const std::vector<AtomInstance> &atoms,
+                           const SlicePlaneConfig &slice_plane);
+  void uploadBondInstances(const std::vector<BondInstance> &bonds,
+                           const SlicePlaneConfig &slice_plane);
   void uploadWireframeLines(const std::vector<LineSegment> &lines);
-  void uploadPolyhedra(const std::vector<PolyhedronFace> &faces);
+  void uploadPolyhedra(const std::vector<PolyhedronFace> &faces,
+                       const SlicePlaneConfig &slice_plane);
+  void uploadMeshesAndArrows(const std::vector<MeshInstance> &meshes,
+                             const std::vector<ArrowInstance> &arrows,
+                             const SlicePlaneConfig &slice_plane);
 
   VkDevice device_{VK_NULL_HANDLE};
   VkPhysicalDevice physical_device_{VK_NULL_HANDLE};
@@ -183,11 +201,15 @@ private:
   VulkanBuffer bond_instance_buffer_;
   VulkanBuffer wireframe_vertex_buffer_;
   VulkanBuffer polyhedron_vertex_buffer_;
+  VulkanBuffer opaque_mesh_vertex_buffer_;
+  VulkanBuffer translucent_mesh_vertex_buffer_;
 
   uint32_t atom_instance_count_{0};
   uint32_t bond_instance_count_{0};
   uint32_t wireframe_vertex_count_{0};
   uint32_t polyhedron_vertex_count_{0};
+  uint32_t opaque_mesh_vertex_count_{0};
+  uint32_t translucent_mesh_vertex_count_{0};
 };
 
 #endif // CORRELATION_USE_VULKAN

@@ -284,4 +284,51 @@ TEST(SoftwareRasterizerTests, BiColoredShadedCylinderRendersDistinctHalvesAndThi
             framebuffer.colorBuffer()[off_center_idx + 2] + 40);
 }
 
+TEST(SoftwareRasterizerTests, RendersSmoothSurfaceMeshArrowAndObliqueSlice) {
+  Camera3D camera;
+  camera.setViewport(160.0F, 120.0F);
+  camera.setTarget(math::Vector3<float>(0.0F, 0.0F, 0.0F));
+  camera.setDistance(10.0F);
+
+  const SoftwareRasterizer rasterizer;
+  SoftwareFramebuffer framebuffer(160, 120);
+
+  Scene3D scene;
+  MeshInstance quad;
+  quad.name = "test_surface";
+  quad.opacity = 0.7F;
+  const RgbaColor cyan{.r = 40, .g = 220, .b = 240, .a = 255};
+  quad.vertices = {
+      MeshVertex{.position = {-2.0F, -2.0F, 0.0F}, .normal = {0.0F, 0.0F, 1.0F}, .color = cyan},
+      MeshVertex{.position = {2.0F, -2.0F, 0.0F}, .normal = {0.0F, 0.0F, 1.0F}, .color = cyan},
+      MeshVertex{.position = {2.0F, 2.0F, 0.0F}, .normal = {0.0F, 0.0F, 1.0F}, .color = cyan},
+      MeshVertex{.position = {-2.0F, 2.0F, 0.0F}, .normal = {0.0F, 0.0F, 1.0F}, .color = cyan},
+  };
+  quad.indices = {0U, 1U, 2U, 0U, 2U, 3U};
+  scene.addMesh(std::move(quad));
+  scene.addArrow(ArrowInstance{
+      .origin = {-1.5F, 0.0F, 1.0F},
+      .vector = {3.0F, 0.0F, 0.0F},
+      .shaft_radius = 0.25F,
+      .head_radius = 0.50F,
+      .color = RgbaColor{.r = 255, .g = 220, .b = 40, .a = 255},
+  });
+
+  rasterizer.render(scene, camera, framebuffer);
+  const std::size_t center_idx = pixelOffset(80, 60, 160);
+  // Center pixel is hit by arrow/mesh -> significantly brighter than background (24, 24, 29)
+  EXPECT_GT(framebuffer.colorBuffer()[center_idx + 1U], 70U);
+
+  // Oblique slice plane that culls z <= 5.0 should leave center pixel at background
+  scene.setSlicePlane(SlicePlaneConfig{
+      .enabled = true,
+      .normal = {0.0F, 0.0F, 1.0F},
+      .offset = 5.0F,
+  });
+  rasterizer.render(scene, camera, framebuffer);
+  EXPECT_EQ(framebuffer.colorBuffer()[center_idx], 24U);
+  EXPECT_EQ(framebuffer.colorBuffer()[center_idx + 1U], 24U);
+  EXPECT_EQ(framebuffer.colorBuffer()[center_idx + 2U], 29U);
+}
+
 } // namespace correlation::render3d
