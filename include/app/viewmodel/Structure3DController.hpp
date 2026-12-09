@@ -34,6 +34,10 @@
 
 class AppWindow;
 
+namespace correlation::pipeline {
+class PipelineState;
+}
+
 namespace correlation::app {
 
 /**
@@ -397,6 +401,13 @@ public:
    * @param[in] trajectory Shared pointer to loaded trajectory.
    */
   void setTrajectory(std::shared_ptr<const core::Trajectory> trajectory);
+
+  /**
+   * @brief Applies an evaluated modifier PipelineState to the live 3D scene without resetting
+   * camera.
+   * @param[in] state Evaluated pipeline state containing modified Cell, meshes, arrows, and slice.
+   */
+  void applyPipelineState(const pipeline::PipelineState &state);
 
   /**
    * @brief Sets or updates the trajectory-wide per-frame distribution store.
@@ -810,7 +821,7 @@ public:
 private:
   struct CameraAnimState {
     bool active{false};
-    std::chrono::steady_clock::time_point start_time{};
+    std::chrono::steady_clock::time_point start_time;
     float duration_sec{0.22F};
     math::Vector3<float> start_target{0.0F, 0.0F, 0.0F};
     math::Vector3<float> end_target{0.0F, 0.0F, 0.0F};

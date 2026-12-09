@@ -102,6 +102,16 @@ export component MiniSideBar inherits Rectangle {
             }
         }
 
+        // Panel 6: Modifier Pipeline
+        btn_pipeline := NavRailItem {
+            icon: Icons.hub;
+            active: root.active_panel == 6;
+            tooltip: "Modifier Pipeline\n\n🧩 Non-destructive OVITO-style modifier stack (PTM, CSP, DXA, Surface Mesh, Porous, Slice, Color Coding) and .corr sessions.";
+            clicked => {
+                root.select_panel(root.active_panel == 6 ? -1 : 6);
+            }
+        }
+
         // Panel 5: Export
         btn_export := NavRailItem {
             icon: Icons.save;

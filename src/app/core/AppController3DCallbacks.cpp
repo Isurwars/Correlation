@@ -9,6 +9,7 @@
 #include "AppWindow.h"
 #include "app/core/AppController.hpp"
 #include "app/services/FileIOHandler.hpp"
+#include "app/viewmodel/PipelineController.hpp"
 #include "app/viewmodel/PlotController.hpp"
 #include "app/viewmodel/Structure3DController.hpp"
 
@@ -427,6 +428,86 @@ void AppController::registerPhaseSearchCallbacks() {
 
   window_.on_export_phase_heatmap_png_3d(
       [this] { structure_3d_controller_->exportHeatmapPng("phase_heatmap_2d.png"); });
+}
+
+void AppController::registerPipelineCallbacks() {
+  window_.on_pipeline_add_modifier([this](const slint::SharedString &type_id) {
+    if (pipeline_controller_ != nullptr) {
+      static_cast<void>(pipeline_controller_->addModifier(type_id));
+    }
+  });
+
+  window_.on_pipeline_toggle_modifier([this](int idx, bool enabled) {
+    if (pipeline_controller_ != nullptr) {
+      pipeline_controller_->toggleModifier(idx, enabled);
+    }
+  });
+
+  window_.on_pipeline_move_modifier([this](int from_idx, int to_idx) {
+    if (pipeline_controller_ != nullptr) {
+      pipeline_controller_->moveModifier(from_idx, to_idx);
+    }
+  });
+
+  window_.on_pipeline_remove_modifier([this](int idx) {
+    if (pipeline_controller_ != nullptr) {
+      pipeline_controller_->removeModifier(idx);
+    }
+  });
+
+  window_.on_pipeline_update_modifier_params([this](int idx, float param1, float param2,
+                                                    const slint::SharedString &text_val,
+                                                    bool flag_val) {
+    if (pipeline_controller_ != nullptr) {
+      pipeline_controller_->updateModifierParams(idx, static_cast<double>(param1),
+                                                 static_cast<double>(param2),
+                                                 std::string(text_val), flag_val);
+    }
+  });
+
+  window_.on_pipeline_clear([this] {
+    if (pipeline_controller_ != nullptr) {
+      pipeline_controller_->clearPipeline();
+    }
+  });
+
+  window_.on_pipeline_clear_cache([this] {
+    if (pipeline_controller_ != nullptr) {
+      pipeline_controller_->clearCache();
+    }
+  });
+
+  window_.on_pipeline_save_session([this] {
+    if (pipeline_controller_ == nullptr) {
+      return;
+    }
+    constexpr std::array<nfdfilteritem_t, 1> K_FILTERS{
+        {{"Correlation Pipeline Session", "corr"}},
+    };
+    nfdu8char_t *out_path = nullptr;
+    if (NFD_SaveDialog(&out_path, K_FILTERS.data(), static_cast<nfdfiltersize_t>(K_FILTERS.size()),
+                       nullptr, "session.corr") == NFD_OKAY &&
+        out_path != nullptr) {
+      static_cast<void>(pipeline_controller_->saveSession(out_path));
+      NFD_FreePath(out_path);
+    }
+  });
+
+  window_.on_pipeline_load_session([this] {
+    if (pipeline_controller_ == nullptr) {
+      return;
+    }
+    constexpr std::array<nfdfilteritem_t, 1> K_FILTERS{
+        {{"Correlation Pipeline Session", "corr"}},
+    };
+    nfdu8char_t *out_path = nullptr;
+    if (NFD_OpenDialog(&out_path, K_FILTERS.data(), static_cast<nfdfiltersize_t>(K_FILTERS.size()),
+                       nullptr) == NFD_OKAY &&
+        out_path != nullptr) {
+      static_cast<void>(pipeline_controller_->loadSession(out_path));
+      NFD_FreePath(out_path);
+    }
+  });
 }
 
 } // namespace correlation::app

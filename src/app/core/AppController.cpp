@@ -20,6 +20,7 @@
 #include "app/services/UpdateChecker.hpp"
 #include "app/viewmodel/BondCutoffController.hpp"
 #include "app/viewmodel/OnboardingController.hpp"
+#include "app/viewmodel/PipelineController.hpp"
 #include "app/viewmodel/PlotController.hpp"
 #include "app/viewmodel/PresetController.hpp"
 #include "app/viewmodel/Structure3DController.hpp"
@@ -92,6 +93,12 @@ AppController::AppController(::AppWindow &window, TrajectoryLoader &loader,
   preset_controller_ = std::make_unique<PresetController>(window_, options_, *this);
   onboarding_controller_ = std::make_unique<OnboardingController>(window_, loader_, *this);
   structure_3d_controller_ = std::make_unique<Structure3DController>(window_, options_);
+  pipeline_controller_ = std::make_unique<PipelineController>(
+      window_, [this](const pipeline::PipelineState &state) {
+        if (structure_3d_controller_ != nullptr) {
+          structure_3d_controller_->applyPipelineState(state);
+        }
+      });
 
   bond_cutoff_controller_.setPlotController(plot_controller_.get());
   plot_controller_->setTrajectoryLoader(&loader_);
@@ -107,6 +114,7 @@ AppController::AppController(::AppWindow &window, TrajectoryLoader &loader,
   registerActionCallbacks();
   registerPlotCallbacks();
   registerStructure3DCallbacks();
+  registerPipelineCallbacks();
   registerPresetAndOptionCallbacks();
   registerExportCallbacks();
   onboarding_controller_->registerCallbacks();

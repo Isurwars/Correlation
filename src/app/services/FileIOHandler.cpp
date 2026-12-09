@@ -11,6 +11,7 @@
 #include "app/core/AppController.hpp"
 #include "app/services/InputValidator.hpp"
 #include "app/viewmodel/OnboardingController.hpp"
+#include "app/viewmodel/PipelineController.hpp"
 #include "app/viewmodel/PlotController.hpp"
 #include "app/viewmodel/Structure3DController.hpp"
 #include "physics/PhysicalData.hpp"
@@ -487,8 +488,14 @@ void FileIOHandler::updateStructure3DView() {
   }
   if (loader_.trajectoryShared() != nullptr) {
     controller_.getStructure3DController()->setTrajectory(loader_.trajectoryShared());
+    if (auto *pipe = controller_.getPipelineController(); pipe != nullptr) {
+      pipe->setSourceTrajectory(loader_.trajectoryShared(), 0U, options_.input_file);
+    }
   } else if (loader_.cell() != nullptr) {
     controller_.getStructure3DController()->setCell(*loader_.cell());
+    if (auto *pipe = controller_.getPipelineController(); pipe != nullptr) {
+      pipe->setSourceCell(*loader_.cell(), options_.input_file);
+    }
   }
   controller_.getStructure3DController()->set3DModeActive(true);
 }

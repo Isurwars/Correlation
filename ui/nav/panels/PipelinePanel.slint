@@ -12,38 +12,101 @@ import {
     FilledButton,
     CheckBox,
     CheckState,
+    NumberField,
+    TextField,
     ScrollView,
     Vertical,
 } from "../../material/material.slint";
-import { PipelineModifierItem } from "../../Types.slint";
+import { PipelineModifierItem, PipelineStatusState } from "../../Types.slint";
 
-/// Modular Host Component for the Non-Destructive Modifier Pipeline Stack & .corr Session Persistence
+component CategoryFilterChip inherits Rectangle {
+    in property <string> label;
+    in property <bool> active: false;
+    callback clicked();
+
+    height: 26px;
+    border-radius: MaterialStyleMetrics.border_radius_8;
+    background: root.active ? MaterialPalette.primary_container : MaterialPalette.surface_container_high;
+
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+
+        MaterialText {
+            text: root.label;
+            style: MaterialTypography.label_small;
+            color: root.active ? MaterialPalette.on_primary_container : MaterialPalette.on_surface_variant;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+}
+
+component TelemetryChip inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
+
+    height: 24px;
+    border-radius: MaterialStyleMetrics.border_radius_4;
+    background: MaterialPalette.surface_container_high;
+
+    HorizontalLayout {
+        padding-left: 6px;
+        padding-right: 6px;
+        spacing: 4px;
+        alignment: center;
+
+        MaterialText {
+            text: root.label;
+            style: MaterialTypography.label_small;
+            color: MaterialPalette.on_surface_variant;
+            vertical-alignment: center;
+        }
+
+        MaterialText {
+            text: root.value;
+            style: MaterialTypography.label_small;
+            color: MaterialPalette.on_surface;
+            vertical-alignment: center;
+        }
+    }
+}
+
+/// Modular Host Component for Panel 6: Non-Destructive Modifier Pipeline Stack & .corr Persistence
 export component PipelinePanel inherits Rectangle {
     in property <bool> enabled: true;
     in property <[PipelineModifierItem]> modifiers: [];
+    in property <PipelineStatusState> status: {
+        evaluating: false,
+        atom_count: 0,
+        selected_count: 0,
+        mesh_triangles: 0,
+        dislocation_segments: 0,
+        cache_hits: 0,
+        cached_entries: 0,
+        status_message: "Ready",
+    };
     in-out property <int> selected_modifier_index: -1;
-    in property <int> cache_hits: 0;
-    in property <int> cached_entries: 0;
+    in-out property <int> active_category: 0; // 0: All, 1: Structure, 2: Defects, 3: Selection, 4: Coloring, 5: Geometry
 
     callback add_modifier(string);
     callback toggle_modifier(int, bool);
     callback move_modifier(int, int);
     callback remove_modifier(int);
     callback select_modifier(int);
+    callback update_modifier_params(int, float, float, string, bool);
     callback clear_pipeline();
     callback clear_cache();
     callback save_session();
     callback load_session();
 
     ScrollView {
-        width: 100%;
-        height: 100%;
         content_height: pipeline_content.preferred-height;
 
         pipeline_content := Vertical {
             spacing: MaterialStyleMetrics.spacing_8;
 
-            // 1. Session Persistence (.corr) & Cache Telemetry
+            // 1. Session Persistence (.corr) & Live Pipeline Telemetry
             OutlinedCard {
                 Vertical {
                     padding: MaterialStyleMetrics.spacing_8;
@@ -62,10 +125,38 @@ export component PipelinePanel inherits Rectangle {
                         }
 
                         MaterialText {
-                            text: "Cache: " + root.cached_entries + " (" + root.cache_hits + " hits)";
-                            style: MaterialTypography.body_small;
-                            color: MaterialPalette.on_surface_variant;
+                            text: root.status.evaluating ? "Evaluating..." : root.status.status_message;
+                            style: MaterialTypography.label_small;
+                            color: root.status.evaluating ? MaterialPalette.primary : MaterialPalette.on_surface_variant;
                             vertical-alignment: center;
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: MaterialStyleMetrics.spacing_4;
+
+                        TelemetryChip {
+                            horizontal-stretch: 1;
+                            label: "Atoms";
+                            value: "" + root.status.atom_count;
+                        }
+
+                        TelemetryChip {
+                            horizontal-stretch: 1;
+                            label: "Sel";
+                            value: "" + root.status.selected_count;
+                        }
+
+                        TelemetryChip {
+                            horizontal-stretch: 1;
+                            label: "Tris";
+                            value: "" + root.status.mesh_triangles;
+                        }
+
+                        TelemetryChip {
+                            horizontal-stretch: 1;
+                            label: "DXA";
+                            value: "" + root.status.dislocation_segments;
                         }
                     }
 
@@ -87,15 +178,16 @@ export component PipelinePanel inherits Rectangle {
                         }
 
                         FilledButton {
-                            text: "Clear Cache";
+                            text: "Cache (" + root.status.cached_entries + ")";
                             enabled: root.enabled;
+                            tooltip: "Clear prefix LRU cache (" + root.status.cache_hits + " hits).";
                             clicked => { root.clear_cache(); }
                         }
                     }
                 }
             }
 
-            // 2. Quick-Add Modifier Palette
+            // 2. Categorized Add-Modifier Picker
             OutlinedCard {
                 Vertical {
                     padding: MaterialStyleMetrics.spacing_8;
@@ -110,37 +202,80 @@ export component PipelinePanel inherits Rectangle {
                     HorizontalLayout {
                         spacing: MaterialStyleMetrics.spacing_4;
 
-                        FilledButton {
-                            text: "PTM";
-                            enabled: root.enabled;
+                        CategoryFilterChip {
                             horizontal-stretch: 1;
-                            clicked => { root.add_modifier("calculator.ptm"); }
+                            label: "All";
+                            active: root.active_category == 0;
+                            clicked => { root.active_category = 0; }
                         }
-
-                        FilledButton {
-                            text: "DXA";
-                            enabled: root.enabled;
+                        CategoryFilterChip {
                             horizontal-stretch: 1;
-                            clicked => { root.add_modifier("calculator.dxa"); }
+                            label: "Struct";
+                            active: root.active_category == 1;
+                            clicked => { root.active_category = 1; }
                         }
-
-                        FilledButton {
-                            text: "Surface";
-                            enabled: root.enabled;
+                        CategoryFilterChip {
                             horizontal-stretch: 1;
-                            clicked => { root.add_modifier("calculator.surface_mesh"); }
+                            label: "Defect";
+                            active: root.active_category == 2;
+                            clicked => { root.active_category = 2; }
                         }
                     }
 
                     HorizontalLayout {
                         spacing: MaterialStyleMetrics.spacing_4;
 
+                        CategoryFilterChip {
+                            horizontal-stretch: 1;
+                            label: "Select";
+                            active: root.active_category == 3;
+                            clicked => { root.active_category = 3; }
+                        }
+                        CategoryFilterChip {
+                            horizontal-stretch: 1;
+                            label: "Color";
+                            active: root.active_category == 4;
+                            clicked => { root.active_category = 4; }
+                        }
+                        CategoryFilterChip {
+                            horizontal-stretch: 1;
+                            label: "Geom";
+                            active: root.active_category == 5;
+                            clicked => { root.active_category = 5; }
+                        }
+                    }
+
+                    if root.active_category == 0 || root.active_category == 1: HorizontalLayout {
+                        spacing: MaterialStyleMetrics.spacing_4;
+
                         FilledButton {
-                            text: "Porous";
+                            text: "PTM";
                             enabled: root.enabled;
                             horizontal-stretch: 1;
-                            clicked => { root.add_modifier("calculator.porous"); }
+                            clicked => { root.add_modifier("calculator.ptm"); }
                         }
+                        FilledButton {
+                            text: "Ackland-J";
+                            enabled: root.enabled;
+                            horizontal-stretch: 1;
+                            clicked => { root.add_modifier("calculator.ackland_jones"); }
+                        }
+                        FilledButton {
+                            text: "Diamond";
+                            enabled: root.enabled;
+                            horizontal-stretch: 1;
+                            clicked => { root.add_modifier("calculator.diamond_id"); }
+                        }
+                        FilledButton {
+                            text: "Grains";
+                            enabled: root.enabled;
+                            horizontal-stretch: 1;
+                            clicked => { root.add_modifier("calculator.grain_segmentation"); }
+                        }
+                    }
+
+                    if root.active_category == 0 || root.active_category == 2: HorizontalLayout {
+                        spacing: MaterialStyleMetrics.spacing_4;
 
                         FilledButton {
                             text: "CSP";
@@ -148,6 +283,28 @@ export component PipelinePanel inherits Rectangle {
                             horizontal-stretch: 1;
                             clicked => { root.add_modifier("calculator.csp"); }
                         }
+                        FilledButton {
+                            text: "Strain";
+                            enabled: root.enabled;
+                            horizontal-stretch: 1;
+                            clicked => { root.add_modifier("calculator.atomic_strain"); }
+                        }
+                        FilledButton {
+                            text: "Wigner-S";
+                            enabled: root.enabled;
+                            horizontal-stretch: 1;
+                            clicked => { root.add_modifier("calculator.wigner_seitz"); }
+                        }
+                        FilledButton {
+                            text: "DXA";
+                            enabled: root.enabled;
+                            horizontal-stretch: 1;
+                            clicked => { root.add_modifier("calculator.dxa"); }
+                        }
+                    }
+
+                    if root.active_category == 0 || root.active_category == 3: HorizontalLayout {
+                        spacing: MaterialStyleMetrics.spacing_4;
 
                         FilledButton {
                             text: "Expr Sel";
@@ -155,36 +312,87 @@ export component PipelinePanel inherits Rectangle {
                             horizontal-stretch: 1;
                             clicked => { root.add_modifier("modifier.expression_selection"); }
                         }
-                    }
-
-                    HorizontalLayout {
-                        spacing: MaterialStyleMetrics.spacing_4;
-
+                        FilledButton {
+                            text: "Type";
+                            enabled: root.enabled;
+                            horizontal-stretch: 1;
+                            clicked => { root.add_modifier("modifier.select_type"); }
+                        }
+                        FilledButton {
+                            text: "Expand";
+                            enabled: root.enabled;
+                            horizontal-stretch: 1;
+                            clicked => { root.add_modifier("modifier.expand_selection"); }
+                        }
                         FilledButton {
                             text: "Delete";
                             enabled: root.enabled;
                             horizontal-stretch: 1;
                             clicked => { root.add_modifier("modifier.delete_selected"); }
                         }
+                    }
+
+                    if root.active_category == 0 || root.active_category == 4: HorizontalLayout {
+                        spacing: MaterialStyleMetrics.spacing_4;
 
                         FilledButton {
-                            text: "Color";
+                            text: "Color Map";
                             enabled: root.enabled;
                             horizontal-stretch: 1;
                             clicked => { root.add_modifier("modifier.color_coding"); }
                         }
+                        FilledButton {
+                            text: "Assign RGB";
+                            enabled: root.enabled;
+                            horizontal-stretch: 1;
+                            clicked => { root.add_modifier("modifier.assign_color"); }
+                        }
+                        FilledButton {
+                            text: "Compute";
+                            enabled: root.enabled;
+                            horizontal-stretch: 1;
+                            clicked => { root.add_modifier("modifier.compute_property"); }
+                        }
+                        FilledButton {
+                            text: "Invert";
+                            enabled: root.enabled;
+                            horizontal-stretch: 1;
+                            clicked => { root.add_modifier("modifier.invert_selection"); }
+                        }
+                    }
 
+                    if root.active_category == 0 || root.active_category == 5: HorizontalLayout {
+                        spacing: MaterialStyleMetrics.spacing_4;
+
+                        FilledButton {
+                            text: "Surface";
+                            enabled: root.enabled;
+                            horizontal-stretch: 1;
+                            clicked => { root.add_modifier("calculator.surface_mesh"); }
+                        }
+                        FilledButton {
+                            text: "Porous";
+                            enabled: root.enabled;
+                            horizontal-stretch: 1;
+                            clicked => { root.add_modifier("calculator.porous"); }
+                        }
                         FilledButton {
                             text: "Slice";
                             enabled: root.enabled;
                             horizontal-stretch: 1;
                             clicked => { root.add_modifier("modifier.slice_plane"); }
                         }
+                        FilledButton {
+                            text: "Wrap PBC";
+                            enabled: root.enabled;
+                            horizontal-stretch: 1;
+                            clicked => { root.add_modifier("modifier.wrap_unwrap_pbc"); }
+                        }
                     }
                 }
             }
 
-            // 3. Active Modifier Stack
+            // 3. Active Modifier Stack with Inline Accordion Inspector
             OutlinedCard {
                 Vertical {
                     padding: MaterialStyleMetrics.spacing_8;
@@ -192,23 +400,28 @@ export component PipelinePanel inherits Rectangle {
 
                     HorizontalLayout {
                         alignment: space-between;
+                        spacing: MaterialStyleMetrics.spacing_6;
 
                         MaterialText {
                             text: "Active Stack (" + root.modifiers.length + ")";
                             style: MaterialTypography.label_medium;
                             color: MaterialPalette.on_surface_variant;
                             vertical-alignment: center;
+                            horizontal-stretch: 1;
                         }
 
-                        FilledButton {
+                        if root.modifiers.length > 0: FilledButton {
                             text: "Clear";
-                            enabled: root.enabled && root.modifiers.length > 0;
-                            clicked => { root.clear_pipeline(); }
+                            enabled: root.enabled;
+                            clicked => {
+                                root.selected_modifier_index = -1;
+                                root.clear_pipeline();
+                            }
                         }
                     }
 
                     if root.modifiers.length == 0: MaterialText {
-                        text: "No modifiers added. Select a modifier above to build a non-destructive pipeline.";
+                        text: "No modifiers active. Pick a modifier above to build a non-destructive pipeline.";
                         style: MaterialTypography.body_small;
                         color: MaterialPalette.on_surface_variant;
                         wrap: word-wrap;
@@ -216,65 +429,171 @@ export component PipelinePanel inherits Rectangle {
 
                     for item[idx] in root.modifiers: Rectangle {
                         border-radius: MaterialStyleMetrics.border_radius_8;
-                        background: idx == root.selected_modifier_index ? MaterialPalette.secondary_container : MaterialPalette.surface_container_low;
-                        border-width: 1px;
-                        border-color: idx == root.selected_modifier_index ? MaterialPalette.primary : MaterialPalette.outline_variant;
+                        background: idx == root.selected_modifier_index
+                            ? MaterialPalette.secondary_container
+                            : MaterialPalette.surface_container_high;
 
-                        HorizontalLayout {
+                        Vertical {
                             padding: MaterialStyleMetrics.spacing_6;
                             spacing: MaterialStyleMetrics.spacing_4;
-                            alignment: space-between;
 
-                            CheckBox {
-                                check_state: item.enabled ? CheckState.checked : CheckState.unchecked;
-                                enabled: root.enabled;
-                                checked_state_changed(val) => {
-                                    root.toggle_modifier(idx, val == CheckState.checked);
+                            HorizontalLayout {
+                                spacing: MaterialStyleMetrics.spacing_4;
+                                alignment: space-between;
+
+                                CheckBox {
+                                    check_state: item.enabled ? CheckState.checked : CheckState.unchecked;
+                                    enabled: root.enabled;
+                                    checked_state_changed(state) => {
+                                        root.toggle_modifier(idx, state == CheckState.checked);
+                                    }
+                                }
+
+                                TouchArea {
+                                    horizontal-stretch: 1;
+                                    mouse-cursor: pointer;
+                                    clicked => {
+                                        root.selected_modifier_index =
+                                            (root.selected_modifier_index == idx) ? -1 : idx;
+                                        root.select_modifier(root.selected_modifier_index);
+                                    }
+
+                                    row_title := Vertical {
+                                        spacing: 2px;
+
+                                        MaterialText {
+                                            text: item.display_name;
+                                            style: MaterialTypography.label_medium;
+                                            color: item.enabled
+                                                ? MaterialPalette.on_surface
+                                                : MaterialPalette.on_surface_variant;
+                                        }
+
+                                        if item.summary != "": MaterialText {
+                                            text: item.category + " • " + item.summary;
+                                            style: MaterialTypography.body_small;
+                                            color: MaterialPalette.on_surface_variant;
+                                        }
+                                    }
+                                }
+
+                                FilledButton {
+                                    text: "↑";
+                                    enabled: root.enabled && idx > 0;
+                                    clicked => { root.move_modifier(idx, idx - 1); }
+                                }
+
+                                FilledButton {
+                                    text: "↓";
+                                    enabled: root.enabled && idx + 1 < root.modifiers.length;
+                                    clicked => { root.move_modifier(idx, idx + 1); }
+                                }
+
+                                FilledButton {
+                                    text: "×";
+                                    enabled: root.enabled;
+                                    clicked => {
+                                        if (root.selected_modifier_index == idx) {
+                                            root.selected_modifier_index = -1;
+                                        }
+                                        root.remove_modifier(idx);
+                                    }
                                 }
                             }
 
-                            TouchArea {
-                                horizontal-stretch: 1;
-                                min-height: info_col.min-height;
-                                preferred-height: info_col.preferred-height;
-                                clicked => {
-                                    root.selected_modifier_index = idx;
-                                    root.select_modifier(idx);
+                            // Inline Accordion Parameter Editor
+                            if idx == root.selected_modifier_index && (item.has_param1 || item.has_param2 || item.has_text || item.has_flag): Vertical {
+                                padding-top: MaterialStyleMetrics.spacing_4;
+                                spacing: MaterialStyleMetrics.spacing_6;
+
+                                if item.has_text: TextField {
+                                    label: item.text_label;
+                                    dense: true;
+                                    text: item.text_value;
+                                    enabled: root.enabled;
+                                    accepted(val) => {
+                                        root.update_modifier_params(idx, item.param1_value, item.param2_value, val, item.flag_value);
+                                    }
                                 }
 
-                                info_col := Vertical {
-                                    spacing: MaterialStyleMetrics.spacing_2;
+                                if item.has_param1: HorizontalLayout {
+                                    alignment: space-between;
+                                    spacing: MaterialStyleMetrics.spacing_6;
 
                                     MaterialText {
-                                        text: item.display_name;
-                                        style: MaterialTypography.label_medium;
-                                        color: item.enabled ? MaterialPalette.on_surface : MaterialPalette.on_surface_variant;
+                                        text: item.param1_label;
+                                        style: MaterialTypography.body_small;
+                                        color: MaterialPalette.on_surface;
+                                        vertical-alignment: center;
+                                        horizontal-stretch: 1;
                                     }
 
-                                    if item.summary != "": MaterialText {
-                                        text: item.summary;
-                                        style: MaterialTypography.body_small;
-                                        color: MaterialPalette.on_surface_variant;
+                                    NumberField {
+                                        width: 112px;
+                                        dense: true;
+                                        step: 0.1;
+                                        minimum: -1000.0;
+                                        maximum: 10000.0;
+                                        decimals: 2;
+                                        text: "" + (Math.round(item.param1_value * 100) / 100);
+                                        enabled: root.enabled;
+                                        value_changed(val) => {
+                                            if (val.is-float()) {
+                                                root.update_modifier_params(idx, val.to-float(), item.param2_value, item.text_value, item.flag_value);
+                                            }
+                                        }
                                     }
                                 }
-                            }
 
-                            FilledButton {
-                                text: "↑";
-                                enabled: root.enabled && idx > 0;
-                                clicked => { root.move_modifier(idx, idx - 1); }
-                            }
+                                if item.has_param2: HorizontalLayout {
+                                    alignment: space-between;
+                                    spacing: MaterialStyleMetrics.spacing_6;
 
-                            FilledButton {
-                                text: "↓";
-                                enabled: root.enabled && idx + 1 < root.modifiers.length;
-                                clicked => { root.move_modifier(idx, idx + 1); }
-                            }
+                                    MaterialText {
+                                        text: item.param2_label;
+                                        style: MaterialTypography.body_small;
+                                        color: MaterialPalette.on_surface;
+                                        vertical-alignment: center;
+                                        horizontal-stretch: 1;
+                                    }
 
-                            FilledButton {
-                                text: "×";
-                                enabled: root.enabled;
-                                clicked => { root.remove_modifier(idx); }
+                                    NumberField {
+                                        width: 112px;
+                                        dense: true;
+                                        step: 0.1;
+                                        minimum: -1000.0;
+                                        maximum: 10000.0;
+                                        decimals: 2;
+                                        text: "" + (Math.round(item.param2_value * 100) / 100);
+                                        enabled: root.enabled;
+                                        value_changed(val) => {
+                                            if (val.is-float()) {
+                                                root.update_modifier_params(idx, item.param1_value, val.to-float(), item.text_value, item.flag_value);
+                                            }
+                                        }
+                                    }
+                                }
+
+                                if item.has_flag: HorizontalLayout {
+                                    alignment: space-between;
+                                    spacing: MaterialStyleMetrics.spacing_6;
+
+                                    MaterialText {
+                                        text: item.flag_label;
+                                        style: MaterialTypography.body_small;
+                                        color: MaterialPalette.on_surface;
+                                        vertical-alignment: center;
+                                        horizontal-stretch: 1;
+                                    }
+
+                                    CheckBox {
+                                        check_state: item.flag_value ? CheckState.checked : CheckState.unchecked;
+                                        enabled: root.enabled;
+                                        checked_state_changed(state) => {
+                                            root.update_modifier_params(idx, item.param1_value, item.param2_value, item.text_value, state == CheckState.checked);
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

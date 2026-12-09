@@ -54,6 +54,8 @@ import {
     MeasurementLabelItem,
     HoveredAtomInfo,
     CameraBookmarkItem,
+    PipelineModifierItem,
+    PipelineStatusState,
 } from "Types.slint";
 
 import { MiniSideBar } from "nav/MiniSideBar.slint";
@@ -306,6 +308,8 @@ export component AppWindow inherits Window {
     in property <float> structure_3d_phase_halo_radius_ratio: 2.70;
     in property <float> structure_3d_atom_scale: 0.35;
     in property <float> structure_3d_bond_radius: 0.12;
+    in property <[PipelineModifierItem]> pipeline_modifiers: [];
+    in property <PipelineStatusState> pipeline_status;
     in property <bool> structure_3d_phase_dim_non_matching: false;
     in property <bool> structure_3d_phase_hide_non_matching: false;
     in property <[float]> structure_3d_phase_histogram_counts: [];
@@ -447,6 +451,7 @@ export component AppWindow inherits Window {
         else if (cmd_id == "panel_plot2d") { root.active_panel = 3; root.last_active_panel = 3; }
         else if (cmd_id == "panel_scene3d") { root.active_panel = 4; root.last_active_panel = 4; }
         else if (cmd_id == "panel_export") { root.active_panel = 5; root.last_active_panel = 5; }
+        else if (cmd_id == "panel_pipeline") { root.active_panel = 6; root.last_active_panel = 6; }
         else if (cmd_id == "show_shortcuts") { root.shortcuts_modal_open = true; }
         else if (cmd_id == "view_2d") {
             root.preview_active_tab = 0;
@@ -608,6 +613,17 @@ export component AppWindow inherits Window {
     callback set_viewport_bg_3d(int);
     callback set_lighting_preset_3d(int);
     callback toggle_motion_trails_3d(bool);
+
+    // Modifier Pipeline callbacks
+    callback pipeline_add_modifier(string);
+    callback pipeline_toggle_modifier(int, bool);
+    callback pipeline_move_modifier(int, int);
+    callback pipeline_remove_modifier(int);
+    callback pipeline_update_modifier_params(int, float, float, string, bool);
+    callback pipeline_clear();
+    callback pipeline_clear_cache();
+    callback pipeline_save_session();
+    callback pipeline_load_session();
     callback mini_hud_clicked_3d(float);
     callback set_slab_clip_3d(SlabClipState);
     callback reset_slab_clip_3d();
@@ -1210,6 +1226,20 @@ export component AppWindow inherits Window {
                     set_viewport_bg(bg) => { root.set_viewport_bg_3d(bg); }
                     set_lighting_preset(lp) => { root.set_lighting_preset_3d(lp); }
                     toggle_motion_trails(en) => { root.toggle_motion_trails_3d(en); }
+
+                    pipeline_modifiers: root.pipeline_modifiers;
+                    pipeline_status: root.pipeline_status;
+                    pipeline_add_modifier(type_id) => { root.pipeline_add_modifier(type_id); }
+                    pipeline_toggle_modifier(idx, en) => { root.pipeline_toggle_modifier(idx, en); }
+                    pipeline_move_modifier(from_i, to_i) => { root.pipeline_move_modifier(from_i, to_i); }
+                    pipeline_remove_modifier(idx) => { root.pipeline_remove_modifier(idx); }
+                    pipeline_update_modifier_params(idx, p1, p2, txt, flg) => {
+                        root.pipeline_update_modifier_params(idx, p1, p2, txt, flg);
+                    }
+                    pipeline_clear => { root.pipeline_clear(); }
+                    pipeline_clear_cache => { root.pipeline_clear_cache(); }
+                    pipeline_save_session => { root.pipeline_save_session(); }
+                    pipeline_load_session => { root.pipeline_load_session(); }
                 }
 
                 // Splitter Handle between Column 1 and Column 2

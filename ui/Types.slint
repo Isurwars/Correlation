@@ -405,8 +405,32 @@ export struct PipelineModifierItem {
     index: int,
     type_id: string,
     display_name: string,
+    category: string,
     summary: string,
     enabled: bool,
+    has_param1: bool,
+    param1_label: string,
+    param1_value: float,
+    has_param2: bool,
+    param2_label: string,
+    param2_value: float,
+    has_text: bool,
+    text_label: string,
+    text_value: string,
+    has_flag: bool,
+    flag_label: string,
+    flag_value: bool,
+}
+
+export struct PipelineStatusState {
+    evaluating: bool,
+    atom_count: int,
+    selected_count: int,
+    mesh_triangles: int,
+    dislocation_segments: int,
+    cache_hits: int,
+    cached_entries: int,
+    status_message: string,
 }
 
 

@@ -10,6 +10,7 @@
 #include "AppWindow.h"
 #include "app/viewmodel/PhaseExportManager.hpp"
 #include "app/viewmodel/TrajectoryExportManager.hpp"
+#include "pipeline/PipelineState.hpp"
 #include "plotters/ColormapService.hpp"
 #include "render3d/PolyhedraBuilder.hpp"
 #include "render3d/RayPicker.hpp"
@@ -1005,6 +1006,30 @@ void Structure3DController::setTrajectory(std::shared_ptr<const core::Trajectory
   syncElementLegendToWindow();
   requestRender();
   syncPhaseSearchToWindow();
+}
+
+void Structure3DController::applyPipelineState(const pipeline::PipelineState &state) {
+  if (state.cell().isEmpty()) {
+    return;
+  }
+  {
+    const std::scoped_lock lock(mutex_);
+    current_cell_ = state.cell();
+    scene_ = render3d::Scene3D::fromCell(current_cell_, bond_cutoff_scale_, render_bonds_,
+                                         in_cell_mode_, activeBondCutoffsLocked());
+    if (scene_ != nullptr) {
+      scene_->setBondRadius(bond_radius_);
+      scene_->applyPropertyOverrides(current_cell_);
+      scene_->meshes() = state.meshes();
+      scene_->setArrows(state.arrows());
+      if (state.slicePlane().has_value()) {
+        scene_->setSlicePlane(*state.slicePlane());
+      }
+      scene_dirty_ = true;
+    }
+  }
+  syncElementLegendToWindow();
+  requestRender();
 }
 
 void Structure3DController::set3DModeActive(bool active) {

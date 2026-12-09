@@ -35,12 +35,15 @@ import {
     Scene3DState,
     SlabClipState,
     CameraBookmarkItem,
+    PipelineModifierItem,
+    PipelineStatusState,
 } from "../Types.slint";
 
 import { StructurePanel } from "panels/StructurePanel.slint";
 import { SetupPanel } from "panels/SetupPanel.slint";
 import { AnalysesPanel } from "panels/AnalysesPanel.slint";
 import { ExportPanel } from "panels/ExportPanel.slint";
+import { PipelinePanel } from "panels/PipelinePanel.slint";
 import { CurveSidebar } from "../cards/preview/components/CurveSidebar.slint";
 import { Structure3DSidebar } from "../cards/preview/components/Structure3DSidebar.slint";
 
@@ -106,6 +109,19 @@ export component SidePanelHost inherits Vertical {
     in property <int> selected_plot_index: -1;
     callback save_plot();
     callback copy_plot_clipboard();
+
+    // Modifier Pipeline state (Panel 6)
+    in property <[PipelineModifierItem]> pipeline_modifiers: [];
+    in property <PipelineStatusState> pipeline_status;
+    callback pipeline_add_modifier(string);
+    callback pipeline_toggle_modifier(int, bool);
+    callback pipeline_move_modifier(int, int);
+    callback pipeline_remove_modifier(int);
+    callback pipeline_update_modifier_params(int, float, float, string, bool);
+    callback pipeline_clear();
+    callback pipeline_clear_cache();
+    callback pipeline_save_session();
+    callback pipeline_load_session();
     // Presets & 2D Plot Inspector state
     in property <[MenuItem]> preset_items: [];
     in-out property <int> selected_preset: -1;
@@ -545,6 +561,27 @@ export component SidePanelHost inherits Vertical {
             save_plot => { root.save_plot(); }
             copy_plot_clipboard => { root.copy_plot_clipboard(); }
             open_style_inspector => { root.open_style_inspector(); }
+        }
+
+        // Panel 6: Modifier Pipeline
+        panel_pipeline := PipelinePanel {
+            width: 100%;
+            height: 100%;
+            visible: root.active_panel == 6;
+            enabled: root.file_metadata.loaded;
+            modifiers: root.pipeline_modifiers;
+            status: root.pipeline_status;
+            add_modifier(type_id) => { root.pipeline_add_modifier(type_id); }
+            toggle_modifier(idx, en) => { root.pipeline_toggle_modifier(idx, en); }
+            move_modifier(from_i, to_i) => { root.pipeline_move_modifier(from_i, to_i); }
+            remove_modifier(idx) => { root.pipeline_remove_modifier(idx); }
+            update_modifier_params(idx, p1, p2, txt, flg) => {
+                root.pipeline_update_modifier_params(idx, p1, p2, txt, flg);
+            }
+            clear_pipeline => { root.pipeline_clear(); }
+            clear_cache => { root.pipeline_clear_cache(); }
+            save_session => { root.pipeline_save_session(); }
+            load_session => { root.pipeline_load_session(); }
         }
     }
 }

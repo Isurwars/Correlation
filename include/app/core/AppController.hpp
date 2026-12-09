@@ -29,6 +29,7 @@ namespace correlation::app {
 class AnalysisRunner;
 class FileIOHandler;
 class InputValidator;
+class PipelineController;
 class PlotController;
 class PresetController;
 class OnboardingController;
@@ -203,6 +204,13 @@ public:
     return onboarding_controller_.get();
   }
 
+  /**
+   * @brief Returns the PipelineController instance.
+   */
+  [[nodiscard]] PipelineController *getPipelineController() noexcept {
+    return pipeline_controller_.get();
+  }
+
   ///@}
 
 private:
@@ -220,6 +228,7 @@ private:
   std::unique_ptr<PresetController> preset_controller_;
   std::unique_ptr<OnboardingController> onboarding_controller_;
   std::unique_ptr<Structure3DController> structure_3d_controller_;
+  std::unique_ptr<PipelineController> pipeline_controller_;
   std::shared_ptr<std::atomic<bool>> alive_{std::make_shared<std::atomic<bool>>(true)};
   std::atomic<bool> export_3d_busy_{false};
   std::jthread export_3d_thread_;
@@ -233,6 +242,7 @@ private:
   void registerAnalysesCallbacks();
   void registerPlotCallbacks();
   void registerStructure3DCallbacks();
+  void registerPipelineCallbacks();
   void registerCameraCallbacks();
   void registerPhaseSearchCallbacks();
   void handleSelectDualLeftPlot(int idx);
