@@ -29,6 +29,8 @@ add_library(readers_obj OBJECT
     readers/ChgnetReader.cpp
     readers/GapReader.cpp
     readers/NequipReader.cpp
+    readers/LammpsDataReader.cpp
+    readers/DcdReader.cpp
 )
 target_include_directories(readers_obj PRIVATE
     ${PROJECT_SOURCE_DIR}/include
@@ -156,12 +158,16 @@ set(WRITERS_SOURCES
     writers/CSVWriter.cpp
     writers/ExportBundleWriter.cpp
     writers/FileWriter.cpp
+    writers/MeshExporter.cpp
     writers/WriterFactory.cpp
     writers/structure/StructureWriterFactory.cpp
     writers/structure/PoscarWriter.cpp
     writers/structure/CellWriter.cpp
     writers/structure/CifWriter.cpp
     writers/structure/CarWriter.cpp
+    writers/structure/LammpsDataWriter.cpp
+    writers/structure/LammpsDumpWriter.cpp
+    writers/structure/ExtXyzWriter.cpp
     writers/structure/StructureConverter.cpp
 )
 if(BUILD_WITH_ARROW)
