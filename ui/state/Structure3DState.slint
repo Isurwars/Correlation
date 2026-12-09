@@ -1,0 +1,222 @@
+// Correlation - Liquid and Amorphous Solid Analysis Tool
+// Copyright © 2013-2026 Isaías Rodríguez (isurwars@gmail.com)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
+
+import {
+    CameraHudState,
+    InspectedAtomInfo,
+    SlabClipState,
+    ElementLegendItem,
+    MeasurementLabelItem,
+    HoveredAtomInfo,
+    CameraBookmarkItem,
+    SceneOverlaysState,
+    RenderStudioState,
+    CrystalMarker,
+} from "../Types.slint";
+
+/// Global state and action callbacks for the 3D molecular viewport, phase search, and render studio.
+export global Structure3DState {
+    // 3D Viewport core properties
+    in-out property <image> structure_3d_image;
+    in-out property <int> structure_3d_current_frame: 0;
+    in-out property <int> structure_3d_total_frames: 0;
+    in-out property <bool> structure_3d_bonds_enabled: true;
+    in-out property <bool> structure_3d_wireframe_enabled: true;
+    in-out property <bool> structure_3d_in_cell: true;
+    in-out property <bool> structure_3d_isometric: false;
+    in-out property <bool> structure_3d_depth_cueing: true;
+    in-out property <bool> structure_3d_ssao_enabled: true;
+    in-out property <int> structure_3d_supercell_x: 1;
+    in-out property <int> structure_3d_supercell_y: 1;
+    in-out property <int> structure_3d_supercell_z: 1;
+    in-out property <bool> structure_3d_camera_animating: false;
+    in-out property <[ElementLegendItem]> structure_3d_element_legend: [];
+    in-out property <bool> structure_3d_has_hidden_elements: false;
+    in-out property <int> structure_3d_snapshot_scale: 1;
+    in-out property <int> structure_3d_snapshot_bg: 0;
+    in-out property <string> structure_3d_backend_label: "";
+    in-out property <bool> structure_3d_gpu_accelerated: false;
+    in-out property <bool> structure_3d_is_playing: false;
+
+    // Phase Search properties
+    in-out property <bool> structure_3d_phase_panel_open: false;
+    in-out property <bool> structure_3d_phase_enabled: false;
+    in-out property <bool> structure_3d_phase_computing: false;
+    in-out property <float> structure_3d_phase_prebake_progress: 0.0;
+    in-out property <int> structure_3d_phase_cached_frames: 0;
+    in-out property <int> structure_3d_phase_preset: 0;
+    in-out property <int> structure_3d_phase_descriptor: 0;
+    in-out property <int> structure_3d_phase_colormap: 0;
+    in-out property <float> structure_3d_phase_min_threshold: 0.46;
+    in-out property <float> structure_3d_phase_max_threshold: 0.58;
+    in-out property <float> structure_3d_phase_domain_min: 0.0;
+    in-out property <float> structure_3d_phase_domain_max: 1.0;
+    in-out property <float> structure_3d_phase_halo_intensity: 0.85;
+    in-out property <float> structure_3d_phase_halo_radius_ratio: 2.70;
+    in-out property <float> structure_3d_atom_scale: 0.35;
+    in-out property <float> structure_3d_bond_radius: 0.12;
+    in-out property <SceneOverlaysState> structure_3d_overlays: {
+        slice_enabled: false,
+        slice_nx: 0.0,
+        slice_ny: 0.0,
+        slice_nz: 1.0,
+        slice_offset: 0.0,
+        slice_slab_width: 0.0,
+        slice_invert: false,
+        meshes_visible: true,
+        meshes_wireframe: false,
+        meshes_opacity: 0.65,
+        arrows_visible: true,
+        show_scale_bar: true,
+        show_colorbar: true,
+        caption_text: "",
+    };
+    in-out property <RenderStudioState> structure_3d_render_studio: {
+        busy: false,
+        status_text: "Ready",
+        perf_badge: "Ready",
+        quad_view_enabled: false,
+        spp: 8,
+        ao_samples: 8,
+        ao_strength: 0.75,
+        roughness: 0.35,
+        dof_aperture: 0.0,
+        keyframe_count: 0,
+        video_fps: 30,
+        video_duration_sec: 4.0,
+        video_codec: 0,
+        ffmpeg_available: true,
+    };
+    in-out property <bool> structure_3d_phase_dim_non_matching: false;
+    in-out property <bool> structure_3d_phase_hide_non_matching: false;
+    in-out property <[float]> structure_3d_phase_histogram_counts: [];
+    in-out property <int> structure_3d_phase_matching_atoms: 0;
+    in-out property <int> structure_3d_phase_total_atoms: 0;
+    in-out property <string> structure_3d_phase_descriptor_name: "q̄₆";
+    in-out property <image> structure_3d_phase_colorbar_image;
+    in-out property <bool> structure_3d_phase_is_2d_mode: false;
+    in-out property <int> structure_3d_phase_descriptor_y: 1;
+    in-out property <float> structure_3d_phase_min_threshold_y: 0.0;
+    in-out property <float> structure_3d_phase_max_threshold_y: 0.3;
+    in-out property <float> structure_3d_phase_domain_min_y: 0.0;
+    in-out property <float> structure_3d_phase_domain_max_y: 1.0;
+    in-out property <string> structure_3d_phase_descriptor_name_y: "q̄₄";
+    in-out property <image> structure_3d_phase_heatmap_image;
+    in-out property <[CrystalMarker]> structure_3d_phase_crystal_markers: [];
+
+    // Per-Frame Distribution HUD
+    in-out property <bool> structure_3d_dist_hud_visible: true;
+    in-out property <bool> structure_3d_dist_has_data: false;
+    in-out property <image> structure_3d_dist_image;
+    in-out property <int> structure_3d_dist_metric: 0;
+    in-out property <string> structure_3d_dist_peak_text: "";
+    in-out property <bool> structure_3d_dist_in_mean: true;
+
+    // Camera HUD, Atom Inspector, Slab Clipping & Dual-View Radial Brushing
+    in-out property <CameraHudState> structure_3d_camera_hud: {
+        ax_x: 0.7,
+        ax_y: 0.3,
+        ay_x: 0.0,
+        ay_y: -0.9,
+        az_x: -0.7,
+        az_y: 0.3,
+        scale_bar_px: 64px,
+        scale_bar_label: "5 Å",
+    };
+    in-out property <InspectedAtomInfo> structure_3d_inspected_atom;
+    in-out property <int> structure_3d_isolate_shell_mode: 0;
+    in-out property <[MeasurementLabelItem]> structure_3d_measurement_labels: [];
+    in-out property <HoveredAtomInfo> structure_3d_hovered_atom;
+    in-out property <[CameraBookmarkItem]> structure_3d_camera_bookmarks: [];
+    in-out property <int> structure_3d_loop_start: 0;
+    in-out property <int> structure_3d_loop_end: -1;
+    in-out property <int> structure_3d_rep_preset: 0;
+    in-out property <int> structure_3d_color_mode: 0;
+    in-out property <int> structure_3d_viewport_bg: 0;
+    in-out property <int> structure_3d_lighting_preset: 0;
+    in-out property <bool> structure_3d_motion_trails: false;
+    in-out property <SlabClipState> structure_3d_slab_clip: {
+        enabled: false,
+        x_min: 0.0,
+        x_max: 1.0,
+        y_min: 0.0,
+        y_max: 1.0,
+        z_min: 0.0,
+        z_max: 1.0,
+    };
+    in-out property <string> structure_3d_radial_brush_text: "";
+    in-out property <string> structure_3d_measurement_text: "";
+    in-out property <bool> structure_3d_measure_mode: false;
+
+    // 3D Viewport callbacks
+    callback rotate_3d(float, float);
+    callback pan_3d(float, float);
+    callback zoom_3d(float);
+    callback reset_view_3d();
+    callback set_camera_preset_3d(int);
+    callback toggle_bonds_3d(bool);
+    callback toggle_wireframe_3d(bool);
+    callback toggle_in_cell_3d(bool);
+    callback toggle_projection_3d(bool);
+    callback toggle_depth_cueing_3d(bool);
+    callback toggle_ssao_3d(bool);
+    callback set_visual_supercell_3d(int, int, int);
+    callback reset_visual_supercell_3d();
+    callback export_trajectory_animation_3d(bool, int);
+    callback focus_picked_atom_3d();
+    callback tick_camera_animation_3d();
+    callback toggle_element_visibility_3d(string);
+    callback show_all_elements_3d();
+    callback export_snapshot_3d(int, int);
+    callback seek_frame_3d(int);
+    callback step_frame_3d(bool);
+    callback set_structure_3d_dist_metric(int);
+    callback toggle_structure_3d_dist_hud(bool);
+    callback viewport_3d_resized(length, length);
+    callback toggle_phase_search_3d(bool);
+    callback set_phase_preset_3d(int);
+    callback set_phase_descriptor_3d(int);
+    callback set_phase_colormap_3d(int);
+    callback set_phase_thresholds_3d(float, float);
+    callback set_phase_intensity_3d(float);
+    callback set_phase_radius_ratio_3d(float);
+    callback set_atom_scale_3d(float);
+    callback set_bond_radius_3d(float);
+    callback set_phase_dim_non_matching_3d(bool);
+    callback set_phase_hide_non_matching_3d(bool);
+    callback set_phase_2d_mode_3d(bool);
+    callback set_phase_descriptor_y_3d(int);
+    callback set_phase_thresholds_2d_3d(float, float, float, float);
+    callback export_phase_heatmap_png_3d();
+    callback pick_atom_3d(float, float);
+    callback clear_picked_atom_3d();
+    callback set_isolate_shell_mode_3d(int);
+    callback hover_atom_3d(float, float);
+    callback clear_hover_atom_3d();
+    callback measure_atom_3d(float, float);
+    callback clear_measurement_3d();
+    callback save_camera_bookmark_3d();
+    callback recall_camera_bookmark_3d(int);
+    callback delete_camera_bookmark_3d(int);
+    callback set_loop_range_3d(int, int);
+    callback set_rep_preset_3d(int);
+    callback set_color_mode_3d(int);
+    callback set_viewport_bg_3d(int);
+    callback set_lighting_preset_3d(int);
+    callback toggle_motion_trails_3d(bool);
+    callback set_scene_overlays_3d(SceneOverlaysState);
+    callback reset_scene_overlays_3d();
+    callback toggle_quad_view_3d(bool);
+    callback raytrace_preview_3d(int, int, float, float, float);
+    callback raytrace_export_png_3d(int, int, int, float, float, float);
+    callback add_camera_keyframe_3d();
+    callback make_orbit_timeline_3d(float);
+    callback clear_camera_timeline_3d();
+    callback export_video_3d(int, int, float);
+    callback export_mesh_3d(int);
+    callback mini_hud_clicked_3d(float);
+    callback set_slab_clip_3d(SlabClipState);
+    callback reset_slab_clip_3d();
+}

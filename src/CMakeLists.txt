@@ -417,6 +417,15 @@ if(BUILD_GUI)
         app/viewmodel/PipelineController.cpp
         app/viewmodel/PresetController.cpp
         app/viewmodel/Structure3DController.cpp
+        app/viewmodel/structure3d/Structure3DCamera.cpp
+        app/viewmodel/structure3d/Structure3DInspection.cpp
+        app/viewmodel/structure3d/Structure3DMeasurement.cpp
+        app/viewmodel/structure3d/Structure3DOverlays.cpp
+        app/viewmodel/structure3d/Structure3DPhaseBridge.cpp
+        app/viewmodel/structure3d/Structure3DPlayback.cpp
+        app/viewmodel/structure3d/Structure3DRenderStudio.cpp
+        app/viewmodel/structure3d/Structure3DSnapshotExport.cpp
+        app/viewmodel/structure3d/Structure3DStyling.cpp
         app/viewmodel/Structure3DRenderPipeline.cpp
         app/services/AnalysisRunner.cpp
         app/services/FileIOHandler.cpp

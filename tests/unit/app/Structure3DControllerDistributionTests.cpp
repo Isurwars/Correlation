@@ -77,10 +77,10 @@ TEST_F(Structure3DControllerDistributionTests, SetsStoreAndUpdatesWindowProperti
 
   controller.setDistributionStore(store);
 
-  EXPECT_TRUE(window().get_structure_3d_dist_has_data());
-  EXPECT_TRUE(window().get_structure_3d_dist_hud_visible());
-  EXPECT_EQ(window().get_structure_3d_dist_metric(), 0);
-  EXPECT_FALSE(std::string(window().get_structure_3d_dist_peak_text().data()).empty());
+  EXPECT_TRUE(window().global<Structure3DState>().get_structure_3d_dist_has_data());
+  EXPECT_TRUE(window().global<Structure3DState>().get_structure_3d_dist_hud_visible());
+  EXPECT_EQ(window().global<Structure3DState>().get_structure_3d_dist_metric(), 0);
+  EXPECT_FALSE(std::string(window().global<Structure3DState>().get_structure_3d_dist_peak_text().data()).empty());
 }
 
 TEST_F(Structure3DControllerDistributionTests, TogglesMetricAndUpdatesWindow) {
@@ -101,9 +101,9 @@ TEST_F(Structure3DControllerDistributionTests, TogglesMetricAndUpdatesWindow) {
   // Switch to PAD (metric 1)
   controller.handleSelectDistributionMetric(1);
 
-  EXPECT_TRUE(window().get_structure_3d_dist_has_data());
-  EXPECT_EQ(window().get_structure_3d_dist_metric(), 1);
-  EXPECT_NE(std::string(window().get_structure_3d_dist_peak_text().data()).find("109.5"),
+  EXPECT_TRUE(window().global<Structure3DState>().get_structure_3d_dist_has_data());
+  EXPECT_EQ(window().global<Structure3DState>().get_structure_3d_dist_metric(), 1);
+  EXPECT_NE(std::string(window().global<Structure3DState>().get_structure_3d_dist_peak_text().data()).find("109.5"),
             std::string::npos);
 }
 
@@ -121,9 +121,9 @@ TEST_F(Structure3DControllerDistributionTests, TogglesXRDMetricAndUpdatesWindow)
   // Switch to XRD (metric 3)
   controller.handleSelectDistributionMetric(3);
 
-  EXPECT_TRUE(window().get_structure_3d_dist_has_data());
-  EXPECT_EQ(window().get_structure_3d_dist_metric(), 3);
-  EXPECT_NE(std::string(window().get_structure_3d_dist_peak_text().data()).find("42.5"),
+  EXPECT_TRUE(window().global<Structure3DState>().get_structure_3d_dist_has_data());
+  EXPECT_EQ(window().global<Structure3DState>().get_structure_3d_dist_metric(), 3);
+  EXPECT_NE(std::string(window().global<Structure3DState>().get_structure_3d_dist_peak_text().data()).find("42.5"),
             std::string::npos);
 }
 
@@ -136,13 +136,13 @@ TEST_F(Structure3DControllerDistributionTests, TogglesHUDVisibility) {
   store->setMeanCurve(analysis::DistributionMetric::RDF, {1.0, 2.0});
 
   controller.setDistributionStore(store);
-  EXPECT_TRUE(window().get_structure_3d_dist_has_data());
+  EXPECT_TRUE(window().global<Structure3DState>().get_structure_3d_dist_has_data());
 
   controller.handleToggleDistributionHUD(false);
-  EXPECT_FALSE(window().get_structure_3d_dist_has_data());
+  EXPECT_FALSE(window().global<Structure3DState>().get_structure_3d_dist_has_data());
 
   controller.handleToggleDistributionHUD(true);
-  EXPECT_TRUE(window().get_structure_3d_dist_has_data());
+  EXPECT_TRUE(window().global<Structure3DState>().get_structure_3d_dist_has_data());
 }
 
 TEST_F(Structure3DControllerDistributionTests, LazyGeneratesOutOfRangeFrameAndSetsInMeanFlag) {
@@ -164,10 +164,10 @@ TEST_F(Structure3DControllerDistributionTests, LazyGeneratesOutOfRangeFrameAndSe
 
   controller.setDistributionStore(store);
 
-  EXPECT_TRUE(window().get_structure_3d_dist_has_data());
-  EXPECT_FALSE(window().get_structure_3d_dist_in_mean());
+  EXPECT_TRUE(window().global<Structure3DState>().get_structure_3d_dist_has_data());
+  EXPECT_FALSE(window().global<Structure3DState>().get_structure_3d_dist_in_mean());
   EXPECT_TRUE(store->hasFrame(analysis::DistributionMetric::RDF, 0));
-  EXPECT_NE(std::string(window().get_structure_3d_dist_peak_text().data()).find("2.00"),
+  EXPECT_NE(std::string(window().global<Structure3DState>().get_structure_3d_dist_peak_text().data()).find("2.00"),
             std::string::npos);
 }
 

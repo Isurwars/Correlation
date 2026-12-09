@@ -1,0 +1,236 @@
+// Correlation - Liquid and Amorphous Solid Analysis Tool
+// Copyright © 2013-2026 Isaías Rodríguez (isurwars@gmail.com)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
+
+import { Palette } from "std-widgets.slint";
+import { ToastState } from "../material/material.slint";
+import { OnboardingState } from "../Onboarding.slint";
+import { Structure3DState } from "../state/Structure3DState.slint";
+import { Plot2DState } from "../state/Plot2DState.slint";
+
+/// Root keyboard shortcut handler wrapping the main workspace FocusScope.
+export component AppKeyboardShortcuts inherits FocusScope {
+    in-out property <bool> shift_key_held: false;
+    in-out property <bool> command_palette_open: false;
+    in-out property <bool> shortcuts_modal_open: false;
+    in-out property <bool> esc_cancel_armed: false;
+    in-out property <bool> is_dark_theme: true;
+    in-out property <int> preview_active_tab: 0;
+    in-out property <int> active_panel: 0;
+    in-out property <int> last_active_panel: 0;
+
+    in property <bool> file_loaded: false;
+    in property <bool> analysis_running: false;
+    in property <bool> analysis_done: false;
+    in property <bool> has_validation_errors: false;
+
+    callback toggle_zen_mode();
+    callback cancel_analysis();
+    callback browse_file();
+    callback export_structure();
+    callback run_analysis();
+    callback write_files();
+    callback theme_changed(bool);
+    callback preview_tab_changed(int);
+
+    key-released(event) => {
+        root.shift_key_held = event.modifiers.shift;
+        return reject;
+    }
+
+    key-pressed(event) => {
+        root.shift_key_held = event.modifiers.shift;
+        if (event.modifiers.control && (event.text == "k" || event.text == "K")) {
+            root.shortcuts_modal_open = false;
+            root.command_palette_open = !root.command_palette_open;
+            return accept;
+        }
+        if (event.modifiers.control && event.text == "\\") {
+            root.toggle_zen_mode();
+            return accept;
+        }
+        if (event.text == "?" || event.text == Key.F1) {
+            root.command_palette_open = false;
+            root.shortcuts_modal_open = !root.shortcuts_modal_open;
+            return accept;
+        }
+        if (event.text == Key.Escape) {
+            if (root.command_palette_open) {
+                root.command_palette_open = false;
+                return accept;
+            }
+            if (root.shortcuts_modal_open) {
+                root.shortcuts_modal_open = false;
+                return accept;
+            }
+            if (Structure3DState.structure_3d_measurement_text != "") {
+                Structure3DState.clear_measurement_3d();
+                return accept;
+            }
+            if (Structure3DState.structure_3d_measure_mode) {
+                Structure3DState.structure_3d_measure_mode = false;
+                return accept;
+            }
+            if (Structure3DState.structure_3d_inspected_atom.valid) {
+                Structure3DState.clear_picked_atom_3d();
+                return accept;
+            }
+            if (root.analysis_running) {
+                if (root.esc_cancel_armed) {
+                    root.esc_cancel_armed = false;
+                    root.cancel_analysis();
+                    ToastState.show("Analysis cancelled", 2);
+                } else {
+                    root.esc_cancel_armed = true;
+                    ToastState.show("Press Esc again within 2s to cancel running analysis", 2);
+                }
+            }
+            return accept;
+        }
+        if (event.modifiers.control && (event.text == "o" || event.text == "O")) {
+            root.browse_file();
+            return accept;
+        }
+        if (event.modifiers.control && (event.text == "e" || event.text == "E")) {
+            if (root.file_loaded) {
+                root.export_structure();
+            }
+            return accept;
+        }
+        if (event.modifiers.control && (event.text == "r" || event.text == "R")) {
+            if (root.file_loaded && !root.has_validation_errors && !root.analysis_running) {
+                root.run_analysis();
+            }
+            return accept;
+        }
+        if (event.modifiers.control && event.modifiers.shift && (event.text == "z" || event.text == "Z")) {
+            OnboardingState.redo_options();
+            return accept;
+        }
+        if (event.modifiers.control && (event.text == "z" || event.text == "Z")) {
+            OnboardingState.undo_options();
+            return accept;
+        }
+        if (event.modifiers.control && (event.text == "y" || event.text == "Y")) {
+            OnboardingState.redo_options();
+            return accept;
+        }
+        if (event.modifiers.control && event.modifiers.shift && (event.text == "s" || event.text == "S")) {
+            if (Plot2DState.selected_plot_index >= 0) {
+                Plot2DState.save_plot();
+            }
+            return accept;
+        }
+        if (event.modifiers.control && (event.text == "s" || event.text == "S")) {
+            if (root.analysis_done) {
+                root.write_files();
+                ToastState.show("Exporting analysis data files...", 1);
+            }
+            return accept;
+        }
+        if (event.modifiers.control && (event.text == "d" || event.text == "D")) {
+            let next_dark = Palette.color-scheme != ColorScheme.dark;
+            root.is_dark_theme = next_dark;
+            Palette.color-scheme = next_dark ? ColorScheme.dark : ColorScheme.light;
+            root.theme_changed(next_dark);
+            ToastState.show(next_dark ? "Switched to Dark Theme" : "Switched to Light Theme", 0);
+            return accept;
+        }
+        if (event.modifiers.control && event.text == "]") {
+            if (Plot2DState.plot_items.length > 0) {
+                Plot2DState.select_plot(Math.min(Plot2DState.selected_plot_index + 1, Plot2DState.plot_items.length - 1));
+            }
+            return accept;
+        }
+        if (event.modifiers.control && event.text == "[") {
+            if (Plot2DState.plot_items.length > 0) {
+                Plot2DState.select_plot(Math.max(Plot2DState.selected_plot_index - 1, 0));
+            }
+            return accept;
+        }
+        if (event.modifiers.control && (event.text == "c" || event.text == "C")) {
+            if ((root.preview_active_tab == 0 || root.preview_active_tab == 2) && Plot2DState.selected_plot_index >= 0) {
+                Plot2DState.copy_plot_clipboard();
+                ToastState.show("Plot SVG copied to clipboard", 1);
+                return accept;
+            }
+        }
+        if (event.text == " ") {
+            if ((root.preview_active_tab == 1 || root.preview_active_tab == 2) && Structure3DState.structure_3d_total_frames > 1) {
+                Structure3DState.structure_3d_is_playing = !Structure3DState.structure_3d_is_playing;
+                return accept;
+            }
+        }
+        if (event.text == Key.LeftArrow) {
+            if ((root.preview_active_tab == 1 || root.preview_active_tab == 2) && Structure3DState.structure_3d_total_frames > 1) {
+                Structure3DState.step_frame_3d(false);
+                return accept;
+            }
+        }
+        if (event.text == Key.RightArrow) {
+            if ((root.preview_active_tab == 1 || root.preview_active_tab == 2) && Structure3DState.structure_3d_total_frames > 1) {
+                Structure3DState.step_frame_3d(true);
+                return accept;
+            }
+        }
+        if (event.text == "f" || event.text == "F") {
+            if ((root.preview_active_tab == 1 || root.preview_active_tab == 2) && Structure3DState.structure_3d_inspected_atom.valid) {
+                Structure3DState.focus_picked_atom_3d();
+                return accept;
+            }
+        }
+        if (event.text == "m" || event.text == "M") {
+            if ((root.preview_active_tab == 1 || root.preview_active_tab == 2) && root.file_loaded) {
+                Structure3DState.structure_3d_measure_mode = !Structure3DState.structure_3d_measure_mode;
+                return accept;
+            }
+        }
+        if (event.text == "h" || event.text == "H") {
+            if (root.preview_active_tab == 0) {
+                Plot2DState.reset_zoom();
+                return accept;
+            }
+            if (root.preview_active_tab == 1) {
+                Structure3DState.reset_view_3d();
+                return accept;
+            }
+            if (root.preview_active_tab == 2) {
+                Plot2DState.reset_zoom();
+                Structure3DState.reset_view_3d();
+                return accept;
+            }
+        }
+        if (event.text == "1" || ((event.modifiers.alt || event.modifiers.control) && event.text == "1")) {
+            root.preview_active_tab = 0;
+            root.preview_tab_changed(0);
+            if (root.active_panel == 3 || root.active_panel == 4) {
+                root.active_panel = 3;
+                root.last_active_panel = 3;
+            }
+            return accept;
+        }
+        if (event.text == "2" || ((event.modifiers.alt || event.modifiers.control) && event.text == "2")) {
+            root.preview_active_tab = 1;
+            root.preview_tab_changed(1);
+            if (root.active_panel == 3 || root.active_panel == 4) {
+                root.active_panel = 4;
+                root.last_active_panel = 4;
+            }
+            return accept;
+        }
+        if (event.text == "3" || ((event.modifiers.alt || event.modifiers.control) && event.text == "3")) {
+            root.preview_active_tab = 2;
+            root.preview_tab_changed(2);
+            return accept;
+        }
+        if (event.text == "4" || ((event.modifiers.alt || event.modifiers.control) && event.text == "4")) {
+            root.preview_active_tab = 3;
+            root.preview_tab_changed(3);
+            return accept;
+        }
+        return reject;
+    }
+
+    @children
+}

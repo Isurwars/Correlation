@@ -559,11 +559,11 @@ void PipelineController::clearCache() {
   }
   const auto stats = cacheStats();
   safeInvokeOnWindow([this, stats] {
-    auto status = window_.get_pipeline_status();
+    auto status = window_.global<PipelineState>().get_pipeline_status();
     status.cache_hits = static_cast<int>(stats.hits);
     status.cached_entries = static_cast<int>(stats.cached_entries);
     status.status_message = "Cache cleared";
-    window_.set_pipeline_status(status);
+    window_.global<PipelineState>().set_pipeline_status(status);
   });
 }
 
@@ -582,9 +582,9 @@ bool PipelineController::saveSession(const std::filesystem::path &file_path) {
     return false;
   }
   safeInvokeOnWindow([this, name = file_path.filename().string()] {
-    auto status = window_.get_pipeline_status();
+    auto status = window_.global<PipelineState>().get_pipeline_status();
     status.status_message = slint::SharedString("Saved " + name);
-    window_.set_pipeline_status(status);
+    window_.global<PipelineState>().set_pipeline_status(status);
   });
   return true;
 }
@@ -717,7 +717,7 @@ void PipelineController::syncModifiersToWindow() {
   }
   safeInvokeOnWindow([this, items = std::move(items)] {
     const auto model = std::make_shared<slint::VectorModel<PipelineModifierItem>>(items);
-    window_.set_pipeline_modifiers(model);
+    window_.global<PipelineState>().set_pipeline_modifiers(model);
   });
 }
 
@@ -735,7 +735,7 @@ void PipelineController::syncStatusToWindow(bool evaluating, std::size_t atoms,
     status.cache_hits = static_cast<int>(stats.hits);
     status.cached_entries = static_cast<int>(stats.cached_entries);
     status.status_message = slint::SharedString(message);
-    window_.set_pipeline_status(status);
+    window_.global<PipelineState>().set_pipeline_status(status);
   });
 }
 

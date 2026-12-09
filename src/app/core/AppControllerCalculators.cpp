@@ -180,7 +180,7 @@ void AppController::populateCalculatorGroups() {
 
   // Update rows in place when the layout is unchanged so that Slint keeps the existing
   // delegates (open sub-trees, scroll offset) instead of rebuilding the whole tree.
-  const auto existing = window_.get_calculator_groups();
+  const auto existing = window_.global<AnalysisPanelState>().get_calculator_groups();
   if (hasSameGroupLayout(existing, grouped.order)) {
     for (size_t idx = 0; idx < groups.size(); ++idx) {
       existing->set_row_data(idx, groups[idx]);
@@ -190,10 +190,10 @@ void AppController::populateCalculatorGroups() {
     for (const auto &group : groups) {
       groups_model->push_back(group);
     }
-    window_.set_calculator_groups(groups_model);
+    window_.global<AnalysisPanelState>().set_calculator_groups(groups_model);
   }
-  window_.set_total_calculator_count(total_count);
-  window_.set_enabled_calculator_count(total_enabled);
+  window_.global<AnalysisPanelState>().set_total_calculator_count(total_count);
+  window_.global<AnalysisPanelState>().set_enabled_calculator_count(total_enabled);
 }
 
 void AppController::setCalculatorsEnabled(bool enabled, std::string_view group_filter) {
@@ -256,8 +256,8 @@ void AppController::populateExportAnalyses() {
     item.enabled = true;
     model->push_back(item);
   }
-  window_.set_export_analysis_items(model);
-  window_.set_export_all_analyses(true);
+  window_.global<AnalysisPanelState>().set_export_analysis_items(model);
+  window_.global<AnalysisPanelState>().set_export_all_analyses(true);
 }
 
 } // namespace correlation::app

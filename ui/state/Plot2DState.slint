@@ -1,0 +1,82 @@
+// Correlation - Liquid and Amorphous Solid Analysis Tool
+// Copyright © 2013-2026 Isaías Rodríguez (isurwars@gmail.com)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
+
+import { MenuItem } from "../material/material.slint";
+import {
+    CalibrationPair,
+    ComparisonCurveData,
+    CurveToggleItem,
+    PlotAxisSettings,
+    TableRow,
+    TaggedPeakRecord,
+} from "../Types.slint";
+
+/// Global state and callbacks for 2D distribution plots, curve styling, markers, calibration, and data table.
+export global Plot2DState {
+    // Plot preview & series state
+    in-out property <image> preview_plot;
+    in-out property <[MenuItem]> plot_items: [];
+    in-out property <[CurveToggleItem]> curve_toggle_items: [];
+    in-out property <int> selected_plot_index: -1;
+    in-out property <int> pinned_runs_count: 0;
+    in-out property <bool> is_radial_plot_active: false;
+
+    // Interactive viewport & markers
+    in-out property <string> hover_coord_text: "";
+    in-out property <bool> has_active_zoom: false;
+    in-out property <int> markers_count: 0;
+    in-out property <[TaggedPeakRecord]> tagged_peaks: [];
+    in-out property <[CalibrationPair]> calibration_pairs: [];
+    in-out property <int> active_calibration_pair_index: 0;
+
+    // Table & comparison overlays
+    in-out property <[string]> table_headers: [];
+    in-out property <[TableRow]> table_rows: [];
+    in-out property <[ComparisonCurveData]> comparison_curves: [];
+    in-out property <bool> show_difference: false;
+
+    // Axis & curve styling settings
+    in-out property <bool> plot_settings_open: false;
+    in-out property <PlotAxisSettings> axis_settings;
+    in-out property <int> selected_curve_id: 0;
+    in-out property <int> active_color_picker_id: -1;
+
+    // Callbacks
+    callback select_plot(int);
+    callback toggle_curve_visibility(int, bool);
+    callback toggle_all_curves(bool);
+    callback filter_curves(string);
+    callback invert_curves();
+    callback set_curve_color(int, string);
+    callback set_curve_width(string);
+    callback save_plot();
+    callback copy_plot_clipboard();
+    callback pin_run();
+    callback clear_pinned_runs();
+    callback import_comparison_file();
+    callback remove_comparison_curve(int);
+    callback toggle_difference_plot(bool);
+    callback clear_comparison_curves();
+    callback mouse_move(length, length, bool, length, length);
+    callback plot_resized(length, length);
+    callback zoom_to_rect(float, float, float, float);
+    callback plot_pan(float, float);
+    callback plot_wheel_zoom(float, float, float);
+    callback reset_zoom();
+    callback add_marker_at(float, float, bool);
+    callback add_marker(bool);
+    callback clear_markers();
+    callback apply_axis_settings();
+    callback reset_axis_settings();
+    callback select_calibration_pair(int);
+    callback auto_detect_cutoff(int);
+    callback reset_calibration_pair(int);
+    callback drag_cutoff_handle(int, bool, length);
+    callback tag_peak_at(float, float);
+    callback tag_peak_range(float, float);
+    callback remove_tagged_peak(int);
+    callback clear_tagged_peaks();
+    callback export_tagged_peaks();
+}

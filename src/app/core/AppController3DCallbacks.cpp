@@ -134,160 +134,160 @@ void AppController::registerStructure3DCallbacks() {
 }
 
 void AppController::registerCameraCallbacks() {
-  window_.on_rotate_3d([this](float delta_x, float delta_y) {
+  window_.global<Structure3DState>().on_rotate_3d([this](float delta_x, float delta_y) {
     structure_3d_controller_->handleRotate(delta_x, delta_y);
   });
 
-  window_.on_pan_3d([this](float delta_x, float delta_y) {
+  window_.global<Structure3DState>().on_pan_3d([this](float delta_x, float delta_y) {
     structure_3d_controller_->handlePan(delta_x, delta_y);
   });
 
-  window_.on_zoom_3d([this](float delta) { structure_3d_controller_->handleZoom(delta); });
+  window_.global<Structure3DState>().on_zoom_3d([this](float delta) { structure_3d_controller_->handleZoom(delta); });
 
-  window_.on_reset_view_3d([this] { structure_3d_controller_->handleResetView(); });
+  window_.global<Structure3DState>().on_reset_view_3d([this] { structure_3d_controller_->handleResetView(); });
 
-  window_.on_set_camera_preset_3d(
+  window_.global<Structure3DState>().on_set_camera_preset_3d(
       [this](int preset_idx) { structure_3d_controller_->handleSetCameraPreset(preset_idx); });
 
-  window_.on_toggle_bonds_3d(
+  window_.global<Structure3DState>().on_toggle_bonds_3d(
       [this](bool enabled) { structure_3d_controller_->handleToggleBonds(enabled); });
 
-  window_.on_toggle_wireframe_3d(
+  window_.global<Structure3DState>().on_toggle_wireframe_3d(
       [this](bool enabled) { structure_3d_controller_->handleToggleWireframe(enabled); });
 
-  window_.on_toggle_in_cell_3d(
+  window_.global<Structure3DState>().on_toggle_in_cell_3d(
       [this](bool enabled) { structure_3d_controller_->handleToggleInCell(enabled); });
 
-  window_.on_toggle_projection_3d(
+  window_.global<Structure3DState>().on_toggle_projection_3d(
       [this](bool enabled) { structure_3d_controller_->handleToggleProjection(enabled); });
 
-  window_.on_toggle_depth_cueing_3d(
+  window_.global<Structure3DState>().on_toggle_depth_cueing_3d(
       [this](bool enabled) { structure_3d_controller_->handleToggleDepthCueing(enabled); });
 
-  window_.on_toggle_ssao_3d(
+  window_.global<Structure3DState>().on_toggle_ssao_3d(
       [this](bool enabled) { structure_3d_controller_->handleToggleSsao(enabled); });
 
-  window_.on_set_visual_supercell_3d([this](int rep_a, int rep_b, int rep_c) {
+  window_.global<Structure3DState>().on_set_visual_supercell_3d([this](int rep_a, int rep_b, int rep_c) {
     structure_3d_controller_->handleSetVisualSupercell(rep_a, rep_b, rep_c);
   });
 
-  window_.on_reset_visual_supercell_3d(
+  window_.global<Structure3DState>().on_reset_visual_supercell_3d(
       [this] { structure_3d_controller_->handleResetVisualSupercell(); });
 
-  window_.on_export_trajectory_animation_3d([this](bool as_gif, int bg_mode) {
+  window_.global<Structure3DState>().on_export_trajectory_animation_3d([this](bool as_gif, int bg_mode) {
     handleExportTrajectoryAnimation(window_, *structure_3d_controller_, alive_, export_3d_busy_,
                                     export_3d_thread_, as_gif, bg_mode);
   });
 
-  window_.on_focus_picked_atom_3d([this] { structure_3d_controller_->handleFocusPickedAtom(); });
+  window_.global<Structure3DState>().on_focus_picked_atom_3d([this] { structure_3d_controller_->handleFocusPickedAtom(); });
 
-  window_.on_tick_camera_animation_3d([this] { structure_3d_controller_->tickCameraAnimation(); });
+  window_.global<Structure3DState>().on_tick_camera_animation_3d([this] { structure_3d_controller_->tickCameraAnimation(); });
 
-  window_.on_toggle_element_visibility_3d([this](const slint::SharedString &symbol) {
+  window_.global<Structure3DState>().on_toggle_element_visibility_3d([this](const slint::SharedString &symbol) {
     structure_3d_controller_->handleToggleElementVisibility(std::string(symbol));
   });
 
-  window_.on_show_all_elements_3d([this] { structure_3d_controller_->handleShowAllElements(); });
+  window_.global<Structure3DState>().on_show_all_elements_3d([this] { structure_3d_controller_->handleShowAllElements(); });
 
-  window_.on_export_snapshot_3d([this](int scale_idx, int bg_mode) {
+  window_.global<Structure3DState>().on_export_snapshot_3d([this](int scale_idx, int bg_mode) {
     handleExportSnapshot(window_, *structure_3d_controller_, alive_, export_3d_busy_,
                          export_3d_thread_, scale_idx, bg_mode);
   });
 
-  window_.on_seek_frame_3d([this](int frame_idx) {
+  window_.global<Structure3DState>().on_seek_frame_3d([this](int frame_idx) {
     structure_3d_controller_->handleSeekFrame(frame_idx);
     if (file_io_handler_) {
       file_io_handler_->updateBoxDiagnosticsForFrame(
-          static_cast<size_t>(std::max(0, window_.get_structure_3d_current_frame())));
+          static_cast<size_t>(std::max(0, window_.global<Structure3DState>().get_structure_3d_current_frame())));
     }
     if (window_.get_preview_active_tab() == 2 && plot_controller_ != nullptr) {
-      plot_controller_->requestPlotUpdate(window_.get_selected_plot_index(), false);
+      plot_controller_->requestPlotUpdate(window_.global<Plot2DState>().get_selected_plot_index(), false);
     }
   });
 
-  window_.on_step_frame_3d([this](bool forward) {
+  window_.global<Structure3DState>().on_step_frame_3d([this](bool forward) {
     structure_3d_controller_->handleStepFrame(forward);
     if (file_io_handler_) {
       file_io_handler_->updateBoxDiagnosticsForFrame(
-          static_cast<size_t>(std::max(0, window_.get_structure_3d_current_frame())));
+          static_cast<size_t>(std::max(0, window_.global<Structure3DState>().get_structure_3d_current_frame())));
     }
     if (window_.get_preview_active_tab() == 2 && plot_controller_ != nullptr) {
-      plot_controller_->requestPlotUpdate(window_.get_selected_plot_index(), false);
+      plot_controller_->requestPlotUpdate(window_.global<Plot2DState>().get_selected_plot_index(), false);
     }
   });
 
-  window_.on_set_structure_3d_dist_metric([this](int metric_idx) {
+  window_.global<Structure3DState>().on_set_structure_3d_dist_metric([this](int metric_idx) {
     if (structure_3d_controller_) {
       structure_3d_controller_->handleSelectDistributionMetric(metric_idx);
     }
   });
 
-  window_.on_toggle_structure_3d_dist_hud([this](bool visible) {
+  window_.global<Structure3DState>().on_toggle_structure_3d_dist_hud([this](bool visible) {
     if (structure_3d_controller_) {
       structure_3d_controller_->handleToggleDistributionHUD(visible);
     }
   });
 
-  window_.on_viewport_3d_resized([this](float width, float height) {
+  window_.global<Structure3DState>().on_viewport_3d_resized([this](float width, float height) {
     structure_3d_controller_->handleViewportResized(width, height);
   });
 
-  window_.on_pick_atom_3d([this](float norm_x, float norm_y) {
+  window_.global<Structure3DState>().on_pick_atom_3d([this](float norm_x, float norm_y) {
     structure_3d_controller_->handlePickAtom(norm_x, norm_y);
   });
 
-  window_.on_clear_picked_atom_3d([this] { structure_3d_controller_->clearPickedAtom(); });
+  window_.global<Structure3DState>().on_clear_picked_atom_3d([this] { structure_3d_controller_->clearPickedAtom(); });
 
-  window_.on_set_isolate_shell_mode_3d(
+  window_.global<Structure3DState>().on_set_isolate_shell_mode_3d(
       [this](int mode) { structure_3d_controller_->handleSetIsolateShellMode(mode); });
 
-  window_.on_hover_atom_3d([this](float norm_x, float norm_y) {
+  window_.global<Structure3DState>().on_hover_atom_3d([this](float norm_x, float norm_y) {
     structure_3d_controller_->handleHoverAtom(norm_x, norm_y);
   });
 
-  window_.on_clear_hover_atom_3d([this] { structure_3d_controller_->clearHoverAtom(); });
+  window_.global<Structure3DState>().on_clear_hover_atom_3d([this] { structure_3d_controller_->clearHoverAtom(); });
 
-  window_.on_measure_atom_3d([this](float norm_x, float norm_y) {
+  window_.global<Structure3DState>().on_measure_atom_3d([this](float norm_x, float norm_y) {
     structure_3d_controller_->handleMeasureAtom(norm_x, norm_y);
   });
 
-  window_.on_clear_measurement_3d([this] { structure_3d_controller_->clearMeasurement(); });
+  window_.global<Structure3DState>().on_clear_measurement_3d([this] { structure_3d_controller_->clearMeasurement(); });
 
-  window_.on_save_camera_bookmark_3d(
+  window_.global<Structure3DState>().on_save_camera_bookmark_3d(
       [this] { structure_3d_controller_->handleSaveCameraBookmark(); });
 
-  window_.on_recall_camera_bookmark_3d([this](int bookmark_id) {
+  window_.global<Structure3DState>().on_recall_camera_bookmark_3d([this](int bookmark_id) {
     structure_3d_controller_->handleRecallCameraBookmark(bookmark_id);
   });
 
-  window_.on_delete_camera_bookmark_3d([this](int bookmark_id) {
+  window_.global<Structure3DState>().on_delete_camera_bookmark_3d([this](int bookmark_id) {
     structure_3d_controller_->handleDeleteCameraBookmark(bookmark_id);
   });
 
-  window_.on_set_loop_range_3d([this](int start_frame, int end_frame) {
+  window_.global<Structure3DState>().on_set_loop_range_3d([this](int start_frame, int end_frame) {
     structure_3d_controller_->handleSetLoopRange(start_frame, end_frame);
   });
 
-  window_.on_set_rep_preset_3d([this](int preset_idx) {
+  window_.global<Structure3DState>().on_set_rep_preset_3d([this](int preset_idx) {
     structure_3d_controller_->handleSetRepresentationPreset(preset_idx);
   });
 
-  window_.on_set_color_mode_3d(
+  window_.global<Structure3DState>().on_set_color_mode_3d(
       [this](int mode) { structure_3d_controller_->handleSetAtomColorMode(mode); });
 
-  window_.on_set_viewport_bg_3d(
+  window_.global<Structure3DState>().on_set_viewport_bg_3d(
       [this](int bg_mode) { structure_3d_controller_->handleSetViewportBackground(bg_mode); });
 
-  window_.on_set_lighting_preset_3d(
+  window_.global<Structure3DState>().on_set_lighting_preset_3d(
       [this](int preset_idx) { structure_3d_controller_->handleSetLightingPreset(preset_idx); });
 
-  window_.on_toggle_motion_trails_3d(
+  window_.global<Structure3DState>().on_toggle_motion_trails_3d(
       [this](bool enabled) { structure_3d_controller_->handleToggleMotionTrails(enabled); });
 
-  window_.on_mini_hud_clicked_3d(
+  window_.global<Structure3DState>().on_mini_hud_clicked_3d(
       [this](float norm_x) { structure_3d_controller_->handleMiniHudClick(norm_x); });
 
-  window_.on_set_slab_clip_3d([this](const SlabClipState &state) {
+  window_.global<Structure3DState>().on_set_slab_clip_3d([this](const SlabClipState &state) {
     structure_3d_controller_->setSlabClipConfig(SlabClipConfig{
         .enabled = state.enabled,
         .x_min = state.x_min,
@@ -299,7 +299,7 @@ void AppController::registerCameraCallbacks() {
     });
   });
 
-  window_.on_reset_slab_clip_3d([this] { structure_3d_controller_->resetSlabClip(); });
+  window_.global<Structure3DState>().on_reset_slab_clip_3d([this] { structure_3d_controller_->resetSlabClip(); });
 }
 
 void AppController::handleSelectDualLeftPlot(int idx) {
@@ -313,7 +313,7 @@ void AppController::handleSelectDualLeftPlot(int idx) {
       const auto keys = plot_controller_->availablePlotKeys();
       for (std::size_t i = 0; i < keys.size(); ++i) {
         if (keys[i] == "2D Phase Heatmap") {
-          window_.set_selected_plot_index(static_cast<int>(i));
+          window_.global<Plot2DState>().set_selected_plot_index(static_cast<int>(i));
           break;
         }
       }
@@ -340,7 +340,7 @@ void AppController::handleSelectDualLeftPlot(int idx) {
   const auto keys = plot_controller_->availablePlotKeys();
   for (std::size_t i = 0; i < keys.size(); ++i) {
     if (keys[i] == target_prefix || keys[i].starts_with(target_prefix)) {
-      window_.set_selected_plot_index(static_cast<int>(i));
+      window_.global<Plot2DState>().set_selected_plot_index(static_cast<int>(i));
       plot_controller_->requestPlotUpdate(static_cast<int>(i), true);
       break;
     }
@@ -373,66 +373,66 @@ void AppController::registerPhaseSearchCallbacks() {
       plot_controller_->syncPlotListForActiveTab(0);
     }
     if ((tab == 0 || tab == 2) && plot_controller_ != nullptr) {
-      plot_controller_->requestPlotUpdate(window_.get_selected_plot_index(), true);
+      plot_controller_->requestPlotUpdate(window_.global<Plot2DState>().get_selected_plot_index(), true);
     }
   });
 
   window_.on_select_dual_left_plot([this](int idx) { handleSelectDualLeftPlot(idx); });
 
-  window_.on_toggle_phase_search_3d(
+  window_.global<Structure3DState>().on_toggle_phase_search_3d(
       [this](bool enabled) { structure_3d_controller_->setPhaseSearchEnabled(enabled); });
 
-  window_.on_set_phase_preset_3d([this](int preset_idx) {
+  window_.global<Structure3DState>().on_set_phase_preset_3d([this](int preset_idx) {
     structure_3d_controller_->setCrystalPreset(static_cast<CrystalPreset>(preset_idx));
   });
 
-  window_.on_set_phase_descriptor_3d([this](int desc_idx) {
+  window_.global<Structure3DState>().on_set_phase_descriptor_3d([this](int desc_idx) {
     structure_3d_controller_->setPhaseDescriptor(static_cast<PhaseDescriptor>(desc_idx));
   });
 
-  window_.on_set_phase_colormap_3d([this](int cmap_idx) {
+  window_.global<Structure3DState>().on_set_phase_colormap_3d([this](int cmap_idx) {
     structure_3d_controller_->setPhaseColormap(static_cast<plotters::ColormapType>(cmap_idx));
   });
 
-  window_.on_set_phase_thresholds_3d([this](float min_val, float max_val) {
+  window_.global<Structure3DState>().on_set_phase_thresholds_3d([this](float min_val, float max_val) {
     structure_3d_controller_->setPhaseThresholds(min_val, max_val);
   });
 
-  window_.on_set_phase_intensity_3d(
+  window_.global<Structure3DState>().on_set_phase_intensity_3d(
       [this](float intensity) { structure_3d_controller_->setPhaseHaloIntensity(intensity); });
 
-  window_.on_set_phase_radius_ratio_3d(
+  window_.global<Structure3DState>().on_set_phase_radius_ratio_3d(
       [this](float ratio) { structure_3d_controller_->setPhaseHaloRadiusRatio(ratio); });
 
-  window_.on_set_atom_scale_3d(
+  window_.global<Structure3DState>().on_set_atom_scale_3d(
       [this](float scale) { structure_3d_controller_->setAtomScale(scale); });
 
-  window_.on_set_bond_radius_3d(
+  window_.global<Structure3DState>().on_set_bond_radius_3d(
       [this](float radius) { structure_3d_controller_->setBondRadius(radius); });
 
-  window_.on_set_phase_dim_non_matching_3d(
+  window_.global<Structure3DState>().on_set_phase_dim_non_matching_3d(
       [this](bool dim) { structure_3d_controller_->setPhaseDimNonMatching(dim); });
 
-  window_.on_set_phase_hide_non_matching_3d(
+  window_.global<Structure3DState>().on_set_phase_hide_non_matching_3d(
       [this](bool hide) { structure_3d_controller_->setPhaseHideNonMatching(hide); });
 
-  window_.on_set_phase_2d_mode_3d(
+  window_.global<Structure3DState>().on_set_phase_2d_mode_3d(
       [this](bool is_2d) { structure_3d_controller_->setPhase2DMode(is_2d); });
 
-  window_.on_set_phase_descriptor_y_3d([this](int desc_idx) {
+  window_.global<Structure3DState>().on_set_phase_descriptor_y_3d([this](int desc_idx) {
     structure_3d_controller_->setPhaseDescriptorY(static_cast<PhaseDescriptor>(desc_idx));
   });
 
-  window_.on_set_phase_thresholds_2d_3d([this](float min_x, float max_x, float min_y, float max_y) {
+  window_.global<Structure3DState>().on_set_phase_thresholds_2d_3d([this](float min_x, float max_x, float min_y, float max_y) {
     structure_3d_controller_->setPhaseThresholds2D(min_x, max_x, min_y, max_y);
   });
 
-  window_.on_export_phase_heatmap_png_3d(
+  window_.global<Structure3DState>().on_export_phase_heatmap_png_3d(
       [this] { structure_3d_controller_->exportHeatmapPng("phase_heatmap_2d.png"); });
 }
 
 void AppController::registerRenderStudioCallbacks() {
-  window_.on_set_scene_overlays_3d([this](const SceneOverlaysState &state) {
+  window_.global<Structure3DState>().on_set_scene_overlays_3d([this](const SceneOverlaysState &state) {
     structure_3d_controller_->handleSetSceneOverlays(SceneOverlaysConfig{
         .slice_enabled = state.slice_enabled,
         .slice_nx = state.slice_nx,
@@ -451,19 +451,19 @@ void AppController::registerRenderStudioCallbacks() {
     });
   });
 
-  window_.on_reset_scene_overlays_3d(
+  window_.global<Structure3DState>().on_reset_scene_overlays_3d(
       [this] { structure_3d_controller_->handleResetSceneOverlays(); });
 
-  window_.on_toggle_quad_view_3d(
+  window_.global<Structure3DState>().on_toggle_quad_view_3d(
       [this](bool enabled) { structure_3d_controller_->handleToggleQuadView(enabled); });
 
-  window_.on_raytrace_preview_3d(
+  window_.global<Structure3DState>().on_raytrace_preview_3d(
       [this](int spp, int ao_samples, float ao_strength, float roughness, float dof) {
         structure_3d_controller_->handleRayTracePreview(spp, ao_samples, ao_strength, roughness,
                                                         dof);
       });
 
-  window_.on_raytrace_export_png_3d([this](int scale, int spp, int ao_samples, float ao_strength,
+  window_.global<Structure3DState>().on_raytrace_export_png_3d([this](int scale, int spp, int ao_samples, float ao_strength,
                                            float roughness, float dof) {
     constexpr std::array<nfdfilteritem_t, 1> K_FILTERS{
         {{.name = "PNG Image", .spec = "png"}},
@@ -478,15 +478,15 @@ void AppController::registerRenderStudioCallbacks() {
     }
   });
 
-  window_.on_add_camera_keyframe_3d([this] { structure_3d_controller_->handleAddCameraKeyframe(); });
+  window_.global<Structure3DState>().on_add_camera_keyframe_3d([this] { structure_3d_controller_->handleAddCameraKeyframe(); });
 
-  window_.on_make_orbit_timeline_3d(
+  window_.global<Structure3DState>().on_make_orbit_timeline_3d(
       [this](float dur) { structure_3d_controller_->handleMakeOrbitTimeline(dur); });
 
-  window_.on_clear_camera_timeline_3d(
+  window_.global<Structure3DState>().on_clear_camera_timeline_3d(
       [this] { structure_3d_controller_->handleClearCameraTimeline(); });
 
-  window_.on_export_video_3d([this](int codec, int fps, float duration_sec) {
+  window_.global<Structure3DState>().on_export_video_3d([this](int codec, int fps, float duration_sec) {
     const char *spec = "mp4";
     const char *def_name = "animation.mp4";
     if (codec == 1) {
@@ -508,7 +508,7 @@ void AppController::registerRenderStudioCallbacks() {
     }
   });
 
-  window_.on_export_mesh_3d([this](int fmt) {
+  window_.global<Structure3DState>().on_export_mesh_3d([this](int fmt) {
     const char *spec = "vtk";
     const char *def_name = "surface_mesh.vtk";
     if (fmt == 1) {
@@ -532,31 +532,31 @@ void AppController::registerRenderStudioCallbacks() {
 }
 
 void AppController::registerPipelineCallbacks() {
-  window_.on_pipeline_add_modifier([this](const slint::SharedString &type_id) {
+  window_.global<PipelineState>().on_pipeline_add_modifier([this](const slint::SharedString &type_id) {
     if (pipeline_controller_ != nullptr) {
       static_cast<void>(pipeline_controller_->addModifier(type_id));
     }
   });
 
-  window_.on_pipeline_toggle_modifier([this](int idx, bool enabled) {
+  window_.global<PipelineState>().on_pipeline_toggle_modifier([this](int idx, bool enabled) {
     if (pipeline_controller_ != nullptr) {
       pipeline_controller_->toggleModifier(idx, enabled);
     }
   });
 
-  window_.on_pipeline_move_modifier([this](int from_idx, int to_idx) {
+  window_.global<PipelineState>().on_pipeline_move_modifier([this](int from_idx, int to_idx) {
     if (pipeline_controller_ != nullptr) {
       pipeline_controller_->moveModifier(from_idx, to_idx);
     }
   });
 
-  window_.on_pipeline_remove_modifier([this](int idx) {
+  window_.global<PipelineState>().on_pipeline_remove_modifier([this](int idx) {
     if (pipeline_controller_ != nullptr) {
       pipeline_controller_->removeModifier(idx);
     }
   });
 
-  window_.on_pipeline_update_modifier_params([this](int idx, float param1, float param2,
+  window_.global<PipelineState>().on_pipeline_update_modifier_params([this](int idx, float param1, float param2,
                                                     const slint::SharedString &text_val,
                                                     bool flag_val) {
     if (pipeline_controller_ != nullptr) {
@@ -566,19 +566,19 @@ void AppController::registerPipelineCallbacks() {
     }
   });
 
-  window_.on_pipeline_clear([this] {
+  window_.global<PipelineState>().on_pipeline_clear([this] {
     if (pipeline_controller_ != nullptr) {
       pipeline_controller_->clearPipeline();
     }
   });
 
-  window_.on_pipeline_clear_cache([this] {
+  window_.global<PipelineState>().on_pipeline_clear_cache([this] {
     if (pipeline_controller_ != nullptr) {
       pipeline_controller_->clearCache();
     }
   });
 
-  window_.on_pipeline_save_session([this] {
+  window_.global<PipelineState>().on_pipeline_save_session([this] {
     if (pipeline_controller_ == nullptr) {
       return;
     }
@@ -594,7 +594,7 @@ void AppController::registerPipelineCallbacks() {
     }
   });
 
-  window_.on_pipeline_load_session([this] {
+  window_.global<PipelineState>().on_pipeline_load_session([this] {
     if (pipeline_controller_ == nullptr) {
       return;
     }

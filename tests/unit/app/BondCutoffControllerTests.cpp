@@ -199,7 +199,7 @@ TEST_F(BondCutoffControllerTests, InitializesCalibrationPairsOnSetBondCutoffs) {
   BondCutoffController controller(win, loader, options);
   controller.setBondCutoffs();
 
-  const auto calib_pairs = win.get_calibration_pairs();
+  const auto calib_pairs = win.global<Plot2DState>().get_calibration_pairs();
   ASSERT_NE(calib_pairs, nullptr);
   EXPECT_GT(calib_pairs->row_count(), 0);
 
@@ -256,7 +256,7 @@ TEST_F(BondCutoffControllerTests, AutoDetectCutoffsUpdatesBoundsAndPeak) {
 
   controller.autoDetectCutoffs(0);
 
-  const auto calib_pairs = win.get_calibration_pairs();
+  const auto calib_pairs = win.global<Plot2DState>().get_calibration_pairs();
   ASSERT_NE(calib_pairs, nullptr);
   const auto updated_pair = requireValue(calib_pairs->row_data(0));
   EXPECT_NE(updated_pair.r_peak, "—");
@@ -282,13 +282,13 @@ TEST_F(BondCutoffControllerTests, ResetCalibrationPairRestoresDefaults) {
   controller.setBondCutoffs();
 
   controller.setCutoffRange(0, 1.80F, 4.20F);
-  auto calib_pairs = win.get_calibration_pairs();
+  auto calib_pairs = win.global<Plot2DState>().get_calibration_pairs();
   const auto modified = requireValue(calib_pairs->row_data(0));
   EXPECT_EQ(modified.r_min, "1.80");
   EXPECT_EQ(modified.r_max, "4.20");
 
   controller.resetCalibrationPair(0);
-  calib_pairs = win.get_calibration_pairs();
+  calib_pairs = win.global<Plot2DState>().get_calibration_pairs();
   const auto restored = requireValue(calib_pairs->row_data(0));
   EXPECT_NE(restored.r_min, "1.80");
   EXPECT_NE(restored.r_max, "4.20");

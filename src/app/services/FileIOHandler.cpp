@@ -46,15 +46,15 @@ namespace {
 [[nodiscard]] ProgramOptions buildExportOptionsFromUI(const AppWindow &window,
                                                       AppController &controller) {
   ProgramOptions opts = controller.handleOptionsfromUI();
-  const auto format_opts = window.get_export_format_options();
+  const auto format_opts = window.global<AnalysisPanelState>().get_export_format_options();
   opts.use_zip = format_opts.use_zip;
   opts.use_csv = format_opts.export_csv;
   opts.use_hdf5 = format_opts.export_hdf5;
   opts.use_parquet = format_opts.export_arrow;
   opts.export_images = format_opts.export_images;
   opts.export_algorithms.clear();
-  if (!window.get_export_all_analyses()) {
-    if (const auto model = window.get_export_analysis_items(); model != nullptr) {
+  if (!window.global<AnalysisPanelState>().get_export_all_analyses()) {
+    if (const auto model = window.global<AnalysisPanelState>().get_export_analysis_items(); model != nullptr) {
       for (size_t i = 0; i < model->row_count(); ++i) {
         if (const auto item = model->row_data(i); item.has_value() && item->enabled) {
           opts.export_algorithms.emplace_back(item->id.data());
@@ -99,7 +99,7 @@ void FileIOHandler::handleWriteFiles() {
   if (dialog_thread_.joinable()) {
     dialog_thread_.join();
   }
-  const auto format_opts = window_.get_export_format_options();
+  const auto format_opts = window_.global<AnalysisPanelState>().get_export_format_options();
 
 #ifndef CORRELATION_USE_HDF5
   if (format_opts.export_hdf5) {
@@ -399,7 +399,7 @@ void FileIOHandler::handleRenameElement(const std::string &old_symbol,
   refreshAtomCountsUI();
   controller_.setBondCutoffs();
 
-  const int current_frame = std::max(0, window_.get_structure_3d_current_frame());
+  const int current_frame = std::max(0, window_.global<Structure3DState>().get_structure_3d_current_frame());
   updateBoxDiagnosticsForFrame(static_cast<size_t>(current_frame));
 
   {

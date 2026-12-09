@@ -1,0 +1,101 @@
+// Correlation - Liquid and Amorphous Solid Analysis Tool
+// Copyright © 2013-2026 Isaías Rodríguez (isurwars@gmail.com)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
+
+import {
+    MaterialPalette,
+    MaterialStyleMetrics,
+    FilledButton,
+    SegmentedButton,
+    ExpandableHeader,
+} from "../../../../material/material.slint";
+
+/// Collapsible section for high-resolution 3D PNG snapshots and trajectory animation exports.
+export component SceneExportSection inherits VerticalLayout {
+    in-out property <int> snapshot_scale: 1;
+    in-out property <int> snapshot_bg: 0;
+    in property <int> total_frames: 0;
+    in-out property <bool> expanded: true;
+
+    callback export_snapshot(int, int);
+    callback export_trajectory_animation(bool, int);
+
+    spacing: MaterialStyleMetrics.spacing_6;
+
+    ExpandableHeader {
+        text: "Snapshot & Animation Export";
+        expanded <=> root.expanded;
+        header_tooltip: "Configure resolution, background, and export PNG snapshots or trajectory animations.";
+        clicked => { root.expanded = !root.expanded; }
+    }
+
+    if root.expanded: VerticalLayout {
+        spacing: MaterialStyleMetrics.spacing_6;
+        padding-left: MaterialStyleMetrics.padding_6;
+        padding-bottom: MaterialStyleMetrics.padding_4;
+
+        SegmentedButton {
+            segment_height: MaterialStyleMetrics.size_24;
+            model: [
+                { label: "1×", enabled: true },
+                { label: "2×", enabled: true },
+                { label: "4×", enabled: true },
+            ];
+            tooltips: [
+                "Export at current viewport resolution.",
+                "Export at 2× supersampled resolution.",
+                "Export at 4× publication resolution (capped at 4096px).",
+            ];
+            current_index: root.snapshot_scale;
+            selected(idx) => { root.snapshot_scale = idx; }
+        }
+
+        SegmentedButton {
+            segment_height: MaterialStyleMetrics.size_24;
+            model: [
+                { label: "Dark", enabled: true },
+                { label: "White", enabled: true },
+                { label: "Alpha", enabled: true },
+            ];
+            tooltips: [
+                "Use dark viewport background.",
+                "Use pure white publication background.",
+                "Use transparent alpha background.",
+            ];
+            current_index: root.snapshot_bg;
+            selected(idx) => { root.snapshot_bg = idx; }
+        }
+
+        FilledButton {
+            height: 30px;
+            text: "Export 3D Snapshot (PNG)";
+            tooltip: "Render high-resolution 3D snapshot and save to PNG.";
+            clicked => { root.export_snapshot(root.snapshot_scale, root.snapshot_bg); }
+        }
+
+        if root.total_frames > 1: HorizontalLayout {
+            spacing: MaterialStyleMetrics.spacing_6;
+
+            FilledButton {
+                horizontal-stretch: 1;
+                height: 28px;
+                text: "Export PNG ZIP";
+                background: MaterialPalette.surface_container_highest;
+                text_color: MaterialPalette.on_surface;
+                tooltip: "Export all trajectory frames as lossless PNGs in a ZIP archive.";
+                clicked => { root.export_trajectory_animation(false, root.snapshot_bg); }
+            }
+
+            FilledButton {
+                horizontal-stretch: 1;
+                height: 28px;
+                text: "Export GIF";
+                background: MaterialPalette.surface_container_highest;
+                text_color: MaterialPalette.on_surface;
+                tooltip: "Export all trajectory frames as a self-contained Animated GIF.";
+                clicked => { root.export_trajectory_animation(true, root.snapshot_bg); }
+            }
+        }
+    }
+}

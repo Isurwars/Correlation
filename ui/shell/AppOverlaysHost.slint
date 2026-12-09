@@ -1,0 +1,161 @@
+// Correlation - Liquid and Amorphous Solid Analysis Tool
+// Copyright © 2013-2026 Isaías Rodríguez (isurwars@gmail.com)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
+
+import { Palette } from "std-widgets.slint";
+import {
+    ToolTip,
+    TooltipState,
+    ToastState,
+    ToastBanner,
+} from "../material/material.slint";
+import { CommandItem } from "../Types.slint";
+import { OnboardingState } from "../Onboarding.slint";
+import { Structure3DState } from "../state/Structure3DState.slint";
+import { Plot2DState } from "../state/Plot2DState.slint";
+import { ShortcutsModal } from "../cards/common/ShortcutsModal.slint";
+import { CommandPalette } from "../cards/common/CommandPalette.slint";
+
+/// Hosts window-level overlays (toast, shortcuts modal, command palette, tooltip) and command dispatch.
+export component AppOverlaysHost {
+    in-out property <bool> shortcuts_modal_open: false;
+    in-out property <bool> command_palette_open: false;
+    in-out property <bool> is_dark_theme: true;
+    in-out property <int> active_panel: 0;
+    in-out property <int> last_active_panel: 0;
+    in-out property <int> preview_active_tab: 0;
+    in property <[CommandItem]> command_items: [];
+    in property <bool> file_loaded: false;
+    in property <bool> has_validation_errors: false;
+    in property <bool> analysis_running: false;
+    in property <bool> analysis_done: false;
+
+    callback filter_commands(string);
+    callback restore_focus();
+    callback browse_file();
+    callback run_analysis();
+    callback cancel_analysis();
+    callback write_files();
+    callback export_structure();
+    callback theme_changed(bool);
+    callback toggle_zen_mode();
+    callback preview_tab_changed(int);
+    callback load_sample(string);
+
+    function dispatch_command(cmd_id: string) {
+        if (cmd_id == "open_file") { root.browse_file(); }
+        else if (cmd_id == "run_analysis") {
+            if (root.file_loaded && !root.has_validation_errors && !root.analysis_running) {
+                root.run_analysis();
+            }
+        }
+        else if (cmd_id == "cancel_analysis") {
+            if (root.analysis_running) { root.cancel_analysis(); }
+        }
+        else if (cmd_id == "undo_options") { OnboardingState.undo_options(); }
+        else if (cmd_id == "redo_options") { OnboardingState.redo_options(); }
+        else if (cmd_id == "copy_cli") { OnboardingState.copy_cli_command(); }
+        else if (cmd_id == "export_data") {
+            if (root.analysis_done) {
+                root.write_files();
+                ToastState.show("Exporting analysis data files...", 1);
+            }
+        }
+        else if (cmd_id == "export_plot") {
+            if (Plot2DState.selected_plot_index >= 0) { Plot2DState.save_plot(); }
+        }
+        else if (cmd_id == "export_structure") {
+            if (root.file_loaded) { root.export_structure(); }
+        }
+        else if (cmd_id == "copy_svg") {
+            if (Plot2DState.selected_plot_index >= 0) {
+                Plot2DState.copy_plot_clipboard();
+                ToastState.show("Plot SVG copied to clipboard", 1);
+            }
+        }
+        else if (cmd_id == "toggle_theme") {
+            let next_dark = Palette.color-scheme != ColorScheme.dark;
+            root.is_dark_theme = next_dark;
+            Palette.color-scheme = next_dark ? ColorScheme.dark : ColorScheme.light;
+            root.theme_changed(next_dark);
+            ToastState.show(next_dark ? "Switched to Dark Theme" : "Switched to Light Theme", 0);
+        }
+        else if (cmd_id == "toggle_zen") { root.toggle_zen_mode(); }
+        else if (cmd_id == "panel_structure") { root.active_panel = 0; root.last_active_panel = 0; }
+        else if (cmd_id == "panel_setup") { root.active_panel = 1; root.last_active_panel = 1; }
+        else if (cmd_id == "panel_analyses") { root.active_panel = 2; root.last_active_panel = 2; }
+        else if (cmd_id == "panel_plot2d") { root.active_panel = 3; root.last_active_panel = 3; }
+        else if (cmd_id == "panel_scene3d") { root.active_panel = 4; root.last_active_panel = 4; }
+        else if (cmd_id == "panel_export") { root.active_panel = 5; root.last_active_panel = 5; }
+        else if (cmd_id == "panel_pipeline") { root.active_panel = 6; root.last_active_panel = 6; }
+        else if (cmd_id == "show_shortcuts") { root.shortcuts_modal_open = true; }
+        else if (cmd_id == "view_2d") {
+            root.preview_active_tab = 0;
+            root.preview_tab_changed(0);
+            if (root.active_panel == 3 || root.active_panel == 4) {
+                root.active_panel = 3;
+                root.last_active_panel = 3;
+            }
+        }
+        else if (cmd_id == "view_3d") {
+            root.preview_active_tab = 1;
+            root.preview_tab_changed(1);
+            if (root.active_panel == 3 || root.active_panel == 4) {
+                root.active_panel = 4;
+                root.last_active_panel = 4;
+            }
+        }
+        else if (cmd_id == "view_dual") {
+            root.preview_active_tab = 2;
+            root.preview_tab_changed(2);
+        }
+        else if (cmd_id == "view_data") {
+            root.preview_active_tab = 3;
+            root.preview_tab_changed(3);
+        }
+        else if (cmd_id == "reset_view") {
+            Plot2DState.reset_zoom();
+            Structure3DState.reset_view_3d();
+            ToastState.show("Viewport zoom & 3D camera reset", 0);
+        }
+        else if (cmd_id == "sample_pdsi") { root.load_sample("a-PdSi"); }
+        else if (cmd_id == "sample_cellulose") { root.load_sample("Cellulose"); }
+        else if (cmd_id == "sample_si") { root.load_sample("Si"); }
+    }
+
+    ToastBanner {
+        x: parent.width - self.width - 16px;
+        y: parent.height - self.height - 34px;
+    }
+
+    ShortcutsModal {
+        show: root.shortcuts_modal_open;
+        closed => {
+            root.shortcuts_modal_open = false;
+            root.restore_focus();
+        }
+    }
+
+    CommandPalette {
+        show: root.command_palette_open;
+        items: root.command_items;
+        filter_changed(q) => { root.filter_commands(q); }
+        execute(id) => { root.dispatch_command(id); }
+        closed => {
+            root.command_palette_open = false;
+            root.restore_focus();
+        }
+    }
+
+    ToolTip {
+        hovered_x: TooltipState.active.x;
+        hovered_y: TooltipState.active.y;
+        hovered_width: TooltipState.active.width;
+        hovered_height: TooltipState.active.height;
+        parent_width: root.width;
+        parent_height: root.height;
+        visible: TooltipState.active.text != "";
+        text: TooltipState.active.text;
+    }
+}

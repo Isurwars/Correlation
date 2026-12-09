@@ -296,7 +296,7 @@ void BondCutoffController::initializeCalibrationPairs() {
     });
   }
 
-  window_.set_calibration_pairs(calib_pairs);
+  window_.global<Plot2DState>().set_calibration_pairs(calib_pairs);
   updateCalibrationPixels(last_canvas_w_, last_canvas_h_);
   evaluateSanityState();
 }
@@ -306,7 +306,7 @@ void BondCutoffController::setCutoffRange(int pair_index, float r_min, float r_m
     return;
   }
 
-  const auto calib_pairs = window_.get_calibration_pairs();
+  const auto calib_pairs = window_.global<Plot2DState>().get_calibration_pairs();
   if (calib_pairs != nullptr && static_cast<size_t>(pair_index) < calib_pairs->row_count()) {
     const auto maybe_pair = calib_pairs->row_data(pair_index);
     if (maybe_pair.has_value()) {
@@ -337,7 +337,7 @@ void BondCutoffController::resetCalibrationPair(int pair_index) {
   }
 
   const auto &entry = entries[pair_index];
-  const auto calib_pairs = window_.get_calibration_pairs();
+  const auto calib_pairs = window_.global<Plot2DState>().get_calibration_pairs();
   if (calib_pairs != nullptr && static_cast<size_t>(pair_index) < calib_pairs->row_count()) {
     const auto maybe_pair = calib_pairs->row_data(pair_index);
     if (maybe_pair.has_value()) {
@@ -363,7 +363,7 @@ void BondCutoffController::autoDetectCutoffs(int pair_index) {
     return;
   }
 
-  const auto calib_pairs = window_.get_calibration_pairs();
+  const auto calib_pairs = window_.global<Plot2DState>().get_calibration_pairs();
   if (calib_pairs == nullptr || pair_index < 0 ||
       static_cast<size_t>(pair_index) >= calib_pairs->row_count()) {
     return;
@@ -404,7 +404,7 @@ void BondCutoffController::autoDetectCutoffs(int pair_index) {
 }
 
 void BondCutoffController::dragCutoffHandle(int pair_index, bool is_max, float mouse_x) {
-  const auto calib_pairs = window_.get_calibration_pairs();
+  const auto calib_pairs = window_.global<Plot2DState>().get_calibration_pairs();
   if (calib_pairs == nullptr || pair_index < 0 ||
       static_cast<size_t>(pair_index) >= calib_pairs->row_count()) {
     return;
@@ -469,7 +469,7 @@ void BondCutoffController::updateCalibrationPixels(float canvas_w, float canvas_
     last_canvas_h_ = canvas_h;
   }
 
-  const auto calib_pairs = window_.get_calibration_pairs();
+  const auto calib_pairs = window_.global<Plot2DState>().get_calibration_pairs();
   if (calib_pairs == nullptr || calib_pairs->row_count() == 0) {
     return;
   }
@@ -568,14 +568,14 @@ void BondCutoffController::syncCutoffsToUI() {
 
   window_.set_bond_cutoffs(slint_cutoffs);
   window_.set_bond_cutoffs_reset_trigger(window_.get_bond_cutoffs_reset_trigger() + 1);
-  window_.set_calibration_pairs(calib_pairs);
+  window_.global<Plot2DState>().set_calibration_pairs(calib_pairs);
   updateCalibrationPixels(last_canvas_w_, last_canvas_h_);
   evaluateSanityState();
 }
 
 void BondCutoffController::evaluateSanityState() {
   if (loader_.cell() == nullptr) {
-    window_.set_sanity_badge_state({
+    window_.global<AnalysisPanelState>().set_sanity_badge_state({
         .severity = 0,
         .title = slint::SharedString("No Structure"),
         .message = slint::SharedString("Load a structure or trajectory to validate bond cutoffs."),
@@ -590,7 +590,7 @@ void BondCutoffController::evaluateSanityState() {
   const auto report = correlation::analysis::CutoffSanityChecker::checkCutoffs(
       options_.bond_cutoffs, elements, loader_.cell());
 
-  window_.set_sanity_badge_state({
+  window_.global<AnalysisPanelState>().set_sanity_badge_state({
       .severity = static_cast<int>(report.severity),
       .title = slint::SharedString(report.title),
       .message = slint::SharedString(report.message),
@@ -607,8 +607,8 @@ void BondCutoffController::handleFixSanityIssue(int fix_action) {
 
   const auto action = static_cast<correlation::analysis::SanityFixAction>(fix_action);
   if (action == correlation::analysis::SanityFixAction::AutoDetectFirstMin) {
-    int active_idx = window_.get_active_calibration_pair_index();
-    const auto calib_pairs = window_.get_calibration_pairs();
+    int active_idx = window_.global<Plot2DState>().get_active_calibration_pair_index();
+    const auto calib_pairs = window_.global<Plot2DState>().get_calibration_pairs();
     if (calib_pairs != nullptr && calib_pairs->row_count() > 0) {
       if (active_idx < 0 || static_cast<size_t>(active_idx) >= calib_pairs->row_count()) {
         active_idx = 0;

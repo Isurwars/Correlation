@@ -374,7 +374,7 @@ TEST_F(AppControllerTests, ResetsBondCutoffsToDefaultsWhenInvoked) {
   window->set_bond_cutoffs(cutoffs);
 
   // Invoke reset callback
-  window->invoke_reset_bond_cutoffs();
+  window->global<AnalysisPanelState>().invoke_reset_bond_cutoffs();
 
   // Verify recommended defaults were restored
   const auto restored = window->get_bond_cutoffs();
@@ -407,45 +407,45 @@ TEST_F(AppControllerTests, ResetsOptionBlocksToDefaultsWhenInvoked) {
   window->set_analysis_options(opts);
 
   // 1. Reset RDF options
-  window->invoke_reset_rdf_options();
+  window->global<AnalysisPanelState>().invoke_reset_rdf_options();
   opts = window->get_analysis_options();
   EXPECT_EQ(opts.r_max, "20.00");
   EXPECT_EQ(opts.r_bin_width, "0.02");
 
   // 2. Reset Angle options
-  window->invoke_reset_angle_options();
+  window->global<AnalysisPanelState>().invoke_reset_angle_options();
   opts = window->get_analysis_options();
   EXPECT_EQ(opts.angle_bin_width, "0.25");
   EXPECT_EQ(opts.dihedral_bin_width, "0.25");
 
   // 3. Reset SQ options
-  window->invoke_reset_sq_options();
+  window->global<AnalysisPanelState>().invoke_reset_sq_options();
   opts = window->get_analysis_options();
   EXPECT_EQ(opts.q_max, "20.00");
   EXPECT_EQ(opts.q_bin_width, "0.02");
   EXPECT_EQ(opts.r_int_max, "10.00");
 
   // 4. Reset Rings options
-  window->invoke_reset_rings_options();
+  window->global<AnalysisPanelState>().invoke_reset_rings_options();
   opts = window->get_analysis_options();
   EXPECT_EQ(opts.max_ring_size, "12");
 
   // 5. Reset Smoothing options
-  window->invoke_reset_smoothing_options();
+  window->global<AnalysisPanelState>().invoke_reset_smoothing_options();
   opts = window->get_analysis_options();
   EXPECT_TRUE(opts.smoothing_enabled);
   EXPECT_EQ(opts.smoothing_sigma, "0.10");
   EXPECT_EQ(opts.smoothing_kernel, 0);
 
   // 6. Reset Advanced options
-  window->invoke_reset_advanced_options();
+  window->global<AnalysisPanelState>().invoke_reset_advanced_options();
   opts = window->get_analysis_options();
   EXPECT_EQ(opts.lef_cutoff, "5.00");
   EXPECT_EQ(opts.lef_sigma, "0.20");
   EXPECT_EQ(opts.hyper_samples, "10000");
 
   // 7. Reset Trajectory options
-  window->invoke_reset_trajectory_options();
+  window->global<AnalysisPanelState>().invoke_reset_trajectory_options();
   opts = window->get_analysis_options();
   EXPECT_EQ(opts.time_step, "1.00");
   EXPECT_EQ(opts.min_frame, "1");
@@ -467,7 +467,7 @@ TEST_F(AppControllerTests, ResetsOptionBlocksToDefaultsWhenInvoked) {
   cfg.y_major_step = "1.0";
   cfg.minor_subdivisions = 5;
   window->set_export_config(cfg);
-  window->invoke_reset_export_settings();
+  window->global<AnalysisPanelState>().invoke_reset_export_settings();
   const auto restored_cfg = window->get_export_config();
   EXPECT_EQ(restored_cfg.size_preset, 0);
   EXPECT_EQ(restored_cfg.palette, 0);
@@ -486,12 +486,12 @@ TEST_F(AppControllerTests, ResetsOptionBlocksToDefaultsWhenInvoked) {
   // 9. Reset Material Type
   opts.material_type = 2;
   window->set_analysis_options(opts);
-  window->invoke_reset_material_type();
+  window->global<AnalysisPanelState>().invoke_reset_material_type();
   EXPECT_EQ(window->get_analysis_options().material_type, 0);
 
   // 10. Reset Analyses Selection
-  window->invoke_reset_analyses_selection();
-  EXPECT_GT(window->get_calculator_groups()->row_count(), 0);
+  window->global<AnalysisPanelState>().invoke_reset_analyses_selection();
+  EXPECT_GT(window->global<AnalysisPanelState>().get_calculator_groups()->row_count(), 0);
 
   // 11. Clear Comparison Curves
   const auto comp_curves = std::make_shared<slint::VectorModel<ComparisonCurveData>>();
@@ -503,10 +503,10 @@ TEST_F(AppControllerTests, ResetsOptionBlocksToDefaultsWhenInvoked) {
       .visible = true,
       .file_path = "",
   });
-  window->set_comparison_curves(comp_curves);
-  EXPECT_EQ(window->get_comparison_curves()->row_count(), 1);
-  window->invoke_clear_comparison_curves();
-  EXPECT_EQ(window->get_comparison_curves()->row_count(), 0);
+  window->global<Plot2DState>().set_comparison_curves(comp_curves);
+  EXPECT_EQ(window->global<Plot2DState>().get_comparison_curves()->row_count(), 1);
+  window->global<Plot2DState>().invoke_clear_comparison_curves();
+  EXPECT_EQ(window->global<Plot2DState>().get_comparison_curves()->row_count(), 0);
 
   // 12. Reset XRD options
   opts = window->get_analysis_options();
@@ -516,7 +516,7 @@ TEST_F(AppControllerTests, ResetsOptionBlocksToDefaultsWhenInvoked) {
   opts.xrd_bin_width = "0.01";
   opts.xrd_radiation_preset = 1;
   window->set_analysis_options(opts);
-  window->invoke_reset_xrd_options();
+  window->global<AnalysisPanelState>().invoke_reset_xrd_options();
   opts = window->get_analysis_options();
   EXPECT_EQ(opts.xrd_lambda, "1.5406");
   EXPECT_EQ(opts.xrd_theta_min, "10.0");
@@ -535,40 +535,40 @@ TEST_F(AppControllerTests, HandlesXRDOptionsAndCutoffHeuristics) {
   const correlation::app::AppController controller(*window, loader(), dispatcher(), options());
 
   // Test XRD preset changed callback
-  window->invoke_xrd_radiation_preset_changed(1); // Mo-Kalpha (0.7107)
+  window->global<AnalysisPanelState>().invoke_xrd_radiation_preset_changed(1); // Mo-Kalpha (0.7107)
   auto opts = window->get_analysis_options();
   EXPECT_EQ(opts.xrd_radiation_preset, 1);
   EXPECT_EQ(opts.xrd_lambda, "0.7107");
 
-  window->invoke_xrd_radiation_preset_changed(2); // Co-Kalpha (1.7890)
+  window->global<AnalysisPanelState>().invoke_xrd_radiation_preset_changed(2); // Co-Kalpha (1.7890)
   opts = window->get_analysis_options();
   EXPECT_EQ(opts.xrd_radiation_preset, 2);
   EXPECT_EQ(opts.xrd_lambda, "1.7890");
 
-  window->invoke_xrd_radiation_preset_changed(3); // Cr-Kalpha (2.2897)
+  window->global<AnalysisPanelState>().invoke_xrd_radiation_preset_changed(3); // Cr-Kalpha (2.2897)
   opts = window->get_analysis_options();
   EXPECT_EQ(opts.xrd_radiation_preset, 3);
   EXPECT_EQ(opts.xrd_lambda, "2.2897");
 
   // Test Cutoff Heuristics
-  window->invoke_apply_scaled_cutoffs(1.15F);
+  window->global<AnalysisPanelState>().invoke_apply_scaled_cutoffs(1.15F);
   auto cutoffs = window->get_bond_cutoffs();
   ASSERT_GT(cutoffs->row_count(), 0);
 
-  window->invoke_set_uniform_cutoff(3.4F);
+  window->global<AnalysisPanelState>().invoke_set_uniform_cutoff(3.4F);
   cutoffs = window->get_bond_cutoffs();
   verifyUniformCutoffs(cutoffs, "3.40");
 
   // Test Min, Max, and Global Cutoff signals
-  window->invoke_apply_min_factor(0.6F);
+  window->global<AnalysisPanelState>().invoke_apply_min_factor(0.6F);
   cutoffs = window->get_bond_cutoffs();
   ASSERT_GT(cutoffs->row_count(), 0);
 
-  window->invoke_apply_max_factor(1.2F);
+  window->global<AnalysisPanelState>().invoke_apply_max_factor(1.2F);
   cutoffs = window->get_bond_cutoffs();
   ASSERT_GT(cutoffs->row_count(), 0);
 
-  window->invoke_apply_global_cutoff(3.5F);
+  window->global<AnalysisPanelState>().invoke_apply_global_cutoff(3.5F);
   cutoffs = window->get_bond_cutoffs();
   verifyUniformCutoffs(cutoffs, "3.50");
 }
@@ -581,11 +581,11 @@ TEST_F(AppControllerTests, UpdatesActiveGroupFlagsWhenCalculatorsToggled) {
   correlation::app::AppController controller(*window, loader(), dispatcher(), options());
 
   controller.updateActiveGroupFlags();
-  EXPECT_TRUE(window->get_has_radial_active());
+  EXPECT_TRUE(window->global<AnalysisPanelState>().get_has_radial_active());
 
   options().active_calculators["g(r), J(r), G(r)"] = false;
   controller.updateActiveGroupFlags();
-  EXPECT_FALSE(window->get_has_radial_active());
+  EXPECT_FALSE(window->global<AnalysisPanelState>().get_has_radial_active());
 }
 
 TEST_F(AppControllerTests, HandlesCalculatorToggleSignal) {
@@ -594,13 +594,13 @@ TEST_F(AppControllerTests, HandlesCalculatorToggleSignal) {
   const correlation::app::AppController controller(*window, loader(), dispatcher(), options());
 
   // Trigger toggle calculator signal from the UI
-  window->invoke_toggle_calculator("g(r), J(r), G(r)", false);
+  window->global<AnalysisPanelState>().invoke_toggle_calculator("g(r), J(r), G(r)", false);
 
   // Verify options active state has been changed
   ASSERT_TRUE(options().active_calculators.contains("g(r), J(r), G(r)"));
   EXPECT_FALSE(options().active_calculators.at("g(r), J(r), G(r)"));
 
-  window->invoke_toggle_calculator("g(r), J(r), G(r)", true);
+  window->global<AnalysisPanelState>().invoke_toggle_calculator("g(r), J(r), G(r)", true);
   ASSERT_TRUE(options().active_calculators.contains("g(r), J(r), G(r)"));
   EXPECT_TRUE(options().active_calculators.at("g(r), J(r), G(r)"));
 }
@@ -629,18 +629,18 @@ TEST_F(AppControllerTests, PopulatesTableAndDynamicProperties) {
   controller.getPlotController()->populatePlotList();
 
   // Verify plot items is not empty
-  const auto plot_items = window->get_plot_items();
+  const auto plot_items = window->global<Plot2DState>().get_plot_items();
   ASSERT_GT(plot_items->row_count(), 0);
 
   // Trigger plot update for index 0
   controller.getPlotController()->requestPlotUpdate(0, true);
 
   // Verify table headers are set
-  const auto headers = window->get_table_headers();
+  const auto headers = window->global<Plot2DState>().get_table_headers();
   ASSERT_GT(headers->row_count(), 0);
 
   // Verify table rows are set
-  const auto rows = window->get_table_rows();
+  const auto rows = window->global<Plot2DState>().get_table_rows();
   ASSERT_GT(rows->row_count(), 0);
 }
 
@@ -720,11 +720,11 @@ TEST_F(AppControllerTests, ResetRdfAndAngleCallbacksIntegration) {
   opts.angle_bin_width = "99.00";
   window->set_analysis_options(opts);
 
-  window->invoke_reset_rdf_options();
+  window->global<AnalysisPanelState>().invoke_reset_rdf_options();
   EXPECT_EQ(window->get_analysis_options().r_max, "20.00");
   EXPECT_EQ(window->get_analysis_options().r_bin_width, "0.02");
 
-  window->invoke_reset_angle_options();
+  window->global<AnalysisPanelState>().invoke_reset_angle_options();
   EXPECT_EQ(window->get_analysis_options().angle_bin_width, "0.25");
 }
 
@@ -739,16 +739,16 @@ TEST_F(AppControllerTests, ResetSqRingsAndSmoothingCallbacksIntegration) {
   opts.material_type = 2;
   window->set_analysis_options(opts);
 
-  window->invoke_reset_sq_options();
+  window->global<AnalysisPanelState>().invoke_reset_sq_options();
   EXPECT_EQ(window->get_analysis_options().q_max, "20.00");
 
-  window->invoke_reset_rings_options();
+  window->global<AnalysisPanelState>().invoke_reset_rings_options();
   EXPECT_EQ(window->get_analysis_options().max_ring_size, "12");
 
-  window->invoke_reset_material_type();
+  window->global<AnalysisPanelState>().invoke_reset_material_type();
   EXPECT_EQ(window->get_analysis_options().material_type, 0);
 
-  window->invoke_reset_smoothing_options();
+  window->global<AnalysisPanelState>().invoke_reset_smoothing_options();
   EXPECT_EQ(window->get_analysis_options().smoothing_sigma, "0.10");
 }
 
@@ -756,7 +756,7 @@ TEST_F(AppControllerTests, XRDRadiationPresetCallbackIntegration) {
   auto window = AppWindow::create();
   const correlation::app::AppController controller(*window, loader(), dispatcher(), options());
 
-  window->invoke_xrd_radiation_preset_changed(1);
+  window->global<AnalysisPanelState>().invoke_xrd_radiation_preset_changed(1);
   EXPECT_EQ(window->get_analysis_options().xrd_lambda, "0.7107");
 }
 
@@ -769,7 +769,7 @@ TEST_F(AppControllerTests, BondCutoffsUniformCallbackIntegration) {
   correlation::app::AppController controller(*window, loader(), dispatcher(), options());
   controller.setBondCutoffs();
 
-  window->invoke_set_uniform_cutoff(3.5F);
+  window->global<AnalysisPanelState>().invoke_set_uniform_cutoff(3.5F);
   const auto cutoffs_uniform = window->get_bond_cutoffs();
   ASSERT_GT(cutoffs_uniform->row_count(), 0);
   for (size_t idx = 0; idx < cutoffs_uniform->row_count(); ++idx) {
@@ -788,7 +788,7 @@ TEST_F(AppControllerTests, BondCutoffsGlobalCallbackIntegration) {
   correlation::app::AppController controller(*window, loader(), dispatcher(), options());
   controller.setBondCutoffs();
 
-  window->invoke_apply_global_cutoff(4.0F);
+  window->global<AnalysisPanelState>().invoke_apply_global_cutoff(4.0F);
   const auto cutoffs_global = window->get_bond_cutoffs();
   ASSERT_GT(cutoffs_global->row_count(), 0);
   for (size_t idx = 0; idx < cutoffs_global->row_count(); ++idx) {
@@ -808,17 +808,17 @@ TEST_F(AppControllerTests, ExportAnalysesToggleCallbackIntegration) {
   item.name = "RDF";
   item.enabled = true;
   model->push_back(item);
-  window->set_export_analysis_items(model);
+  window->global<AnalysisPanelState>().set_export_analysis_items(model);
 
-  window->invoke_toggle_all_export_analyses(false);
-  const auto export_model = window->get_export_analysis_items();
+  window->global<AnalysisPanelState>().invoke_toggle_all_export_analyses(false);
+  const auto export_model = window->global<AnalysisPanelState>().get_export_analysis_items();
   ASSERT_TRUE(export_model != nullptr);
   ASSERT_GT(export_model->row_count(), 0);
   auto row = export_model->row_data(0);
   ASSERT_TRUE(row.has_value());
   EXPECT_FALSE(row->enabled);
 
-  window->invoke_toggle_export_analysis("rdf", true);
+  window->global<AnalysisPanelState>().invoke_toggle_export_analysis("rdf", true);
   row = export_model->row_data(0);
   ASSERT_TRUE(row.has_value());
   EXPECT_TRUE(row->enabled);
@@ -828,8 +828,8 @@ TEST_F(AppControllerTests, ExportFormatAndLayoutCallbacksIntegration) {
   auto window = AppWindow::create();
   const correlation::app::AppController controller(*window, loader(), dispatcher(), options());
 
-  window->invoke_reset_export_options();
-  const auto export_config = window->get_export_format_options();
+  window->global<AnalysisPanelState>().invoke_reset_export_options();
+  const auto export_config = window->global<AnalysisPanelState>().get_export_format_options();
   EXPECT_TRUE(export_config.export_csv);
   EXPECT_TRUE(export_config.export_images);
   EXPECT_FALSE(export_config.export_hdf5);
@@ -840,7 +840,7 @@ TEST_F(AppControllerTests, ExportFormatAndLayoutCallbacksIntegration) {
 namespace {
 /// Finds the row index of a calculator group by name in the window's group model.
 [[nodiscard]] std::optional<size_t> findGroupRow(const AppWindow &window, std::string_view name) {
-  const auto groups = window.get_calculator_groups();
+  const auto groups = window.global<AnalysisPanelState>().get_calculator_groups();
   for (size_t idx = 0; groups != nullptr && idx < groups->row_count(); ++idx) {
     const auto row = groups->row_data(idx);
     if (row.has_value() && std::string_view(row->name.data()) == name) {
@@ -851,7 +851,7 @@ namespace {
 }
 
 [[nodiscard]] CalculatorGroup groupAt(const AppWindow &window, size_t idx) {
-  const auto row = window.get_calculator_groups()->row_data(idx);
+  const auto row = window.global<AnalysisPanelState>().get_calculator_groups()->row_data(idx);
   if (!row.has_value()) {
     throw std::runtime_error("Calculator group row missing");
   }
@@ -865,19 +865,19 @@ TEST_F(AppControllerTests, CalculatorToggleDoesNotCollapseExpandedSubTree) {
 
   const auto scattering = findGroupRow(*window, "Scattering");
   ASSERT_TRUE(scattering.has_value());
-  const auto model_before = window->get_calculator_groups();
+  const auto model_before = window->global<AnalysisPanelState>().get_calculator_groups();
 
-  window->invoke_set_calculator_group_expanded("Scattering", true);
+  window->global<AnalysisPanelState>().invoke_set_calculator_group_expanded("Scattering", true);
   ASSERT_TRUE(groupAt(*window, *scattering).expanded);
 
   const auto group = groupAt(*window, *scattering);
   ASSERT_GT(group.calculators->row_count(), 0U);
   const auto calc = getRow(group.calculators, 0);
-  window->invoke_toggle_calculator(calc.id, !calc.enabled);
+  window->global<AnalysisPanelState>().invoke_toggle_calculator(calc.id, !calc.enabled);
 
   // Sub-tree stays open and the root model is updated in place (not replaced).
   EXPECT_TRUE(groupAt(*window, *scattering).expanded);
-  EXPECT_EQ(window->get_calculator_groups(), model_before);
+  EXPECT_EQ(window->global<AnalysisPanelState>().get_calculator_groups(), model_before);
 }
 
 TEST_F(AppControllerTests, GroupTriStateToggleKeepsExpansionAndUpdatesCounts) {
@@ -886,14 +886,14 @@ TEST_F(AppControllerTests, GroupTriStateToggleKeepsExpansionAndUpdatesCounts) {
 
   const auto radial = findGroupRow(*window, "Radial");
   ASSERT_TRUE(radial.has_value());
-  window->invoke_set_calculator_group_expanded("Radial", true);
+  window->global<AnalysisPanelState>().invoke_set_calculator_group_expanded("Radial", true);
 
-  window->invoke_toggle_calculator_group("Radial", false);
+  window->global<AnalysisPanelState>().invoke_toggle_calculator_group("Radial", false);
   auto group = groupAt(*window, *radial);
   EXPECT_TRUE(group.expanded);
   EXPECT_EQ(group.enabled_count, 0);
 
-  window->invoke_toggle_calculator_group("Radial", true);
+  window->global<AnalysisPanelState>().invoke_toggle_calculator_group("Radial", true);
   group = groupAt(*window, *radial);
   EXPECT_TRUE(group.expanded);
   EXPECT_EQ(group.enabled_count, group.total_count);
@@ -903,12 +903,12 @@ TEST_F(AppControllerTests, SelectAllAndSelectNoneCalculators) {
   auto window = AppWindow::create();
   const correlation::app::AppController controller(*window, loader(), dispatcher(), options());
 
-  window->invoke_toggle_all_calculators(false);
-  EXPECT_EQ(window->get_enabled_calculator_count(), 0);
+  window->global<AnalysisPanelState>().invoke_toggle_all_calculators(false);
+  EXPECT_EQ(window->global<AnalysisPanelState>().get_enabled_calculator_count(), 0);
 
-  window->invoke_toggle_all_calculators(true);
-  EXPECT_EQ(window->get_enabled_calculator_count(), window->get_total_calculator_count());
-  EXPECT_GT(window->get_total_calculator_count(), 0);
+  window->global<AnalysisPanelState>().invoke_toggle_all_calculators(true);
+  EXPECT_EQ(window->global<AnalysisPanelState>().get_enabled_calculator_count(), window->global<AnalysisPanelState>().get_total_calculator_count());
+  EXPECT_GT(window->global<AnalysisPanelState>().get_total_calculator_count(), 0);
 }
 
 TEST_F(AppControllerTests, EnablingVdosAutomaticallyMarksVacf) {
@@ -916,11 +916,11 @@ TEST_F(AppControllerTests, EnablingVdosAutomaticallyMarksVacf) {
   correlation::app::AppController controller(*window, loader(), dispatcher(), options());
 
   // Initially ensure everything is disabled
-  window->invoke_toggle_all_calculators(false);
-  EXPECT_EQ(window->get_enabled_calculator_count(), 0);
+  window->global<AnalysisPanelState>().invoke_toggle_all_calculators(false);
+  EXPECT_EQ(window->global<AnalysisPanelState>().get_enabled_calculator_count(), 0);
 
   // Toggle vDoS on
-  window->invoke_toggle_calculator("Vibrational Density of States", true);
+  window->global<AnalysisPanelState>().invoke_toggle_calculator("Vibrational Density of States", true);
 
   // VACF must also be marked as enabled
   const auto dynamical_idx = findGroupRow(*window, "Dynamical");
@@ -946,7 +946,7 @@ TEST_F(AppControllerTests, EnablingVdosAutomaticallyMarksVacf) {
   EXPECT_TRUE(vacf_enabled);
 
   // Now disable VACF: vDoS should automatically be disabled as well
-  window->invoke_toggle_calculator("Velocity Autocorrelation Function", false);
+  window->global<AnalysisPanelState>().invoke_toggle_calculator("Velocity Autocorrelation Function", false);
   const auto dyn_group_after = groupAt(*window, *dynamical_idx);
   for (size_t ci = 0; ci < dyn_group_after.calculators->row_count(); ++ci) {
     const auto row = dyn_group_after.calculators->row_data(ci);
@@ -963,15 +963,15 @@ TEST_F(AppControllerTests, ExpandAndCollapseAllCalculatorGroups) {
   auto window = AppWindow::create();
   const correlation::app::AppController controller(*window, loader(), dispatcher(), options());
 
-  const auto groups = window->get_calculator_groups();
+  const auto groups = window->global<AnalysisPanelState>().get_calculator_groups();
   ASSERT_GT(groups->row_count(), 0U);
 
-  window->invoke_set_all_calculator_groups_expanded(true);
+  window->global<AnalysisPanelState>().invoke_set_all_calculator_groups_expanded(true);
   for (size_t idx = 0; idx < groups->row_count(); ++idx) {
     EXPECT_TRUE(groupAt(*window, idx).expanded);
   }
 
-  window->invoke_set_all_calculator_groups_expanded(false);
+  window->global<AnalysisPanelState>().invoke_set_all_calculator_groups_expanded(false);
   for (size_t idx = 0; idx < groups->row_count(); ++idx) {
     EXPECT_FALSE(groupAt(*window, idx).expanded);
   }
@@ -991,11 +991,11 @@ TEST_F(AppControllerTests, PlotZoomLimitsSynchronizeToUIAndReset) {
   auto *plot_ctrl = controller.getPlotController();
   ASSERT_NE(plot_ctrl, nullptr);
   plot_ctrl->populatePlotList();
-  window->set_selected_plot_index(0);
+  window->global<Plot2DState>().set_selected_plot_index(0);
   plot_ctrl->requestPlotUpdate(0, true);
 
   // Initial axis settings are auto
-  const auto initial_settings = window->get_axis_settings();
+  const auto initial_settings = window->global<Plot2DState>().get_axis_settings();
   EXPECT_TRUE(initial_settings.auto_x);
   EXPECT_TRUE(initial_settings.auto_y);
 
@@ -1003,7 +1003,7 @@ TEST_F(AppControllerTests, PlotZoomLimitsSynchronizeToUIAndReset) {
   plot_ctrl->handleZoomRect(100.0F, 100.0F, 300.0F, 300.0F);
 
   // Viewport should have synced into axis_settings
-  const auto zoomed_settings = window->get_axis_settings();
+  const auto zoomed_settings = window->global<Plot2DState>().get_axis_settings();
   EXPECT_FALSE(zoomed_settings.auto_x);
   EXPECT_FALSE(zoomed_settings.auto_y);
   EXPECT_FALSE(zoomed_settings.x_min.empty());
@@ -1011,7 +1011,7 @@ TEST_F(AppControllerTests, PlotZoomLimitsSynchronizeToUIAndReset) {
 
   // Reset zoom
   plot_ctrl->handleResetZoom();
-  const auto reset_settings = window->get_axis_settings();
+  const auto reset_settings = window->global<Plot2DState>().get_axis_settings();
   EXPECT_TRUE(reset_settings.auto_x);
   EXPECT_TRUE(reset_settings.auto_y);
   EXPECT_TRUE(reset_settings.x_min.empty());
@@ -1032,7 +1032,7 @@ TEST_F(AppControllerTests, PlotCopyToClipboardSetsPayloadAndStatus) {
   auto *plot_ctrl = controller.getPlotController();
   ASSERT_NE(plot_ctrl, nullptr);
   plot_ctrl->populatePlotList();
-  window->set_selected_plot_index(0);
+  window->global<Plot2DState>().set_selected_plot_index(0);
   plot_ctrl->requestPlotUpdate(0, true);
 
   plot_ctrl->handleCopyPlotToClipboard();
@@ -1058,13 +1058,13 @@ TEST_F(AppControllerTests, PlotPeakTaggingAndCoordinationNumberIntegration) {
   auto *plot_ctrl = controller.getPlotController();
   ASSERT_NE(plot_ctrl, nullptr);
   plot_ctrl->populatePlotList();
-  window->set_selected_plot_index(0);
+  window->global<Plot2DState>().set_selected_plot_index(0);
   plot_ctrl->requestPlotUpdate(0, true);
 
   // Simulate range tagging across the first coordination shell
-  window->invoke_tag_peak_range(120.0F, 240.0F);
+  window->global<Plot2DState>().invoke_tag_peak_range(120.0F, 240.0F);
 
-  const auto peaks_model = window->get_tagged_peaks();
+  const auto peaks_model = window->global<Plot2DState>().get_tagged_peaks();
   ASSERT_EQ(peaks_model->row_count(), 1U);
   const auto peak_item = getRow(peaks_model, 0);
   EXPECT_FALSE(std::string(peak_item.r_peak).empty());
@@ -1072,8 +1072,8 @@ TEST_F(AppControllerTests, PlotPeakTaggingAndCoordinationNumberIntegration) {
   EXPECT_GE(peak_item.screen_r_peak, 0.0F);
 
   // Clear peaks
-  window->invoke_clear_tagged_peaks();
-  EXPECT_EQ(window->get_tagged_peaks()->row_count(), 0U);
+  window->global<Plot2DState>().invoke_clear_tagged_peaks();
+  EXPECT_EQ(window->global<Plot2DState>().get_tagged_peaks()->row_count(), 0U);
 }
 
 TEST_F(AppControllerTests, CurveFilterAndInvertSelectionIntegration) {
@@ -1090,25 +1090,25 @@ TEST_F(AppControllerTests, CurveFilterAndInvertSelectionIntegration) {
   auto *plot_ctrl = controller.getPlotController();
   ASSERT_NE(plot_ctrl, nullptr);
   plot_ctrl->populatePlotList();
-  window->set_selected_plot_index(0);
+  window->global<Plot2DState>().set_selected_plot_index(0);
   plot_ctrl->requestPlotUpdate(0, true);
 
-  auto curves = window->get_curve_toggle_items();
+  auto curves = window->global<Plot2DState>().get_curve_toggle_items();
   ASSERT_GT(curves->row_count(), 1U);
 
   // Apply search filter "Si"
-  window->invoke_filter_curves(slint::SharedString("Si"));
-  curves = window->get_curve_toggle_items();
+  window->global<Plot2DState>().invoke_filter_curves(slint::SharedString("Si"));
+  curves = window->global<Plot2DState>().get_curve_toggle_items();
   verifyCurveFilterMatches(curves, "Si");
 
   // Invert matching curves
-  window->invoke_invert_curves();
-  curves = window->get_curve_toggle_items();
+  window->global<Plot2DState>().invoke_invert_curves();
+  curves = window->global<Plot2DState>().get_curve_toggle_items();
   ASSERT_TRUE(curves->row_data(0).has_value());
 
   // Clear filter
-  window->invoke_filter_curves(slint::SharedString(""));
-  curves = window->get_curve_toggle_items();
+  window->global<Plot2DState>().invoke_filter_curves(slint::SharedString(""));
+  curves = window->global<Plot2DState>().get_curve_toggle_items();
   verifyAllCurvesMatchFilter(curves);
 }
 
@@ -1126,7 +1126,7 @@ TEST_F(AppControllerTests, ConsolidatedPlotSettingsSynchronizationIntegration) {
   auto *plot_ctrl = controller.getPlotController();
   ASSERT_NE(plot_ctrl, nullptr);
   plot_ctrl->populatePlotList();
-  window->set_selected_plot_index(0);
+  window->global<Plot2DState>().set_selected_plot_index(0);
   plot_ctrl->requestPlotUpdate(0, true);
 
   // Modify publication export styling (as set via CurveSidebar Tab 1)
@@ -1141,14 +1141,14 @@ TEST_F(AppControllerTests, ConsolidatedPlotSettingsSynchronizationIntegration) {
   window->set_export_config(cfg);
 
   // Apply settings through UI callback
-  window->invoke_apply_axis_settings();
+  window->global<Plot2DState>().invoke_apply_axis_settings();
 
   // Verify plot config reflects consolidated publication settings
   const auto active_config = plot_ctrl->buildPlotConfigFromUI();
   verifyActivePlotConfig(active_config);
 
   // Reset export settings through UI callback
-  window->invoke_reset_export_settings();
+  window->global<AnalysisPanelState>().invoke_reset_export_settings();
   const auto reset_cfg = window->get_export_config();
   EXPECT_EQ(reset_cfg.size_preset, 0);
   EXPECT_EQ(reset_cfg.palette, 0);
@@ -1174,7 +1174,7 @@ TEST_F(AppControllerTests, DualViewAndTabOrderLifecycleIntegration) {
   EXPECT_EQ(window->get_preview_active_tab(), 1);
   EXPECT_TRUE(structure_ctrl->is3DModeActive());
   EXPECT_TRUE(structure_ctrl->isDistributionHUDVisible());
-  EXPECT_TRUE(window->get_structure_3d_dist_hud_visible());
+  EXPECT_TRUE(window->global<Structure3DState>().get_structure_3d_dist_hud_visible());
 
   // Tab 2: Dual View (is3DModeActive == true, dist HUD closed)
   window->set_preview_active_tab(2);
@@ -1182,14 +1182,14 @@ TEST_F(AppControllerTests, DualViewAndTabOrderLifecycleIntegration) {
   EXPECT_EQ(window->get_preview_active_tab(), 2);
   EXPECT_TRUE(structure_ctrl->is3DModeActive());
   EXPECT_FALSE(structure_ctrl->isDistributionHUDVisible());
-  EXPECT_FALSE(window->get_structure_3d_dist_hud_visible());
+  EXPECT_FALSE(window->global<Structure3DState>().get_structure_3d_dist_hud_visible());
   EXPECT_FLOAT_EQ(window->get_preview_dual_split_ratio(), 0.5F);
 
   // Return to Tab 1: 3D View opens dist HUD by default
   window->set_preview_active_tab(1);
   window->invoke_preview_tab_changed(1);
   EXPECT_TRUE(structure_ctrl->isDistributionHUDVisible());
-  EXPECT_TRUE(window->get_structure_3d_dist_hud_visible());
+  EXPECT_TRUE(window->global<Structure3DState>().get_structure_3d_dist_hud_visible());
 
   // Modify dual split ratio (e.g. user drags SplitterHandle)
   window->set_preview_dual_split_ratio(0.65F);
@@ -1210,22 +1210,22 @@ TEST_F(AppControllerTests, CameraPresetsOrientationIntegration) {
   ASSERT_NE(structure_ctrl, nullptr);
 
   // Preset 0: Top (XY)
-  window->invoke_set_camera_preset_3d(0);
+  window->global<Structure3DState>().invoke_set_camera_preset_3d(0);
   EXPECT_FLOAT_EQ(structure_ctrl->camera().azimuth(), 0.0F);
   EXPECT_FLOAT_EQ(structure_ctrl->camera().elevation(), 89.0F);
 
   // Preset 1: Front (XZ)
-  window->invoke_set_camera_preset_3d(1);
+  window->global<Structure3DState>().invoke_set_camera_preset_3d(1);
   EXPECT_FLOAT_EQ(structure_ctrl->camera().azimuth(), 0.0F);
   EXPECT_FLOAT_EQ(structure_ctrl->camera().elevation(), 0.0F);
 
   // Preset 2: Side (YZ)
-  window->invoke_set_camera_preset_3d(2);
+  window->global<Structure3DState>().invoke_set_camera_preset_3d(2);
   EXPECT_FLOAT_EQ(structure_ctrl->camera().azimuth(), 90.0F);
   EXPECT_FLOAT_EQ(structure_ctrl->camera().elevation(), 0.0F);
 
   // Preset 3: Isometric
-  window->invoke_set_camera_preset_3d(3);
+  window->global<Structure3DState>().invoke_set_camera_preset_3d(3);
   EXPECT_FLOAT_EQ(structure_ctrl->camera().azimuth(), 45.0F);
   EXPECT_NEAR(structure_ctrl->camera().elevation(), 35.26F, 0.01F);
 }
@@ -1269,7 +1269,7 @@ TEST_F(AppControllerTests, DomainPresetsStaleFlagAndRadialCalibrationGuardIntegr
   correlation::app::AppController controller(*window, loader(), dispatcher(), options());
 
   // 1. Domain presets are initialized and exposed to Slint UI
-  const auto domain_presets = window->get_domain_presets();
+  const auto domain_presets = window->global<AnalysisPanelState>().get_domain_presets();
   ASSERT_NE(domain_presets, nullptr);
   EXPECT_GT(domain_presets->row_count(), 0U);
 
@@ -1282,18 +1282,18 @@ TEST_F(AppControllerTests, DomainPresetsStaleFlagAndRadialCalibrationGuardIntegr
   ASSERT_NE(plot_ctrl, nullptr);
   plot_ctrl->populatePlotList();
   plot_ctrl->requestPlotUpdate(0, true); // g_r
-  EXPECT_TRUE(window->get_is_radial_plot_active());
+  EXPECT_TRUE(window->global<Plot2DState>().get_is_radial_plot_active());
 
   // Switch to Dual View 2D Phase Heatmap -> radial calibration guard disables
   window->set_preview_active_tab(2);
   plot_ctrl->syncPlotListForActiveTab(2);
-  const int heatmap_idx = static_cast<int>(window->get_plot_items()->row_count()) - 1;
+  const int heatmap_idx = static_cast<int>(window->global<Plot2DState>().get_plot_items()->row_count()) - 1;
   ASSERT_GE(heatmap_idx, 0);
   plot_ctrl->requestPlotUpdate(heatmap_idx, true);
-  EXPECT_FALSE(window->get_is_radial_plot_active());
+  EXPECT_FALSE(window->global<Plot2DState>().get_is_radial_plot_active());
 
   // 3. Modifying calculators or options after completion marks results stale
-  window->invoke_toggle_calculator("Plane Angle Distribution", false);
+  window->global<AnalysisPanelState>().invoke_toggle_calculator("Plane Angle Distribution", false);
   EXPECT_TRUE(window->get_results_stale());
 }
 
@@ -1332,23 +1332,23 @@ TEST_F(AppControllerTests, DualViewPerFrameOverlayIntegration) {
   // Tab 0: Standard 2D Plot view with Total and partials
   window->set_preview_active_tab(0);
   plot_ctrl->requestPlotUpdate(0, true);
-  const auto toggle_items_tab0 = window->get_curve_toggle_items();
+  const auto toggle_items_tab0 = window->global<Plot2DState>().get_curve_toggle_items();
   ASSERT_GT(toggle_items_tab0->row_count(), 1);
   EXPECT_EQ(getRow(toggle_items_tab0, 0).label, slint::SharedString("Total"));
 
   // Tab 2: Dual View with Ensemble Mean (accented) and Frame 1 (faded)
   window->set_preview_active_tab(2);
-  window->set_structure_3d_current_frame(0);
+  window->global<Structure3DState>().set_structure_3d_current_frame(0);
   plot_ctrl->requestPlotUpdate(0, true);
-  const auto toggle_items_tab2 = window->get_curve_toggle_items();
+  const auto toggle_items_tab2 = window->global<Plot2DState>().get_curve_toggle_items();
   ASSERT_EQ(toggle_items_tab2->row_count(), 2);
   EXPECT_EQ(getRow(toggle_items_tab2, 0).label, slint::SharedString("Ensemble Mean"));
   EXPECT_EQ(getRow(toggle_items_tab2, 1).label, slint::SharedString("Frame 1"));
 
   // Seek to frame 1 in 3D viewport -> updates Dual View to Frame 2
-  window->invoke_seek_frame_3d(1);
+  window->global<Structure3DState>().invoke_seek_frame_3d(1);
   plot_ctrl->requestPlotUpdate(0, true);
-  const auto toggle_items_frame1 = window->get_curve_toggle_items();
+  const auto toggle_items_frame1 = window->global<Plot2DState>().get_curve_toggle_items();
   ASSERT_EQ(toggle_items_frame1->row_count(), 2);
   EXPECT_EQ(getRow(toggle_items_frame1, 0).label, slint::SharedString("Ensemble Mean"));
   EXPECT_EQ(getRow(toggle_items_frame1, 1).label, slint::SharedString("Frame 2"));
@@ -1356,7 +1356,7 @@ TEST_F(AppControllerTests, DualViewPerFrameOverlayIntegration) {
   // Switching back to Tab 0 restores standard partials
   window->set_preview_active_tab(0);
   window->invoke_preview_tab_changed(0);
-  const auto restored_items = window->get_curve_toggle_items();
+  const auto restored_items = window->global<Plot2DState>().get_curve_toggle_items();
   ASSERT_GT(restored_items->row_count(), 1);
   EXPECT_EQ(getRow(restored_items, 0).label, slint::SharedString("Total"));
 }
@@ -1375,29 +1375,29 @@ TEST_F(AppControllerTests, DualViewHeatmapCallbacksIntegration) {
   EXPECT_TRUE(structure_ctrl->isPhaseSearchEnabled());
 
   // Invoke preset selection (Diamond = 8)
-  window->invoke_set_phase_preset_3d(static_cast<int>(correlation::app::CrystalPreset::Diamond));
+  window->global<Structure3DState>().invoke_set_phase_preset_3d(static_cast<int>(correlation::app::CrystalPreset::Diamond));
   EXPECT_EQ(structure_ctrl->crystalPreset(), correlation::app::CrystalPreset::Diamond);
   EXPECT_EQ(structure_ctrl->phaseDescriptor(), correlation::app::PhaseDescriptor::QTet);
   EXPECT_EQ(structure_ctrl->phaseDescriptorY(), correlation::app::PhaseDescriptor::Q6Bar);
 
   // Invoke descriptor changes (X -> Q6Bar, Y -> Q4Bar)
-  window->invoke_set_phase_descriptor_3d(
+  window->global<Structure3DState>().invoke_set_phase_descriptor_3d(
       static_cast<int>(correlation::app::PhaseDescriptor::Q6Bar));
   EXPECT_EQ(structure_ctrl->phaseDescriptor(), correlation::app::PhaseDescriptor::Q6Bar);
 
-  window->invoke_set_phase_descriptor_y_3d(
+  window->global<Structure3DState>().invoke_set_phase_descriptor_y_3d(
       static_cast<int>(correlation::app::PhaseDescriptor::Q4Bar));
   EXPECT_EQ(structure_ctrl->phaseDescriptorY(), correlation::app::PhaseDescriptor::Q4Bar);
 
   // Invoke 2D threshold change
-  window->invoke_set_phase_thresholds_2d_3d(0.3F, 0.7F, 0.1F, 0.4F);
+  window->global<Structure3DState>().invoke_set_phase_thresholds_2d_3d(0.3F, 0.7F, 0.1F, 0.4F);
   EXPECT_FLOAT_EQ(structure_ctrl->phaseMinThreshold(), 0.3F);
   EXPECT_FLOAT_EQ(structure_ctrl->phaseMaxThreshold(), 0.7F);
   EXPECT_FLOAT_EQ(structure_ctrl->phaseMinThresholdY(), 0.1F);
   EXPECT_FLOAT_EQ(structure_ctrl->phaseMaxThresholdY(), 0.4F);
 
   // Invoke colormap change (Plasma = 1)
-  window->invoke_set_phase_colormap_3d(
+  window->global<Structure3DState>().invoke_set_phase_colormap_3d(
       static_cast<int>(correlation::plotters::ColormapType::Plasma));
   EXPECT_EQ(structure_ctrl->phaseColormap(), correlation::plotters::ColormapType::Plasma);
 }
@@ -1442,19 +1442,19 @@ TEST_F(AppControllerTests, DualViewOutOfRangeFrameComputesLazyOverlayAndAnnotate
 
   // Frame 0 is outside [min_frame=1, max_frame=3]: computes lazily & marks outside mean
   window->set_preview_active_tab(2);
-  window->set_structure_3d_current_frame(0);
+  window->global<Structure3DState>().set_structure_3d_current_frame(0);
   plot_ctrl->requestPlotUpdate(0, true);
-  const auto items_frame0 = window->get_curve_toggle_items();
+  const auto items_frame0 = window->global<Plot2DState>().get_curve_toggle_items();
   ASSERT_EQ(items_frame0->row_count(), 2U);
   EXPECT_EQ(getRow(items_frame0, 0).label, slint::SharedString("Ensemble Mean"));
   EXPECT_EQ(getRow(items_frame0, 1).label, slint::SharedString("Frame 1 (outside mean)"));
 
   // Seek to Frame 1 (inside mean window): labeled cleanly as "Frame 2"
-  window->invoke_seek_frame_3d(1);
+  window->global<Structure3DState>().invoke_seek_frame_3d(1);
   plot_ctrl->requestPlotUpdate(0, true);
-  const auto items_frame1 = window->get_curve_toggle_items();
+  const auto items_frame1 = window->global<Plot2DState>().get_curve_toggle_items();
   ASSERT_EQ(items_frame1->row_count(), 2U);
   EXPECT_EQ(getRow(items_frame1, 0).label, slint::SharedString("Ensemble Mean"));
   EXPECT_EQ(getRow(items_frame1, 1).label, slint::SharedString("Frame 2"));
-  EXPECT_TRUE(window->get_structure_3d_dist_in_mean());
+  EXPECT_TRUE(window->global<Structure3DState>().get_structure_3d_dist_in_mean());
 }

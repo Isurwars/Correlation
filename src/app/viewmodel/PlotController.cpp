@@ -261,7 +261,7 @@ void updateDynamicProperties(
   out.eliashberg_level = -1;
 
   if (distribution_functions == nullptr) {
-    window.set_physics_diagnostics(out);
+    window.global<AnalysisPanelState>().set_physics_diagnostics(out);
     return;
   }
 
@@ -285,7 +285,7 @@ void updateDynamicProperties(
   populateElectronicDiagnostics(out, distribution_functions->getElectronicDiagnostics());
   populateSuperconductingDiagnostics(out, distribution_functions->getSuperconductingDiagnostics());
 
-  window.set_physics_diagnostics(out);
+  window.global<AnalysisPanelState>().set_physics_diagnostics(out);
 }
 
 [[nodiscard]] std::pair<std::string, std::span<const real_t>>
@@ -324,7 +324,7 @@ PlotController::PlotController(::AppWindow &window, AnalysisDispatcher &dispatch
                                const ProgramOptions &options)
     : window_(window), dispatcher_(dispatcher), options_(options),
       pipeline_([this](const slint::Image &img) {
-        window_.set_preview_plot(img);
+        window_.global<Plot2DState>().set_preview_plot(img);
         updateTaggedPeakPixels();
       }) {}
 
@@ -340,7 +340,7 @@ void PlotController::handlePlotResized(PlotSize size) {
   if (on_plot_geometry_changed_) {
     on_plot_geometry_changed_(last_plot_width_, last_plot_height_);
   }
-  const int current_idx = window_.get_selected_plot_index();
+  const int current_idx = window_.global<Plot2DState>().get_selected_plot_index();
   if (current_idx >= 0) {
     requestPlotUpdate(current_idx, true);
   }
@@ -424,7 +424,7 @@ correlation::plotters::PlotConfig PlotController::buildPlotConfigFromUI() {
   config.minor_subdivisions = window_.get_export_config().minor_subdivisions;
 
   const int target_idx =
-      (active_plot_index_ >= 0) ? active_plot_index_ : window_.get_selected_plot_index();
+      (active_plot_index_ >= 0) ? active_plot_index_ : window_.global<Plot2DState>().get_selected_plot_index();
   if (target_idx >= 0 && metric_settings_.contains(target_idx)) {
     const auto &settings = metric_settings_.at(target_idx);
     config.show_grid = settings.show_major_grid;
@@ -526,15 +526,15 @@ void PlotController::syncPlotListForActiveTab(int tab) {
 
   if (tab == 2) {
     available_plot_keys_ = filterDualViewPlotNames(all_names);
-    window_.set_plot_items(buildDualPlotMenuModel(available_plot_keys_, dispatcher_));
+    window_.global<Plot2DState>().set_plot_items(buildDualPlotMenuModel(available_plot_keys_, dispatcher_));
   } else {
     available_plot_keys_ = all_names;
-    window_.set_plot_items(buildPlotMenuModel(all_names, dispatcher_));
+    window_.global<Plot2DState>().set_plot_items(buildPlotMenuModel(all_names, dispatcher_));
   }
 
-  const int current = window_.get_selected_plot_index();
+  const int current = window_.global<Plot2DState>().get_selected_plot_index();
   if (current < 0 || std::cmp_greater_equal(current, available_plot_keys_.size())) {
-    window_.set_selected_plot_index(available_plot_keys_.empty() ? -1 : 0);
+    window_.global<Plot2DState>().set_selected_plot_index(available_plot_keys_.empty() ? -1 : 0);
   }
 }
 
@@ -545,7 +545,7 @@ void PlotController::populatePlotList() {
   if (!available_plot_keys_.empty()) {
     requestPlotUpdate(0, true);
   } else {
-    window_.set_is_radial_plot_active(false);
+    window_.global<Plot2DState>().set_is_radial_plot_active(false);
   }
 }
 
@@ -566,14 +566,14 @@ void PlotController::handleMouseMove(float mouse_x, float mouse_y, bool hover, f
   last_plot_height_ = height;
 
   if (!actual_hover) {
-    window_.set_hover_coord_text("");
+    window_.global<Plot2DState>().set_hover_coord_text("");
     notifyRadialHover("", std::nullopt);
     return;
   }
 
-  const int current_idx = window_.get_selected_plot_index();
+  const int current_idx = window_.global<Plot2DState>().get_selected_plot_index();
   if (current_idx < 0 || !std::cmp_less(current_idx, available_plot_keys_.size())) {
-    window_.set_hover_coord_text("");
+    window_.global<Plot2DState>().set_hover_coord_text("");
     notifyRadialHover("", std::nullopt);
     return;
   }
@@ -581,7 +581,7 @@ void PlotController::handleMouseMove(float mouse_x, float mouse_y, bool hover, f
   const std::string &name = available_plot_keys_[current_idx];
   const auto *hist = dispatcher_.getHistogram(name);
   if (hist == nullptr || hist->bins.empty()) {
-    window_.set_hover_coord_text("");
+    window_.global<Plot2DState>().set_hover_coord_text("");
     notifyRadialHover("", std::nullopt);
     return;
   }
@@ -591,7 +591,7 @@ void PlotController::handleMouseMove(float mouse_x, float mouse_y, bool hover, f
   auto [svg_x, svg_y] =
       correlation::plotters::detail::screenToSvg(mouse_x, mouse_y, width, height, config);
   if (svg_x < geom.px0 || svg_x > geom.px1 || svg_y < geom.py0 || svg_y > geom.py1) {
-    window_.set_hover_coord_text("");
+    window_.global<Plot2DState>().set_hover_coord_text("");
     notifyRadialHover("", std::nullopt);
     return;
   }
@@ -600,7 +600,7 @@ void PlotController::handleMouseMove(float mouse_x, float mouse_y, bool hover, f
   const auto y_scale = computeYScale(*hist, config);
   auto [d_x, d_y] = correlation::plotters::detail::screenToData(mouse_x, mouse_y, width, height,
                                                                 config, x_scale, y_scale);
-  window_.set_hover_coord_text(slint::SharedString(std::format("X: {:.4g}  Y: {:.4g}", d_x, d_y)));
+  window_.global<Plot2DState>().set_hover_coord_text(slint::SharedString(std::format("X: {:.4g}  Y: {:.4g}", d_x, d_y)));
   notifyRadialHover(name, d_x);
 }
 
@@ -622,7 +622,7 @@ void PlotController::notifyRadialHover(std::string_view plot_name,
 
 void PlotController::requestPlotUpdate(int index, bool immediate) {
   if (index < 0 || std::cmp_greater_equal(index, available_plot_keys_.size())) {
-    window_.set_is_radial_plot_active(false);
+    window_.global<Plot2DState>().set_is_radial_plot_active(false);
     return;
   }
 
@@ -631,7 +631,7 @@ void PlotController::requestPlotUpdate(int index, bool immediate) {
   const bool is_radial_plot =
       (active_metric_opt == correlation::analysis::DistributionMetric::RDF) || name == "G_r" ||
       name == "J_r" || name == "H_r" || name == "g_r_unweighted";
-  window_.set_is_radial_plot_active(is_radial_plot);
+  window_.global<Plot2DState>().set_is_radial_plot_active(is_radial_plot);
 
   if (name == "2D Phase Heatmap") {
     window_.set_preview_dual_left_view(4);
@@ -640,8 +640,8 @@ void PlotController::requestPlotUpdate(int index, bool immediate) {
       structure_3d_controller_->setPhaseSearchEnabled(true);
     }
     active_plot_index_ = index;
-    if (window_.get_selected_plot_index() != index) {
-      window_.set_selected_plot_index(index);
+    if (window_.global<Plot2DState>().get_selected_plot_index() != index) {
+      window_.global<Plot2DState>().set_selected_plot_index(index);
     }
     return;
   }
@@ -674,7 +674,7 @@ void PlotController::requestPlotUpdate(int index, bool immediate) {
 
   const std::size_t pinned_runs_count = series_manager_.getPinnedRunsCount();
   const std::size_t current_frame =
-      static_cast<std::size_t>(std::max(0, window_.get_structure_3d_current_frame()));
+      static_cast<std::size_t>(std::max(0, window_.global<Structure3DState>().get_structure_3d_current_frame()));
   if (!immediate && pipeline_.isCacheHit(index, config, hover, pinned_runs_count, current_frame)) {
     return;
   }
@@ -719,8 +719,8 @@ void PlotController::requestPlotUpdate(int index, bool immediate) {
     }
   }
 
-  if (window_.get_selected_plot_index() != index) {
-    window_.set_selected_plot_index(index);
+  if (window_.global<Plot2DState>().get_selected_plot_index() != index) {
+    window_.global<Plot2DState>().set_selected_plot_index(index);
   }
 
   pipeline_.submitTask(std::move(task));
@@ -783,13 +783,13 @@ void PlotController::applyDualViewOverlay(RenderTask &task, const std::string &n
 
 void PlotController::updateTableData(const correlation::analysis::Histogram *hist) {
   const auto model = PlotTableFormatter::formatTable(hist);
-  window_.set_table_headers(model.headers);
-  window_.set_table_rows(model.rows);
+  window_.global<Plot2DState>().set_table_headers(model.headers);
+  window_.global<Plot2DState>().set_table_rows(model.rows);
 }
 
 void PlotController::handleSetCurveColor(int curve_id, const slint::SharedString &color_hex) {
   series_manager_.setCustomColor(curve_id, std::string(color_hex.data()));
-  const int current_idx = window_.get_selected_plot_index();
+  const int current_idx = window_.global<Plot2DState>().get_selected_plot_index();
   if (current_idx >= 0) {
     requestPlotUpdate(current_idx, true);
   }
@@ -797,12 +797,12 @@ void PlotController::handleSetCurveColor(int curve_id, const slint::SharedString
 
 void PlotController::updateCurveToggleItems(const correlation::analysis::Histogram *hist) {
   const auto active_config = buildPlotConfigFromUI();
-  window_.set_curve_toggle_items(
+  window_.global<Plot2DState>().set_curve_toggle_items(
       series_manager_.generateToggleItems(hist, active_config, dispatcher_.getAshcroftWeights()));
 }
 
 void PlotController::handleSavePlot() {
-  const int index = window_.get_selected_plot_index();
+  const int index = window_.global<Plot2DState>().get_selected_plot_index();
   if (index < 0 || std::cmp_greater_equal(index, available_plot_keys_.size())) {
     return;
   }
@@ -824,7 +824,7 @@ void PlotController::handleSavePlot() {
 }
 
 void PlotController::handleCopyPlotToClipboard() {
-  const int index = window_.get_selected_plot_index();
+  const int index = window_.global<Plot2DState>().get_selected_plot_index();
   if (index < 0 || std::cmp_greater_equal(index, available_plot_keys_.size())) {
     return;
   }
@@ -871,9 +871,9 @@ void PlotController::handlePinRun() {
   }
 
   series_manager_.pinCurrentRun(hists);
-  window_.set_pinned_runs_count(static_cast<int>(series_manager_.getPinnedRunsCount()));
+  window_.global<Plot2DState>().set_pinned_runs_count(static_cast<int>(series_manager_.getPinnedRunsCount()));
 
-  const int current_idx = window_.get_selected_plot_index();
+  const int current_idx = window_.global<Plot2DState>().get_selected_plot_index();
   if (current_idx >= 0) {
     requestPlotUpdate(current_idx, true);
   }
@@ -881,9 +881,9 @@ void PlotController::handlePinRun() {
 
 void PlotController::handleClearPinnedRuns() {
   series_manager_.clearPinnedRuns();
-  window_.set_pinned_runs_count(0);
+  window_.global<Plot2DState>().set_pinned_runs_count(0);
 
-  const int current_idx = window_.get_selected_plot_index();
+  const int current_idx = window_.global<Plot2DState>().get_selected_plot_index();
   if (current_idx >= 0) {
     requestPlotUpdate(current_idx, true);
   }
@@ -891,7 +891,7 @@ void PlotController::handleClearPinnedRuns() {
 
 void PlotController::handleToggleCurveVisibility(int curve_id, bool visible) {
   series_manager_.setCurveVisible(curve_id, visible);
-  const int current_idx = window_.get_selected_plot_index();
+  const int current_idx = window_.global<Plot2DState>().get_selected_plot_index();
   if (current_idx >= 0) {
     requestPlotUpdate(current_idx, true);
   }
@@ -899,7 +899,7 @@ void PlotController::handleToggleCurveVisibility(int curve_id, bool visible) {
 
 void PlotController::handleToggleAllCurves(bool visible) {
   series_manager_.setAllCurvesVisible(visible);
-  const int current_idx = window_.get_selected_plot_index();
+  const int current_idx = window_.global<Plot2DState>().get_selected_plot_index();
   if (current_idx >= 0) {
     requestPlotUpdate(current_idx, true);
   }
@@ -907,7 +907,7 @@ void PlotController::handleToggleAllCurves(bool visible) {
 
 void PlotController::handleFilterCurves(const slint::SharedString &filter_text) {
   series_manager_.setFilterText(std::string_view(filter_text.data(), filter_text.size()));
-  const int current_idx = window_.get_selected_plot_index();
+  const int current_idx = window_.global<Plot2DState>().get_selected_plot_index();
   if (current_idx >= 0 && std::cmp_less(current_idx, available_plot_keys_.size())) {
     const std::string &name = available_plot_keys_[current_idx];
     const correlation::analysis::Histogram *hist = dispatcher_.getHistogram(name);
@@ -919,7 +919,7 @@ void PlotController::handleFilterCurves(const slint::SharedString &filter_text) 
 
 void PlotController::handleInvertCurveVisibility() {
   series_manager_.invertCurveVisibility();
-  const int current_idx = window_.get_selected_plot_index();
+  const int current_idx = window_.global<Plot2DState>().get_selected_plot_index();
   if (current_idx >= 0) {
     requestPlotUpdate(current_idx, true);
   }
@@ -927,14 +927,14 @@ void PlotController::handleInvertCurveVisibility() {
 
 void PlotController::handleToggleDifferencePlot(bool show_difference) {
   series_manager_.setShowDifference(show_difference);
-  const int current_idx = window_.get_selected_plot_index();
+  const int current_idx = window_.global<Plot2DState>().get_selected_plot_index();
   if (current_idx >= 0) {
     requestPlotUpdate(current_idx, true);
   }
 }
 
 void PlotController::handleZoomRect(float start_x, float start_y, float end_x, float end_y) {
-  const int current_idx = window_.get_selected_plot_index();
+  const int current_idx = window_.global<Plot2DState>().get_selected_plot_index();
   if (current_idx < 0 || std::cmp_greater_equal(current_idx, available_plot_keys_.size())) {
     return;
   }
@@ -949,12 +949,12 @@ void PlotController::handleZoomRect(float start_x, float start_y, float end_x, f
                                     last_plot_height_, *hist, config);
 
   syncZoomLimitsToSettings(current_idx);
-  window_.set_has_active_zoom(viewport_navigator_.hasActiveZoom());
+  window_.global<Plot2DState>().set_has_active_zoom(viewport_navigator_.hasActiveZoom());
   requestPlotUpdate(current_idx, true);
 }
 
 void PlotController::handlePan(float delta_x, float delta_y) {
-  const int current_idx = window_.get_selected_plot_index();
+  const int current_idx = window_.global<Plot2DState>().get_selected_plot_index();
   if (current_idx < 0 || std::cmp_greater_equal(current_idx, available_plot_keys_.size())) {
     return;
   }
@@ -969,12 +969,12 @@ void PlotController::handlePan(float delta_x, float delta_y) {
                                last_plot_height_, *hist, config);
 
   syncZoomLimitsToSettings(current_idx);
-  window_.set_has_active_zoom(viewport_navigator_.hasActiveZoom());
+  window_.global<Plot2DState>().set_has_active_zoom(viewport_navigator_.hasActiveZoom());
   requestPlotUpdate(current_idx, true);
 }
 
 void PlotController::handleWheelZoom(float mouse_x, float mouse_y, float delta) {
-  const int current_idx = window_.get_selected_plot_index();
+  const int current_idx = window_.global<Plot2DState>().get_selected_plot_index();
   if (current_idx < 0 || std::cmp_greater_equal(current_idx, available_plot_keys_.size())) {
     return;
   }
@@ -989,14 +989,14 @@ void PlotController::handleWheelZoom(float mouse_x, float mouse_y, float delta) 
                                      *hist, config);
 
   syncZoomLimitsToSettings(current_idx);
-  window_.set_has_active_zoom(viewport_navigator_.hasActiveZoom());
+  window_.global<Plot2DState>().set_has_active_zoom(viewport_navigator_.hasActiveZoom());
   requestPlotUpdate(current_idx, true);
 }
 
 void PlotController::handleResetZoom() {
   viewport_navigator_.resetZoom();
-  window_.set_has_active_zoom(false);
-  const int current_idx = window_.get_selected_plot_index();
+  window_.global<Plot2DState>().set_has_active_zoom(false);
+  const int current_idx = window_.global<Plot2DState>().get_selected_plot_index();
   if (current_idx >= 0) {
     auto &settings = metric_settings_[current_idx];
     settings.auto_x = true;
@@ -1033,7 +1033,7 @@ void PlotController::syncZoomLimitsToSettings(int current_idx) {
 }
 
 void PlotController::handleAddMarkerAt(float click_x, float click_y, bool is_vertical) {
-  const int current_idx = window_.get_selected_plot_index();
+  const int current_idx = window_.global<Plot2DState>().get_selected_plot_index();
   if (current_idx < 0 || std::cmp_greater_equal(current_idx, available_plot_keys_.size())) {
     return;
   }
@@ -1050,7 +1050,7 @@ void PlotController::handleAddMarkerAt(float click_x, float click_y, bool is_ver
   const real_t val = is_vertical ? d_x : d_y;
   marker_manager_.addMarker(val, is_vertical);
 
-  window_.set_markers_count(static_cast<int>(marker_manager_.markersCount()));
+  window_.global<Plot2DState>().set_markers_count(static_cast<int>(marker_manager_.markersCount()));
   requestPlotUpdate(current_idx, true);
 }
 
@@ -1060,8 +1060,8 @@ void PlotController::handleAddMarker(bool is_vertical) {
 
 void PlotController::handleClearMarkers() {
   marker_manager_.clearMarkers();
-  window_.set_markers_count(0);
-  const int current_idx = window_.get_selected_plot_index();
+  window_.global<Plot2DState>().set_markers_count(0);
+  const int current_idx = window_.global<Plot2DState>().get_selected_plot_index();
   if (current_idx >= 0) {
     requestPlotUpdate(current_idx, true);
   }
@@ -1081,12 +1081,12 @@ void PlotController::resetPlotState() noexcept {
     if (!alive->load(std::memory_order_acquire)) {
       return;
     }
-    window_.set_pinned_runs_count(0);
-    window_.set_has_active_zoom(false);
-    window_.set_markers_count(0);
-    window_.set_hover_coord_text("");
+    window_.global<Plot2DState>().set_pinned_runs_count(0);
+    window_.global<Plot2DState>().set_has_active_zoom(false);
+    window_.global<Plot2DState>().set_markers_count(0);
+    window_.global<Plot2DState>().set_hover_coord_text("");
     updateTaggedPeakPixels();
-    const int current_idx = window_.get_selected_plot_index();
+    const int current_idx = window_.global<Plot2DState>().get_selected_plot_index();
     if (current_idx >= 0) {
       requestPlotUpdate(current_idx, true);
     }
@@ -1126,7 +1126,7 @@ void PlotController::syncMetricSettingsToUI(int index) {
   ui_settings.show_minor_grid = settings.show_minor_grid;
   ui_settings.line_width = slint::SharedString(std::format("{:.1f}", settings.line_width));
 
-  window_.set_axis_settings(ui_settings);
+  window_.global<Plot2DState>().set_axis_settings(ui_settings);
 }
 
 void PlotController::syncSettingsTo3DHUD(
@@ -1259,12 +1259,12 @@ void parseTickAndGridSettings(const ::PlotAxisSettings &ui_settings,
 
 void PlotController::handleApplyAxisSettings() {
   if (active_plot_index_ < 0) {
-    active_plot_index_ = window_.get_selected_plot_index();
+    active_plot_index_ = window_.global<Plot2DState>().get_selected_plot_index();
   }
   if (active_plot_index_ < 0) {
     return;
   }
-  const auto ui_settings = window_.get_axis_settings();
+  const auto ui_settings = window_.global<Plot2DState>().get_axis_settings();
   auto &settings = metric_settings_[active_plot_index_];
 
   parseXAxisSettings(ui_settings, settings);
@@ -1317,7 +1317,7 @@ void PlotController::handleSetCurveWidth(const slint::SharedString &width_str) {
 }
 
 void PlotController::handleTagPeakAt(float click_x, float click_y) {
-  const int current_idx = window_.get_selected_plot_index();
+  const int current_idx = window_.global<Plot2DState>().get_selected_plot_index();
   if (current_idx < 0 || std::cmp_greater_equal(current_idx, available_plot_keys_.size())) {
     return;
   }
@@ -1374,7 +1374,7 @@ void PlotController::handleTagPeakAt(float click_x, float click_y) {
 }
 
 void PlotController::handleTagPeakRange(float start_x, float end_x) {
-  const int current_idx = window_.get_selected_plot_index();
+  const int current_idx = window_.global<Plot2DState>().get_selected_plot_index();
   if (current_idx < 0 || std::cmp_greater_equal(current_idx, available_plot_keys_.size())) {
     return;
   }
@@ -1472,11 +1472,11 @@ void PlotController::handleExportTaggedPeaks() {
 
 void PlotController::updateTaggedPeakPixels() {
   if (tagged_peaks_.empty()) {
-    window_.set_tagged_peaks(std::make_shared<slint::VectorModel<TaggedPeakRecord>>());
+    window_.global<Plot2DState>().set_tagged_peaks(std::make_shared<slint::VectorModel<TaggedPeakRecord>>());
     return;
   }
 
-  const int index = window_.get_selected_plot_index();
+  const int index = window_.global<Plot2DState>().get_selected_plot_index();
   if (index < 0 || std::cmp_greater_equal(index, available_plot_keys_.size())) {
     return;
   }
@@ -1521,7 +1521,7 @@ void PlotController::updateTaggedPeakPixels() {
     model->push_back(rec);
   }
 
-  window_.set_tagged_peaks(model);
+  window_.global<Plot2DState>().set_tagged_peaks(model);
 }
 
 } // namespace correlation::app

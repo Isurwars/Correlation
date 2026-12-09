@@ -110,9 +110,9 @@ void AnalysisRunner::handleAnalysisCompletion(const std::string &err) {
     dispatcher_.bindPerFrameTrajectory(traj_shared);
   }
   controller_.getPlotController()->populatePlotList();
-  if (window_.get_selected_plot_index() < 0 && window_.get_plot_items()->row_count() > 0) {
-    window_.set_selected_plot_index(0);
-    window_.invoke_select_plot(0);
+  if (window_.global<Plot2DState>().get_selected_plot_index() < 0 && window_.global<Plot2DState>().get_plot_items()->row_count() > 0) {
+    window_.global<Plot2DState>().set_selected_plot_index(0);
+    window_.global<Plot2DState>().invoke_select_plot(0);
   }
   controller_.populateExportAnalyses();
   if (auto *s3d = controller_.getStructure3DController(); s3d != nullptr) {

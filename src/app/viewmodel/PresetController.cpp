@@ -83,8 +83,8 @@ void PresetController::refreshPresetList() {
     menu_model->push_back(item);
   }
 
-  window_.set_preset_items(menu_model);
-  window_.set_selected_preset(-1);
+  window_.global<AnalysisPanelState>().set_preset_items(menu_model);
+  window_.global<AnalysisPanelState>().set_selected_preset(-1);
 }
 
 void PresetController::handleMaterialTypeChanged(int type) {
@@ -135,7 +135,7 @@ void PresetController::initDomainPresets() {
         .badge_text = slint::SharedString(preset.badge_text),
     });
   }
-  window_.set_domain_presets(slint_presets);
+  window_.global<AnalysisPanelState>().set_domain_presets(slint_presets);
 }
 
 void PresetController::handleApplyDomainPreset(int preset_id) {

@@ -181,13 +181,13 @@ void OptionsSyncService::updateActiveGroupFlags(
     }
   }
 
-  window.set_has_radial_active(has_radial);
-  window.set_has_scattering_active(has_scattering);
-  window.set_has_sq_active(has_sq);
-  window.set_has_xrd_active(has_xrd);
-  window.set_has_angular_active(has_angular);
-  window.set_has_rings_active(has_rings);
-  window.set_has_advanced_params_active(has_advanced_params);
+  window.global<AnalysisPanelState>().set_has_radial_active(has_radial);
+  window.global<AnalysisPanelState>().set_has_scattering_active(has_scattering);
+  window.global<AnalysisPanelState>().set_has_sq_active(has_sq);
+  window.global<AnalysisPanelState>().set_has_xrd_active(has_xrd);
+  window.global<AnalysisPanelState>().set_has_angular_active(has_angular);
+  window.global<AnalysisPanelState>().set_has_rings_active(has_rings);
+  window.global<AnalysisPanelState>().set_has_advanced_params_active(has_advanced_params);
 }
 
 void OptionsSyncService::writeToUI(AppWindow &window, const ProgramOptions &options) {
@@ -267,7 +267,7 @@ OptionsSyncService::readFromUI(const AppWindow &window, size_t frame_count,
       std::max<size_t>(1, static_cast<size_t>(safeParse(ui_opts.vdos_zero_pad,
                                                         static_cast<real_t>(opt.vdos_zero_pad))));
 
-  collectActiveCalculators(window.get_calculator_groups(), opt);
+  collectActiveCalculators(window.global<AnalysisPanelState>().get_calculator_groups(), opt);
 
   opt.smoothing_sigma = safeParse(ui_opts.smoothing_sigma, opt.smoothing_sigma);
   opt.smoothing_kernel = static_cast<correlation::math::KernelType>(ui_opts.smoothing_kernel);

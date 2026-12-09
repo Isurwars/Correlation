@@ -111,8 +111,8 @@ TEST_F(Structure3DControllerTests, SetCellAndResetView) {
 
   ASSERT_NE(controller.scene(), nullptr);
   EXPECT_EQ(controller.scene()->atoms().size(), 3UL);
-  EXPECT_EQ(window().get_structure_3d_current_frame(), 0);
-  EXPECT_EQ(window().get_structure_3d_total_frames(), 1);
+  EXPECT_EQ(window().global<Structure3DState>().get_structure_3d_current_frame(), 0);
+  EXPECT_EQ(window().global<Structure3DState>().get_structure_3d_total_frames(), 1);
 
   controller.handleResetView();
   EXPECT_GT(controller.camera().distance(), 0.0F);
@@ -123,42 +123,42 @@ TEST_F(Structure3DControllerTests, FeatureToggles) {
   Structure3DController controller(window(), options);
 
   controller.handleToggleBonds(false);
-  EXPECT_FALSE(window().get_structure_3d_bonds_enabled());
+  EXPECT_FALSE(window().global<Structure3DState>().get_structure_3d_bonds_enabled());
 
   controller.handleToggleBonds(true);
-  EXPECT_TRUE(window().get_structure_3d_bonds_enabled());
+  EXPECT_TRUE(window().global<Structure3DState>().get_structure_3d_bonds_enabled());
 
   controller.handleToggleWireframe(false);
-  EXPECT_FALSE(window().get_structure_3d_wireframe_enabled());
+  EXPECT_FALSE(window().global<Structure3DState>().get_structure_3d_wireframe_enabled());
 
   controller.handleToggleWireframe(true);
-  EXPECT_TRUE(window().get_structure_3d_wireframe_enabled());
+  EXPECT_TRUE(window().global<Structure3DState>().get_structure_3d_wireframe_enabled());
 
   // In-cell mode defaults to true
   EXPECT_TRUE(controller.isInCell());
-  EXPECT_TRUE(window().get_structure_3d_in_cell());
+  EXPECT_TRUE(window().global<Structure3DState>().get_structure_3d_in_cell());
 
   controller.handleToggleInCell(false);
   EXPECT_FALSE(controller.isInCell());
-  EXPECT_FALSE(window().get_structure_3d_in_cell());
+  EXPECT_FALSE(window().global<Structure3DState>().get_structure_3d_in_cell());
 
   controller.handleToggleInCell(true);
   EXPECT_TRUE(controller.isInCell());
-  EXPECT_TRUE(window().get_structure_3d_in_cell());
+  EXPECT_TRUE(window().global<Structure3DState>().get_structure_3d_in_cell());
 
   // Isometric mode defaults to false (Perspective)
   EXPECT_FALSE(controller.isIsometric());
-  EXPECT_FALSE(window().get_structure_3d_isometric());
+  EXPECT_FALSE(window().global<Structure3DState>().get_structure_3d_isometric());
 
   controller.handleToggleProjection(true);
   EXPECT_TRUE(controller.isIsometric());
   EXPECT_TRUE(controller.camera().isOrthographic());
-  EXPECT_TRUE(window().get_structure_3d_isometric());
+  EXPECT_TRUE(window().global<Structure3DState>().get_structure_3d_isometric());
 
   controller.handleToggleProjection(false);
   EXPECT_FALSE(controller.isIsometric());
   EXPECT_FALSE(controller.camera().isOrthographic());
-  EXPECT_FALSE(window().get_structure_3d_isometric());
+  EXPECT_FALSE(window().global<Structure3DState>().get_structure_3d_isometric());
 }
 
 TEST_F(Structure3DControllerTests, TrajectoryNavigation) {
@@ -170,27 +170,27 @@ TEST_F(Structure3DControllerTests, TrajectoryNavigation) {
   const auto traj = std::make_shared<core::Trajectory>(std::vector<core::Cell>{cell1, cell2}, 1.0F);
 
   controller.setTrajectory(traj);
-  EXPECT_EQ(window().get_structure_3d_total_frames(), 2);
-  EXPECT_EQ(window().get_structure_3d_current_frame(), 0);
+  EXPECT_EQ(window().global<Structure3DState>().get_structure_3d_total_frames(), 2);
+  EXPECT_EQ(window().global<Structure3DState>().get_structure_3d_current_frame(), 0);
   ASSERT_NE(controller.scene(), nullptr);
   ASSERT_FALSE(controller.scene()->bonds().empty());
   EXPECT_NEAR(controller.scene()->bonds()[0].start.x(), 0.0F, 1e-4F);
 
   // Stepping forward updates both frame index and bond positions to frame 1
   controller.handleStepFrame(true);
-  EXPECT_EQ(window().get_structure_3d_current_frame(), 1);
+  EXPECT_EQ(window().global<Structure3DState>().get_structure_3d_current_frame(), 1);
   ASSERT_FALSE(controller.scene()->bonds().empty());
   EXPECT_NEAR(controller.scene()->bonds()[0].start.x(), 0.5F, 1e-4F);
 
   // Stepping backward restores frame 0 and updates bonds back to frame 0
   controller.handleStepFrame(false);
-  EXPECT_EQ(window().get_structure_3d_current_frame(), 0);
+  EXPECT_EQ(window().global<Structure3DState>().get_structure_3d_current_frame(), 0);
   ASSERT_FALSE(controller.scene()->bonds().empty());
   EXPECT_NEAR(controller.scene()->bonds()[0].start.x(), 0.0F, 1e-4F);
 
   // Seeking directly to frame 1 updates bond positions
   controller.handleSeekFrame(1);
-  EXPECT_EQ(window().get_structure_3d_current_frame(), 1);
+  EXPECT_EQ(window().global<Structure3DState>().get_structure_3d_current_frame(), 1);
   ASSERT_FALSE(controller.scene()->bonds().empty());
   EXPECT_NEAR(controller.scene()->bonds()[0].start.x(), 0.5F, 1e-4F);
 
@@ -281,15 +281,15 @@ TEST_F(Structure3DControllerTests, RadialBrushAndCameraHudUpdateWindowState) {
   controller.setCell(createTestCell());
 
   controller.handleRotate(15.0F, 10.0F);
-  const auto hud = window().get_structure_3d_camera_hud();
+  const auto hud = window().global<Structure3DState>().get_structure_3d_camera_hud();
   EXPECT_GT(hud.scale_bar_px, 0.0F);
   EXPECT_FALSE(std::string_view(hud.scale_bar_label.data()).empty());
 
   controller.setRadialBrushDistance(1.5);
-  EXPECT_FALSE(std::string_view(window().get_structure_3d_radial_brush_text().data()).empty());
+  EXPECT_FALSE(std::string_view(window().global<Structure3DState>().get_structure_3d_radial_brush_text().data()).empty());
 
   controller.setRadialBrushDistance(std::nullopt);
-  EXPECT_TRUE(std::string_view(window().get_structure_3d_radial_brush_text().data()).empty());
+  EXPECT_TRUE(std::string_view(window().global<Structure3DState>().get_structure_3d_radial_brush_text().data()).empty());
 }
 
 TEST_F(Structure3DControllerTests, DepthCueingToggleAndElementVisibility) {
@@ -298,27 +298,27 @@ TEST_F(Structure3DControllerTests, DepthCueingToggleAndElementVisibility) {
   controller.setCell(createTestCell());
 
   EXPECT_TRUE(controller.isDepthCueingEnabled());
-  EXPECT_TRUE(window().get_structure_3d_depth_cueing());
+  EXPECT_TRUE(window().global<Structure3DState>().get_structure_3d_depth_cueing());
   controller.handleToggleDepthCueing(false);
   EXPECT_FALSE(controller.isDepthCueingEnabled());
-  EXPECT_FALSE(window().get_structure_3d_depth_cueing());
+  EXPECT_FALSE(window().global<Structure3DState>().get_structure_3d_depth_cueing());
 
   // Element legend populated with O (2) and Si (1)
-  const auto legend = window().get_structure_3d_element_legend();
+  const auto legend = window().global<Structure3DState>().get_structure_3d_element_legend();
   ASSERT_NE(legend, nullptr);
   EXPECT_EQ(legend->row_count(), 2UL);
-  EXPECT_FALSE(window().get_structure_3d_has_hidden_elements());
+  EXPECT_FALSE(window().global<Structure3DState>().get_structure_3d_has_hidden_elements());
 
   // Hide O atoms; Si (index 0) stays visible, O (indices 1, 2) become hidden
   controller.handleToggleElementVisibility("O");
-  EXPECT_TRUE(window().get_structure_3d_has_hidden_elements());
+  EXPECT_TRUE(window().global<Structure3DState>().get_structure_3d_has_hidden_elements());
   EXPECT_GT(controller.scene()->atoms()[0].dim_factor, 0.0F);
   EXPECT_FLOAT_EQ(controller.scene()->atoms()[1].dim_factor, 0.0F);
   EXPECT_FLOAT_EQ(controller.scene()->atoms()[2].dim_factor, 0.0F);
 
   // Restore all elements
   controller.handleShowAllElements();
-  EXPECT_FALSE(window().get_structure_3d_has_hidden_elements());
+  EXPECT_FALSE(window().global<Structure3DState>().get_structure_3d_has_hidden_elements());
   EXPECT_GT(controller.scene()->atoms()[1].dim_factor, 0.0F);
 }
 
@@ -364,7 +364,7 @@ TEST_F(Structure3DControllerTests, VisualSupercellSsaoAndTrajectoryAnimationExpo
   EXPECT_TRUE(controller.isSsaoEnabled());
   controller.handleToggleSsao(false);
   EXPECT_FALSE(controller.isSsaoEnabled());
-  EXPECT_FALSE(window().get_structure_3d_ssao_enabled());
+  EXPECT_FALSE(window().global<Structure3DState>().get_structure_3d_ssao_enabled());
 
   // Verify visual supercell replication (2x1x1 doubles atom count without mutating source Cell)
   const auto tiled = controller.scene()->buildVisualSupercell(2, 1, 1);
@@ -467,9 +467,9 @@ TEST_F(Structure3DControllerTests, IsolateShellCameraBookmarksLoopRangeAndSlabGu
   EXPECT_EQ(loop_hi, 2);
   controller.handleSeekFrame(1);
   controller.handleStepFrame(true);
-  EXPECT_EQ(window().get_structure_3d_current_frame(), 2);
+  EXPECT_EQ(window().global<Structure3DState>().get_structure_3d_current_frame(), 2);
   controller.handleStepFrame(true);
-  EXPECT_EQ(window().get_structure_3d_current_frame(), 1);
+  EXPECT_EQ(window().global<Structure3DState>().get_structure_3d_current_frame(), 1);
 
   // Isolate shell mode clamps to [0, 2]
   controller.handleSetIsolateShellMode(1);
@@ -482,7 +482,7 @@ TEST_F(Structure3DControllerTests, IsolateShellCameraBookmarksLoopRangeAndSlabGu
   // Hover picking and clear do not crash
   controller.handleHoverAtom(0.5F, 0.5F);
   controller.clearHoverAtom();
-  EXPECT_FALSE(window().get_structure_3d_hovered_atom().valid);
+  EXPECT_FALSE(window().global<Structure3DState>().get_structure_3d_hovered_atom().valid);
 
   // Slab clipping emits 12 wireframe guide box edges
   controller.setSlabClipConfig(SlabClipConfig{
@@ -512,10 +512,10 @@ TEST_F(Structure3DControllerTests, RepresentationPresetsCoreColoringTrailsAndMin
   // Representation presets: SpaceFilling disables bonds, BallAndStick re-enables
   controller.handleSetRepresentationPreset(1);
   EXPECT_EQ(controller.representationPreset(), 1);
-  EXPECT_FALSE(window().get_structure_3d_bonds_enabled());
+  EXPECT_FALSE(window().global<Structure3DState>().get_structure_3d_bonds_enabled());
   controller.handleSetRepresentationPreset(2);
   EXPECT_EQ(controller.representationPreset(), 2);
-  EXPECT_TRUE(window().get_structure_3d_bonds_enabled());
+  EXPECT_TRUE(window().global<Structure3DState>().get_structure_3d_bonds_enabled());
   controller.handleSetRepresentationPreset(3);
   EXPECT_EQ(controller.representationPreset(), 3);
   controller.handleSetRepresentationPreset(0);
@@ -532,9 +532,9 @@ TEST_F(Structure3DControllerTests, RepresentationPresetsCoreColoringTrailsAndMin
 
   // WYSIWYG background & lighting presets
   controller.handleSetViewportBackground(1);
-  EXPECT_EQ(window().get_structure_3d_viewport_bg(), 1);
+  EXPECT_EQ(window().global<Structure3DState>().get_structure_3d_viewport_bg(), 1);
   controller.handleSetLightingPreset(1);
-  EXPECT_EQ(window().get_structure_3d_lighting_preset(), 1);
+  EXPECT_EQ(window().global<Structure3DState>().get_structure_3d_lighting_preset(), 1);
 
   // Motion trails emit polyline guide segments on frame > 0
   controller.handleSeekFrame(2);
@@ -546,9 +546,9 @@ TEST_F(Structure3DControllerTests, RepresentationPresetsCoreColoringTrailsAndMin
 
   // Mini-HUD click triggers and clears radial shell brushing
   controller.handleMiniHudClick(0.25F);
-  EXPECT_FALSE(std::string_view(window().get_structure_3d_radial_brush_text().data()).empty());
+  EXPECT_FALSE(std::string_view(window().global<Structure3DState>().get_structure_3d_radial_brush_text().data()).empty());
   controller.handleMiniHudClick(-1.0F);
-  EXPECT_TRUE(std::string_view(window().get_structure_3d_radial_brush_text().data()).empty());
+  EXPECT_TRUE(std::string_view(window().global<Structure3DState>().get_structure_3d_radial_brush_text().data()).empty());
 }
 
 } // namespace

@@ -70,15 +70,15 @@ AppController::AppController(::AppWindow &window, TrajectoryLoader &loader,
 
   // Set export formats availability based on compile-time definitions
 #ifdef CORRELATION_USE_HDF5
-  window_.set_hdf5_available(true);
+  window_.global<AnalysisPanelState>().set_hdf5_available(true);
 #else
-  window_.set_hdf5_available(false);
+  window_.global<AnalysisPanelState>().set_hdf5_available(false);
 #endif
 
 #ifdef CORRELATION_USE_ARROW
-  window_.set_parquet_available(true);
+  window_.global<AnalysisPanelState>().set_parquet_available(true);
 #else
-  window_.set_parquet_available(false);
+  window_.global<AnalysisPanelState>().set_parquet_available(false);
 #endif
 
   // Set application version string for UI display

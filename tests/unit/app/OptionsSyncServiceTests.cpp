@@ -194,8 +194,8 @@ TEST_F(OptionsSyncServiceTests, UpdateActiveGroupFlagsSetsBooleans) {
   opt.active_calculators["Rings"] = false;
 
   OptionsSyncService::updateActiveGroupFlags(win, opt);
-  EXPECT_TRUE(win.get_has_radial_active());
-  EXPECT_TRUE(win.get_has_scattering_active());
+  EXPECT_TRUE(win.global<AnalysisPanelState>().get_has_radial_active());
+  EXPECT_TRUE(win.global<AnalysisPanelState>().get_has_scattering_active());
 }
 
 TEST_F(OptionsSyncServiceTests, ReadFromUIMarksVacfWhenVdosIsEnabled) {
@@ -222,7 +222,7 @@ TEST_F(OptionsSyncServiceTests, ReadFromUIMarksVacfWhenVdosIsEnabled) {
 
   dyn_group.calculators = calcs_model;
   groups_model->push_back(dyn_group);
-  win.set_calculator_groups(groups_model);
+  win.global<AnalysisPanelState>().set_calculator_groups(groups_model);
 
   const auto res = OptionsSyncService::readFromUI(win, 10);
   ASSERT_TRUE(res.has_value());

@@ -1,0 +1,183 @@
+// Correlation - Liquid and Amorphous Solid Analysis Tool
+// Copyright © 2013-2026 Isaías Rodríguez (isurwars@gmail.com)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
+
+import {
+    MaterialPalette,
+    MaterialStyleMetrics,
+    MaterialTypography,
+    MaterialText,
+    CheckBoxRow,
+    MaterialSlider,
+    SegmentedButton,
+    ExpandableHeader,
+} from "../../../../material/material.slint";
+
+/// Collapsible section for atomic representation, coloring, lighting, and shading toggles.
+export component SceneStyleSection inherits VerticalLayout {
+    in property <float> atom_scale: 0.35;
+    in property <float> bond_radius: 0.12;
+    in property <bool> depth_cueing_enabled: true;
+    in property <bool> ssao_enabled: true;
+    in property <int> rep_preset: 0;
+    in property <int> color_mode: 0;
+    in property <int> viewport_bg: 0;
+    in property <int> lighting_preset: 0;
+    in property <bool> motion_trails: false;
+    in property <int> total_frames: 0;
+
+    in-out property <bool> expanded: true;
+
+    callback set_rep_preset(int);
+    callback set_color_mode(int);
+    callback set_viewport_bg(int);
+    callback set_lighting_preset(int);
+    callback set_atom_scale(float);
+    callback set_bond_radius(float);
+    callback toggle_depth_cueing(bool);
+    callback toggle_ssao(bool);
+    callback toggle_motion_trails(bool);
+
+    spacing: MaterialStyleMetrics.spacing_6;
+
+    ExpandableHeader {
+        text: "Atomic Style & Shading";
+        expanded <=> root.expanded;
+        header_tooltip: "Configure atomic sphere scaling and GPU/CPU shading effects.";
+        clicked => { root.expanded = !root.expanded; }
+    }
+
+    if root.expanded: VerticalLayout {
+        spacing: MaterialStyleMetrics.spacing_8;
+        padding-left: MaterialStyleMetrics.padding_6;
+        padding-bottom: MaterialStyleMetrics.padding_4;
+
+        MaterialText {
+            text: "Representation";
+            style: MaterialTypography.label_small_prominent;
+            color: MaterialPalette.on_surface_variant;
+        }
+
+        SegmentedButton {
+            segment_height: MaterialStyleMetrics.size_24;
+            model: [
+                { label: "B&S", enabled: true },
+                { label: "VdW", enabled: true },
+                { label: "Sticks", enabled: true },
+                { label: "Poly", enabled: true },
+            ];
+            tooltips: [
+                "Ball & Stick representation (default).",
+                "Space-Filling (Van der Waals) spheres.",
+                "Licorice sticks highlighting network topology.",
+                "Coordination Polyhedra (Vulkan shaded / CPU wireframe).",
+            ];
+            current_index: root.rep_preset;
+            selected(idx) => { root.set_rep_preset(idx); }
+        }
+
+        MaterialText {
+            text: "Color Atoms By";
+            style: MaterialTypography.label_small_prominent;
+            color: MaterialPalette.on_surface_variant;
+        }
+
+        SegmentedButton {
+            segment_height: MaterialStyleMetrics.size_24;
+            model: [
+                { label: "CPK", enabled: true },
+                { label: "CN", enabled: true },
+                { label: "Disp", enabled: true },
+                { label: "Z", enabled: true },
+            ];
+            tooltips: [
+                "Standard CPK chemical element colors.",
+                "Direct core coloring by Coordination Number (CN).",
+                "Direct core coloring by atomic displacement vs Frame 0.",
+                "Direct core coloring by Z-height across the simulation box.",
+            ];
+            current_index: root.color_mode;
+            selected(idx) => { root.set_color_mode(idx); }
+        }
+
+        MaterialText {
+            text: "Viewport Background & Lighting";
+            style: MaterialTypography.label_small_prominent;
+            color: MaterialPalette.on_surface_variant;
+        }
+
+        SegmentedButton {
+            segment_height: MaterialStyleMetrics.size_24;
+            model: [
+                { label: "Dark", enabled: true },
+                { label: "Paper", enabled: true },
+                { label: "Gray", enabled: true },
+            ];
+            tooltips: [
+                "Dark theme viewport background.",
+                "Pure white WYSIWYG publication background.",
+                "Soft light-gray neutral background.",
+            ];
+            current_index: root.viewport_bg;
+            selected(idx) => { root.set_viewport_bg(idx); }
+        }
+
+        SegmentedButton {
+            segment_height: MaterialStyleMetrics.size_24;
+            model: [
+                { label: "Studio", enabled: true },
+                { label: "Flat", enabled: true },
+                { label: "Contrast", enabled: true },
+            ];
+            tooltips: [
+                "Balanced studio hemisphere + specular shading.",
+                "Flat publication shading for white-background figures.",
+                "High-contrast dramatic key lighting.",
+            ];
+            current_index: root.lighting_preset;
+            selected(idx) => { root.set_lighting_preset(idx); }
+        }
+
+        MaterialSlider {
+            label: "Ball Scale";
+            value: root.atom_scale;
+            minimum: 0.1;
+            maximum: 1.5;
+            display_text: "" + (Math.round(root.atom_scale * 100) / 100) + "x";
+            tooltip_text: "Scale atomic sphere radii relative to covalent radii.";
+            changed(val) => { root.set_atom_scale(val); }
+        }
+
+        MaterialSlider {
+            label: "Bond Radius";
+            value: root.bond_radius;
+            minimum: 0.04;
+            maximum: 0.30;
+            display_text: "" + (Math.round(root.bond_radius * 100) / 100) + " Å";
+            tooltip_text: "Adjust covalent bond cylinder radius in Ångströms.";
+            changed(val) => { root.set_bond_radius(val); }
+        }
+
+        CheckBoxRow {
+            text: "Depth Cueing (Atmospheric Fog)";
+            check_state_bool: root.depth_cueing_enabled;
+            tooltip_text: "Fade distant atoms softly toward the background to enhance 3D depth perception.";
+            checked_state_changed(en) => { root.toggle_depth_cueing(en); }
+        }
+
+        CheckBoxRow {
+            text: "Ambient Occlusion (SSAO)";
+            check_state_bool: root.ssao_enabled;
+            tooltip_text: "Apply screen-space depth contact shading in cavities and voids (Vulkan GPU).";
+            checked_state_changed(en) => { root.toggle_ssao(en); }
+        }
+
+        if root.total_frames > 1: CheckBoxRow {
+            text: "Atomic Motion Trails";
+            check_state_bool: root.motion_trails;
+            tooltip_text: "Render fading displacement trails over recent trajectory frames.";
+            checked_state_changed(en) => { root.toggle_motion_trails(en); }
+        }
+    }
+}

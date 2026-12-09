@@ -1,0 +1,25 @@
+// Correlation - Liquid and Amorphous Solid Analysis Tool
+// Copyright © 2013-2026 Isaías Rodríguez (isurwars@gmail.com)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
+
+import {
+    PipelineModifierItem,
+    PipelineStatusState,
+} from "../Types.slint";
+
+/// Global state and callbacks for the non-destructive modifier pipeline (Panel 6).
+export global PipelineState {
+    in-out property <[PipelineModifierItem]> pipeline_modifiers: [];
+    in-out property <PipelineStatusState> pipeline_status;
+
+    callback pipeline_add_modifier(string);
+    callback pipeline_toggle_modifier(int, bool);
+    callback pipeline_move_modifier(int, int);
+    callback pipeline_remove_modifier(int);
+    callback pipeline_update_modifier_params(int, float, float, string, bool);
+    callback pipeline_clear();
+    callback pipeline_clear_cache();
+    callback pipeline_save_session();
+    callback pipeline_load_session();
+}

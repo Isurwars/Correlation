@@ -11,35 +11,20 @@ import {
     Vertical,
     IconButton,
     Icons,
-    MenuItem,
 } from "../material/material.slint";
 
 import {
-    AtomCount,
     BondCutoff,
-    CalculatorGroup,
     AnalysisOptions,
     AppErrors,
     ExportConfig,
-    ExportFormatOptions,
-    ExportAnalysisItem,
-    ComparisonCurveData,
-    CurveToggleItem,
-    PlotAxisSettings,
-    TaggedPeakRecord,
     FileMetadata,
     WorkflowState,
-    SanityBadgeState,
-    PhysicsDiagnostics,
-    PhaseSearchState,
-    Scene3DState,
-    SlabClipState,
-    CameraBookmarkItem,
-    PipelineModifierItem,
-    PipelineStatusState,
-    SceneOverlaysState,
-    RenderStudioState,
 } from "../Types.slint";
+import { Structure3DState } from "../state/Structure3DState.slint";
+import { Plot2DState } from "../state/Plot2DState.slint";
+import { PipelineState } from "../state/PipelineState.slint";
+import { AnalysisPanelState } from "../state/AnalysisPanelState.slint";
 
 import { StructurePanel } from "panels/StructurePanel.slint";
 import { SetupPanel } from "panels/SetupPanel.slint";
@@ -65,205 +50,23 @@ export component SidePanelHost inherits Vertical {
     in property <FileMetadata> file_metadata;
     in property <WorkflowState> workflow_state;
 
-    // Material & analysis setup
+    // Material & analysis setup (root-reactive properties)
     in-out property <int> material_type: 0;
     in-out property <AnalysisOptions> analysis_options;
     in property <AppErrors> app_errors;
-    in property <bool> hdf5_available: true;
-    in property <bool> parquet_available: true;
-
-    // Common options / Structure state
-    in property <bool> has_radial_active: false;
-    in property <bool> has_angular_active: false;
-    in property <PhysicsDiagnostics> physics_diagnostics: {
-        deborah_level: -1,
-        hyper_level: -1,
-        electronic_level: -1,
-        eliashberg_level: -1,
-    };
     in-out property <[BondCutoff]> bond_cutoffs: [];
     in property <int> bond_cutoffs_reset_trigger: 0;
-    in property <SanityBadgeState> sanity_badge_state;
-    callback fix_sanity_issue(int);
-
-    // Advanced options state
-    in property <bool> has_scattering_active: false;
-    in property <bool> has_sq_active: false;
-    in property <bool> has_xrd_active: false;
-    in property <bool> has_rings_active: false;
-    in property <bool> has_advanced_params_active: false;
-
-    // Plot export state
-    in property <[ComparisonCurveData]> comparison_curves: [];
-    in property <int> pinned_runs_count: 0;
-    in property <bool> show_difference: false;
     in-out property <ExportConfig> export_config;
 
-    // Analyses state
-    in-out property <[CalculatorGroup]> calculator_groups: [];
-    in property <int> total_calculator_count: 0;
-    in property <int> enabled_calculator_count: 0;
-
-    // Save & export state
-    in-out property <ExportFormatOptions> export_format_options;
-    in-out property <[ExportAnalysisItem]> export_analysis_items;
-    in-out property <bool> export_all_analyses: true;
-    in property <int> selected_plot_index: -1;
-    callback save_plot();
-    callback copy_plot_clipboard();
-    callback export_mesh_3d(int);
-
-    // Modifier Pipeline state (Panel 6)
-    in property <[PipelineModifierItem]> pipeline_modifiers: [];
-    in property <PipelineStatusState> pipeline_status;
-    callback pipeline_add_modifier(string);
-    callback pipeline_toggle_modifier(int, bool);
-    callback pipeline_move_modifier(int, int);
-    callback pipeline_remove_modifier(int);
-    callback pipeline_update_modifier_params(int, float, float, string, bool);
-    callback pipeline_clear();
-    callback pipeline_clear_cache();
-    callback pipeline_save_session();
-    callback pipeline_load_session();
-    // Presets & 2D Plot Inspector state
-    in property <[MenuItem]> preset_items: [];
-    in-out property <int> selected_preset: -1;
-    in property <[CurveToggleItem]> curve_toggle_items: [];
-    in-out property <PlotAxisSettings> axis_settings;
-    in-out property <int> active_color_picker_id: -1;
-    in property <[TaggedPeakRecord]> tagged_peaks: [];
-
-    // 3D Scene Inspector state
-    in property <PhaseSearchState> phase_search_state;
-    in property <Scene3DState> scene_3d_state;
-    in property <SceneOverlaysState> scene_overlays_state;
-    in property <RenderStudioState> render_studio_state;
-    callback set_scene_overlays(SceneOverlaysState);
-    callback reset_scene_overlays();
-    callback toggle_quad_view(bool);
-    callback raytrace_preview(int, int, float, float, float);
-    callback raytrace_export_png(int, int, int, float, float, float);
-    callback add_camera_keyframe();
-    callback make_orbit_timeline(float);
-    callback clear_camera_timeline();
-    callback export_video(int, int, float);
-    in-out property <int> snapshot_scale: 1;
-    in-out property <int> snapshot_bg: 0;
-
-    // Callbacks - Operations
+    // Callbacks - Root Window Operations
     callback browse_file();
     callback reload_file();
     callback rename_element(string, string);
-    callback reset_trajectory_options();
-    callback reset_material_type();
     callback run_analysis();
     callback cancel_analysis();
-    callback open_style_inspector();
-
-    // Callbacks - Common Options
-    callback reset_bond_cutoffs();
-    callback apply_min_factor(float);
-    callback apply_max_factor(float);
-    callback apply_global_cutoff(float);
-    callback apply_scaled_cutoffs(float);
-    callback set_uniform_cutoff(float);
-    callback reset_rdf_options();
-    callback reset_angle_options();
-
-    // Callbacks - Advanced Options
-    callback reset_sq_options();
-    callback reset_xrd_options();
-    callback xrd_radiation_preset_changed(int);
-    callback reset_rings_options();
-    callback reset_smoothing_options();
-    callback reset_advanced_options();
-
-    // Callbacks - Plot Settings
-    callback pin_run();
-    callback import_comparison_file();
-    callback remove_comparison_curve(int);
-    callback toggle_difference_plot(bool);
-    callback clear_comparison_curves();
-    callback reset_export_settings();
-
-    // Callbacks - Analyses
-    callback toggle_calculator(string, bool);
-    callback toggle_calculator_group(string, bool);
-    callback toggle_all_calculators(bool);
-    callback set_calculator_group_expanded(string, bool);
-    callback set_all_calculator_groups_expanded(bool);
-    callback reset_analyses_selection();
-
-    // Callbacks - Save & Export
-    callback toggle_export_analysis(string, bool);
-    callback toggle_all_export_analyses(bool);
     callback write_files();
     callback export_structure();
-    callback reset_export_options();
-    callback load_preset(int);
-    callback save_preset(string);
-    callback delete_preset(int);
-    callback reset_presets();
-
-    // Callbacks - 2D Plot Inspector
-    callback filter_curves(string);
-    callback invert_curves();
-    callback toggle_curve_visibility(int, bool);
-    callback toggle_all_curves(bool);
-    callback set_curve_color(int, string);
-    callback set_curve_width(string);
-    callback apply_axis_settings();
-    callback reset_axis_settings();
-    callback remove_tagged_peak(int);
-    callback clear_tagged_peaks();
-    callback export_tagged_peaks();
-
-    // Callbacks - 3D Scene Inspector
-    callback toggle_phase_enabled(bool);
-    callback set_preset(int);
-    callback set_descriptor(int);
-    callback set_colormap(int);
-    callback set_thresholds(float, float);
-    callback set_intensity(float);
-    callback set_radius_ratio(float);
-    callback set_atom_scale(float);
-    callback set_bond_radius(float);
-    callback set_dim_non_matching(bool);
-    callback set_hide_non_matching(bool);
-    callback set_2d_mode(bool);
-    callback set_descriptor_y(int);
-    callback set_thresholds_2d(float, float, float, float);
-    callback export_heatmap_png();
-    callback reset_view();
-    callback toggle_bonds(bool);
-    callback toggle_wireframe(bool);
-    callback toggle_in_cell(bool);
-    callback toggle_projection(bool);
-    callback toggle_depth_cueing(bool);
-    callback toggle_ssao(bool);
-    callback set_visual_supercell(int, int, int);
-    callback reset_visual_supercell();
-    callback export_trajectory_animation(bool, int);
-    callback toggle_element_visibility(string);
-    callback show_all_elements();
-    callback export_snapshot(int, int);
-    callback toggle_dist_hud(bool);
-    callback set_slab_clip(SlabClipState);
-    callback reset_slab_clip();
-    in property <[CameraBookmarkItem]> camera_bookmarks: [];
-    callback save_camera_bookmark();
-    callback recall_camera_bookmark(int);
-    callback delete_camera_bookmark(int);
-    in property <int> rep_preset: 0;
-    in property <int> color_mode: 0;
-    in property <int> viewport_bg: 0;
-    in property <int> lighting_preset: 0;
-    in property <bool> motion_trails: false;
-    callback set_rep_preset(int);
-    callback set_color_mode(int);
-    callback set_viewport_bg(int);
-    callback set_lighting_preset(int);
-    callback toggle_motion_trails(bool);
+    callback open_style_inspector();
 
     // Header with Title and Close Button
     Horizontal {
@@ -326,8 +129,8 @@ export component SidePanelHost inherits Vertical {
             file_loaded: root.file_metadata.loaded;
             file_metadata: root.file_metadata;
             workflow_state: root.workflow_state;
-            total_calculator_count: root.total_calculator_count;
-            enabled_calculator_count: root.enabled_calculator_count;
+            total_calculator_count: AnalysisPanelState.total_calculator_count;
+            enabled_calculator_count: AnalysisPanelState.enabled_calculator_count;
             run_analysis => { root.run_analysis(); }
             cancel_analysis => { root.cancel_analysis(); }
             open_structure_panel => {
@@ -339,35 +142,35 @@ export component SidePanelHost inherits Vertical {
                 root.last_active_panel = 2;
             }
 
-            has_radial_active: root.has_radial_active;
-            has_angular_active: root.has_angular_active;
+            has_radial_active: AnalysisPanelState.has_radial_active;
+            has_angular_active: AnalysisPanelState.has_angular_active;
 
             material_type <=> root.material_type;
-            reset_material_type => { root.reset_material_type(); }
-            preset_items: root.preset_items;
-            selected_preset <=> root.selected_preset;
-            load_preset(idx) => { root.load_preset(idx); }
-            save_preset(name) => { root.save_preset(name); }
-            delete_preset(idx) => { root.delete_preset(idx); }
-            reset_presets => { root.reset_presets(); }
+            reset_material_type => { AnalysisPanelState.reset_material_type(); }
+            preset_items: AnalysisPanelState.preset_items;
+            selected_preset <=> AnalysisPanelState.selected_preset;
+            load_preset(idx) => { AnalysisPanelState.load_preset(idx); }
+            save_preset(name) => { AnalysisPanelState.save_preset(name); }
+            delete_preset(idx) => { AnalysisPanelState.delete_preset(idx); }
+            reset_presets => { AnalysisPanelState.reset_presets(); }
 
             atom_counts: root.file_metadata.atom_counts;
             bond_cutoffs <=> root.bond_cutoffs;
             bond_cutoffs_reset_trigger: root.bond_cutoffs_reset_trigger;
-            sanity_badge_state: root.sanity_badge_state;
-            fix_sanity_issue(action) => { root.fix_sanity_issue(action); }
-            reset_bond_cutoffs => { root.reset_bond_cutoffs(); }
-            apply_min_factor(factor) => { root.apply_min_factor(factor); }
-            apply_max_factor(factor) => { root.apply_max_factor(factor); }
-            apply_global_cutoff(cutoff) => { root.apply_global_cutoff(cutoff); }
-            apply_scaled_cutoffs(factor) => { root.apply_scaled_cutoffs(factor); }
-            set_uniform_cutoff(max_val) => { root.set_uniform_cutoff(max_val); }
+            sanity_badge_state: AnalysisPanelState.sanity_badge_state;
+            fix_sanity_issue(action) => { AnalysisPanelState.fix_sanity_issue(action); }
+            reset_bond_cutoffs => { AnalysisPanelState.reset_bond_cutoffs(); }
+            apply_min_factor(factor) => { AnalysisPanelState.apply_min_factor(factor); }
+            apply_max_factor(factor) => { AnalysisPanelState.apply_max_factor(factor); }
+            apply_global_cutoff(cutoff) => { AnalysisPanelState.apply_global_cutoff(cutoff); }
+            apply_scaled_cutoffs(factor) => { AnalysisPanelState.apply_scaled_cutoffs(factor); }
+            set_uniform_cutoff(max_val) => { AnalysisPanelState.set_uniform_cutoff(max_val); }
 
             analysis_options <=> root.analysis_options;
             app_errors: root.app_errors;
-            reset_trajectory_options => { root.reset_trajectory_options(); }
-            reset_rdf_options => { root.reset_rdf_options(); }
-            reset_angle_options => { root.reset_angle_options(); }
+            reset_trajectory_options => { AnalysisPanelState.reset_trajectory_options(); }
+            reset_rdf_options => { AnalysisPanelState.reset_rdf_options(); }
+            reset_angle_options => { AnalysisPanelState.reset_angle_options(); }
         }
 
         // Panel 2: Analyses Selection & Dynamically Gated Parameters
@@ -376,29 +179,29 @@ export component SidePanelHost inherits Vertical {
             height: 100%;
             visible: root.active_panel == 2;
             file_loaded: root.file_metadata.loaded;
-            has_sq_active: root.has_sq_active;
-            has_xrd_active: root.has_xrd_active;
-            has_rings_active: root.has_rings_active;
-            has_advanced_params_active: root.has_advanced_params_active;
+            has_sq_active: AnalysisPanelState.has_sq_active;
+            has_xrd_active: AnalysisPanelState.has_xrd_active;
+            has_rings_active: AnalysisPanelState.has_rings_active;
+            has_advanced_params_active: AnalysisPanelState.has_advanced_params_active;
 
-            calculator_groups <=> root.calculator_groups;
-            total_calculator_count: root.total_calculator_count;
-            enabled_calculator_count: root.enabled_calculator_count;
-            toggle_calculator(id, enabled) => { root.toggle_calculator(id, enabled); }
-            toggle_calculator_group(grp, enabled) => { root.toggle_calculator_group(grp, enabled); }
-            toggle_all_calculators(enabled) => { root.toggle_all_calculators(enabled); }
-            set_calculator_group_expanded(grp, exp) => { root.set_calculator_group_expanded(grp, exp); }
-            set_all_calculator_groups_expanded(exp) => { root.set_all_calculator_groups_expanded(exp); }
-            reset_analyses_selection => { root.reset_analyses_selection(); }
+            calculator_groups <=> AnalysisPanelState.calculator_groups;
+            total_calculator_count: AnalysisPanelState.total_calculator_count;
+            enabled_calculator_count: AnalysisPanelState.enabled_calculator_count;
+            toggle_calculator(id, enabled) => { AnalysisPanelState.toggle_calculator(id, enabled); }
+            toggle_calculator_group(grp, enabled) => { AnalysisPanelState.toggle_calculator_group(grp, enabled); }
+            toggle_all_calculators(enabled) => { AnalysisPanelState.toggle_all_calculators(enabled); }
+            set_calculator_group_expanded(grp, exp) => { AnalysisPanelState.set_calculator_group_expanded(grp, exp); }
+            set_all_calculator_groups_expanded(exp) => { AnalysisPanelState.set_all_calculator_groups_expanded(exp); }
+            reset_analyses_selection => { AnalysisPanelState.reset_analyses_selection(); }
 
             analysis_options <=> root.analysis_options;
             app_errors: root.app_errors;
-            reset_sq_options => { root.reset_sq_options(); }
-            reset_xrd_options => { root.reset_xrd_options(); }
-            xrd_radiation_preset_changed(idx) => { root.xrd_radiation_preset_changed(idx); }
-            reset_rings_options => { root.reset_rings_options(); }
-            reset_smoothing_options => { root.reset_smoothing_options(); }
-            reset_advanced_options => { root.reset_advanced_options(); }
+            reset_sq_options => { AnalysisPanelState.reset_sq_options(); }
+            reset_xrd_options => { AnalysisPanelState.reset_xrd_options(); }
+            xrd_radiation_preset_changed(idx) => { AnalysisPanelState.xrd_radiation_preset_changed(idx); }
+            reset_rings_options => { AnalysisPanelState.reset_rings_options(); }
+            reset_smoothing_options => { AnalysisPanelState.reset_smoothing_options(); }
+            reset_advanced_options => { AnalysisPanelState.reset_advanced_options(); }
         }
 
         // Panel 3: 2D Plot Inspector
@@ -409,39 +212,39 @@ export component SidePanelHost inherits Vertical {
             visible: root.active_panel == 3;
             file_loaded: root.file_metadata.loaded;
 
-            curve_toggle_items: root.curve_toggle_items;
-            axis_settings <=> root.axis_settings;
+            curve_toggle_items: Plot2DState.curve_toggle_items;
+            axis_settings <=> Plot2DState.axis_settings;
             export_config <=> root.export_config;
-            active_color_picker_id <=> root.active_color_picker_id;
-            tagged_peaks: root.tagged_peaks;
-            physics_diagnostics: root.physics_diagnostics;
-            comparison_curves: root.comparison_curves;
-            pinned_runs_count: root.pinned_runs_count;
-            show_difference: root.show_difference;
+            active_color_picker_id <=> Plot2DState.active_color_picker_id;
+            tagged_peaks: Plot2DState.tagged_peaks;
+            physics_diagnostics: AnalysisPanelState.physics_diagnostics;
+            comparison_curves: Plot2DState.comparison_curves;
+            pinned_runs_count: Plot2DState.pinned_runs_count;
+            show_difference: Plot2DState.show_difference;
 
-            filter_curves(f) => { root.filter_curves(f); }
-            invert_curves => { root.invert_curves(); }
-            toggle_curve_visibility(id, vis) => { root.toggle_curve_visibility(id, vis); }
-            toggle_all_curves(vis) => { root.toggle_all_curves(vis); }
-            set_curve_color(id, col) => { root.set_curve_color(id, col); }
-            set_curve_width(w) => { root.set_curve_width(w); }
-            apply_axis_settings => { root.apply_axis_settings(); }
-            reset_axis_settings => { root.reset_axis_settings(); }
-            reset_export_settings => { root.reset_export_settings(); }
+            filter_curves(f) => { Plot2DState.filter_curves(f); }
+            invert_curves => { Plot2DState.invert_curves(); }
+            toggle_curve_visibility(id, vis) => { Plot2DState.toggle_curve_visibility(id, vis); }
+            toggle_all_curves(vis) => { Plot2DState.toggle_all_curves(vis); }
+            set_curve_color(id, col) => { Plot2DState.set_curve_color(id, col); }
+            set_curve_width(w) => { Plot2DState.set_curve_width(w); }
+            apply_axis_settings => { Plot2DState.apply_axis_settings(); }
+            reset_axis_settings => { Plot2DState.reset_axis_settings(); }
+            reset_export_settings => { AnalysisPanelState.reset_export_settings(); }
             toggle_collapse => {
                 if (root.active_panel >= 0) {
                     root.last_active_panel = root.active_panel;
                 }
                 root.active_panel = -1;
             }
-            remove_tagged_peak(id) => { root.remove_tagged_peak(id); }
-            clear_tagged_peaks => { root.clear_tagged_peaks(); }
-            export_tagged_peaks => { root.export_tagged_peaks(); }
-            pin_run => { root.pin_run(); }
-            import_comparison_file => { root.import_comparison_file(); }
-            remove_comparison_curve(id) => { root.remove_comparison_curve(id); }
-            toggle_difference_plot(show) => { root.toggle_difference_plot(show); }
-            clear_comparison_curves => { root.clear_comparison_curves(); }
+            remove_tagged_peak(id) => { Plot2DState.remove_tagged_peak(id); }
+            clear_tagged_peaks => { Plot2DState.clear_tagged_peaks(); }
+            export_tagged_peaks => { Plot2DState.export_tagged_peaks(); }
+            pin_run => { Plot2DState.pin_run(); }
+            import_comparison_file => { Plot2DState.import_comparison_file(); }
+            remove_comparison_curve(id) => { Plot2DState.remove_comparison_curve(id); }
+            toggle_difference_plot(show) => { Plot2DState.toggle_difference_plot(show); }
+            clear_comparison_curves => { Plot2DState.clear_comparison_curves(); }
         }
 
         // Panel 4: 3D Scene Inspector
@@ -451,52 +254,52 @@ export component SidePanelHost inherits Vertical {
             height: 100%;
             visible: root.active_panel == 4;
 
-            phase_enabled: root.phase_search_state.enabled;
-            preset_index: root.phase_search_state.preset;
-            descriptor_index: root.phase_search_state.descriptor;
-            colormap_index: root.phase_search_state.colormap;
-            min_threshold: root.phase_search_state.min_threshold;
-            max_threshold: root.phase_search_state.max_threshold;
-            domain_min: root.phase_search_state.domain_min;
-            domain_max: root.phase_search_state.domain_max;
-            halo_intensity: root.phase_search_state.halo_intensity;
-            halo_radius_ratio: root.phase_search_state.halo_radius_ratio;
-            atom_scale: root.phase_search_state.atom_scale;
-            dim_non_matching: root.phase_search_state.dim_non_matching;
-            hide_non_matching: root.phase_search_state.hide_non_matching;
-            histogram_counts: root.phase_search_state.histogram_counts;
-            matching_atoms: root.phase_search_state.matching_atoms;
-            total_atoms: root.phase_search_state.total_atoms;
-            colorbar_image: root.phase_search_state.colorbar_image;
-            descriptor_name: root.phase_search_state.descriptor_name;
+            phase_enabled: Structure3DState.structure_3d_phase_enabled;
+            preset_index: Structure3DState.structure_3d_phase_preset;
+            descriptor_index: Structure3DState.structure_3d_phase_descriptor;
+            colormap_index: Structure3DState.structure_3d_phase_colormap;
+            min_threshold: Structure3DState.structure_3d_phase_min_threshold;
+            max_threshold: Structure3DState.structure_3d_phase_max_threshold;
+            domain_min: Structure3DState.structure_3d_phase_domain_min;
+            domain_max: Structure3DState.structure_3d_phase_domain_max;
+            halo_intensity: Structure3DState.structure_3d_phase_halo_intensity;
+            halo_radius_ratio: Structure3DState.structure_3d_phase_halo_radius_ratio;
+            atom_scale: Structure3DState.structure_3d_atom_scale;
+            dim_non_matching: Structure3DState.structure_3d_phase_dim_non_matching;
+            hide_non_matching: Structure3DState.structure_3d_phase_hide_non_matching;
+            histogram_counts: Structure3DState.structure_3d_phase_histogram_counts;
+            matching_atoms: Structure3DState.structure_3d_phase_matching_atoms;
+            total_atoms: Structure3DState.structure_3d_phase_total_atoms;
+            colorbar_image: Structure3DState.structure_3d_phase_colorbar_image;
+            descriptor_name: Structure3DState.structure_3d_phase_descriptor_name;
 
-            is_2d_mode: root.phase_search_state.is_2d_mode;
-            descriptor_y_index: root.phase_search_state.descriptor_y;
-            min_threshold_y: root.phase_search_state.min_threshold_y;
-            max_threshold_y: root.phase_search_state.max_threshold_y;
-            domain_min_y: root.phase_search_state.domain_min_y;
-            domain_max_y: root.phase_search_state.domain_max_y;
-            descriptor_name_y: root.phase_search_state.descriptor_name_y;
-            heatmap_image: root.phase_search_state.heatmap_image;
-            crystal_markers: root.phase_search_state.crystal_markers;
+            is_2d_mode: Structure3DState.structure_3d_phase_is_2d_mode;
+            descriptor_y_index: Structure3DState.structure_3d_phase_descriptor_y;
+            min_threshold_y: Structure3DState.structure_3d_phase_min_threshold_y;
+            max_threshold_y: Structure3DState.structure_3d_phase_max_threshold_y;
+            domain_min_y: Structure3DState.structure_3d_phase_domain_min_y;
+            domain_max_y: Structure3DState.structure_3d_phase_domain_max_y;
+            descriptor_name_y: Structure3DState.structure_3d_phase_descriptor_name_y;
+            heatmap_image: Structure3DState.structure_3d_phase_heatmap_image;
+            crystal_markers: Structure3DState.structure_3d_phase_crystal_markers;
 
-            bonds_enabled: root.scene_3d_state.bonds_enabled;
-            bond_radius: root.scene_3d_state.bond_radius;
-            wireframe_enabled: root.scene_3d_state.wireframe_enabled;
-            in_cell_enabled: root.scene_3d_state.in_cell;
-            is_isometric: root.scene_3d_state.isometric;
-            depth_cueing_enabled: root.scene_3d_state.depth_cueing;
-            ssao_enabled: root.scene_3d_state.ssao_enabled;
-            supercell_x: root.scene_3d_state.supercell_x;
-            supercell_y: root.scene_3d_state.supercell_y;
-            supercell_z: root.scene_3d_state.supercell_z;
-            total_frames: root.scene_3d_state.total_frames;
-            element_legend: root.scene_3d_state.element_legend;
-            has_hidden_elements: root.scene_3d_state.has_hidden_elements;
-            snapshot_scale <=> root.snapshot_scale;
-            snapshot_bg <=> root.snapshot_bg;
-            dist_hud_visible: root.scene_3d_state.dist_hud_visible;
-            slab_clip: root.scene_3d_state.slab_clip;
+            bonds_enabled: Structure3DState.structure_3d_bonds_enabled;
+            bond_radius: Structure3DState.structure_3d_bond_radius;
+            wireframe_enabled: Structure3DState.structure_3d_wireframe_enabled;
+            in_cell_enabled: Structure3DState.structure_3d_in_cell;
+            is_isometric: Structure3DState.structure_3d_isometric;
+            depth_cueing_enabled: Structure3DState.structure_3d_depth_cueing;
+            ssao_enabled: Structure3DState.structure_3d_ssao_enabled;
+            supercell_x: Structure3DState.structure_3d_supercell_x;
+            supercell_y: Structure3DState.structure_3d_supercell_y;
+            supercell_z: Structure3DState.structure_3d_supercell_z;
+            total_frames: Structure3DState.structure_3d_total_frames;
+            element_legend: Structure3DState.structure_3d_element_legend;
+            has_hidden_elements: Structure3DState.structure_3d_has_hidden_elements;
+            snapshot_scale <=> Structure3DState.structure_3d_snapshot_scale;
+            snapshot_bg <=> Structure3DState.structure_3d_snapshot_bg;
+            dist_hud_visible: Structure3DState.structure_3d_dist_hud_visible;
+            slab_clip: Structure3DState.structure_3d_slab_clip;
 
             toggle_collapse => {
                 if (root.active_panel >= 0) {
@@ -504,68 +307,68 @@ export component SidePanelHost inherits Vertical {
                 }
                 root.active_panel = -1;
             }
-            toggle_phase_enabled(en) => { root.toggle_phase_enabled(en); }
-            set_preset(idx) => { root.set_preset(idx); }
-            set_descriptor(idx) => { root.set_descriptor(idx); }
-            set_colormap(idx) => { root.set_colormap(idx); }
-            set_thresholds(min, max) => { root.set_thresholds(min, max); }
-            set_intensity(val) => { root.set_intensity(val); }
-            set_radius_ratio(val) => { root.set_radius_ratio(val); }
-            set_atom_scale(val) => { root.set_atom_scale(val); }
-            set_bond_radius(val) => { root.set_bond_radius(val); }
-            set_dim_non_matching(dim) => { root.set_dim_non_matching(dim); }
-            set_hide_non_matching(hide) => { root.set_hide_non_matching(hide); }
-            set_2d_mode(is_2d) => { root.set_2d_mode(is_2d); }
-            set_descriptor_y(idx) => { root.set_descriptor_y(idx); }
+            toggle_phase_enabled(en) => { Structure3DState.toggle_phase_search_3d(en); }
+            set_preset(idx) => { Structure3DState.set_phase_preset_3d(idx); }
+            set_descriptor(idx) => { Structure3DState.set_phase_descriptor_3d(idx); }
+            set_colormap(idx) => { Structure3DState.set_phase_colormap_3d(idx); }
+            set_thresholds(min, max) => { Structure3DState.set_phase_thresholds_3d(min, max); }
+            set_intensity(val) => { Structure3DState.set_phase_intensity_3d(val); }
+            set_radius_ratio(val) => { Structure3DState.set_phase_radius_ratio_3d(val); }
+            set_atom_scale(val) => { Structure3DState.set_atom_scale_3d(val); }
+            set_bond_radius(val) => { Structure3DState.set_bond_radius_3d(val); }
+            set_dim_non_matching(dim) => { Structure3DState.set_phase_dim_non_matching_3d(dim); }
+            set_hide_non_matching(hide) => { Structure3DState.set_phase_hide_non_matching_3d(hide); }
+            set_2d_mode(is_2d) => { Structure3DState.set_phase_2d_mode_3d(is_2d); }
+            set_descriptor_y(idx) => { Structure3DState.set_phase_descriptor_y_3d(idx); }
             set_thresholds_2d(min_x, max_x, min_y, max_y) => {
-                root.set_thresholds_2d(min_x, max_x, min_y, max_y);
+                Structure3DState.set_phase_thresholds_2d_3d(min_x, max_x, min_y, max_y);
             }
-            export_heatmap_png => { root.export_heatmap_png(); }
-            reset_view => { root.reset_view(); }
-            toggle_bonds(en) => { root.toggle_bonds(en); }
-            toggle_wireframe(en) => { root.toggle_wireframe(en); }
-            toggle_in_cell(en) => { root.toggle_in_cell(en); }
-            toggle_projection(en) => { root.toggle_projection(en); }
-            toggle_depth_cueing(en) => { root.toggle_depth_cueing(en); }
-            toggle_ssao(en) => { root.toggle_ssao(en); }
-            set_visual_supercell(nx, ny, nz) => { root.set_visual_supercell(nx, ny, nz); }
-            reset_visual_supercell => { root.reset_visual_supercell(); }
-            export_trajectory_animation(as_gif, bg) => { root.export_trajectory_animation(as_gif, bg); }
-            toggle_element_visibility(sym) => { root.toggle_element_visibility(sym); }
-            show_all_elements => { root.show_all_elements(); }
-            export_snapshot(sc, bg) => { root.export_snapshot(sc, bg); }
-            toggle_dist_hud(v) => { root.toggle_dist_hud(v); }
-            set_slab_clip(clip) => { root.set_slab_clip(clip); }
-            reset_slab_clip => { root.reset_slab_clip(); }
-            camera_bookmarks: root.camera_bookmarks;
-            save_camera_bookmark => { root.save_camera_bookmark(); }
-            recall_camera_bookmark(id) => { root.recall_camera_bookmark(id); }
-            delete_camera_bookmark(id) => { root.delete_camera_bookmark(id); }
-            rep_preset: root.rep_preset;
-            color_mode: root.color_mode;
-            viewport_bg: root.viewport_bg;
-            lighting_preset: root.lighting_preset;
-            motion_trails: root.motion_trails;
-            set_rep_preset(p) => { root.set_rep_preset(p); }
-            set_color_mode(m) => { root.set_color_mode(m); }
-            set_viewport_bg(bg) => { root.set_viewport_bg(bg); }
-            set_lighting_preset(lp) => { root.set_lighting_preset(lp); }
-            toggle_motion_trails(en) => { root.toggle_motion_trails(en); }
-            overlays_state: root.scene_overlays_state;
-            render_studio_state: root.render_studio_state;
-            update_overlays(st) => { root.set_scene_overlays(st); }
-            reset_overlays => { root.reset_scene_overlays(); }
-            toggle_quad_view(en) => { root.toggle_quad_view(en); }
+            export_heatmap_png => { Structure3DState.export_phase_heatmap_png_3d(); }
+            reset_view => { Structure3DState.reset_view_3d(); }
+            toggle_bonds(en) => { Structure3DState.toggle_bonds_3d(en); }
+            toggle_wireframe(en) => { Structure3DState.toggle_wireframe_3d(en); }
+            toggle_in_cell(en) => { Structure3DState.toggle_in_cell_3d(en); }
+            toggle_projection(en) => { Structure3DState.toggle_projection_3d(en); }
+            toggle_depth_cueing(en) => { Structure3DState.toggle_depth_cueing_3d(en); }
+            toggle_ssao(en) => { Structure3DState.toggle_ssao_3d(en); }
+            set_visual_supercell(nx, ny, nz) => { Structure3DState.set_visual_supercell_3d(nx, ny, nz); }
+            reset_visual_supercell => { Structure3DState.reset_visual_supercell_3d(); }
+            export_trajectory_animation(as_gif, bg) => { Structure3DState.export_trajectory_animation_3d(as_gif, bg); }
+            toggle_element_visibility(sym) => { Structure3DState.toggle_element_visibility_3d(sym); }
+            show_all_elements => { Structure3DState.show_all_elements_3d(); }
+            export_snapshot(sc, bg) => { Structure3DState.export_snapshot_3d(sc, bg); }
+            toggle_dist_hud(v) => { Structure3DState.toggle_structure_3d_dist_hud(v); }
+            set_slab_clip(clip) => { Structure3DState.set_slab_clip_3d(clip); }
+            reset_slab_clip => { Structure3DState.reset_slab_clip_3d(); }
+            camera_bookmarks: Structure3DState.structure_3d_camera_bookmarks;
+            save_camera_bookmark => { Structure3DState.save_camera_bookmark_3d(); }
+            recall_camera_bookmark(id) => { Structure3DState.recall_camera_bookmark_3d(id); }
+            delete_camera_bookmark(id) => { Structure3DState.delete_camera_bookmark_3d(id); }
+            rep_preset: Structure3DState.structure_3d_rep_preset;
+            color_mode: Structure3DState.structure_3d_color_mode;
+            viewport_bg: Structure3DState.structure_3d_viewport_bg;
+            lighting_preset: Structure3DState.structure_3d_lighting_preset;
+            motion_trails: Structure3DState.structure_3d_motion_trails;
+            set_rep_preset(p) => { Structure3DState.set_rep_preset_3d(p); }
+            set_color_mode(m) => { Structure3DState.set_color_mode_3d(m); }
+            set_viewport_bg(bg) => { Structure3DState.set_viewport_bg_3d(bg); }
+            set_lighting_preset(lp) => { Structure3DState.set_lighting_preset_3d(lp); }
+            toggle_motion_trails(en) => { Structure3DState.toggle_motion_trails_3d(en); }
+            overlays_state: Structure3DState.structure_3d_overlays;
+            render_studio_state: Structure3DState.structure_3d_render_studio;
+            update_overlays(st) => { Structure3DState.set_scene_overlays_3d(st); }
+            reset_overlays => { Structure3DState.reset_scene_overlays_3d(); }
+            toggle_quad_view(en) => { Structure3DState.toggle_quad_view_3d(en); }
             raytrace_preview(spp, ao, aostr, rough, dof) => {
-                root.raytrace_preview(spp, ao, aostr, rough, dof);
+                Structure3DState.raytrace_preview_3d(spp, ao, aostr, rough, dof);
             }
             raytrace_export_png(sc, spp, ao, aostr, rough, dof) => {
-                root.raytrace_export_png(sc, spp, ao, aostr, rough, dof);
+                Structure3DState.raytrace_export_png_3d(sc, spp, ao, aostr, rough, dof);
             }
-            add_camera_keyframe => { root.add_camera_keyframe(); }
-            make_orbit_timeline(dur) => { root.make_orbit_timeline(dur); }
-            clear_camera_timeline => { root.clear_camera_timeline(); }
-            export_video(codec, fps, dur) => { root.export_video(codec, fps, dur); }
+            add_camera_keyframe => { Structure3DState.add_camera_keyframe_3d(); }
+            make_orbit_timeline(dur) => { Structure3DState.make_orbit_timeline_3d(dur); }
+            clear_camera_timeline => { Structure3DState.clear_camera_timeline_3d(); }
+            export_video(codec, fps, dur) => { Structure3DState.export_video_3d(codec, fps, dur); }
         }
 
         // Panel 5: Export
@@ -575,22 +378,22 @@ export component SidePanelHost inherits Vertical {
             visible: root.active_panel == 5;
             enabled: root.file_metadata.loaded;
             analysis_done: root.workflow_state.analysis_done;
-            hdf5_available: root.hdf5_available;
-            parquet_available: root.parquet_available;
-            selected_plot_index: root.selected_plot_index;
+            hdf5_available: AnalysisPanelState.hdf5_available;
+            parquet_available: AnalysisPanelState.parquet_available;
+            selected_plot_index: Plot2DState.selected_plot_index;
 
-            export_format_options <=> root.export_format_options;
-            export_analysis_items <=> root.export_analysis_items;
-            export_all_analyses <=> root.export_all_analyses;
-            toggle_export_analysis(id, val) => { root.toggle_export_analysis(id, val); }
-            toggle_all_export_analyses(val) => { root.toggle_all_export_analyses(val); }
+            export_format_options <=> AnalysisPanelState.export_format_options;
+            export_analysis_items <=> AnalysisPanelState.export_analysis_items;
+            export_all_analyses <=> AnalysisPanelState.export_all_analyses;
+            toggle_export_analysis(id, val) => { AnalysisPanelState.toggle_export_analysis(id, val); }
+            toggle_all_export_analyses(val) => { AnalysisPanelState.toggle_all_export_analyses(val); }
             write_files => { root.write_files(); }
             export_structure => { root.export_structure(); }
-            reset_export_options => { root.reset_export_options(); }
-            save_plot => { root.save_plot(); }
-            copy_plot_clipboard => { root.copy_plot_clipboard(); }
+            reset_export_options => { AnalysisPanelState.reset_export_options(); }
+            save_plot => { Plot2DState.save_plot(); }
+            copy_plot_clipboard => { Plot2DState.copy_plot_clipboard(); }
             open_style_inspector => { root.open_style_inspector(); }
-            export_mesh_3d(fmt) => { root.export_mesh_3d(fmt); }
+            export_mesh_3d(fmt) => { Structure3DState.export_mesh_3d(fmt); }
         }
 
         // Panel 6: Modifier Pipeline
@@ -599,19 +402,19 @@ export component SidePanelHost inherits Vertical {
             height: 100%;
             visible: root.active_panel == 6;
             enabled: root.file_metadata.loaded;
-            modifiers: root.pipeline_modifiers;
-            status: root.pipeline_status;
-            add_modifier(type_id) => { root.pipeline_add_modifier(type_id); }
-            toggle_modifier(idx, en) => { root.pipeline_toggle_modifier(idx, en); }
-            move_modifier(from_i, to_i) => { root.pipeline_move_modifier(from_i, to_i); }
-            remove_modifier(idx) => { root.pipeline_remove_modifier(idx); }
+            modifiers: PipelineState.pipeline_modifiers;
+            status: PipelineState.pipeline_status;
+            add_modifier(type_id) => { PipelineState.pipeline_add_modifier(type_id); }
+            toggle_modifier(idx, en) => { PipelineState.pipeline_toggle_modifier(idx, en); }
+            move_modifier(from_i, to_i) => { PipelineState.pipeline_move_modifier(from_i, to_i); }
+            remove_modifier(idx) => { PipelineState.pipeline_remove_modifier(idx); }
             update_modifier_params(idx, p1, p2, txt, flg) => {
-                root.pipeline_update_modifier_params(idx, p1, p2, txt, flg);
+                PipelineState.pipeline_update_modifier_params(idx, p1, p2, txt, flg);
             }
-            clear_pipeline => { root.pipeline_clear(); }
-            clear_cache => { root.pipeline_clear_cache(); }
-            save_session => { root.pipeline_save_session(); }
-            load_session => { root.pipeline_load_session(); }
+            clear_pipeline => { PipelineState.pipeline_clear(); }
+            clear_cache => { PipelineState.pipeline_clear_cache(); }
+            save_session => { PipelineState.pipeline_save_session(); }
+            load_session => { PipelineState.pipeline_load_session(); }
         }
     }
 }

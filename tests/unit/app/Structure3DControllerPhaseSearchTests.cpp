@@ -160,7 +160,7 @@ TEST_F(Structure3DControllerPhaseSearchTests, ColormapAndIntensityConfiguration)
 
   controller.setAtomScale(0.75F);
   EXPECT_FLOAT_EQ(controller.atomScale(), 0.75F);
-  EXPECT_FLOAT_EQ(window().get_structure_3d_atom_scale(), 0.75F);
+  EXPECT_FLOAT_EQ(window().global<Structure3DState>().get_structure_3d_atom_scale(), 0.75F);
 }
 
 TEST_F(Structure3DControllerPhaseSearchTests, LargeCellAdaptiveHaloRadiusBoostAndAtomScale) {
@@ -300,15 +300,15 @@ TEST_F(Structure3DControllerPhaseSearchTests, SlintWindowBindingSynchronization)
   controller.setPhaseHaloRadiusRatio(1.65F);
   controller.setPhaseDimNonMatching(true);
 
-  EXPECT_TRUE(window().get_structure_3d_phase_enabled());
-  EXPECT_EQ(window().get_structure_3d_phase_preset(), static_cast<int>(CrystalPreset::FCC));
-  EXPECT_EQ(window().get_structure_3d_phase_descriptor(), static_cast<int>(PhaseDescriptor::Q6Bar));
-  EXPECT_FLOAT_EQ(window().get_structure_3d_phase_min_threshold(), 0.52F);
-  EXPECT_FLOAT_EQ(window().get_structure_3d_phase_max_threshold(), 0.62F);
-  EXPECT_NEAR(window().get_structure_3d_phase_halo_intensity(), 0.92F, 1e-4F);
-  EXPECT_NEAR(window().get_structure_3d_phase_halo_radius_ratio(), 1.65F, 1e-4F);
-  EXPECT_TRUE(window().get_structure_3d_phase_dim_non_matching());
-  EXPECT_EQ(window().get_structure_3d_phase_descriptor_name(), "q̄₆");
+  EXPECT_TRUE(window().global<Structure3DState>().get_structure_3d_phase_enabled());
+  EXPECT_EQ(window().global<Structure3DState>().get_structure_3d_phase_preset(), static_cast<int>(CrystalPreset::FCC));
+  EXPECT_EQ(window().global<Structure3DState>().get_structure_3d_phase_descriptor(), static_cast<int>(PhaseDescriptor::Q6Bar));
+  EXPECT_FLOAT_EQ(window().global<Structure3DState>().get_structure_3d_phase_min_threshold(), 0.52F);
+  EXPECT_FLOAT_EQ(window().global<Structure3DState>().get_structure_3d_phase_max_threshold(), 0.62F);
+  EXPECT_NEAR(window().global<Structure3DState>().get_structure_3d_phase_halo_intensity(), 0.92F, 1e-4F);
+  EXPECT_NEAR(window().global<Structure3DState>().get_structure_3d_phase_halo_radius_ratio(), 1.65F, 1e-4F);
+  EXPECT_TRUE(window().global<Structure3DState>().get_structure_3d_phase_dim_non_matching());
+  EXPECT_EQ(window().global<Structure3DState>().get_structure_3d_phase_descriptor_name(), "q̄₆");
 }
 
 TEST_F(Structure3DControllerPhaseSearchTests, Phase2DModeAndThresholdConfiguration) {
@@ -320,21 +320,21 @@ TEST_F(Structure3DControllerPhaseSearchTests, Phase2DModeAndThresholdConfigurati
 
   controller.setPhase2DMode(true);
   EXPECT_TRUE(controller.isPhase2DMode());
-  EXPECT_TRUE(window().get_structure_3d_phase_is_2d_mode());
+  EXPECT_TRUE(window().global<Structure3DState>().get_structure_3d_phase_is_2d_mode());
 
   controller.setPhaseDescriptorY(PhaseDescriptor::QTet);
   EXPECT_EQ(controller.phaseDescriptorY(), PhaseDescriptor::QTet);
-  EXPECT_EQ(window().get_structure_3d_phase_descriptor_y(),
+  EXPECT_EQ(window().global<Structure3DState>().get_structure_3d_phase_descriptor_y(),
             static_cast<int>(PhaseDescriptor::QTet));
-  EXPECT_EQ(window().get_structure_3d_phase_descriptor_name_y(), "q_tet (Tetrahedral)");
+  EXPECT_EQ(window().global<Structure3DState>().get_structure_3d_phase_descriptor_name_y(), "q_tet (Tetrahedral)");
 
   controller.setPhaseThresholds2D(0.40F, 0.60F, 0.20F, 0.80F);
   EXPECT_FLOAT_EQ(controller.phaseMinThreshold(), 0.40F);
   EXPECT_FLOAT_EQ(controller.phaseMaxThreshold(), 0.60F);
   EXPECT_FLOAT_EQ(controller.phaseMinThresholdY(), 0.20F);
   EXPECT_FLOAT_EQ(controller.phaseMaxThresholdY(), 0.80F);
-  EXPECT_FLOAT_EQ(window().get_structure_3d_phase_min_threshold_y(), 0.20F);
-  EXPECT_FLOAT_EQ(window().get_structure_3d_phase_max_threshold_y(), 0.80F);
+  EXPECT_FLOAT_EQ(window().global<Structure3DState>().get_structure_3d_phase_min_threshold_y(), 0.20F);
+  EXPECT_FLOAT_EQ(window().global<Structure3DState>().get_structure_3d_phase_max_threshold_y(), 0.80F);
 }
 
 void verifyCrystalMarkersQ6Q4(const std::vector<CrystalMarkerData> &markers) {
@@ -475,8 +475,8 @@ TEST_F(Structure3DControllerPhaseSearchTests, OffThreadSetCellAndTrajectorySafet
   slint::invoke_from_event_loop([] { slint::quit_event_loop(); });
   slint::run_event_loop();
 
-  EXPECT_EQ(window().get_structure_3d_total_frames(), 1);
-  EXPECT_EQ(window().get_structure_3d_current_frame(), 0);
+  EXPECT_EQ(window().global<Structure3DState>().get_structure_3d_total_frames(), 1);
+  EXPECT_EQ(window().global<Structure3DState>().get_structure_3d_current_frame(), 0);
 }
 
 TEST_F(Structure3DControllerPhaseSearchTests,
@@ -551,13 +551,13 @@ TEST_F(Structure3DControllerPhaseSearchTests,
   assertCachedFramesLightweight(controller, 3UL);
 
   // Stepping during active playback must advance smoothly with active halos
-  window().set_structure_3d_is_playing(true);
+  window().global<Structure3DState>().set_structure_3d_is_playing(true);
   controller.handleStepFrame(true);
-  EXPECT_EQ(window().get_structure_3d_current_frame(), 1);
+  EXPECT_EQ(window().global<Structure3DState>().get_structure_3d_current_frame(), 1);
   assertAtomsHaveActiveHalos(controller.scene()->atoms());
 
   controller.handleStepFrame(true);
-  EXPECT_EQ(window().get_structure_3d_current_frame(), 2);
+  EXPECT_EQ(window().global<Structure3DState>().get_structure_3d_current_frame(), 2);
   assertAtomsHaveActiveHalos(controller.scene()->atoms());
 }
 

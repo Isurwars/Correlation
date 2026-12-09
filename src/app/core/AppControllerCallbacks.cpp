@@ -160,7 +160,7 @@ constexpr std::array<CommandSpec, 27> COMMAND_CATALOG{{
     return window.get_analysis_done();
   }
   if (cmd_id == "export_plot" || cmd_id == "copy_svg") {
-    return window.get_selected_plot_index() >= 0;
+    return window.global<Plot2DState>().get_selected_plot_index() >= 0;
   }
   if (cmd_id == "export_structure" || cmd_id == "copy_cli") {
     return window.get_file_loaded();
@@ -280,7 +280,7 @@ void AppController::registerActionCallbacks() {
         [this] { static_cast<void>(input_validator_->validateInputs()); });
   });
 
-  window_.on_toggle_calculator([this](const slint::SharedString &calc_id, bool enabled) {
+  window_.global<AnalysisPanelState>().on_toggle_calculator([this](const slint::SharedString &calc_id, bool enabled) {
     const std::string id_str(calc_id.data());
     options_.active_calculators[id_str] = enabled;
     const auto *calc =
@@ -325,126 +325,126 @@ void AppController::registerActionCallbacks() {
 }
 
 void AppController::registerAnalysesCallbacks() {
-  window_.on_toggle_calculator_group([this](const slint::SharedString &group_name, bool enabled) {
+  window_.global<AnalysisPanelState>().on_toggle_calculator_group([this](const slint::SharedString &group_name, bool enabled) {
     setCalculatorsEnabled(enabled, std::string_view(group_name.data()));
     markResultsStaleIfDone();
   });
 
-  window_.on_toggle_all_calculators([this](bool enabled) {
+  window_.global<AnalysisPanelState>().on_toggle_all_calculators([this](bool enabled) {
     setCalculatorsEnabled(enabled);
     markResultsStaleIfDone();
   });
 
-  window_.on_set_calculator_group_expanded(
+  window_.global<AnalysisPanelState>().on_set_calculator_group_expanded(
       [this](const slint::SharedString &group_name, bool expanded) {
         setCalculatorGroupsExpanded(expanded, std::string_view(group_name.data()));
       });
 
-  window_.on_set_all_calculator_groups_expanded(
+  window_.global<AnalysisPanelState>().on_set_all_calculator_groups_expanded(
       [this](bool expanded) { setCalculatorGroupsExpanded(expanded); });
 }
 
 void AppController::registerPlotCallbacks() {
-  window_.on_select_plot([this](int index) { plot_controller_->requestPlotUpdate(index, true); });
+  window_.global<Plot2DState>().on_select_plot([this](int index) { plot_controller_->requestPlotUpdate(index, true); });
 
-  window_.on_toggle_curve_visibility([this](int curve_id, bool visible) {
+  window_.global<Plot2DState>().on_toggle_curve_visibility([this](int curve_id, bool visible) {
     plot_controller_->handleToggleCurveVisibility(curve_id, visible);
   });
 
-  window_.on_toggle_all_curves(
+  window_.global<Plot2DState>().on_toggle_all_curves(
       [this](bool visible) { plot_controller_->handleToggleAllCurves(visible); });
 
-  window_.on_filter_curves(
+  window_.global<Plot2DState>().on_filter_curves(
       [this](const slint::SharedString &filter) { plot_controller_->handleFilterCurves(filter); });
 
-  window_.on_invert_curves([this] { plot_controller_->handleInvertCurveVisibility(); });
+  window_.global<Plot2DState>().on_invert_curves([this] { plot_controller_->handleInvertCurveVisibility(); });
 
-  window_.on_set_curve_color([this](int curve_id, const slint::SharedString &color_hex) {
+  window_.global<Plot2DState>().on_set_curve_color([this](int curve_id, const slint::SharedString &color_hex) {
     plot_controller_->handleSetCurveColor(curve_id, color_hex);
   });
 
-  window_.on_mouse_move(
+  window_.global<Plot2DState>().on_mouse_move(
       [this](float mouse_x, float mouse_y, bool hover, float width, float height) {
         plot_controller_->handleMouseMove(mouse_x, mouse_y, hover, width, height);
       });
 
-  window_.on_save_plot([this] { plot_controller_->handleSavePlot(); });
-  window_.on_copy_plot_clipboard([this] { plot_controller_->handleCopyPlotToClipboard(); });
-  window_.on_pin_run([this] { plot_controller_->handlePinRun(); });
-  window_.on_clear_pinned_runs([this] { plot_controller_->handleClearPinnedRuns(); });
-  window_.on_toggle_difference_plot(
+  window_.global<Plot2DState>().on_save_plot([this] { plot_controller_->handleSavePlot(); });
+  window_.global<Plot2DState>().on_copy_plot_clipboard([this] { plot_controller_->handleCopyPlotToClipboard(); });
+  window_.global<Plot2DState>().on_pin_run([this] { plot_controller_->handlePinRun(); });
+  window_.global<Plot2DState>().on_clear_pinned_runs([this] { plot_controller_->handleClearPinnedRuns(); });
+  window_.global<Plot2DState>().on_toggle_difference_plot(
       [this](bool show) { plot_controller_->handleToggleDifferencePlot(show); });
 
-  window_.on_plot_resized([this](float width, float height) {
+  window_.global<Plot2DState>().on_plot_resized([this](float width, float height) {
     plot_controller_->handlePlotResized({
         .width = width,
         .height = height,
     });
   });
 
-  window_.on_zoom_to_rect([this](float start_x, float start_y, float end_x, float end_y) {
+  window_.global<Plot2DState>().on_zoom_to_rect([this](float start_x, float start_y, float end_x, float end_y) {
     plot_controller_->handleZoomRect(start_x, start_y, end_x, end_y);
   });
-  window_.on_plot_pan(
+  window_.global<Plot2DState>().on_plot_pan(
       [this](float delta_x, float delta_y) { plot_controller_->handlePan(delta_x, delta_y); });
-  window_.on_plot_wheel_zoom([this](float mouse_x, float mouse_y, float delta) {
+  window_.global<Plot2DState>().on_plot_wheel_zoom([this](float mouse_x, float mouse_y, float delta) {
     plot_controller_->handleWheelZoom(mouse_x, mouse_y, delta);
   });
-  window_.on_reset_zoom([this] { plot_controller_->handleResetZoom(); });
-  window_.on_add_marker_at([this](float click_x, float click_y, bool is_vert) {
+  window_.global<Plot2DState>().on_reset_zoom([this] { plot_controller_->handleResetZoom(); });
+  window_.global<Plot2DState>().on_add_marker_at([this](float click_x, float click_y, bool is_vert) {
     plot_controller_->handleAddMarkerAt(click_x, click_y, is_vert);
   });
-  window_.on_add_marker([this](bool is_vert) { plot_controller_->handleAddMarker(is_vert); });
-  window_.on_clear_markers([this] { plot_controller_->handleClearMarkers(); });
+  window_.global<Plot2DState>().on_add_marker([this](bool is_vert) { plot_controller_->handleAddMarker(is_vert); });
+  window_.global<Plot2DState>().on_clear_markers([this] { plot_controller_->handleClearMarkers(); });
 
-  window_.on_tag_peak_at(
+  window_.global<Plot2DState>().on_tag_peak_at(
       [this](float peak_x, float peak_y) { plot_controller_->handleTagPeakAt(peak_x, peak_y); });
-  window_.on_tag_peak_range(
+  window_.global<Plot2DState>().on_tag_peak_range(
       [this](float x_start, float x_end) { plot_controller_->handleTagPeakRange(x_start, x_end); });
-  window_.on_remove_tagged_peak([this](int idx) { plot_controller_->handleRemoveTaggedPeak(idx); });
-  window_.on_clear_tagged_peaks([this] { plot_controller_->handleClearTaggedPeaks(); });
-  window_.on_export_tagged_peaks([this] { plot_controller_->handleExportTaggedPeaks(); });
+  window_.global<Plot2DState>().on_remove_tagged_peak([this](int idx) { plot_controller_->handleRemoveTaggedPeak(idx); });
+  window_.global<Plot2DState>().on_clear_tagged_peaks([this] { plot_controller_->handleClearTaggedPeaks(); });
+  window_.global<Plot2DState>().on_export_tagged_peaks([this] { plot_controller_->handleExportTaggedPeaks(); });
 
-  window_.on_apply_axis_settings([this] { plot_controller_->handleApplyAxisSettings(); });
-  window_.on_reset_axis_settings([this] { plot_controller_->handleResetAxisSettings(); });
-  window_.on_set_curve_width([this](const slint::SharedString &shared_str) {
+  window_.global<Plot2DState>().on_apply_axis_settings([this] { plot_controller_->handleApplyAxisSettings(); });
+  window_.global<Plot2DState>().on_reset_axis_settings([this] { plot_controller_->handleResetAxisSettings(); });
+  window_.global<Plot2DState>().on_set_curve_width([this](const slint::SharedString &shared_str) {
     plot_controller_->handleSetCurveWidth(shared_str);
   });
 
-  window_.on_select_calibration_pair([this](int idx) {
-    window_.set_active_calibration_pair_index(idx);
+  window_.global<Plot2DState>().on_select_calibration_pair([this](int idx) {
+    window_.global<Plot2DState>().set_active_calibration_pair_index(idx);
     bond_cutoff_controller_.updateCalibrationPixels(plot_controller_->getLastPlotWidth(),
                                                     plot_controller_->getLastPlotHeight());
   });
 
-  window_.on_auto_detect_cutoff([this](int idx) {
+  window_.global<Plot2DState>().on_auto_detect_cutoff([this](int idx) {
     bond_cutoff_controller_.autoDetectCutoffs(idx);
     markResultsStaleIfDone();
   });
 
-  window_.on_reset_calibration_pair([this](int idx) {
+  window_.global<Plot2DState>().on_reset_calibration_pair([this](int idx) {
     bond_cutoff_controller_.resetCalibrationPair(idx);
     markResultsStaleIfDone();
   });
 
-  window_.on_drag_cutoff_handle([this](int idx, bool is_max, float mouse_x) {
+  window_.global<Plot2DState>().on_drag_cutoff_handle([this](int idx, bool is_max, float mouse_x) {
     bond_cutoff_controller_.dragCutoffHandle(idx, is_max, mouse_x);
     markResultsStaleIfDone();
   });
 }
 
 void AppController::registerPresetAndOptionCallbacks() {
-  window_.on_load_preset([this](int index) {
+  window_.global<AnalysisPanelState>().on_load_preset([this](int index) {
     slint::invoke_from_event_loop([this, index] {
       preset_controller_->handleLoadPreset(index);
       markResultsStaleIfDone();
     });
   });
-  window_.on_save_preset([this](const slint::SharedString &name) {
+  window_.global<AnalysisPanelState>().on_save_preset([this](const slint::SharedString &name) {
     slint::invoke_from_event_loop(
         [this, sname = std::string(name.data())] { preset_controller_->handleSavePreset(sname); });
   });
-  window_.on_delete_preset([this](int index) {
+  window_.global<AnalysisPanelState>().on_delete_preset([this](int index) {
     slint::invoke_from_event_loop([this, index] { preset_controller_->handleDeletePreset(index); });
   });
   window_.on_material_type_changed([this](int type) {
@@ -454,7 +454,7 @@ void AppController::registerPresetAndOptionCallbacks() {
     });
   });
 
-  window_.on_apply_domain_preset([this](int preset_id) {
+  window_.global<AnalysisPanelState>().on_apply_domain_preset([this](int preset_id) {
     slint::invoke_from_event_loop([this, preset_id] {
       preset_controller_->handleApplyDomainPreset(preset_id);
       bond_cutoff_controller_.evaluateSanityState();
@@ -462,7 +462,7 @@ void AppController::registerPresetAndOptionCallbacks() {
     });
   });
 
-  window_.on_fix_sanity_issue([this](int action) {
+  window_.global<AnalysisPanelState>().on_fix_sanity_issue([this](int action) {
     bond_cutoff_controller_.handleFixSanityIssue(action);
     if (structure_3d_controller_) {
       structure_3d_controller_->refreshBonds();
@@ -470,116 +470,116 @@ void AppController::registerPresetAndOptionCallbacks() {
     markResultsStaleIfDone();
   });
 
-  window_.on_reset_bond_cutoffs([this] {
+  window_.global<AnalysisPanelState>().on_reset_bond_cutoffs([this] {
     setBondCutoffs();
     if (structure_3d_controller_) {
       structure_3d_controller_->updateBondCutoffScale(1.05);
     }
     markResultsStaleIfDone();
   });
-  window_.on_reset_rdf_options([this] {
+  window_.global<AnalysisPanelState>().on_reset_rdf_options([this] {
     OptionsResetService::resetRDF(window_);
     static_cast<void>(input_validator_->validateInputs());
     markResultsStaleIfDone();
   });
-  window_.on_reset_angle_options([this] {
+  window_.global<AnalysisPanelState>().on_reset_angle_options([this] {
     OptionsResetService::resetAngle(window_);
     static_cast<void>(input_validator_->validateInputs());
     markResultsStaleIfDone();
   });
-  window_.on_reset_sq_options([this] {
+  window_.global<AnalysisPanelState>().on_reset_sq_options([this] {
     OptionsResetService::resetSQ(window_);
     static_cast<void>(input_validator_->validateInputs());
     markResultsStaleIfDone();
   });
-  window_.on_reset_xrd_options([this] {
+  window_.global<AnalysisPanelState>().on_reset_xrd_options([this] {
     OptionsResetService::resetXRD(window_);
     static_cast<void>(input_validator_->validateInputs());
     markResultsStaleIfDone();
   });
-  window_.on_xrd_radiation_preset_changed([this](int idx) {
+  window_.global<AnalysisPanelState>().on_xrd_radiation_preset_changed([this](int idx) {
     OptionsResetService::setXRDPreset(window_, idx);
     static_cast<void>(input_validator_->validateInputs());
     markResultsStaleIfDone();
   });
-  window_.on_apply_scaled_cutoffs([this](float factor) {
+  window_.global<AnalysisPanelState>().on_apply_scaled_cutoffs([this](float factor) {
     bond_cutoff_controller_.applyScaledCutoffs(factor);
     if (structure_3d_controller_ && factor > 0.0F) {
       structure_3d_controller_->updateBondCutoffScale(static_cast<double>(factor));
     }
     markResultsStaleIfDone();
   });
-  window_.on_set_uniform_cutoff([this](float max_val) {
+  window_.global<AnalysisPanelState>().on_set_uniform_cutoff([this](float max_val) {
     bond_cutoff_controller_.setUniformCutoff(max_val);
     if (structure_3d_controller_) {
       structure_3d_controller_->refreshBonds();
     }
     markResultsStaleIfDone();
   });
-  window_.on_apply_min_factor([this](float factor) {
+  window_.global<AnalysisPanelState>().on_apply_min_factor([this](float factor) {
     bond_cutoff_controller_.applyCovalentFactor(factor, FactorBound::Min);
     if (structure_3d_controller_) {
       structure_3d_controller_->refreshBonds();
     }
     markResultsStaleIfDone();
   });
-  window_.on_apply_max_factor([this](float factor) {
+  window_.global<AnalysisPanelState>().on_apply_max_factor([this](float factor) {
     bond_cutoff_controller_.applyCovalentFactor(factor, FactorBound::Max);
     if (structure_3d_controller_) {
       structure_3d_controller_->refreshBonds();
     }
     markResultsStaleIfDone();
   });
-  window_.on_apply_global_cutoff([this](float cutoff) {
+  window_.global<AnalysisPanelState>().on_apply_global_cutoff([this](float cutoff) {
     bond_cutoff_controller_.applyGlobalCutoff(cutoff);
     if (structure_3d_controller_) {
       structure_3d_controller_->refreshBonds();
     }
     markResultsStaleIfDone();
   });
-  window_.on_reset_rings_options([this] {
+  window_.global<AnalysisPanelState>().on_reset_rings_options([this] {
     OptionsResetService::resetRings(window_);
     static_cast<void>(input_validator_->validateInputs());
     markResultsStaleIfDone();
   });
-  window_.on_reset_smoothing_options([this] {
+  window_.global<AnalysisPanelState>().on_reset_smoothing_options([this] {
     OptionsResetService::resetSmoothing(window_);
     static_cast<void>(input_validator_->validateInputs());
     markResultsStaleIfDone();
   });
-  window_.on_reset_advanced_options([this] {
+  window_.global<AnalysisPanelState>().on_reset_advanced_options([this] {
     OptionsResetService::resetAdvanced(window_);
     static_cast<void>(input_validator_->validateInputs());
     markResultsStaleIfDone();
   });
-  window_.on_reset_trajectory_options([this] {
+  window_.global<AnalysisPanelState>().on_reset_trajectory_options([this] {
     OptionsResetService::resetTrajectory(window_, loader_);
     static_cast<void>(input_validator_->validateInputs());
     markResultsStaleIfDone();
   });
-  window_.on_reset_export_settings([this] {
+  window_.global<AnalysisPanelState>().on_reset_export_settings([this] {
     OptionsResetService::resetExportSettings(window_);
     if (plot_controller_) {
-      plot_controller_->requestPlotUpdate(window_.get_selected_plot_index(), true);
+      plot_controller_->requestPlotUpdate(window_.global<Plot2DState>().get_selected_plot_index(), true);
     }
   });
-  window_.on_reset_material_type([this] {
+  window_.global<AnalysisPanelState>().on_reset_material_type([this] {
     OptionsResetService::resetMaterialType(window_);
     if (preset_controller_) {
       preset_controller_->handleMaterialTypeChanged(0);
     }
     markResultsStaleIfDone();
   });
-  window_.on_reset_analyses_selection([this] {
+  window_.global<AnalysisPanelState>().on_reset_analyses_selection([this] {
     options_.active_calculators.clear();
     populateCalculatorGroups();
     updateActiveGroupFlags();
     markResultsStaleIfDone();
   });
-  window_.on_reset_presets([this] { window_.set_selected_preset(-1); });
-  window_.on_clear_comparison_curves([this] {
+  window_.global<AnalysisPanelState>().on_reset_presets([this] { window_.global<AnalysisPanelState>().set_selected_preset(-1); });
+  window_.global<Plot2DState>().on_clear_comparison_curves([this] {
     const auto empty_model = std::make_shared<slint::VectorModel<ComparisonCurveData>>();
-    window_.set_comparison_curves(empty_model);
+    window_.global<Plot2DState>().set_comparison_curves(empty_model);
     if (plot_controller_) {
       plot_controller_->handleClearPinnedRuns();
     }
@@ -587,8 +587,8 @@ void AppController::registerPresetAndOptionCallbacks() {
 }
 
 void AppController::registerExportCallbacks() {
-  window_.on_toggle_export_analysis([this](const slint::SharedString &analysis_id, bool enabled) {
-    const auto model = window_.get_export_analysis_items();
+  window_.global<AnalysisPanelState>().on_toggle_export_analysis([this](const slint::SharedString &analysis_id, bool enabled) {
+    const auto model = window_.global<AnalysisPanelState>().get_export_analysis_items();
     if (!model) {
       return;
     }
@@ -603,8 +603,8 @@ void AppController::registerExportCallbacks() {
     }
   });
 
-  window_.on_toggle_all_export_analyses([this](bool enabled) {
-    const auto model = window_.get_export_analysis_items();
+  window_.global<AnalysisPanelState>().on_toggle_all_export_analyses([this](bool enabled) {
+    const auto model = window_.global<AnalysisPanelState>().get_export_analysis_items();
     if (!model) {
       return;
     }
@@ -618,16 +618,16 @@ void AppController::registerExportCallbacks() {
     }
   });
 
-  window_.on_reset_export_options([this] {
+  window_.global<AnalysisPanelState>().on_reset_export_options([this] {
     ExportFormatOptions opts{};
     opts.export_csv = true;
     opts.export_images = true;
     opts.export_hdf5 = false;
     opts.export_arrow = false;
     opts.use_zip = false;
-    window_.set_export_format_options(opts);
-    window_.set_export_all_analyses(true);
-    const auto model = window_.get_export_analysis_items();
+    window_.global<AnalysisPanelState>().set_export_format_options(opts);
+    window_.global<AnalysisPanelState>().set_export_all_analyses(true);
+    const auto model = window_.global<AnalysisPanelState>().get_export_analysis_items();
     if (model) {
       for (size_t i = 0; i < model->row_count(); ++i) {
         auto maybe_item = model->row_data(i);

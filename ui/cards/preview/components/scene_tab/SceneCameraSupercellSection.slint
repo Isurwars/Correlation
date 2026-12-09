@@ -1,0 +1,201 @@
+// Correlation - Liquid and Amorphous Solid Analysis Tool
+// Copyright © 2013-2026 Isaías Rodríguez (isurwars@gmail.com)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
+
+import {
+    MaterialPalette,
+    MaterialStyleMetrics,
+    MaterialTypography,
+    MaterialText,
+    FilledButton,
+    SegmentedButton,
+    ExpandableHeader,
+    TooltipTarget,
+} from "../../../../material/material.slint";
+import { CameraBookmarkItem } from "../../../../Types.slint";
+
+/// Collapsible sections for session camera bookmarks and periodic visual supercell replication.
+export component SceneCameraSupercellSection inherits VerticalLayout {
+    in property <[CameraBookmarkItem]> camera_bookmarks: [];
+    in property <int> supercell_x: 1;
+    in property <int> supercell_y: 1;
+    in property <int> supercell_z: 1;
+
+    in-out property <bool> bookmarks_expanded: false;
+    in-out property <bool> supercell_expanded: false;
+
+    callback save_camera_bookmark();
+    callback recall_camera_bookmark(int);
+    callback delete_camera_bookmark(int);
+    callback set_visual_supercell(int, int, int);
+    callback reset_visual_supercell();
+
+    spacing: MaterialStyleMetrics.spacing_6;
+
+    // Camera Viewpoint Bookmarks
+    ExpandableHeader {
+        text: root.camera_bookmarks.length > 0
+            ? ("Camera Bookmarks (" + root.camera_bookmarks.length + ")")
+            : "Camera Bookmarks";
+        expanded <=> root.bookmarks_expanded;
+        header_tooltip: "Save and smoothly recall up to 6 camera viewpoints.";
+        clicked => { root.bookmarks_expanded = !root.bookmarks_expanded; }
+    }
+
+    if root.bookmarks_expanded: VerticalLayout {
+        spacing: MaterialStyleMetrics.spacing_6;
+        padding-left: MaterialStyleMetrics.padding_6;
+        padding-bottom: MaterialStyleMetrics.padding_4;
+
+        FilledButton {
+            height: 28px;
+            text: "Save Current View";
+            tooltip: "Save the active camera orientation, zoom, and projection as a bookmark.";
+            clicked => { root.save_camera_bookmark(); }
+        }
+
+        for bm in root.camera_bookmarks: HorizontalLayout {
+            spacing: MaterialStyleMetrics.spacing_4;
+            height: 26px;
+
+            recall_btn := TooltipTarget {
+                horizontal-stretch: 1;
+                mouse-cursor: pointer;
+                tooltip_text: "Smoothly animate camera to " + bm.name + ".";
+                accessible-role: button;
+                accessible-label: "Recall " + bm.name;
+                clicked => { root.recall_camera_bookmark(bm.id); }
+
+                Rectangle {
+                    border-radius: MaterialStyleMetrics.border_radius_6;
+                    background: recall_btn.has-hover ? MaterialPalette.primary_container : MaterialPalette.surface_container_high;
+
+                    MaterialText {
+                        text: bm.name;
+                        style: MaterialTypography.label_small_prominent;
+                        color: recall_btn.has-hover ? MaterialPalette.on_primary_container : MaterialPalette.on_surface;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+
+            del_btn := TooltipTarget {
+                width: 24px;
+                mouse-cursor: pointer;
+                tooltip_text: "Delete " + bm.name + ".";
+                accessible-role: button;
+                accessible-label: "Delete " + bm.name;
+                clicked => { root.delete_camera_bookmark(bm.id); }
+
+                Rectangle {
+                    border-radius: MaterialStyleMetrics.border_radius_6;
+                    background: del_btn.has-hover ? MaterialPalette.error_container : transparent;
+
+                    MaterialText {
+                        text: "×";
+                        style: MaterialTypography.label_small_prominent;
+                        color: del_btn.has-hover ? MaterialPalette.on_error_container : MaterialPalette.on_surface_variant;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+    }
+
+    Rectangle {
+        height: 1px;
+        background: MaterialPalette.outline_variant.with_alpha(40%);
+    }
+
+    // Visual Supercell Replication (nx x ny x nz)
+    ExpandableHeader {
+        text: "Visual Supercell (" + root.supercell_x + "×" + root.supercell_y + "×" + root.supercell_z + ")";
+        expanded <=> root.supercell_expanded;
+        show_reset: root.supercell_x > 1 || root.supercell_y > 1 || root.supercell_z > 1;
+        header_tooltip: "Replicate the periodic unit cell visually along X, Y, and Z.";
+        reset_tooltip: "Reset visual supercell back to 1×1×1.";
+        clicked => { root.supercell_expanded = !root.supercell_expanded; }
+        reset => { root.reset_visual_supercell(); }
+    }
+
+    if root.supercell_expanded: VerticalLayout {
+        spacing: MaterialStyleMetrics.spacing_6;
+        padding-left: MaterialStyleMetrics.padding_6;
+        padding-bottom: MaterialStyleMetrics.padding_4;
+
+        HorizontalLayout {
+            spacing: MaterialStyleMetrics.spacing_6;
+            alignment: space-between;
+
+            MaterialText {
+                text: "X";
+                style: MaterialTypography.label_small_prominent;
+                color: MaterialPalette.on_surface_variant;
+                vertical-alignment: center;
+            }
+
+            SegmentedButton {
+                horizontal-stretch: 1;
+                segment_height: MaterialStyleMetrics.size_24;
+                model: [
+                    { label: "1×", enabled: true },
+                    { label: "2×", enabled: true },
+                    { label: "3×", enabled: true },
+                ];
+                current_index: root.supercell_x - 1;
+                selected(idx) => { root.set_visual_supercell(idx + 1, root.supercell_y, root.supercell_z); }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: MaterialStyleMetrics.spacing_6;
+            alignment: space-between;
+
+            MaterialText {
+                text: "Y";
+                style: MaterialTypography.label_small_prominent;
+                color: MaterialPalette.on_surface_variant;
+                vertical-alignment: center;
+            }
+
+            SegmentedButton {
+                horizontal-stretch: 1;
+                segment_height: MaterialStyleMetrics.size_24;
+                model: [
+                    { label: "1×", enabled: true },
+                    { label: "2×", enabled: true },
+                    { label: "3×", enabled: true },
+                ];
+                current_index: root.supercell_y - 1;
+                selected(idx) => { root.set_visual_supercell(root.supercell_x, idx + 1, root.supercell_z); }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: MaterialStyleMetrics.spacing_6;
+            alignment: space-between;
+
+            MaterialText {
+                text: "Z";
+                style: MaterialTypography.label_small_prominent;
+                color: MaterialPalette.on_surface_variant;
+                vertical-alignment: center;
+            }
+
+            SegmentedButton {
+                horizontal-stretch: 1;
+                segment_height: MaterialStyleMetrics.size_24;
+                model: [
+                    { label: "1×", enabled: true },
+                    { label: "2×", enabled: true },
+                    { label: "3×", enabled: true },
+                ];
+                current_index: root.supercell_z - 1;
+                selected(idx) => { root.set_visual_supercell(root.supercell_x, root.supercell_y, idx + 1); }
+            }
+        }
+    }
+}
