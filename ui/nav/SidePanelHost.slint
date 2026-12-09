@@ -111,6 +111,7 @@ export component SidePanelHost inherits Vertical {
     in property <int> selected_plot_index: -1;
     callback save_plot();
     callback copy_plot_clipboard();
+    callback export_mesh_3d(int);
 
     // Modifier Pipeline state (Panel 6)
     in property <[PipelineModifierItem]> pipeline_modifiers: [];
@@ -589,6 +590,7 @@ export component SidePanelHost inherits Vertical {
             save_plot => { root.save_plot(); }
             copy_plot_clipboard => { root.copy_plot_clipboard(); }
             open_style_inspector => { root.open_style_inspector(); }
+            export_mesh_3d(fmt) => { root.export_mesh_3d(fmt); }
         }
 
         // Panel 6: Modifier Pipeline

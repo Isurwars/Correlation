@@ -507,6 +507,28 @@ void AppController::registerRenderStudioCallbacks() {
       NFD_FreePath(out_path);
     }
   });
+
+  window_.on_export_mesh_3d([this](int fmt) {
+    const char *spec = "vtk";
+    const char *def_name = "surface_mesh.vtk";
+    if (fmt == 1) {
+      spec = "obj";
+      def_name = "surface_mesh.obj";
+    } else if (fmt == 2) {
+      spec = "gltf";
+      def_name = "surface_mesh.gltf";
+    }
+    const std::array<nfdfilteritem_t, 1> filters{
+        {{.name = "3D Geometry Mesh", .spec = spec}},
+    };
+    nfdu8char_t *out_path = nullptr;
+    if (NFD_SaveDialog(&out_path, filters.data(), static_cast<nfdfiltersize_t>(filters.size()),
+                       nullptr, def_name) == NFD_OKAY &&
+        out_path != nullptr) {
+      static_cast<void>(structure_3d_controller_->exportMesh3D(out_path, fmt));
+      NFD_FreePath(out_path);
+    }
+  });
 }
 
 void AppController::registerPipelineCallbacks() {

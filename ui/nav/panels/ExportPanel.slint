@@ -44,6 +44,7 @@ export component ExportPanel inherits Rectangle {
     callback save_plot();
     callback copy_plot_clipboard();
     callback open_style_inspector();
+    callback export_mesh_3d(int);
 
     ScrollView {
         width: 100%;
@@ -137,6 +138,55 @@ export component ExportPanel inherits Rectangle {
                             text_color: MaterialPalette.on_secondary_container;
                             tooltip: "Copy the active plot SVG directly to the system clipboard (Ctrl+C).";
                             clicked => { root.copy_plot_clipboard(); }
+                        }
+                    }
+                }
+            }
+
+            // 3. 3D Surface Mesh & Dislocation Geometry Export
+            OutlinedCard {
+                Vertical {
+                    padding: MaterialStyleMetrics.spacing_8;
+                    spacing: MaterialStyleMetrics.spacing_6;
+
+                    MaterialText {
+                        text: "3D Mesh & Dislocation Export";
+                        style: MaterialTypography.label_large;
+                        color: MaterialPalette.on_surface;
+                    }
+
+                    MaterialText {
+                        text: "Export Connolly/Gaussian surface meshes or DXA dislocation lines from the active Modifier Pipeline.";
+                        style: MaterialTypography.body_small;
+                        color: MaterialPalette.on_surface_variant;
+                        wrap: word-wrap;
+                    }
+
+                    HorizontalLayout {
+                        spacing: MaterialStyleMetrics.spacing_4;
+
+                        FilledButton {
+                            text: "VTK";
+                            enabled: root.enabled;
+                            horizontal-stretch: 1;
+                            tooltip: "Export surface mesh or DXA dislocation lines as ParaView VTK (.vtk).";
+                            clicked => { root.export_mesh_3d(0); }
+                        }
+
+                        FilledButton {
+                            text: "OBJ";
+                            enabled: root.enabled;
+                            horizontal-stretch: 1;
+                            tooltip: "Export surface mesh as Wavefront OBJ (.obj).";
+                            clicked => { root.export_mesh_3d(1); }
+                        }
+
+                        FilledButton {
+                            text: "glTF 2.0";
+                            enabled: root.enabled;
+                            horizontal-stretch: 1;
+                            tooltip: "Export surface mesh as self-contained glTF 2.0 (.gltf).";
+                            clicked => { root.export_mesh_3d(2); }
                         }
                     }
                 }

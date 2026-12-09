@@ -17,6 +17,7 @@
 #include "render3d/RayPicker.hpp"
 #include "render3d/RenderEngineFactory.hpp"
 #include "render3d/VideoExporter.hpp"
+#include "writers/MeshExporter.hpp"
 #ifdef CORRELATION_USE_VULKAN
 #include "render3d/vulkan/VulkanDevice.hpp"
 #include "render3d/vulkan/compute/VulkanComputeService.hpp"
@@ -1392,6 +1393,45 @@ void Structure3DController::handleExportVideo(const std::string &filepath, int c
                        ? std::format("Exported {} frames", res->frames_written)
                        : ("Video failed: " + res.error()));
       });
+}
+
+bool Structure3DController::exportMesh3D(const std::string &filepath, int format) {
+  if (filepath.empty()) {
+    return false;
+  }
+  std::vector<render3d::MeshInstance> meshes_copy;
+  std::vector<render3d::ArrowInstance> arrows_copy;
+  {
+    const std::scoped_lock lock(mutex_);
+    if (scene_ == nullptr) {
+      return false;
+    }
+    meshes_copy = scene_->meshes();
+    arrows_copy = scene_->arrows();
+  }
+  std::expected<void, std::string> res;
+  if (!meshes_copy.empty()) {
+    const auto &mesh = meshes_copy.front();
+    if (format == 1) {
+      res = writers::MeshExporter::writeObjMesh(filepath, mesh);
+    } else if (format == 2) {
+      res = writers::MeshExporter::writeGltfMesh(filepath, mesh);
+    } else {
+      res = writers::MeshExporter::writeVtkMesh(filepath, mesh);
+    }
+  } else if (format == 0 && !arrows_copy.empty()) {
+    res = writers::MeshExporter::writeVtkLines(filepath, arrows_copy);
+  } else {
+    safeInvokeOnWindow([this] {
+      window_.set_analysis_status_text("No 3D surface mesh or DXA lines to export.");
+    });
+    return false;
+  }
+  const std::string msg =
+      res.has_value() ? ("Exported 3D geometry to " + filepath) : ("Mesh export failed: " + res.error());
+  safeInvokeOnWindow(
+      [this, msg] { window_.set_analysis_status_text(slint::SharedString(msg)); });
+  return res.has_value();
 }
 
 void Structure3DController::set3DModeActive(bool active) {

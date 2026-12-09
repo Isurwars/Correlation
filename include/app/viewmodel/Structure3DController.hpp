@@ -481,6 +481,14 @@ public:
   void handleExportVideo(const std::string &filepath, int codec, int fps, float duration_sec);
 
   /**
+   * @brief Exports the active 3D surface mesh or DXA line network to VTK, OBJ, or glTF 2.0.
+   * @param[in] filepath Destination path.
+   * @param[in] format Export format (0: VTK, 1: Wavefront OBJ, 2: glTF 2.0).
+   * @return True on success.
+   */
+  [[nodiscard]] bool exportMesh3D(const std::string &filepath, int format);
+
+  /**
    * @brief Sets or updates the trajectory-wide per-frame distribution store.
    * @param[in] store Shared pointer to PerFrameDistributionStore.
    */

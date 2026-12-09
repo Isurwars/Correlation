@@ -656,6 +656,7 @@ export component AppWindow inherits Window {
     callback make_orbit_timeline_3d(float);
     callback clear_camera_timeline_3d();
     callback export_video_3d(int, int, float);
+    callback export_mesh_3d(int);
 
     // Modifier Pipeline callbacks
     callback pipeline_add_modifier(string);
@@ -1284,6 +1285,7 @@ export component AppWindow inherits Window {
                     make_orbit_timeline(dur) => { root.make_orbit_timeline_3d(dur); }
                     clear_camera_timeline => { root.clear_camera_timeline_3d(); }
                     export_video(codec, fps, dur) => { root.export_video_3d(codec, fps, dur); }
+                    export_mesh_3d(fmt) => { root.export_mesh_3d(fmt); }
 
                     pipeline_modifiers: root.pipeline_modifiers;
                     pipeline_status: root.pipeline_status;

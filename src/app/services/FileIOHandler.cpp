@@ -189,12 +189,15 @@ void FileIOHandler::handleExportStructure() {
 
   dialog_thread_ = std::jthread([this, alive = alive_, cell_copy] {
     nfdchar_t *out_path = nullptr;
-    std::array<nfdfilteritem_t, 4> const filter_list = {
+    std::array<nfdfilteritem_t, 7> const filter_list = {
         {
             {.name = "VASP POSCAR", .spec = "vasp,poscar"},
             {.name = "CASTEP Cell", .spec = "cell"},
             {.name = "Crystallographic Information File", .spec = "cif"},
             {.name = "Accelrys CAR", .spec = "car"},
+            {.name = "LAMMPS Data", .spec = "data,lmp"},
+            {.name = "LAMMPS Dump (with properties)", .spec = "lammpstrj,dump"},
+            {.name = "Extended XYZ (with properties)", .spec = "extxyz,xyz"},
         },
     };
 
@@ -568,12 +571,20 @@ void FileIOHandler::handleBrowseFile() {
   }
 
   dialog_thread_ = std::jthread([this] {
-    std::array<nfdfilteritem_t, 11> filter_list = {
+    std::array<nfdfilteritem_t, 13> filter_list = {
         {
             {
                 .name = "Supported Structure Files",
-                .spec = "arc,car,cell,cif,dat,dump,lammpstrj,md,outmol,poscar,contcar,vasp,xdatcar,"
-                        "xyz,exyz,extxyz,mace,chgnet,gap,quip,nequip,gro,pdb,ent,*",
+                .spec = "arc,car,cell,cif,dat,data,lmp,dcd,dump,lammpstrj,md,outmol,poscar,contcar,"
+                        "vasp,xdatcar,xyz,exyz,extxyz,mace,chgnet,gap,quip,nequip,gro,pdb,ent,*",
+            },
+            {
+                .name = "LAMMPS Data",
+                .spec = "data,lmp",
+            },
+            {
+                .name = "Binary DCD Trajectory",
+                .spec = "dcd",
             },
             {
                 .name = "Materials Studio CAR",
