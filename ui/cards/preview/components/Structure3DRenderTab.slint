@@ -10,16 +10,50 @@ import {
     MaterialText,
     OutlinedCard,
     FilledButton,
+    MaterialSlider,
+    NumberField,
     ScrollView,
     Vertical,
 } from "../../../material/material.slint";
+import { RenderStudioState } from "../../../Types.slint";
 
-/// Tab 3 of Structure3DSidebar: Publication Ray Tracer, Camera Timeline, and Snapshot / Video Export.
+/// Tab 3 of Structure3DSidebar: Publication Ray Tracer, Camera Timeline, Video Export, and Snapshot.
 export component Structure3DRenderTab inherits ScrollView {
     in property <int> total_frames: 0;
     in-out property <int> snapshot_scale: 1;
     in-out property <int> snapshot_bg: 0;
+    in property <RenderStudioState> studio: {
+        busy: false,
+        status_text: "Ready",
+        perf_badge: "Ready",
+        quad_view_enabled: false,
+        spp: 8,
+        ao_samples: 8,
+        ao_strength: 0.75,
+        roughness: 0.35,
+        dof_aperture: 0.0,
+        keyframe_count: 0,
+        video_fps: 30,
+        video_duration_sec: 4.0,
+        video_codec: 0,
+        ffmpeg_available: true,
+    };
 
+    property <int> local_spp: 8;
+    property <float> local_ao_strength: 0.75;
+    property <float> local_roughness: 0.35;
+    property <float> local_dof: 0.0;
+    property <int> local_codec: 0; // 0: MP4, 1: WebM, 2: Raw
+    property <int> local_fps: 30;
+    property <float> local_duration: 4.0;
+
+    callback toggle_quad_view(bool);
+    callback raytrace_preview(int, int, float, float, float);
+    callback raytrace_export_png(int, int, int, float, float, float);
+    callback add_camera_keyframe();
+    callback make_orbit_timeline(float);
+    callback clear_camera_timeline();
+    callback export_video(int, int, float);
     callback export_snapshot(int, int);
     callback export_trajectory_animation(bool, int);
 
@@ -28,14 +62,262 @@ export component Structure3DRenderTab inherits ScrollView {
     render_content := Vertical {
         spacing: MaterialStyleMetrics.spacing_8;
 
-        // 1. High-Resolution Snapshot Export
+        // 0. Live Viewport Telemetry & Multi-Viewport Layout
+        OutlinedCard {
+            Vertical {
+                padding: MaterialStyleMetrics.spacing_8;
+                spacing: MaterialStyleMetrics.spacing_6;
+
+                HorizontalLayout {
+                    alignment: space-between;
+                    spacing: MaterialStyleMetrics.spacing_6;
+
+                    MaterialText {
+                        text: "Render Studio";
+                        style: MaterialTypography.label_large;
+                        color: MaterialPalette.on_surface;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+
+                    Rectangle {
+                        height: 22px;
+                        border-radius: MaterialStyleMetrics.border_radius_4;
+                        background: MaterialPalette.surface_container_high;
+
+                        HorizontalLayout {
+                            padding-left: 6px;
+                            padding-right: 6px;
+
+                            MaterialText {
+                                text: root.studio.perf_badge;
+                                style: MaterialTypography.label_small;
+                                color: MaterialPalette.primary;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: MaterialStyleMetrics.spacing_4;
+
+                    FilledButton {
+                        text: "Single (1×1)";
+                        horizontal-stretch: 1;
+                        background: !root.studio.quad_view_enabled ? MaterialPalette.primary : MaterialPalette.surface_container_high;
+                        text_color: !root.studio.quad_view_enabled ? MaterialPalette.on_primary : MaterialPalette.on_surface;
+                        clicked => { root.toggle_quad_view(false); }
+                    }
+
+                    FilledButton {
+                        text: "Quad (2×2)";
+                        horizontal-stretch: 1;
+                        background: root.studio.quad_view_enabled ? MaterialPalette.primary : MaterialPalette.surface_container_high;
+                        text_color: root.studio.quad_view_enabled ? MaterialPalette.on_primary : MaterialPalette.on_surface;
+                        clicked => { root.toggle_quad_view(true); }
+                    }
+                }
+
+                MaterialText {
+                    text: root.studio.status_text;
+                    style: MaterialTypography.body_small;
+                    color: root.studio.busy ? MaterialPalette.primary : MaterialPalette.on_surface_variant;
+                }
+            }
+        }
+
+        // 1. Publication BVH Ray Tracer (AO, Soft Shadows, PBR, DoF)
         OutlinedCard {
             Vertical {
                 padding: MaterialStyleMetrics.spacing_8;
                 spacing: MaterialStyleMetrics.spacing_6;
 
                 MaterialText {
-                    text: "Snapshot Export";
+                    text: "Publication Ray Tracer";
+                    style: MaterialTypography.label_large;
+                    color: MaterialPalette.on_surface;
+                }
+
+                MaterialSlider {
+                    label: "Samples (SPP)";
+                    minimum: 2.0;
+                    maximum: 32.0;
+                    value: root.local_spp;
+                    display_text: "" + root.local_spp;
+                    changed(val) => { root.local_spp = Math.round(val); }
+                }
+
+                MaterialSlider {
+                    label: "AO Strength";
+                    minimum: 0.0;
+                    maximum: 1.0;
+                    value: root.local_ao_strength;
+                    display_text: "" + Math.round(root.local_ao_strength * 100) + "%";
+                    changed(val) => { root.local_ao_strength = val; }
+                }
+
+                MaterialSlider {
+                    label: "PBR Roughness";
+                    minimum: 0.05;
+                    maximum: 1.0;
+                    value: root.local_roughness;
+                    display_text: "" + (Math.round(root.local_roughness * 100) / 100);
+                    changed(val) => { root.local_roughness = val; }
+                }
+
+                MaterialSlider {
+                    label: "Depth of Field";
+                    minimum: 0.0;
+                    maximum: 1.0;
+                    value: root.local_dof;
+                    display_text: "" + (Math.round(root.local_dof * 100) / 100);
+                    changed(val) => { root.local_dof = val; }
+                }
+
+                HorizontalLayout {
+                    spacing: MaterialStyleMetrics.spacing_6;
+
+                    FilledButton {
+                        text: "Preview";
+                        enabled: !root.studio.busy;
+                        horizontal-stretch: 1;
+                        clicked => {
+                            root.raytrace_preview(root.local_spp, root.local_spp, root.local_ao_strength, root.local_roughness, root.local_dof);
+                        }
+                    }
+
+                    FilledButton {
+                        text: "Render PNG";
+                        enabled: !root.studio.busy;
+                        horizontal-stretch: 1;
+                        clicked => {
+                            root.raytrace_export_png(root.snapshot_scale, root.local_spp, root.local_spp, root.local_ao_strength, root.local_roughness, root.local_dof);
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. Camera Timeline & Video Export (MP4 / WebM / Raw)
+        OutlinedCard {
+            Vertical {
+                padding: MaterialStyleMetrics.spacing_8;
+                spacing: MaterialStyleMetrics.spacing_6;
+
+                HorizontalLayout {
+                    alignment: space-between;
+
+                    MaterialText {
+                        text: "Camera Timeline & Video";
+                        style: MaterialTypography.label_large;
+                        color: MaterialPalette.on_surface;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+
+                    MaterialText {
+                        text: root.studio.keyframe_count + " keys";
+                        style: MaterialTypography.label_small;
+                        color: MaterialPalette.on_surface_variant;
+                        vertical-alignment: center;
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: MaterialStyleMetrics.spacing_4;
+
+                    FilledButton {
+                        text: "+ Keyframe";
+                        enabled: !root.studio.busy;
+                        horizontal-stretch: 1;
+                        clicked => { root.add_camera_keyframe(); }
+                    }
+
+                    FilledButton {
+                        text: "360° Orbit";
+                        enabled: !root.studio.busy;
+                        horizontal-stretch: 1;
+                        clicked => { root.make_orbit_timeline(root.local_duration); }
+                    }
+
+                    FilledButton {
+                        text: "Clear";
+                        enabled: !root.studio.busy && root.studio.keyframe_count > 0;
+                        clicked => { root.clear_camera_timeline(); }
+                    }
+                }
+
+                HorizontalLayout {
+                    alignment: space-between;
+                    spacing: MaterialStyleMetrics.spacing_6;
+
+                    MaterialText {
+                        text: "Duration (s)";
+                        style: MaterialTypography.body_small;
+                        color: MaterialPalette.on_surface;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+
+                    NumberField {
+                        width: 112px;
+                        dense: true;
+                        step: 0.5;
+                        minimum: 1.0;
+                        maximum: 30.0;
+                        decimals: 1;
+                        text: "" + (Math.round(root.local_duration * 10) / 10);
+                        value_changed(val) => {
+                            if (val.is-float()) {
+                                root.local_duration = val.to-float();
+                            }
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: MaterialStyleMetrics.spacing_4;
+
+                    FilledButton {
+                        text: "MP4";
+                        horizontal-stretch: 1;
+                        background: root.local_codec == 0 ? MaterialPalette.primary : MaterialPalette.surface_container_high;
+                        text_color: root.local_codec == 0 ? MaterialPalette.on_primary : MaterialPalette.on_surface;
+                        clicked => { root.local_codec = 0; }
+                    }
+                    FilledButton {
+                        text: "WebM";
+                        horizontal-stretch: 1;
+                        background: root.local_codec == 1 ? MaterialPalette.primary : MaterialPalette.surface_container_high;
+                        text_color: root.local_codec == 1 ? MaterialPalette.on_primary : MaterialPalette.on_surface;
+                        clicked => { root.local_codec = 1; }
+                    }
+                    FilledButton {
+                        text: "Raw";
+                        horizontal-stretch: 1;
+                        background: root.local_codec == 2 ? MaterialPalette.primary : MaterialPalette.surface_container_high;
+                        text_color: root.local_codec == 2 ? MaterialPalette.on_primary : MaterialPalette.on_surface;
+                        clicked => { root.local_codec = 2; }
+                    }
+                }
+
+                FilledButton {
+                    text: root.studio.busy ? "Exporting..." : "Export Movie";
+                    enabled: !root.studio.busy;
+                    clicked => { root.export_video(root.local_codec, root.local_fps, root.local_duration); }
+                }
+            }
+        }
+
+        // 3. Fast Vulkan Snapshot & Trajectory GIF/ZIP
+        OutlinedCard {
+            Vertical {
+                padding: MaterialStyleMetrics.spacing_8;
+                spacing: MaterialStyleMetrics.spacing_6;
+
+                MaterialText {
+                    text: "Quick Snapshot & GIF";
                     style: MaterialTypography.label_large;
                     color: MaterialPalette.on_surface;
                 }
@@ -66,40 +348,20 @@ export component Structure3DRenderTab inherits ScrollView {
                     }
                 }
 
-                FilledButton {
-                    text: "Save PNG Snapshot";
-                    clicked => { root.export_snapshot(root.snapshot_scale, root.snapshot_bg); }
-                }
-            }
-        }
-
-        // 2. Trajectory Animation Export
-        OutlinedCard {
-            Vertical {
-                padding: MaterialStyleMetrics.spacing_8;
-                spacing: MaterialStyleMetrics.spacing_6;
-
-                MaterialText {
-                    text: "Animation & Video Studio";
-                    style: MaterialTypography.label_large;
-                    color: MaterialPalette.on_surface;
-                }
-
                 HorizontalLayout {
                     spacing: MaterialStyleMetrics.spacing_6;
 
                     FilledButton {
-                        text: "Export GIF";
-                        enabled: root.total_frames > 1;
+                        text: "Save PNG";
                         horizontal-stretch: 1;
-                        clicked => { root.export_trajectory_animation(true, root.snapshot_bg); }
+                        clicked => { root.export_snapshot(root.snapshot_scale, root.snapshot_bg); }
                     }
 
                     FilledButton {
-                        text: "PNG Sequence ZIP";
+                        text: "GIF";
                         enabled: root.total_frames > 1;
                         horizontal-stretch: 1;
-                        clicked => { root.export_trajectory_animation(false, root.snapshot_bg); }
+                        clicked => { root.export_trajectory_animation(true, root.snapshot_bg); }
                     }
                 }
             }

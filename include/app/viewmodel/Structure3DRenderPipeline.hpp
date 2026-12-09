@@ -41,6 +41,7 @@ struct RenderPipelineSnapshot {
   bool depth_cueing{true};                  ///< Atmospheric depth cueing toggle.
   bool ssao_enabled{true};                  ///< Screen-space ambient occlusion toggle.
   bool is_interacting{false};               ///< True during active user orbit/pan drag.
+  bool quad_view_enabled{false};            ///< True to render 2x2 Quad multi-viewport layout.
   render3d::RgbaColor background_color{.r = 25, .g = 25, .b = 31, .a = 255};
   render3d::LightingPreset lighting_preset{render3d::LightingPreset::Studio};
 
@@ -64,6 +65,12 @@ struct RenderPipelineSnapshot {
 class Structure3DRenderPipeline {
 public:
   using FrameDispatchedCallback = std::function<void(const slint::Image &)>;
+  using TelemetryCallback = std::function<void(double frame_ms, render3d::LodLevel lod, bool quad)>;
+
+  /**
+   * @brief Sets an optional throttled frame-timing / LOD telemetry callback.
+   */
+  void setTelemetryCallback(TelemetryCallback callback);
 
   /**
    * @brief Constructs pipeline and starts background rendering worker thread.
@@ -163,9 +170,13 @@ private:
   [[nodiscard]] bool waitForNextSnapshot(RenderPipelineSnapshot &out_snapshot,
                                          render3d::ViewportDimensions &out_dims,
                                          bool &out_need_reinit);
+  void renderSingleFrame(const RenderPipelineSnapshot &snapshot,
+                         const render3d::ViewportDimensions &target_dims);
   void dispatchFrame(const std::uint8_t *pixel_data, std::uint32_t width, std::uint32_t height);
 
   FrameDispatchedCallback callback_;
+  TelemetryCallback telemetry_callback_;
+  std::chrono::steady_clock::time_point last_telemetry_time_;
   std::shared_ptr<std::atomic<bool>> alive_;
   render3d::ViewportDimensions viewport_dims_{.width = 800, .height = 600};
   render3d::LodController lod_controller_;
@@ -174,7 +185,7 @@ private:
   mutable std::mutex mutex_;
   std::condition_variable cv_;
   RenderPipelineSnapshot current_snapshot_;
-  std::chrono::steady_clock::time_point last_interaction_time_{};
+  std::chrono::steady_clock::time_point last_interaction_time_;
   bool render_pending_{false};
   bool reinit_pending_{false};
   std::atomic<bool> stop_worker_{false};

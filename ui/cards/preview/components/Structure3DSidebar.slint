@@ -13,7 +13,7 @@ import { Structure3DPhaseTab } from "./Structure3DPhaseTab.slint";
 import { Structure3DSceneTab } from "./Structure3DSceneTab.slint";
 import { Structure3DOverlaysTab } from "./Structure3DOverlaysTab.slint";
 import { Structure3DRenderTab } from "./Structure3DRenderTab.slint";
-import { SlabClipState, ElementLegendItem, CameraBookmarkItem, SceneOverlaysState } from "../../../Types.slint";
+import { SlabClipState, ElementLegendItem, CameraBookmarkItem, SceneOverlaysState, RenderStudioState } from "../../../Types.slint";
 
 export component Structure3DSidebar inherits Rectangle {
     in-out property <int> active_tab: 0; // 0: Phase, 1: Scene, 2: Overlays, 3: Render
@@ -79,10 +79,18 @@ export component Structure3DSidebar inherits Rectangle {
     };
     in property <[CameraBookmarkItem]> camera_bookmarks: [];
     in property <SceneOverlaysState> overlays_state;
+    in property <RenderStudioState> render_studio_state;
 
     // Callbacks
     callback update_overlays(SceneOverlaysState);
     callback reset_overlays();
+    callback toggle_quad_view(bool);
+    callback raytrace_preview(int, int, float, float, float);
+    callback raytrace_export_png(int, int, int, float, float, float);
+    callback add_camera_keyframe();
+    callback make_orbit_timeline(float);
+    callback clear_camera_timeline();
+    callback export_video(int, int, float);
     callback toggle_collapse();
     callback save_camera_bookmark();
     callback recall_camera_bookmark(int);
@@ -310,6 +318,18 @@ export component Structure3DSidebar inherits Rectangle {
             total_frames: root.total_frames;
             snapshot_scale <=> root.snapshot_scale;
             snapshot_bg <=> root.snapshot_bg;
+            studio: root.render_studio_state;
+            toggle_quad_view(en) => { root.toggle_quad_view(en); }
+            raytrace_preview(spp, ao, aostr, rough, dof) => {
+                root.raytrace_preview(spp, ao, aostr, rough, dof);
+            }
+            raytrace_export_png(sc, spp, ao, aostr, rough, dof) => {
+                root.raytrace_export_png(sc, spp, ao, aostr, rough, dof);
+            }
+            add_camera_keyframe => { root.add_camera_keyframe(); }
+            make_orbit_timeline(dur) => { root.make_orbit_timeline(dur); }
+            clear_camera_timeline => { root.clear_camera_timeline(); }
+            export_video(codec, fps, dur) => { root.export_video(codec, fps, dur); }
             export_snapshot(sc, bg) => { root.export_snapshot(sc, bg); }
             export_trajectory_animation(as_gif, bg) => { root.export_trajectory_animation(as_gif, bg); }
         }

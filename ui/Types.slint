@@ -450,6 +450,23 @@ export struct SceneOverlaysState {
     caption_text: string,
 }
 
+export struct RenderStudioState {
+    busy: bool,
+    status_text: string,
+    perf_badge: string,
+    quad_view_enabled: bool,
+    spp: int,
+    ao_samples: int,
+    ao_strength: float,
+    roughness: float,
+    dof_aperture: float,
+    keyframe_count: int,
+    video_fps: int,
+    video_duration_sec: float,
+    video_codec: int,
+    ffmpeg_available: bool,
+}
+
 
 
 

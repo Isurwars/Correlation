@@ -158,6 +158,7 @@ export component PreviewCard inherits FilledCard {
     in property <bool> structure_3d_wireframe_enabled: true;
     in property <bool> structure_3d_in_cell: true;
     in property <bool> structure_3d_isometric: false;
+    in property <bool> structure_3d_quad_view: false;
     in property <bool> structure_3d_camera_animating: false;
     in property <[ElementLegendItem]> structure_3d_element_legend: [];
     in property <bool> structure_3d_has_hidden_elements: false;
@@ -264,6 +265,7 @@ export component PreviewCard inherits FilledCard {
     callback toggle_wireframe_3d(bool);
     callback toggle_in_cell_3d(bool);
     callback toggle_projection_3d(bool);
+    callback toggle_quad_view_3d(bool);
     callback seek_frame_3d(int);
     callback step_frame_3d(bool);
     callback viewport_3d_resized(length, length);
@@ -477,6 +479,7 @@ export component PreviewCard inherits FilledCard {
                 wireframe_enabled: root.structure_3d_wireframe_enabled;
                 in_cell_enabled: root.structure_3d_in_cell;
                 is_isometric: root.structure_3d_isometric;
+                quad_view_enabled: root.structure_3d_quad_view;
                 camera_animating: root.structure_3d_camera_animating;
                 element_legend: root.structure_3d_element_legend;
                 has_hidden_elements: root.structure_3d_has_hidden_elements;
@@ -525,6 +528,7 @@ export component PreviewCard inherits FilledCard {
                 toggle_wireframe(enabled) => { root.toggle_wireframe_3d(enabled); }
                 toggle_in_cell(enabled) => { root.toggle_in_cell_3d(enabled); }
                 toggle_projection(enabled) => { root.toggle_projection_3d(enabled); }
+                toggle_quad_view(enabled) => { root.toggle_quad_view_3d(enabled); }
                 toggle_phase_panel => { root.toggle_phase_panel_3d(); }
                 seek_frame(idx) => { root.seek_frame_3d(idx); }
                 step_frame(fwd) => { root.step_frame_3d(fwd); }

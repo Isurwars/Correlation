@@ -7,6 +7,7 @@
  */
 
 #include "app/viewmodel/Structure3DRenderPipeline.hpp"
+#include "render3d/MultiViewportRenderer.hpp"
 #include "render3d/RenderEngineFactory.hpp"
 
 #include <chrono>
@@ -37,6 +38,11 @@ Structure3DRenderPipeline::~Structure3DRenderPipeline() {
   if (render_worker_.joinable()) {
     render_worker_.join();
   }
+}
+
+void Structure3DRenderPipeline::setTelemetryCallback(TelemetryCallback callback) {
+  const std::scoped_lock lock(mutex_);
+  telemetry_callback_ = std::move(callback);
 }
 
 void Structure3DRenderPipeline::initialize(const render3d::ViewportDimensions &dimensions) {
@@ -195,37 +201,29 @@ bool Structure3DRenderPipeline::waitForNextSnapshot(RenderPipelineSnapshot &out_
   return true;
 }
 
-void Structure3DRenderPipeline::renderLoop() {
+void Structure3DRenderPipeline::renderSingleFrame(
+    const RenderPipelineSnapshot &snapshot, const render3d::ViewportDimensions &target_dims) {
   constexpr std::size_t K_INTERACTIVE_BOND_BUDGET = 12000;
+  const auto frame_start = std::chrono::steady_clock::now();
+  const auto lod_policy =
+      lod_controller_.evaluatePolicy(snapshot.scene->atoms().size(), snapshot.is_interacting);
+  const bool hide_heavy_bonds =
+      snapshot.is_interacting && snapshot.scene->bonds().size() > K_INTERACTIVE_BOND_BUDGET;
+  const bool show_bonds = snapshot.render_bonds && lod_policy.render_bonds && !hide_heavy_bonds;
 
-  while (!stop_worker_.load(std::memory_order_relaxed)) {
-    RenderPipelineSnapshot snapshot;
-    render3d::ViewportDimensions target_dims{};
-    bool need_reinit = false;
-
-    if (!waitForNextSnapshot(snapshot, target_dims, need_reinit)) {
-      continue;
+  if (snapshot.quad_view_enabled) {
+    render3d::MultiViewportOptions mv_opts{};
+    mv_opts.layout = render3d::ViewportLayout::Quad2x2;
+    mv_opts.raster_options.render_bonds = show_bonds;
+    mv_opts.raster_options.render_wireframe = snapshot.render_wireframe;
+    mv_opts.raster_options.depth_cueing = snapshot.depth_cueing;
+    mv_opts.raster_options.background_color = snapshot.background_color;
+    const auto quad_img = render3d::MultiViewportRenderer::render(
+        *snapshot.scene, snapshot.camera, target_dims.width, target_dims.height, mv_opts);
+    if (!quad_img.rgba_pixels.empty()) {
+      dispatchFrame(quad_img.rgba_pixels.data(), quad_img.width, quad_img.height);
     }
-
-    if (!snapshot.is_active || snapshot.scene == nullptr || engine_ == nullptr) {
-      continue;
-    }
-
-    if (need_reinit) {
-      static_cast<void>(engine_->initialize(target_dims));
-    } else {
-      const auto current_dims = engine_->dimensions();
-      if (current_dims.width != target_dims.width || current_dims.height != target_dims.height) {
-        engine_->resize(target_dims);
-      }
-    }
-
-    const auto lod_policy =
-        lod_controller_.evaluatePolicy(snapshot.scene->atoms().size(), snapshot.is_interacting);
-    const bool hide_heavy_bonds =
-        snapshot.is_interacting && snapshot.scene->bonds().size() > K_INTERACTIVE_BOND_BUDGET;
-    const bool show_bonds = snapshot.render_bonds && lod_policy.render_bonds && !hide_heavy_bonds;
-
+  } else {
     engine_->setFeatureVisibility(show_bonds, snapshot.render_wireframe);
     engine_->setRenderStyle(render3d::RenderStyleConfig{
         .depth_cueing = snapshot.depth_cueing,
@@ -252,6 +250,47 @@ void Structure3DRenderPipeline::renderLoop() {
       const auto dims = engine_->dimensions();
       dispatchFrame(pixel_span.data(), dims.width, dims.height);
     }
+  }
+
+  const auto now = std::chrono::steady_clock::now();
+  const double frame_ms = std::chrono::duration<double, std::milli>(now - frame_start).count();
+  TelemetryCallback tel_cb;
+  {
+    const std::scoped_lock lock(mutex_);
+    if (telemetry_callback_ && (now - last_telemetry_time_ >= std::chrono::milliseconds(250))) {
+      last_telemetry_time_ = now;
+      tel_cb = telemetry_callback_;
+    }
+  }
+  if (tel_cb) {
+    tel_cb(frame_ms, lod_policy.level, snapshot.quad_view_enabled);
+  }
+}
+
+void Structure3DRenderPipeline::renderLoop() {
+  while (!stop_worker_.load(std::memory_order_relaxed)) {
+    RenderPipelineSnapshot snapshot;
+    render3d::ViewportDimensions target_dims{};
+    bool need_reinit = false;
+
+    if (!waitForNextSnapshot(snapshot, target_dims, need_reinit)) {
+      continue;
+    }
+
+    if (!snapshot.is_active || snapshot.scene == nullptr || engine_ == nullptr) {
+      continue;
+    }
+
+    if (need_reinit) {
+      static_cast<void>(engine_->initialize(target_dims));
+    } else {
+      const auto current_dims = engine_->dimensions();
+      if (current_dims.width != target_dims.width || current_dims.height != target_dims.height) {
+        engine_->resize(target_dims);
+      }
+    }
+
+    renderSingleFrame(snapshot, target_dims);
   }
 }
 

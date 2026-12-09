@@ -245,6 +245,7 @@ private:
   void registerPipelineCallbacks();
   void registerCameraCallbacks();
   void registerPhaseSearchCallbacks();
+  void registerRenderStudioCallbacks();
   void handleSelectDualLeftPlot(int idx);
   void registerPresetAndOptionCallbacks();
   void registerExportCallbacks();

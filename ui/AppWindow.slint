@@ -57,6 +57,7 @@ import {
     PipelineModifierItem,
     PipelineStatusState,
     SceneOverlaysState,
+    RenderStudioState,
 } from "Types.slint";
 
 import { MiniSideBar } from "nav/MiniSideBar.slint";
@@ -326,6 +327,22 @@ export component AppWindow inherits Window {
         show_scale_bar: true,
         show_colorbar: true,
         caption_text: "",
+    };
+    in property <RenderStudioState> structure_3d_render_studio: {
+        busy: false,
+        status_text: "Ready",
+        perf_badge: "Ready",
+        quad_view_enabled: false,
+        spp: 8,
+        ao_samples: 8,
+        ao_strength: 0.75,
+        roughness: 0.35,
+        dof_aperture: 0.0,
+        keyframe_count: 0,
+        video_fps: 30,
+        video_duration_sec: 4.0,
+        video_codec: 0,
+        ffmpeg_available: true,
     };
     in property <bool> structure_3d_phase_dim_non_matching: false;
     in property <bool> structure_3d_phase_hide_non_matching: false;
@@ -632,6 +649,13 @@ export component AppWindow inherits Window {
     callback toggle_motion_trails_3d(bool);
     callback set_scene_overlays_3d(SceneOverlaysState);
     callback reset_scene_overlays_3d();
+    callback toggle_quad_view_3d(bool);
+    callback raytrace_preview_3d(int, int, float, float, float);
+    callback raytrace_export_png_3d(int, int, int, float, float, float);
+    callback add_camera_keyframe_3d();
+    callback make_orbit_timeline_3d(float);
+    callback clear_camera_timeline_3d();
+    callback export_video_3d(int, int, float);
 
     // Modifier Pipeline callbacks
     callback pipeline_add_modifier(string);
@@ -1246,8 +1270,20 @@ export component AppWindow inherits Window {
                     set_lighting_preset(lp) => { root.set_lighting_preset_3d(lp); }
                     toggle_motion_trails(en) => { root.toggle_motion_trails_3d(en); }
                     scene_overlays_state: root.structure_3d_overlays;
+                    render_studio_state: root.structure_3d_render_studio;
                     set_scene_overlays(st) => { root.set_scene_overlays_3d(st); }
                     reset_scene_overlays => { root.reset_scene_overlays_3d(); }
+                    toggle_quad_view(en) => { root.toggle_quad_view_3d(en); }
+                    raytrace_preview(spp, ao, aostr, rough, dof) => {
+                        root.raytrace_preview_3d(spp, ao, aostr, rough, dof);
+                    }
+                    raytrace_export_png(sc, spp, ao, aostr, rough, dof) => {
+                        root.raytrace_export_png_3d(sc, spp, ao, aostr, rough, dof);
+                    }
+                    add_camera_keyframe => { root.add_camera_keyframe_3d(); }
+                    make_orbit_timeline(dur) => { root.make_orbit_timeline_3d(dur); }
+                    clear_camera_timeline => { root.clear_camera_timeline_3d(); }
+                    export_video(codec, fps, dur) => { root.export_video_3d(codec, fps, dur); }
 
                     pipeline_modifiers: root.pipeline_modifiers;
                     pipeline_status: root.pipeline_status;
@@ -1424,6 +1460,7 @@ export component AppWindow inherits Window {
                     structure_3d_wireframe_enabled: root.structure_3d_wireframe_enabled;
                     structure_3d_in_cell: root.structure_3d_in_cell;
                     structure_3d_isometric: root.structure_3d_isometric;
+                    structure_3d_quad_view: root.structure_3d_render_studio.quad_view_enabled;
                     structure_3d_camera_animating: root.structure_3d_camera_animating;
                     structure_3d_element_legend: root.structure_3d_element_legend;
                     structure_3d_has_hidden_elements: root.structure_3d_has_hidden_elements;
@@ -1471,6 +1508,7 @@ export component AppWindow inherits Window {
                         root.structure_3d_isometric = enabled;
                         root.toggle_projection_3d(enabled);
                     }
+                    toggle_quad_view_3d(enabled) => { root.toggle_quad_view_3d(enabled); }
                     seek_frame_3d(idx) => { root.seek_frame_3d(idx); }
                     step_frame_3d(fwd) => { root.step_frame_3d(fwd); }
                     viewport_3d_resized(w, h) => { root.viewport_3d_resized(w, h); }

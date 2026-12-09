@@ -38,6 +38,7 @@ import {
     PipelineModifierItem,
     PipelineStatusState,
     SceneOverlaysState,
+    RenderStudioState,
 } from "../Types.slint";
 
 import { StructurePanel } from "panels/StructurePanel.slint";
@@ -135,8 +136,16 @@ export component SidePanelHost inherits Vertical {
     in property <PhaseSearchState> phase_search_state;
     in property <Scene3DState> scene_3d_state;
     in property <SceneOverlaysState> scene_overlays_state;
+    in property <RenderStudioState> render_studio_state;
     callback set_scene_overlays(SceneOverlaysState);
     callback reset_scene_overlays();
+    callback toggle_quad_view(bool);
+    callback raytrace_preview(int, int, float, float, float);
+    callback raytrace_export_png(int, int, int, float, float, float);
+    callback add_camera_keyframe();
+    callback make_orbit_timeline(float);
+    callback clear_camera_timeline();
+    callback export_video(int, int, float);
     in-out property <int> snapshot_scale: 1;
     in-out property <int> snapshot_bg: 0;
 
@@ -542,8 +551,20 @@ export component SidePanelHost inherits Vertical {
             set_lighting_preset(lp) => { root.set_lighting_preset(lp); }
             toggle_motion_trails(en) => { root.toggle_motion_trails(en); }
             overlays_state: root.scene_overlays_state;
+            render_studio_state: root.render_studio_state;
             update_overlays(st) => { root.set_scene_overlays(st); }
             reset_overlays => { root.reset_scene_overlays(); }
+            toggle_quad_view(en) => { root.toggle_quad_view(en); }
+            raytrace_preview(spp, ao, aostr, rough, dof) => {
+                root.raytrace_preview(spp, ao, aostr, rough, dof);
+            }
+            raytrace_export_png(sc, spp, ao, aostr, rough, dof) => {
+                root.raytrace_export_png(sc, spp, ao, aostr, rough, dof);
+            }
+            add_camera_keyframe => { root.add_camera_keyframe(); }
+            make_orbit_timeline(dur) => { root.make_orbit_timeline(dur); }
+            clear_camera_timeline => { root.clear_camera_timeline(); }
+            export_video(codec, fps, dur) => { root.export_video(codec, fps, dur); }
         }
 
         // Panel 5: Export

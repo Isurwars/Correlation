@@ -18,6 +18,7 @@
 #include "core/Trajectory.hpp"
 #include "plotters/ColormapService.hpp"
 #include "render3d/Camera3D.hpp"
+#include "render3d/CameraTimeline.hpp"
 #include "render3d/MiniPlotRenderer.hpp"
 #include "render3d/Scene3D.hpp"
 #include "render3d/TrajectoryStreamer.hpp"
@@ -440,6 +441,44 @@ public:
    * @brief Resets oblique slice plane and 3D overlay settings to defaults.
    */
   void handleResetSceneOverlays();
+
+  /**
+   * @brief Toggles 2x2 Quad multi-viewport mode (Perspective + XY/XZ/YZ synced ortho).
+   */
+  void handleToggleQuadView(bool enabled);
+
+  /**
+   * @brief Runs PublicationRayTracer asynchronously and displays the ray-traced preview in the
+   * live 3D viewport.
+   */
+  void handleRayTracePreview(int spp, int ao_samples, float ao_strength, float roughness,
+                             float dof_aperture);
+
+  /**
+   * @brief Runs PublicationRayTracer asynchronously at scale x viewport and saves a PNG figure.
+   */
+  void handleRayTraceExportPng(const std::string &filepath, int scale, int spp, int ao_samples,
+                               float ao_strength, float roughness, float dof_aperture);
+
+  /**
+   * @brief Appends the current camera pose as a new keyframe on the animation timeline.
+   */
+  void handleAddCameraKeyframe();
+
+  /**
+   * @brief Generates a smooth 360-degree turntable orbit timeline from the current camera.
+   */
+  void handleMakeOrbitTimeline(float duration_sec);
+
+  /**
+   * @brief Clears all keyframes from the animation timeline.
+   */
+  void handleClearCameraTimeline();
+
+  /**
+   * @brief Exports a smooth Catmull-Rom camera timeline movie to MP4, WebM, or RawRGBA.
+   */
+  void handleExportVideo(const std::string &filepath, int codec, int fps, float duration_sec);
 
   /**
    * @brief Sets or updates the trajectory-wide per-frame distribution store.
@@ -889,6 +928,7 @@ private:
   void applySlabClippingLocked();
   void applySceneOverlaysLocked();
   void syncSceneOverlaysToWindow();
+  void syncRenderStudioToWindow(bool busy, const std::string &status_text);
   void applyCoreAtomColoringLocked();
   void applyPolyhedraLocked();
   void applyMotionTrailsLocked();
@@ -951,6 +991,11 @@ private:
   SlabClipConfig slab_clip_{};
   SceneOverlaysConfig overlays_cfg_{};
   std::vector<render3d::ArrowInstance> cached_pipeline_arrows_;
+  render3d::CameraTimeline camera_timeline_;
+  bool quad_view_enabled_{false};
+  std::string perf_badge_{"Ready"};
+  std::atomic<bool> studio_busy_{false};
+  std::jthread studio_worker_;
   std::optional<double> radial_brush_r_;
   std::vector<CameraBookmark> camera_bookmarks_;
   int next_bookmark_id_{1};

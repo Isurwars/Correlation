@@ -130,6 +130,7 @@ void AppController::registerStructure3DCallbacks() {
   }
   registerCameraCallbacks();
   registerPhaseSearchCallbacks();
+  registerRenderStudioCallbacks();
 }
 
 void AppController::registerCameraCallbacks() {
@@ -428,7 +429,9 @@ void AppController::registerPhaseSearchCallbacks() {
 
   window_.on_export_phase_heatmap_png_3d(
       [this] { structure_3d_controller_->exportHeatmapPng("phase_heatmap_2d.png"); });
+}
 
+void AppController::registerRenderStudioCallbacks() {
   window_.on_set_scene_overlays_3d([this](const SceneOverlaysState &state) {
     structure_3d_controller_->handleSetSceneOverlays(SceneOverlaysConfig{
         .slice_enabled = state.slice_enabled,
@@ -450,6 +453,60 @@ void AppController::registerPhaseSearchCallbacks() {
 
   window_.on_reset_scene_overlays_3d(
       [this] { structure_3d_controller_->handleResetSceneOverlays(); });
+
+  window_.on_toggle_quad_view_3d(
+      [this](bool enabled) { structure_3d_controller_->handleToggleQuadView(enabled); });
+
+  window_.on_raytrace_preview_3d(
+      [this](int spp, int ao_samples, float ao_strength, float roughness, float dof) {
+        structure_3d_controller_->handleRayTracePreview(spp, ao_samples, ao_strength, roughness,
+                                                        dof);
+      });
+
+  window_.on_raytrace_export_png_3d([this](int scale, int spp, int ao_samples, float ao_strength,
+                                           float roughness, float dof) {
+    constexpr std::array<nfdfilteritem_t, 1> K_FILTERS{
+        {{.name = "PNG Image", .spec = "png"}},
+    };
+    nfdu8char_t *out_path = nullptr;
+    if (NFD_SaveDialog(&out_path, K_FILTERS.data(), static_cast<nfdfiltersize_t>(K_FILTERS.size()),
+                       nullptr, "publication_render.png") == NFD_OKAY &&
+        out_path != nullptr) {
+      structure_3d_controller_->handleRayTraceExportPng(out_path, scale, spp, ao_samples,
+                                                        ao_strength, roughness, dof);
+      NFD_FreePath(out_path);
+    }
+  });
+
+  window_.on_add_camera_keyframe_3d([this] { structure_3d_controller_->handleAddCameraKeyframe(); });
+
+  window_.on_make_orbit_timeline_3d(
+      [this](float dur) { structure_3d_controller_->handleMakeOrbitTimeline(dur); });
+
+  window_.on_clear_camera_timeline_3d(
+      [this] { structure_3d_controller_->handleClearCameraTimeline(); });
+
+  window_.on_export_video_3d([this](int codec, int fps, float duration_sec) {
+    const char *spec = "mp4";
+    const char *def_name = "animation.mp4";
+    if (codec == 1) {
+      spec = "webm";
+      def_name = "animation.webm";
+    } else if (codec == 2) {
+      spec = "rgba";
+      def_name = "animation.rgba";
+    }
+    const std::array<nfdfilteritem_t, 1> filters{
+        {{.name = "Video Animation", .spec = spec}},
+    };
+    nfdu8char_t *out_path = nullptr;
+    if (NFD_SaveDialog(&out_path, filters.data(), static_cast<nfdfiltersize_t>(filters.size()),
+                       nullptr, def_name) == NFD_OKAY &&
+        out_path != nullptr) {
+      structure_3d_controller_->handleExportVideo(out_path, codec, fps, duration_sec);
+      NFD_FreePath(out_path);
+    }
+  });
 }
 
 void AppController::registerPipelineCallbacks() {
