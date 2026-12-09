@@ -40,6 +40,7 @@ void VulkanBufferManager::moveFrom(VulkanBufferManager &other) noexcept {
   atom_instance_buffer_ = std::move(other.atom_instance_buffer_);
   translucent_atom_instance_buffer_ = std::move(other.translucent_atom_instance_buffer_);
   bond_instance_buffer_ = std::move(other.bond_instance_buffer_);
+  bond_line_vertex_buffer_ = std::move(other.bond_line_vertex_buffer_);
   wireframe_vertex_buffer_ = std::move(other.wireframe_vertex_buffer_);
   polyhedron_vertex_buffer_ = std::move(other.polyhedron_vertex_buffer_);
   opaque_mesh_vertex_buffer_ = std::move(other.opaque_mesh_vertex_buffer_);
@@ -48,10 +49,12 @@ void VulkanBufferManager::moveFrom(VulkanBufferManager &other) noexcept {
   atom_instance_count_ = std::exchange(other.atom_instance_count_, 0);
   translucent_atom_instance_count_ = std::exchange(other.translucent_atom_instance_count_, 0);
   bond_instance_count_ = std::exchange(other.bond_instance_count_, 0);
+  bond_line_vertex_count_ = std::exchange(other.bond_line_vertex_count_, 0);
   wireframe_vertex_count_ = std::exchange(other.wireframe_vertex_count_, 0);
   polyhedron_vertex_count_ = std::exchange(other.polyhedron_vertex_count_, 0);
   opaque_mesh_vertex_count_ = std::exchange(other.opaque_mesh_vertex_count_, 0);
   translucent_mesh_vertex_count_ = std::exchange(other.translucent_mesh_vertex_count_, 0);
+  has_active_halos_ = std::exchange(other.has_active_halos_, false);
 }
 
 bool VulkanBufferManager::initialize(VkDevice device, VkPhysicalDevice physical_device,
@@ -82,14 +85,17 @@ void VulkanBufferManager::destroy() noexcept {
   atom_instance_count_ = 0;
   translucent_atom_instance_count_ = 0;
   bond_instance_count_ = 0;
+  bond_line_vertex_count_ = 0;
   wireframe_vertex_count_ = 0;
   polyhedron_vertex_count_ = 0;
   opaque_mesh_vertex_count_ = 0;
   translucent_mesh_vertex_count_ = 0;
+  has_active_halos_ = false;
 
   atom_instance_buffer_.destroy();
   translucent_atom_instance_buffer_.destroy();
   bond_instance_buffer_.destroy();
+  bond_line_vertex_buffer_.destroy();
   wireframe_vertex_buffer_.destroy();
   polyhedron_vertex_buffer_.destroy();
   opaque_mesh_vertex_buffer_.destroy();
@@ -279,9 +285,13 @@ void VulkanBufferManager::uploadAtomInstances(const std::vector<AtomInstance> &a
   std::vector<AtomInstanceData> opaque_instances;
   std::vector<AtomInstanceData> translucent_instances;
   opaque_instances.reserve(atoms.size());
+  has_active_halos_ = false;
   for (const auto &atom : atoms) {
     if (atom.color.a == 0U || !slice_plane.isPointVisible(atom.position)) {
       continue;
+    }
+    if (atom.halo_color.a > 0U) {
+      has_active_halos_ = true;
     }
     const AtomInstanceData inst{
         .center = {atom.position.x(), atom.position.y(), atom.position.z()},
@@ -326,6 +336,55 @@ void VulkanBufferManager::uploadAtomInstances(const std::vector<AtomInstance> &a
 
 void VulkanBufferManager::uploadBondInstances(const std::vector<BondInstance> &bonds,
                                               const SlicePlaneConfig &slice_plane) {
+  constexpr std::size_t K_MAX_CYLINDER_BOND_INSTANCES = 15000;
+  if (bonds.size() > K_MAX_CYLINDER_BOND_INSTANCES) {
+    bond_instance_count_ = 0;
+    std::vector<WireframeVertexData> line_verts;
+    line_verts.reserve(bonds.size() * 4U);
+    for (const auto &bond : bonds) {
+      const math::Vector3<float> mid_pt = (bond.start + bond.end) * 0.5F;
+      if (!slice_plane.isPointVisible(mid_pt)) {
+        continue;
+      }
+      const float split = std::clamp(bond.split_ratio, 0.0F, 1.0F);
+      const math::Vector3<float> split_pt = bond.start + (bond.end - bond.start) * split;
+      const auto col_a = toFloatRgba(bond.color);
+      const auto col_b = toFloatRgba((bond.color_end.a > 0U) ? bond.color_end : bond.color);
+      line_verts.push_back(WireframeVertexData{
+          .position = {bond.start.x(), bond.start.y(), bond.start.z()},
+          .color = col_a,
+      });
+      line_verts.push_back(WireframeVertexData{
+          .position = {split_pt.x(), split_pt.y(), split_pt.z()},
+          .color = col_a,
+      });
+      if (split < 1.0F) {
+        line_verts.push_back(WireframeVertexData{
+            .position = {split_pt.x(), split_pt.y(), split_pt.z()},
+            .color = col_b,
+        });
+        line_verts.push_back(WireframeVertexData{
+            .position = {bond.end.x(), bond.end.y(), bond.end.z()},
+            .color = col_b,
+        });
+      }
+    }
+    bond_line_vertex_count_ = static_cast<uint32_t>(line_verts.size());
+    if (line_verts.empty()) {
+      return;
+    }
+    const auto byte_span = std::as_bytes(std::span{line_verts.data(), line_verts.size()});
+    const BufferAllocationDesc desc{
+        .size = static_cast<VkDeviceSize>(byte_span.size()),
+        .usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
+        .properties = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+    };
+    bond_line_vertex_buffer_.ensureCapacity(device_, physical_device_, desc);
+    bond_line_vertex_buffer_.upload(byte_span);
+    return;
+  }
+
+  bond_line_vertex_count_ = 0;
   std::vector<BondInstanceData> instances;
   instances.reserve(bonds.size());
   for (const auto &bond : bonds) {

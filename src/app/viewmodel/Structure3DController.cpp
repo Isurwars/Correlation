@@ -247,7 +247,7 @@ void Structure3DController::requestRender(bool immediate) {
       .render_wireframe = render_wireframe_,
       .depth_cueing = depth_cueing_,
       .ssao_enabled = ssao_enabled_,
-      .is_interacting = is_interacting_,
+      .is_interacting = std::exchange(is_interacting_, false),
       .background_color = resolve_viewport_bg(viewport_bg_mode_),
       .lighting_preset = static_cast<render3d::LightingPreset>(std::clamp(lighting_preset_, 0, 2)),
       .gpu_halos_enabled = gpu_halos,
@@ -291,6 +291,7 @@ void Structure3DController::handleRotate(float delta_x, float delta_y) {
     const std::scoped_lock lock(mutex_);
     cancelCameraAnimationLocked();
     camera_.orbit(delta_x * K_ORBIT_SENSITIVITY, delta_y * K_ORBIT_SENSITIVITY);
+    is_interacting_ = true;
   }
   syncCameraHudToWindow();
   requestRender();
@@ -301,6 +302,7 @@ void Structure3DController::handlePan(float delta_x, float delta_y) {
     const std::scoped_lock lock(mutex_);
     cancelCameraAnimationLocked();
     camera_.pan(delta_x, delta_y);
+    is_interacting_ = true;
   }
   syncCameraHudToWindow();
   requestRender();
@@ -313,6 +315,7 @@ void Structure3DController::handleZoom(float delta) {
     const std::scoped_lock lock(mutex_);
     cancelCameraAnimationLocked();
     camera_.zoom(clamped_delta * K_ZOOM_SENSITIVITY);
+    is_interacting_ = true;
   }
   syncCameraHudToWindow();
   requestRender();

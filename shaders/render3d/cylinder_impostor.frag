@@ -1,11 +1,12 @@
 #version 450
 
 layout(location = 0) in vec3 in_view_start;
-layout(location = 1) in vec3 in_view_end;
+layout(location = 1) in vec4 in_view_axis_len;
 layout(location = 2) in vec2 in_radius_split;
 layout(location = 3) in vec4 in_color_start;
 layout(location = 4) in vec4 in_color_end;
 layout(location = 5) in vec3 in_fragment_view_pos;
+layout(location = 6) in vec3 in_light_dir_view;
 
 layout(binding = 0) uniform SceneUbo {
     mat4 view;
@@ -22,32 +23,31 @@ layout(binding = 0) uniform SceneUbo {
 layout(location = 0) out vec4 out_frag_color;
 
 void main() {
+    float axis_len = in_view_axis_len.w;
+    if (axis_len < 1e-4) {
+        discard;
+    }
+    vec3 u = in_view_axis_len.xyz;
+
     bool is_ortho = (ubo.proj[3][3] > 0.5);
     vec3 ray_origin = is_ortho ? vec3(in_fragment_view_pos.xy, 0.0) : vec3(0.0);
     vec3 ray_dir = is_ortho ? vec3(0.0, 0.0, -1.0) : normalize(in_fragment_view_pos);
 
     vec3 a = in_view_start;
-    vec3 b = in_view_end;
-    vec3 axis = b - a;
-    float axis_len = length(axis);
-    if (axis_len < 1e-4) {
-        discard;
-    }
-    vec3 u = axis / axis_len;
-
     vec3 m = ray_origin - a;
 
     vec3 d_perp = ray_dir - dot(ray_dir, u) * u;
     vec3 m_perp = m - dot(m, u) * u;
 
     float r = in_radius_split.x;
+    float r_sq = r * r;
     float quad_a = dot(d_perp, d_perp);
     if (quad_a < 1e-6) {
         discard;
     }
 
     float quad_b = dot(d_perp, m_perp);
-    float quad_c = dot(m_perp, m_perp) - r * r;
+    float quad_c = dot(m_perp, m_perp) - r_sq;
     float discriminant = quad_b * quad_b - quad_a * quad_c;
 
     if (discriminant < 0.0) {
@@ -75,7 +75,7 @@ void main() {
 
     vec3 normal = normalize((hit_point - a) - h * u);
 
-    vec3 light_dir_view = normalize((ubo.view * vec4(ubo.light_dir.xyz, 0.0)).xyz);
+    vec3 light_dir_view = in_light_dir_view;
     vec3 view_dir = -ray_dir;
     vec3 halfway = normalize(light_dir_view + view_dir);
 
@@ -103,7 +103,8 @@ void main() {
         rim_weight = 0.02;
     }
 
-    float rim = pow(1.0 - max(dot(normal, view_dir), 0.0), 3.0) * rim_weight;
+    float fresnel = 1.0 - max(dot(normal, view_dir), 0.0);
+    float rim = (fresnel * fresnel * fresnel) * rim_weight;
     vec3 shaded = (ambient_rgb + diff_weight * diff) * base_color.rgb + (spec_weight * spec + rim) * vec3(1.0);
 
     if (ubo.fog_params.x > 0.5) {
@@ -113,9 +114,9 @@ void main() {
         shaded = mix(shaded, ubo.bg_color.rgb, fog_t);
     }
 
-    // Closest ray-to-axis distance for crisp silhouette anti-aliasing
-    float dist_closest = sqrt(max(r * r - discriminant / quad_a, 0.0));
-    float alpha = base_color.a * (1.0 - smoothstep(r * 0.96, r, dist_closest));
+    // Closest squared ray-to-axis distance for crisp sqrt-free silhouette anti-aliasing
+    float dist_closest_sq = max(r_sq - discriminant / quad_a, 0.0);
+    float alpha = base_color.a * (1.0 - smoothstep(r_sq * 0.9216, r_sq, dist_closest_sq));
 
     out_frag_color = vec4(shaded, alpha);
 

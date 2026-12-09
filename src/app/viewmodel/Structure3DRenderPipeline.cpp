@@ -63,6 +63,9 @@ void Structure3DRenderPipeline::updateSnapshot(const RenderPipelineSnapshot &sna
   {
     const std::scoped_lock lock(mutex_);
     current_snapshot_ = snapshot;
+    if (snapshot.is_interacting) {
+      last_interaction_time_ = std::chrono::steady_clock::now();
+    }
     render_pending_ = true;
   }
   cv_.notify_one();
@@ -160,31 +163,48 @@ void Structure3DRenderPipeline::dispatchFrame(const std::uint8_t *pixel_data, st
       });
 }
 
+bool Structure3DRenderPipeline::waitForNextSnapshot(RenderPipelineSnapshot &out_snapshot,
+                                                    render3d::ViewportDimensions &out_dims,
+                                                    bool &out_need_reinit) {
+  constexpr auto K_INTERACTION_SETTLE_DELAY = std::chrono::milliseconds(160);
+
+  std::unique_lock lock(mutex_);
+  cv_.wait_for(lock, std::chrono::milliseconds(40), [this] {
+    return stop_worker_.load(std::memory_order_relaxed) ||
+           (render_pending_ && current_snapshot_.is_active);
+  });
+
+  if (stop_worker_.load(std::memory_order_relaxed)) {
+    return false;
+  }
+
+  if (!render_pending_) {
+    const bool should_settle =
+        current_snapshot_.is_interacting && current_snapshot_.is_active &&
+        (std::chrono::steady_clock::now() - last_interaction_time_ >= K_INTERACTION_SETTLE_DELAY);
+    if (!should_settle) {
+      return false;
+    }
+    current_snapshot_.is_interacting = false;
+  }
+
+  render_pending_ = false;
+  out_need_reinit = std::exchange(reinit_pending_, false);
+  out_dims = viewport_dims_;
+  out_snapshot = current_snapshot_;
+  return true;
+}
+
 void Structure3DRenderPipeline::renderLoop() {
+  constexpr std::size_t K_INTERACTIVE_BOND_BUDGET = 12000;
+
   while (!stop_worker_.load(std::memory_order_relaxed)) {
     RenderPipelineSnapshot snapshot;
     render3d::ViewportDimensions target_dims{};
     bool need_reinit = false;
 
-    {
-      std::unique_lock lock(mutex_);
-      cv_.wait_for(lock, std::chrono::milliseconds(50), [this] {
-        return stop_worker_.load(std::memory_order_relaxed) ||
-               (render_pending_ && current_snapshot_.is_active);
-      });
-
-      if (stop_worker_.load(std::memory_order_relaxed)) {
-        break;
-      }
-
-      if (!render_pending_) {
-        continue;
-      }
-
-      render_pending_ = false;
-      need_reinit = std::exchange(reinit_pending_, false);
-      target_dims = viewport_dims_;
-      snapshot = current_snapshot_;
+    if (!waitForNextSnapshot(snapshot, target_dims, need_reinit)) {
+      continue;
     }
 
     if (!snapshot.is_active || snapshot.scene == nullptr || engine_ == nullptr) {
@@ -202,12 +222,14 @@ void Structure3DRenderPipeline::renderLoop() {
 
     const auto lod_policy =
         lod_controller_.evaluatePolicy(snapshot.scene->atoms().size(), snapshot.is_interacting);
-    const bool show_bonds = snapshot.render_bonds && lod_policy.render_bonds;
+    const bool hide_heavy_bonds =
+        snapshot.is_interacting && snapshot.scene->bonds().size() > K_INTERACTIVE_BOND_BUDGET;
+    const bool show_bonds = snapshot.render_bonds && lod_policy.render_bonds && !hide_heavy_bonds;
 
     engine_->setFeatureVisibility(show_bonds, snapshot.render_wireframe);
     engine_->setRenderStyle(render3d::RenderStyleConfig{
         .depth_cueing = snapshot.depth_cueing,
-        .ssao_enabled = snapshot.ssao_enabled,
+        .ssao_enabled = snapshot.ssao_enabled && !snapshot.is_interacting,
         .background_color = snapshot.background_color,
         .lighting_preset = snapshot.lighting_preset,
     });

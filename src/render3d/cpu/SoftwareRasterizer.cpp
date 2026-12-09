@@ -341,6 +341,20 @@ void drawSplitLineFallback(const math::Vector3<float> &start_pt, const math::Vec
   }
 }
 
+void rasterizeFastLineBond(const BondInstance &bond, const Matrix4<float> &view_proj,
+                           SoftwareFramebuffer &framebuffer) noexcept {
+  math::Vector3<float> screen_start;
+  math::Vector3<float> screen_end;
+  if (!projectPoint(bond.start, view_proj, framebuffer.width(), framebuffer.height(),
+                    screen_start) ||
+      !projectPoint(bond.end, view_proj, framebuffer.width(), framebuffer.height(), screen_end)) {
+    return;
+  }
+  const RgbaColor color_end = (bond.color_end.a > 0U) ? bond.color_end : bond.color;
+  drawSplitLineFallback(screen_start, screen_end, bond.split_ratio, bond.color, color_end,
+                        framebuffer);
+}
+
 void rasterizeCylinder(const BondInstance &bond, const Matrix4<float> &view,
                        const Matrix4<float> &view_proj, float fov_rad, bool is_ortho,
                        float camera_dist, const RasterizerOptions &options,
@@ -728,15 +742,23 @@ void SoftwareRasterizer::render(const Scene3D &scene, const Camera3D &camera,
   // 1c. CPU Hybrid Fallback: Render coordination polyhedra as crisp wireframe edges
   rasterizePolyhedraWireframe(scene.polyhedra(), slice_plane, view_proj, framebuffer);
 
-  // 2. Render covalent bonds as shaded bi-colored 3D cylinders
+  // 2. Render covalent bonds (shaded 3D cylinders for small/medium scenes, fast bi-colored lines
+  // above budget)
+  constexpr std::size_t K_CPU_MAX_SHADED_CYLINDER_BONDS = 2500;
   const bool is_ortho = camera.isOrthographic();
   const float cam_dist = camera.distance();
   if (options_.render_bonds) {
+    const bool use_fast_lines = scene.bonds().size() > K_CPU_MAX_SHADED_CYLINDER_BONDS;
     for (const auto &bond : scene.bonds()) {
       if (!slice_plane.isPointVisible((bond.start + bond.end) * 0.5F)) {
         continue;
       }
-      rasterizeCylinder(bond, view, view_proj, fov_rad, is_ortho, cam_dist, options_, framebuffer);
+      if (use_fast_lines) {
+        rasterizeFastLineBond(bond, view_proj, framebuffer);
+      } else {
+        rasterizeCylinder(bond, view, view_proj, fov_rad, is_ortho, cam_dist, options_,
+                          framebuffer);
+      }
     }
   }
 

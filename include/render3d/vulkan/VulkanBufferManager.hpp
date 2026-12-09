@@ -157,6 +157,11 @@ public:
     return bond_instance_buffer_.buffer();
   }
   [[nodiscard]] uint32_t bondInstanceCount() const noexcept { return bond_instance_count_; }
+  [[nodiscard]] VkBuffer bondLineBuffer() const noexcept {
+    return bond_line_vertex_buffer_.buffer();
+  }
+  [[nodiscard]] uint32_t bondLineVertexCount() const noexcept { return bond_line_vertex_count_; }
+  [[nodiscard]] bool hasActiveHalos() const noexcept { return has_active_halos_; }
   [[nodiscard]] VkBuffer wireframeBuffer() const noexcept {
     return wireframe_vertex_buffer_.buffer();
   }
@@ -206,6 +211,7 @@ private:
   VulkanBuffer atom_instance_buffer_;
   VulkanBuffer translucent_atom_instance_buffer_;
   VulkanBuffer bond_instance_buffer_;
+  VulkanBuffer bond_line_vertex_buffer_;
   VulkanBuffer wireframe_vertex_buffer_;
   VulkanBuffer polyhedron_vertex_buffer_;
   VulkanBuffer opaque_mesh_vertex_buffer_;
@@ -214,10 +220,12 @@ private:
   uint32_t atom_instance_count_{0};
   uint32_t translucent_atom_instance_count_{0};
   uint32_t bond_instance_count_{0};
+  uint32_t bond_line_vertex_count_{0};
   uint32_t wireframe_vertex_count_{0};
   uint32_t polyhedron_vertex_count_{0};
   uint32_t opaque_mesh_vertex_count_{0};
   uint32_t translucent_mesh_vertex_count_{0};
+  bool has_active_halos_{false};
 };
 
 #endif // CORRELATION_USE_VULKAN

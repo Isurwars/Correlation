@@ -17,6 +17,7 @@
 #include <slint.h>
 
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <cstdint>
 #include <functional>
@@ -159,6 +160,9 @@ public:
 
 private:
   void renderLoop();
+  [[nodiscard]] bool waitForNextSnapshot(RenderPipelineSnapshot &out_snapshot,
+                                         render3d::ViewportDimensions &out_dims,
+                                         bool &out_need_reinit);
   void dispatchFrame(const std::uint8_t *pixel_data, std::uint32_t width, std::uint32_t height);
 
   FrameDispatchedCallback callback_;
@@ -170,6 +174,7 @@ private:
   mutable std::mutex mutex_;
   std::condition_variable cv_;
   RenderPipelineSnapshot current_snapshot_;
+  std::chrono::steady_clock::time_point last_interaction_time_{};
   bool render_pending_{false};
   bool reinit_pending_{false};
   std::atomic<bool> stop_worker_{false};
