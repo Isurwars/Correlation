@@ -428,6 +428,28 @@ void AppController::registerPhaseSearchCallbacks() {
 
   window_.on_export_phase_heatmap_png_3d(
       [this] { structure_3d_controller_->exportHeatmapPng("phase_heatmap_2d.png"); });
+
+  window_.on_set_scene_overlays_3d([this](const SceneOverlaysState &state) {
+    structure_3d_controller_->handleSetSceneOverlays(SceneOverlaysConfig{
+        .slice_enabled = state.slice_enabled,
+        .slice_nx = state.slice_nx,
+        .slice_ny = state.slice_ny,
+        .slice_nz = state.slice_nz,
+        .slice_offset = state.slice_offset,
+        .slice_slab_width = state.slice_slab_width,
+        .slice_invert = state.slice_invert,
+        .meshes_visible = state.meshes_visible,
+        .meshes_wireframe = state.meshes_wireframe,
+        .meshes_opacity = state.meshes_opacity,
+        .arrows_visible = state.arrows_visible,
+        .show_scale_bar = state.show_scale_bar,
+        .show_colorbar = state.show_colorbar,
+        .caption_text = std::string(state.caption_text),
+    });
+  });
+
+  window_.on_reset_scene_overlays_3d(
+      [this] { structure_3d_controller_->handleResetSceneOverlays(); });
 }
 
 void AppController::registerPipelineCallbacks() {
@@ -482,7 +504,7 @@ void AppController::registerPipelineCallbacks() {
       return;
     }
     constexpr std::array<nfdfilteritem_t, 1> K_FILTERS{
-        {{"Correlation Pipeline Session", "corr"}},
+        {{.name = "Correlation Pipeline Session", .spec = "corr"}},
     };
     nfdu8char_t *out_path = nullptr;
     if (NFD_SaveDialog(&out_path, K_FILTERS.data(), static_cast<nfdfiltersize_t>(K_FILTERS.size()),
@@ -498,7 +520,7 @@ void AppController::registerPipelineCallbacks() {
       return;
     }
     constexpr std::array<nfdfilteritem_t, 1> K_FILTERS{
-        {{"Correlation Pipeline Session", "corr"}},
+        {{.name = "Correlation Pipeline Session", .spec = "corr"}},
     };
     nfdu8char_t *out_path = nullptr;
     if (NFD_OpenDialog(&out_path, K_FILTERS.data(), static_cast<nfdfiltersize_t>(K_FILTERS.size()),

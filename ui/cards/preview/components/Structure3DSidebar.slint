@@ -11,10 +11,12 @@ import {
 import { CrystalMarker } from "./PhaseHeatmapView.slint";
 import { Structure3DPhaseTab } from "./Structure3DPhaseTab.slint";
 import { Structure3DSceneTab } from "./Structure3DSceneTab.slint";
-import { SlabClipState, ElementLegendItem, CameraBookmarkItem } from "../../../Types.slint";
+import { Structure3DOverlaysTab } from "./Structure3DOverlaysTab.slint";
+import { Structure3DRenderTab } from "./Structure3DRenderTab.slint";
+import { SlabClipState, ElementLegendItem, CameraBookmarkItem, SceneOverlaysState } from "../../../Types.slint";
 
 export component Structure3DSidebar inherits Rectangle {
-    in-out property <int> active_tab: 0; // 0: Phase & Halos, 1: Display & Scene
+    in-out property <int> active_tab: 0; // 0: Phase, 1: Scene, 2: Overlays, 3: Render
 
     // Phase Search & Halos properties
     in property <bool> phase_enabled: false;
@@ -76,8 +78,11 @@ export component Structure3DSidebar inherits Rectangle {
         z_min: 0.0, z_max: 1.0,
     };
     in property <[CameraBookmarkItem]> camera_bookmarks: [];
+    in property <SceneOverlaysState> overlays_state;
 
     // Callbacks
+    callback update_overlays(SceneOverlaysState);
+    callback reset_overlays();
     callback toggle_collapse();
     callback save_camera_bookmark();
     callback recall_camera_bookmark(int);
@@ -133,7 +138,7 @@ export component Structure3DSidebar inherits Rectangle {
         padding: MaterialStyleMetrics.padding_8;
         spacing: MaterialStyleMetrics.spacing_8;
 
-        // 1. Full-width Connected Segmented Tab Switcher
+        // 1. Full-width Connected 4-Tab Segmented Switcher
         Rectangle {
             height: 30px;
             background: MaterialPalette.surface_container;
@@ -143,11 +148,10 @@ export component Structure3DSidebar inherits Rectangle {
             clip: true;
 
             HorizontalLayout {
-
                 TabItem {
                     horizontal-stretch: 1;
                     compact: true;
-                    text: "Phase & Halos";
+                    text: "Phase";
                     active: root.active_tab == 0;
                     clicked => { root.active_tab = 0; }
                 }
@@ -160,9 +164,35 @@ export component Structure3DSidebar inherits Rectangle {
                 TabItem {
                     horizontal-stretch: 1;
                     compact: true;
-                    text: "Display & Scene";
+                    text: "Scene";
                     active: root.active_tab == 1;
                     clicked => { root.active_tab = 1; }
+                }
+
+                Rectangle {
+                    width: 1px;
+                    background: MaterialPalette.outline_variant;
+                }
+
+                TabItem {
+                    horizontal-stretch: 1;
+                    compact: true;
+                    text: "Overlays";
+                    active: root.active_tab == 2;
+                    clicked => { root.active_tab = 2; }
+                }
+
+                Rectangle {
+                    width: 1px;
+                    background: MaterialPalette.outline_variant;
+                }
+
+                TabItem {
+                    horizontal-stretch: 1;
+                    compact: true;
+                    text: "Render";
+                    active: root.active_tab == 3;
+                    clicked => { root.active_tab = 3; }
                 }
             }
         }
@@ -266,6 +296,22 @@ export component Structure3DSidebar inherits Rectangle {
             toggle_dist_hud(en) => { root.toggle_dist_hud(en); }
             set_slab_clip(clip) => { root.set_slab_clip(clip); }
             reset_slab_clip => { root.reset_slab_clip(); }
+        }
+
+        // 4. Tab 2: Oblique Slice, 3D Meshes/Arrows & Annotations
+        if root.active_tab == 2: Structure3DOverlaysTab {
+            overlays: root.overlays_state;
+            update_overlays(st) => { root.update_overlays(st); }
+            reset_overlays => { root.reset_overlays(); }
+        }
+
+        // 5. Tab 3: Publication Ray Tracer & Video Export
+        if root.active_tab == 3: Structure3DRenderTab {
+            total_frames: root.total_frames;
+            snapshot_scale <=> root.snapshot_scale;
+            snapshot_bg <=> root.snapshot_bg;
+            export_snapshot(sc, bg) => { root.export_snapshot(sc, bg); }
+            export_trajectory_animation(as_gif, bg) => { root.export_trajectory_animation(as_gif, bg); }
         }
     }
 }

@@ -1021,15 +1021,96 @@ void Structure3DController::applyPipelineState(const pipeline::PipelineState &st
       scene_->setBondRadius(bond_radius_);
       scene_->applyPropertyOverrides(current_cell_);
       scene_->meshes() = state.meshes();
-      scene_->setArrows(state.arrows());
+      cached_pipeline_arrows_ = state.arrows();
       if (state.slicePlane().has_value()) {
-        scene_->setSlicePlane(*state.slicePlane());
+        const auto &plane = *state.slicePlane();
+        overlays_cfg_.slice_enabled = plane.enabled;
+        overlays_cfg_.slice_nx = plane.normal.x();
+        overlays_cfg_.slice_ny = plane.normal.y();
+        overlays_cfg_.slice_nz = plane.normal.z();
+        overlays_cfg_.slice_offset = plane.offset;
+        overlays_cfg_.slice_slab_width = plane.slab_width;
+        overlays_cfg_.slice_invert = plane.invert;
       }
+      applySceneOverlaysLocked();
       scene_dirty_ = true;
     }
   }
+  syncSceneOverlaysToWindow();
   syncElementLegendToWindow();
   requestRender();
+}
+
+void Structure3DController::applySceneOverlaysLocked() {
+  if (scene_ == nullptr) {
+    return;
+  }
+  math::Vector3<float> normal(overlays_cfg_.slice_nx, overlays_cfg_.slice_ny,
+                              overlays_cfg_.slice_nz);
+  const float len = math::norm(normal);
+  if (len > 1e-4F) {
+    normal = normal * (1.0F / len);
+  } else {
+    normal = math::Vector3<float>(0.0F, 0.0F, 1.0F);
+  }
+  scene_->setSlicePlane(render3d::SlicePlaneConfig{
+      .enabled = overlays_cfg_.slice_enabled,
+      .normal = normal,
+      .offset = overlays_cfg_.slice_offset,
+      .slab_width = overlays_cfg_.slice_slab_width,
+      .invert = overlays_cfg_.slice_invert,
+  });
+  for (auto &mesh : scene_->meshes()) {
+    mesh.visible = overlays_cfg_.meshes_visible;
+    mesh.wireframe = overlays_cfg_.meshes_wireframe;
+    mesh.opacity = std::clamp(overlays_cfg_.meshes_opacity, 0.05F, 1.0F);
+  }
+  if (overlays_cfg_.arrows_visible) {
+    scene_->setArrows(cached_pipeline_arrows_);
+  } else {
+    scene_->setArrows({});
+  }
+}
+
+void Structure3DController::syncSceneOverlaysToWindow() {
+  SceneOverlaysConfig cfg_copy;
+  {
+    const std::scoped_lock lock(mutex_);
+    cfg_copy = overlays_cfg_;
+  }
+  safeInvokeOnWindow([this, cfg_copy] {
+    window_.set_structure_3d_overlays(SceneOverlaysState{
+        .slice_enabled = cfg_copy.slice_enabled,
+        .slice_nx = cfg_copy.slice_nx,
+        .slice_ny = cfg_copy.slice_ny,
+        .slice_nz = cfg_copy.slice_nz,
+        .slice_offset = cfg_copy.slice_offset,
+        .slice_slab_width = cfg_copy.slice_slab_width,
+        .slice_invert = cfg_copy.slice_invert,
+        .meshes_visible = cfg_copy.meshes_visible,
+        .meshes_wireframe = cfg_copy.meshes_wireframe,
+        .meshes_opacity = cfg_copy.meshes_opacity,
+        .arrows_visible = cfg_copy.arrows_visible,
+        .show_scale_bar = cfg_copy.show_scale_bar,
+        .show_colorbar = cfg_copy.show_colorbar,
+        .caption_text = slint::SharedString(cfg_copy.caption_text),
+    });
+  });
+}
+
+void Structure3DController::handleSetSceneOverlays(const SceneOverlaysConfig &config) {
+  {
+    const std::scoped_lock lock(mutex_);
+    overlays_cfg_ = config;
+    applySceneOverlaysLocked();
+    scene_dirty_ = true;
+  }
+  syncSceneOverlaysToWindow();
+  requestRender();
+}
+
+void Structure3DController::handleResetSceneOverlays() {
+  handleSetSceneOverlays(SceneOverlaysConfig{});
 }
 
 void Structure3DController::set3DModeActive(bool active) {

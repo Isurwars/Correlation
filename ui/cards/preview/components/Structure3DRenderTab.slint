@@ -1,0 +1,108 @@
+// Correlation - Liquid and Amorphous Solid Analysis Tool
+// Copyright © 2013-2026 Isaías Rodríguez (isurwars@gmail.com)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
+
+import {
+    MaterialPalette,
+    MaterialStyleMetrics,
+    MaterialTypography,
+    MaterialText,
+    OutlinedCard,
+    FilledButton,
+    ScrollView,
+    Vertical,
+} from "../../../material/material.slint";
+
+/// Tab 3 of Structure3DSidebar: Publication Ray Tracer, Camera Timeline, and Snapshot / Video Export.
+export component Structure3DRenderTab inherits ScrollView {
+    in property <int> total_frames: 0;
+    in-out property <int> snapshot_scale: 1;
+    in-out property <int> snapshot_bg: 0;
+
+    callback export_snapshot(int, int);
+    callback export_trajectory_animation(bool, int);
+
+    content_height: render_content.preferred-height;
+
+    render_content := Vertical {
+        spacing: MaterialStyleMetrics.spacing_8;
+
+        // 1. High-Resolution Snapshot Export
+        OutlinedCard {
+            Vertical {
+                padding: MaterialStyleMetrics.spacing_8;
+                spacing: MaterialStyleMetrics.spacing_6;
+
+                MaterialText {
+                    text: "Snapshot Export";
+                    style: MaterialTypography.label_large;
+                    color: MaterialPalette.on_surface;
+                }
+
+                HorizontalLayout {
+                    spacing: MaterialStyleMetrics.spacing_4;
+
+                    FilledButton {
+                        text: "1×";
+                        horizontal-stretch: 1;
+                        background: root.snapshot_scale == 1 ? MaterialPalette.primary : MaterialPalette.surface_container_high;
+                        text_color: root.snapshot_scale == 1 ? MaterialPalette.on_primary : MaterialPalette.on_surface;
+                        clicked => { root.snapshot_scale = 1; }
+                    }
+                    FilledButton {
+                        text: "2×";
+                        horizontal-stretch: 1;
+                        background: root.snapshot_scale == 2 ? MaterialPalette.primary : MaterialPalette.surface_container_high;
+                        text_color: root.snapshot_scale == 2 ? MaterialPalette.on_primary : MaterialPalette.on_surface;
+                        clicked => { root.snapshot_scale = 2; }
+                    }
+                    FilledButton {
+                        text: "4× (4K)";
+                        horizontal-stretch: 1;
+                        background: root.snapshot_scale == 4 ? MaterialPalette.primary : MaterialPalette.surface_container_high;
+                        text_color: root.snapshot_scale == 4 ? MaterialPalette.on_primary : MaterialPalette.on_surface;
+                        clicked => { root.snapshot_scale = 4; }
+                    }
+                }
+
+                FilledButton {
+                    text: "Save PNG Snapshot";
+                    clicked => { root.export_snapshot(root.snapshot_scale, root.snapshot_bg); }
+                }
+            }
+        }
+
+        // 2. Trajectory Animation Export
+        OutlinedCard {
+            Vertical {
+                padding: MaterialStyleMetrics.spacing_8;
+                spacing: MaterialStyleMetrics.spacing_6;
+
+                MaterialText {
+                    text: "Animation & Video Studio";
+                    style: MaterialTypography.label_large;
+                    color: MaterialPalette.on_surface;
+                }
+
+                HorizontalLayout {
+                    spacing: MaterialStyleMetrics.spacing_6;
+
+                    FilledButton {
+                        text: "Export GIF";
+                        enabled: root.total_frames > 1;
+                        horizontal-stretch: 1;
+                        clicked => { root.export_trajectory_animation(true, root.snapshot_bg); }
+                    }
+
+                    FilledButton {
+                        text: "PNG Sequence ZIP";
+                        enabled: root.total_frames > 1;
+                        horizontal-stretch: 1;
+                        clicked => { root.export_trajectory_animation(false, root.snapshot_bg); }
+                    }
+                }
+            }
+        }
+    }
+}

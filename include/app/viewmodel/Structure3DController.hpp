@@ -55,6 +55,27 @@ struct SlabClipConfig {
 };
 
 /**
+ * @struct SceneOverlaysConfig
+ * @brief Interactive oblique slice plane, 3D mesh/arrow layer visibility, and annotation settings.
+ */
+struct SceneOverlaysConfig {
+  bool slice_enabled{false};
+  float slice_nx{0.0F};
+  float slice_ny{0.0F};
+  float slice_nz{1.0F};
+  float slice_offset{0.0F};
+  float slice_slab_width{0.0F};
+  bool slice_invert{false};
+  bool meshes_visible{true};
+  bool meshes_wireframe{false};
+  float meshes_opacity{0.65F};
+  bool arrows_visible{true};
+  bool show_scale_bar{true};
+  bool show_colorbar{true};
+  std::string caption_text;
+};
+
+/**
  * @class Structure3DController
  * @brief Coordinates 3D orbit interactions, scene streaming, and asynchronous off-thread rendering.
  */
@@ -408,6 +429,17 @@ public:
    * @param[in] state Evaluated pipeline state containing modified Cell, meshes, arrows, and slice.
    */
   void applyPipelineState(const pipeline::PipelineState &state);
+
+  /**
+   * @brief Applies oblique slice plane, 3D mesh/arrow layer settings, and annotation toggles.
+   * @param[in] config Overlay and slice plane configuration.
+   */
+  void handleSetSceneOverlays(const SceneOverlaysConfig &config);
+
+  /**
+   * @brief Resets oblique slice plane and 3D overlay settings to defaults.
+   */
+  void handleResetSceneOverlays();
 
   /**
    * @brief Sets or updates the trajectory-wide per-frame distribution store.
@@ -855,6 +887,8 @@ private:
   void applyRadialBrushHighlightLocked(std::size_t &matched_atoms);
   void applyElementVisibilityLocked();
   void applySlabClippingLocked();
+  void applySceneOverlaysLocked();
+  void syncSceneOverlaysToWindow();
   void applyCoreAtomColoringLocked();
   void applyPolyhedraLocked();
   void applyMotionTrailsLocked();
@@ -915,6 +949,8 @@ private:
   int isolate_shell_mode_{0}; // 0: Off, 1: 1st Shell, 2: 2nd Shell
   std::vector<std::size_t> measured_atom_indices_;
   SlabClipConfig slab_clip_{};
+  SceneOverlaysConfig overlays_cfg_{};
+  std::vector<render3d::ArrowInstance> cached_pipeline_arrows_;
   std::optional<double> radial_brush_r_;
   std::vector<CameraBookmark> camera_bookmarks_;
   int next_bookmark_id_{1};

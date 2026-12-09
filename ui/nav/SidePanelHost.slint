@@ -37,6 +37,7 @@ import {
     CameraBookmarkItem,
     PipelineModifierItem,
     PipelineStatusState,
+    SceneOverlaysState,
 } from "../Types.slint";
 
 import { StructurePanel } from "panels/StructurePanel.slint";
@@ -133,6 +134,9 @@ export component SidePanelHost inherits Vertical {
     // 3D Scene Inspector state
     in property <PhaseSearchState> phase_search_state;
     in property <Scene3DState> scene_3d_state;
+    in property <SceneOverlaysState> scene_overlays_state;
+    callback set_scene_overlays(SceneOverlaysState);
+    callback reset_scene_overlays();
     in-out property <int> snapshot_scale: 1;
     in-out property <int> snapshot_bg: 0;
 
@@ -537,6 +541,9 @@ export component SidePanelHost inherits Vertical {
             set_viewport_bg(bg) => { root.set_viewport_bg(bg); }
             set_lighting_preset(lp) => { root.set_lighting_preset(lp); }
             toggle_motion_trails(en) => { root.toggle_motion_trails(en); }
+            overlays_state: root.scene_overlays_state;
+            update_overlays(st) => { root.set_scene_overlays(st); }
+            reset_overlays => { root.reset_scene_overlays(); }
         }
 
         // Panel 5: Export

@@ -56,6 +56,7 @@ import {
     CameraBookmarkItem,
     PipelineModifierItem,
     PipelineStatusState,
+    SceneOverlaysState,
 } from "Types.slint";
 
 import { MiniSideBar } from "nav/MiniSideBar.slint";
@@ -310,6 +311,22 @@ export component AppWindow inherits Window {
     in property <float> structure_3d_bond_radius: 0.12;
     in property <[PipelineModifierItem]> pipeline_modifiers: [];
     in property <PipelineStatusState> pipeline_status;
+    in property <SceneOverlaysState> structure_3d_overlays: {
+        slice_enabled: false,
+        slice_nx: 0.0,
+        slice_ny: 0.0,
+        slice_nz: 1.0,
+        slice_offset: 0.0,
+        slice_slab_width: 0.0,
+        slice_invert: false,
+        meshes_visible: true,
+        meshes_wireframe: false,
+        meshes_opacity: 0.65,
+        arrows_visible: true,
+        show_scale_bar: true,
+        show_colorbar: true,
+        caption_text: "",
+    };
     in property <bool> structure_3d_phase_dim_non_matching: false;
     in property <bool> structure_3d_phase_hide_non_matching: false;
     in property <[float]> structure_3d_phase_histogram_counts: [];
@@ -613,6 +630,8 @@ export component AppWindow inherits Window {
     callback set_viewport_bg_3d(int);
     callback set_lighting_preset_3d(int);
     callback toggle_motion_trails_3d(bool);
+    callback set_scene_overlays_3d(SceneOverlaysState);
+    callback reset_scene_overlays_3d();
 
     // Modifier Pipeline callbacks
     callback pipeline_add_modifier(string);
@@ -1226,6 +1245,9 @@ export component AppWindow inherits Window {
                     set_viewport_bg(bg) => { root.set_viewport_bg_3d(bg); }
                     set_lighting_preset(lp) => { root.set_lighting_preset_3d(lp); }
                     toggle_motion_trails(en) => { root.toggle_motion_trails_3d(en); }
+                    scene_overlays_state: root.structure_3d_overlays;
+                    set_scene_overlays(st) => { root.set_scene_overlays_3d(st); }
+                    reset_scene_overlays => { root.reset_scene_overlays_3d(); }
 
                     pipeline_modifiers: root.pipeline_modifiers;
                     pipeline_status: root.pipeline_status;
