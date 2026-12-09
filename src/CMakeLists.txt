@@ -224,10 +224,19 @@ target_include_directories(correlation_pdfgen PUBLIC
 # Plotters as an OBJECT library
 set(PLOTTERS_SOURCES
     plotters/ColormapService.cpp
+    plotters/luts/ColormapLutCoolwarm.cpp
+    plotters/luts/ColormapLutPlasma.cpp
+    plotters/luts/ColormapLutTurbo.cpp
+    plotters/luts/ColormapLutViridis.cpp
     plotters/PathFont.cpp
     plotters/PdfPlotter.cpp
+    plotters/pdf/PdfComparisonRenderer.cpp
+    plotters/pdf/PdfHistogramRenderer.cpp
     plotters/PngPlotter.cpp
     plotters/SvgHistogramRenderer.cpp
+    plotters/svg/SvgEmitter.cpp
+    plotters/svg/SvgEmitterAxes.cpp
+    plotters/svg/SvgSeriesAnalytics.cpp
     plotters/SvgComparisonRenderer.cpp
     plotters/fonts/RobotoData_ASCII_1.cpp
     plotters/fonts/RobotoData_ASCII_2.cpp
@@ -245,6 +254,9 @@ set(RENDER3D_SOURCES
     render3d/Camera3D.cpp
     render3d/RayPicker.cpp
     render3d/Scene3D.cpp
+    render3d/Scene3DCartesianBonds.cpp
+    render3d/Scene3DPeriodicBonds.cpp
+    render3d/Scene3DPropertyVisuals.cpp
     render3d/PolyhedraBuilder.cpp
     render3d/cpu/SoftwareRasterizer.cpp
     render3d/cpu/CpuRenderEngine.cpp
@@ -265,8 +277,11 @@ if(CORRELATION_HAS_VULKAN)
         render3d/vulkan/VulkanBuffer.cpp
         render3d/vulkan/VulkanOffscreenTarget.cpp
         render3d/vulkan/VulkanPipelineManager.cpp
+        render3d/vulkan/VulkanGeometryPipelines.cpp
+        render3d/vulkan/VulkanMeshPipelines.cpp
         render3d/vulkan/VulkanComputePipelineManager.cpp
         render3d/vulkan/compute/VulkanComputeService.cpp
+        render3d/vulkan/compute/VulkanComputeDispatch.cpp
         render3d/vulkan/VulkanBufferManager.cpp
         render3d/vulkan/VulkanRenderEngine.cpp
     )
