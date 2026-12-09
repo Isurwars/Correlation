@@ -15,6 +15,8 @@
 #include "pipeline/PipelineEngine.hpp"
 #include "pipeline/PipelineSerializer.hpp"
 #include "pipeline/PipelineState.hpp"
+#include "render3d/CameraTimeline.hpp"
+#include "render3d/MultiViewportRenderer.hpp"
 #include "render3d/PublicationRayTracer.hpp"
 
 #include <pybind11/numpy.h>
@@ -301,6 +303,67 @@ void init_pipeline(py::module_ &mod) {
       py::arg("cell"), py::arg("width") = 256U, py::arg("height") = 256U,
       py::arg("params") = correlation::render3d::PublicationRenderParams(),
       "Renders a publication-grade ray-traced AO/PBR RGBA8 image as a (H, W, 4) uint8 NumPy array.");
+
+  py::class_<correlation::render3d::CameraKeyframe>(mod, "CameraKeyframe",
+                                                    "Timestamped camera pose for keyframe movies.")
+      .def(py::init<>())
+      .def_readwrite("time_sec", &correlation::render3d::CameraKeyframe::time_sec)
+      .def_readwrite("target", &correlation::render3d::CameraKeyframe::target)
+      .def_readwrite("distance", &correlation::render3d::CameraKeyframe::distance)
+      .def_readwrite("azimuth_deg", &correlation::render3d::CameraKeyframe::azimuth_deg)
+      .def_readwrite("elevation_deg", &correlation::render3d::CameraKeyframe::elevation_deg)
+      .def_readwrite("fov_deg", &correlation::render3d::CameraKeyframe::fov_deg)
+      .def_readwrite("orthographic", &correlation::render3d::CameraKeyframe::orthographic);
+
+  py::class_<correlation::render3d::CameraTimeline>(
+      mod, "CameraTimeline", "Catmull-Rom spline camera keyframe animation timeline.")
+      .def(py::init<>())
+      .def("add_keyframe", &correlation::render3d::CameraTimeline::addKeyframe, py::arg("keyframe"))
+      .def("remove_keyframe", &correlation::render3d::CameraTimeline::removeKeyframe,
+           py::arg("index"))
+      .def("clear", &correlation::render3d::CameraTimeline::clear)
+      .def_property_readonly("keyframe_count",
+                             &correlation::render3d::CameraTimeline::keyframeCount)
+      .def_property_readonly("duration_sec", &correlation::render3d::CameraTimeline::durationSec)
+      .def_static("make_orbit", &correlation::render3d::CameraTimeline::makeOrbit,
+                  py::arg("target"), py::arg("distance"), py::arg("elevation_deg") = 22.0F,
+                  py::arg("duration_sec") = 4.0, py::arg("turns") = 1.0F);
+
+  py::enum_<correlation::render3d::ViewportLayout>(mod, "ViewportLayout",
+                                                   "Multi-pane viewport layout modes.")
+      .value("Single", correlation::render3d::ViewportLayout::Single)
+      .value("SplitHorizontal", correlation::render3d::ViewportLayout::SplitHorizontal)
+      .value("SplitVertical", correlation::render3d::ViewportLayout::SplitVertical)
+      .value("Quad2x2", correlation::render3d::ViewportLayout::Quad2x2);
+
+  mod.def(
+      "render_quad_viewport",
+      [](const Cell &cell, std::uint32_t width, std::uint32_t height,
+         correlation::render3d::ViewportLayout layout) {
+        correlation::render3d::MultiViewportImage res;
+        {
+          const py::gil_scoped_release release;
+          const auto scene = correlation::render3d::Scene3D::fromCell(cell, 1.05, true, false);
+          scene->applyPropertyOverrides(cell);
+          correlation::render3d::Camera3D camera;
+          const auto center = (scene->boundsMin() + scene->boundsMax()) * 0.5F;
+          const float span = correlation::math::norm(scene->boundsMax() - scene->boundsMin());
+          camera.setTarget(center);
+          camera.setDistance(std::max(span * 1.6F, 5.0F));
+          correlation::render3d::MultiViewportOptions opts;
+          opts.layout = layout;
+          res = correlation::render3d::MultiViewportRenderer::render(*scene, camera, width, height,
+                                                                     opts);
+        }
+        py::array_t<std::uint8_t> arr(
+            {static_cast<py::ssize_t>(res.height), static_cast<py::ssize_t>(res.width),
+             py::ssize_t{4}});
+        std::ranges::copy(res.rgba_pixels, arr.mutable_data());
+        return arr;
+      },
+      py::arg("cell"), py::arg("width") = 256U, py::arg("height") = 256U,
+      py::arg("layout") = correlation::render3d::ViewportLayout::Quad2x2,
+      "Renders a synchronized Single/Split/Quad2x2 multi-viewport image as a (H, W, 4) uint8 array.");
 
   py::class_<PipelineEngine>(mod, "PipelineEngine",
                              "Non-destructive modifier stack evaluator with prefix LRU caching.")

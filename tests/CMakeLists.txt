@@ -130,6 +130,7 @@ add_executable(correlation_unit_tests
     unit/render3d/TrajectoryStreamerTests.cpp
     unit/render3d/MiniPlotRendererTests.cpp
     unit/render3d/PublicationRayTracerTests.cpp
+    unit/render3d/MultiViewportTimelineTests.cpp
     unit/analysis/CorrelationEngineTests.cpp
     unit/analysis/CutoffSanityCheckerTests.cpp
     unit/analysis/DistributionPostProcessorTests.cpp

@@ -247,6 +247,9 @@ set(RENDER3D_SOURCES
     render3d/TrajectoryStreamer.cpp
     render3d/MiniPlotRenderer.cpp
     render3d/PublicationRayTracer.cpp
+    render3d/CameraTimeline.cpp
+    render3d/MultiViewportRenderer.cpp
+    render3d/VideoExporter.cpp
 )
 
 if(CORRELATION_HAS_VULKAN)
