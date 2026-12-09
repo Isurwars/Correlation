@@ -1,0 +1,193 @@
+// Correlation - Liquid and Amorphous Solid Analysis Tool
+// Copyright © 2013-2026 Isaías Rodríguez (isurwars@gmail.com)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
+
+import {
+    MaterialPalette,
+    MaterialStyleMetrics,
+    MaterialTypography,
+    MaterialText,
+    FilledButton,
+    CheckBox,
+    CheckState,
+    NumberField,
+    TextField,
+    Vertical,
+} from "../../../material/material.slint";
+import { PipelineModifierItem } from "../../../Types.slint";
+
+/// Single active modifier stack item with reorder/delete actions and inline accordion parameter editor.
+export component PipelineModifierItemCard inherits Rectangle {
+    in property <PipelineModifierItem> item;
+    in property <int> idx: 0;
+    in property <int> total_count: 0;
+    in property <bool> enabled: true;
+    in property <bool> selected: false;
+
+    callback toggle_enabled(bool);
+    callback select_clicked();
+    callback move_up();
+    callback move_down();
+    callback remove_clicked();
+    callback update_params(float, float, string, bool);
+
+    border-radius: MaterialStyleMetrics.border_radius_8;
+    background: root.selected
+        ? MaterialPalette.secondary_container
+        : MaterialPalette.surface_container_high;
+
+    Vertical {
+        padding: MaterialStyleMetrics.spacing_6;
+        spacing: MaterialStyleMetrics.spacing_4;
+
+        HorizontalLayout {
+            spacing: MaterialStyleMetrics.spacing_4;
+            alignment: space-between;
+
+            CheckBox {
+                check_state: root.item.enabled ? CheckState.checked : CheckState.unchecked;
+                enabled: root.enabled;
+                checked_state_changed(state) => {
+                    root.toggle_enabled(state == CheckState.checked);
+                }
+            }
+
+            TouchArea {
+                horizontal-stretch: 1;
+                mouse-cursor: pointer;
+                clicked => { root.select_clicked(); }
+
+                row_title := Vertical {
+                    spacing: 2px;
+
+                    MaterialText {
+                        text: root.item.display_name;
+                        style: MaterialTypography.label_medium;
+                        color: root.item.enabled
+                            ? MaterialPalette.on_surface
+                            : MaterialPalette.on_surface_variant;
+                    }
+
+                    if root.item.summary != "": MaterialText {
+                        text: root.item.category + " • " + root.item.summary;
+                        style: MaterialTypography.body_small;
+                        color: MaterialPalette.on_surface_variant;
+                    }
+                }
+            }
+
+            FilledButton {
+                text: "↑";
+                enabled: root.enabled && root.idx > 0;
+                clicked => { root.move_up(); }
+            }
+
+            FilledButton {
+                text: "↓";
+                enabled: root.enabled && root.idx + 1 < root.total_count;
+                clicked => { root.move_down(); }
+            }
+
+            FilledButton {
+                text: "×";
+                enabled: root.enabled;
+                clicked => { root.remove_clicked(); }
+            }
+        }
+
+        if root.selected && (root.item.has_param1 || root.item.has_param2 || root.item.has_text || root.item.has_flag): Vertical {
+            padding-top: MaterialStyleMetrics.spacing_4;
+            spacing: MaterialStyleMetrics.spacing_6;
+
+            if root.item.has_text: TextField {
+                label: root.item.text_label;
+                dense: true;
+                text: root.item.text_value;
+                enabled: root.enabled;
+                accepted(val) => {
+                    root.update_params(root.item.param1_value, root.item.param2_value, val, root.item.flag_value);
+                }
+            }
+
+            if root.item.has_param1: HorizontalLayout {
+                alignment: space-between;
+                spacing: MaterialStyleMetrics.spacing_6;
+
+                MaterialText {
+                    text: root.item.param1_label;
+                    style: MaterialTypography.body_small;
+                    color: MaterialPalette.on_surface;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+
+                NumberField {
+                    width: 112px;
+                    dense: true;
+                    step: 0.1;
+                    minimum: -1000.0;
+                    maximum: 10000.0;
+                    decimals: 2;
+                    text: "" + (Math.round(root.item.param1_value * 100) / 100);
+                    enabled: root.enabled;
+                    value_changed(val) => {
+                        if (val.is-float()) {
+                            root.update_params(val.to-float(), root.item.param2_value, root.item.text_value, root.item.flag_value);
+                        }
+                    }
+                }
+            }
+
+            if root.item.has_param2: HorizontalLayout {
+                alignment: space-between;
+                spacing: MaterialStyleMetrics.spacing_6;
+
+                MaterialText {
+                    text: root.item.param2_label;
+                    style: MaterialTypography.body_small;
+                    color: MaterialPalette.on_surface;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+
+                NumberField {
+                    width: 112px;
+                    dense: true;
+                    step: 0.1;
+                    minimum: -1000.0;
+                    maximum: 10000.0;
+                    decimals: 2;
+                    text: "" + (Math.round(root.item.param2_value * 100) / 100);
+                    enabled: root.enabled;
+                    value_changed(val) => {
+                        if (val.is-float()) {
+                            root.update_params(root.item.param1_value, val.to-float(), root.item.text_value, root.item.flag_value);
+                        }
+                    }
+                }
+            }
+
+            if root.item.has_flag: HorizontalLayout {
+                alignment: space-between;
+                spacing: MaterialStyleMetrics.spacing_6;
+
+                MaterialText {
+                    text: root.item.flag_label;
+                    style: MaterialTypography.body_small;
+                    color: MaterialPalette.on_surface;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+
+                CheckBox {
+                    check_state: root.item.flag_value ? CheckState.checked : CheckState.unchecked;
+                    enabled: root.enabled;
+                    checked_state_changed(state) => {
+                        root.update_params(root.item.param1_value, root.item.param2_value, root.item.text_value, state == CheckState.checked);
+                    }
+                }
+            }
+        }
+    }
+}

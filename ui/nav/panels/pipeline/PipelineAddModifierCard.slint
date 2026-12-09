@@ -1,0 +1,247 @@
+// Correlation - Liquid and Amorphous Solid Analysis Tool
+// Copyright © 2013-2026 Isaías Rodríguez (isurwars@gmail.com)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
+
+import {
+    MaterialPalette,
+    MaterialStyleMetrics,
+    MaterialTypography,
+    MaterialText,
+    OutlinedCard,
+    FilledButton,
+    Vertical,
+} from "../../../material/material.slint";
+
+component CategoryFilterChip inherits Rectangle {
+    in property <string> label;
+    in property <bool> active: false;
+    callback clicked();
+
+    height: 26px;
+    border-radius: MaterialStyleMetrics.border_radius_8;
+    background: root.active ? MaterialPalette.primary_container : MaterialPalette.surface_container_high;
+
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+
+        MaterialText {
+            text: root.label;
+            style: MaterialTypography.label_small;
+            color: root.active ? MaterialPalette.on_primary_container : MaterialPalette.on_surface_variant;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+}
+
+/// Categorized modifier catalog picker for adding stages to the pipeline stack.
+export component PipelineAddModifierCard inherits OutlinedCard {
+    in property <bool> enabled: true;
+    in-out property <int> active_category: 0;
+
+    callback add_modifier(string);
+
+    Vertical {
+        padding: MaterialStyleMetrics.spacing_8;
+        spacing: MaterialStyleMetrics.spacing_6;
+
+        MaterialText {
+            text: "Add Modifier";
+            style: MaterialTypography.label_medium;
+            color: MaterialPalette.on_surface_variant;
+        }
+
+        HorizontalLayout {
+            spacing: MaterialStyleMetrics.spacing_4;
+
+            CategoryFilterChip {
+                horizontal-stretch: 1;
+                label: "All";
+                active: root.active_category == 0;
+                clicked => { root.active_category = 0; }
+            }
+            CategoryFilterChip {
+                horizontal-stretch: 1;
+                label: "Struct";
+                active: root.active_category == 1;
+                clicked => { root.active_category = 1; }
+            }
+            CategoryFilterChip {
+                horizontal-stretch: 1;
+                label: "Defect";
+                active: root.active_category == 2;
+                clicked => { root.active_category = 2; }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: MaterialStyleMetrics.spacing_4;
+
+            CategoryFilterChip {
+                horizontal-stretch: 1;
+                label: "Select";
+                active: root.active_category == 3;
+                clicked => { root.active_category = 3; }
+            }
+            CategoryFilterChip {
+                horizontal-stretch: 1;
+                label: "Color";
+                active: root.active_category == 4;
+                clicked => { root.active_category = 4; }
+            }
+            CategoryFilterChip {
+                horizontal-stretch: 1;
+                label: "Geom";
+                active: root.active_category == 5;
+                clicked => { root.active_category = 5; }
+            }
+        }
+
+        if root.active_category == 0 || root.active_category == 1: HorizontalLayout {
+            spacing: MaterialStyleMetrics.spacing_4;
+
+            FilledButton {
+                text: "PTM";
+                enabled: root.enabled;
+                horizontal-stretch: 1;
+                clicked => { root.add_modifier("calculator.ptm"); }
+            }
+            FilledButton {
+                text: "Ackland-J";
+                enabled: root.enabled;
+                horizontal-stretch: 1;
+                clicked => { root.add_modifier("calculator.ackland_jones"); }
+            }
+            FilledButton {
+                text: "Diamond";
+                enabled: root.enabled;
+                horizontal-stretch: 1;
+                clicked => { root.add_modifier("calculator.diamond_id"); }
+            }
+            FilledButton {
+                text: "Grains";
+                enabled: root.enabled;
+                horizontal-stretch: 1;
+                clicked => { root.add_modifier("calculator.grain_segmentation"); }
+            }
+        }
+
+        if root.active_category == 0 || root.active_category == 2: HorizontalLayout {
+            spacing: MaterialStyleMetrics.spacing_4;
+
+            FilledButton {
+                text: "CSP";
+                enabled: root.enabled;
+                horizontal-stretch: 1;
+                clicked => { root.add_modifier("calculator.csp"); }
+            }
+            FilledButton {
+                text: "Strain";
+                enabled: root.enabled;
+                horizontal-stretch: 1;
+                clicked => { root.add_modifier("calculator.atomic_strain"); }
+            }
+            FilledButton {
+                text: "Wigner-S";
+                enabled: root.enabled;
+                horizontal-stretch: 1;
+                clicked => { root.add_modifier("calculator.wigner_seitz"); }
+            }
+            FilledButton {
+                text: "DXA";
+                enabled: root.enabled;
+                horizontal-stretch: 1;
+                clicked => { root.add_modifier("calculator.dxa"); }
+            }
+        }
+
+        if root.active_category == 0 || root.active_category == 3: HorizontalLayout {
+            spacing: MaterialStyleMetrics.spacing_4;
+
+            FilledButton {
+                text: "Expr Sel";
+                enabled: root.enabled;
+                horizontal-stretch: 1;
+                clicked => { root.add_modifier("modifier.expression_selection"); }
+            }
+            FilledButton {
+                text: "Type";
+                enabled: root.enabled;
+                horizontal-stretch: 1;
+                clicked => { root.add_modifier("modifier.select_type"); }
+            }
+            FilledButton {
+                text: "Expand";
+                enabled: root.enabled;
+                horizontal-stretch: 1;
+                clicked => { root.add_modifier("modifier.expand_selection"); }
+            }
+            FilledButton {
+                text: "Delete";
+                enabled: root.enabled;
+                horizontal-stretch: 1;
+                clicked => { root.add_modifier("modifier.delete_selected"); }
+            }
+        }
+
+        if root.active_category == 0 || root.active_category == 4: HorizontalLayout {
+            spacing: MaterialStyleMetrics.spacing_4;
+
+            FilledButton {
+                text: "Color Map";
+                enabled: root.enabled;
+                horizontal-stretch: 1;
+                clicked => { root.add_modifier("modifier.color_coding"); }
+            }
+            FilledButton {
+                text: "Assign RGB";
+                enabled: root.enabled;
+                horizontal-stretch: 1;
+                clicked => { root.add_modifier("modifier.assign_color"); }
+            }
+            FilledButton {
+                text: "Compute";
+                enabled: root.enabled;
+                horizontal-stretch: 1;
+                clicked => { root.add_modifier("modifier.compute_property"); }
+            }
+            FilledButton {
+                text: "Invert";
+                enabled: root.enabled;
+                horizontal-stretch: 1;
+                clicked => { root.add_modifier("modifier.invert_selection"); }
+            }
+        }
+
+        if root.active_category == 0 || root.active_category == 5: HorizontalLayout {
+            spacing: MaterialStyleMetrics.spacing_4;
+
+            FilledButton {
+                text: "Surface";
+                enabled: root.enabled;
+                horizontal-stretch: 1;
+                clicked => { root.add_modifier("calculator.surface_mesh"); }
+            }
+            FilledButton {
+                text: "Porous";
+                enabled: root.enabled;
+                horizontal-stretch: 1;
+                clicked => { root.add_modifier("calculator.porous"); }
+            }
+            FilledButton {
+                text: "Slice";
+                enabled: root.enabled;
+                horizontal-stretch: 1;
+                clicked => { root.add_modifier("modifier.slice_plane"); }
+            }
+            FilledButton {
+                text: "Wrap PBC";
+                enabled: root.enabled;
+                horizontal-stretch: 1;
+                clicked => { root.add_modifier("modifier.wrap_unwrap_pbc"); }
+            }
+        }
+    }
+}

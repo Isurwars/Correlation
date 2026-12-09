@@ -408,7 +408,14 @@ if(BUILD_GUI)
         app/viewmodel/PhaseExportManager.cpp
         app/viewmodel/TrajectoryExportManager.cpp
         app/viewmodel/PhaseSearchService.cpp
+        app/viewmodel/phase/PhaseDeformationDescriptors.cpp
+        app/viewmodel/phase/PhaseDescriptorEngine.cpp
+        app/viewmodel/phase/PhaseVisualsAndTelemetry.cpp
+        app/viewmodel/phase/PhaseWorkerLoop.cpp
         app/viewmodel/PlotController.cpp
+        app/viewmodel/plot/PlotCatalogDiagnostics.cpp
+        app/viewmodel/plot/PlotInteractionAndExport.cpp
+        app/viewmodel/plot/PlotSettingsAndPeaks.cpp
         app/viewmodel/PlotExportManager.cpp
         app/viewmodel/PlotMarkerManager.cpp
         app/viewmodel/PlotRenderPipeline.cpp

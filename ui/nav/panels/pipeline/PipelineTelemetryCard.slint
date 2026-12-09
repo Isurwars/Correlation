@@ -1,0 +1,133 @@
+// Correlation - Liquid and Amorphous Solid Analysis Tool
+// Copyright © 2013-2026 Isaías Rodríguez (isurwars@gmail.com)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
+
+import {
+    MaterialPalette,
+    MaterialStyleMetrics,
+    MaterialTypography,
+    MaterialText,
+    OutlinedCard,
+    FilledButton,
+    Vertical,
+} from "../../../material/material.slint";
+import { PipelineStatusState } from "../../../Types.slint";
+
+component TelemetryChip inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
+
+    height: 24px;
+    border-radius: MaterialStyleMetrics.border_radius_4;
+    background: MaterialPalette.surface_container_high;
+
+    HorizontalLayout {
+        padding-left: 6px;
+        padding-right: 6px;
+        spacing: 4px;
+        alignment: center;
+
+        MaterialText {
+            text: root.label;
+            style: MaterialTypography.label_small;
+            color: MaterialPalette.on_surface_variant;
+            vertical-alignment: center;
+        }
+
+        MaterialText {
+            text: root.value;
+            style: MaterialTypography.label_small;
+            color: MaterialPalette.on_surface;
+            vertical-alignment: center;
+        }
+    }
+}
+
+/// Session persistence (.corr) actions and live pipeline telemetry counters.
+export component PipelineTelemetryCard inherits OutlinedCard {
+    in property <bool> enabled: true;
+    in property <PipelineStatusState> status;
+
+    callback save_session();
+    callback load_session();
+    callback clear_cache();
+
+    Vertical {
+        padding: MaterialStyleMetrics.spacing_8;
+        spacing: MaterialStyleMetrics.spacing_6;
+
+        HorizontalLayout {
+            alignment: space-between;
+            spacing: MaterialStyleMetrics.spacing_6;
+
+            MaterialText {
+                text: "Modifier Pipeline";
+                style: MaterialTypography.label_large;
+                color: MaterialPalette.on_surface;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+
+            MaterialText {
+                text: root.status.evaluating ? "Evaluating..." : root.status.status_message;
+                style: MaterialTypography.label_small;
+                color: root.status.evaluating ? MaterialPalette.primary : MaterialPalette.on_surface_variant;
+                vertical-alignment: center;
+            }
+        }
+
+        HorizontalLayout {
+            spacing: MaterialStyleMetrics.spacing_4;
+
+            TelemetryChip {
+                horizontal-stretch: 1;
+                label: "Atoms";
+                value: "" + root.status.atom_count;
+            }
+
+            TelemetryChip {
+                horizontal-stretch: 1;
+                label: "Sel";
+                value: "" + root.status.selected_count;
+            }
+
+            TelemetryChip {
+                horizontal-stretch: 1;
+                label: "Tris";
+                value: "" + root.status.mesh_triangles;
+            }
+
+            TelemetryChip {
+                horizontal-stretch: 1;
+                label: "DXA";
+                value: "" + root.status.dislocation_segments;
+            }
+        }
+
+        HorizontalLayout {
+            spacing: MaterialStyleMetrics.spacing_6;
+
+            FilledButton {
+                text: "Save .corr";
+                enabled: root.enabled;
+                horizontal-stretch: 1;
+                clicked => { root.save_session(); }
+            }
+
+            FilledButton {
+                text: "Load .corr";
+                enabled: root.enabled;
+                horizontal-stretch: 1;
+                clicked => { root.load_session(); }
+            }
+
+            FilledButton {
+                text: "Cache (" + root.status.cached_entries + ")";
+                enabled: root.enabled;
+                tooltip: "Clear prefix LRU cache (" + root.status.cache_hits + " hits).";
+                clicked => { root.clear_cache(); }
+            }
+        }
+    }
+}

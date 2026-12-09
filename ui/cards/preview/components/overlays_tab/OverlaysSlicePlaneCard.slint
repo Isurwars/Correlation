@@ -1,0 +1,193 @@
+// Correlation - Liquid and Amorphous Solid Analysis Tool
+// Copyright © 2013-2026 Isaías Rodríguez (isurwars@gmail.com)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
+
+import {
+    MaterialPalette,
+    MaterialStyleMetrics,
+    MaterialTypography,
+    MaterialText,
+    OutlinedCard,
+    FilledButton,
+    CheckBox,
+    CheckState,
+    NumberField,
+    Vertical,
+} from "../../../../material/material.slint";
+import { SceneOverlaysState } from "../../../../Types.slint";
+
+/// Oblique Miller-index slice plane configuration card for the 3D Overlays tab.
+export component OverlaysSlicePlaneCard inherits OutlinedCard {
+    in property <SceneOverlaysState> overlays;
+    callback update_overlays(SceneOverlaysState);
+
+    function emit_slice(enabled: bool, nx: float, ny: float, nz: float, offset: float, slab_width: float, invert: bool) {
+        let next = root.overlays;
+        root.update_overlays({
+            slice_enabled: enabled,
+            slice_nx: nx,
+            slice_ny: ny,
+            slice_nz: nz,
+            slice_offset: offset,
+            slice_slab_width: slab_width,
+            slice_invert: invert,
+            meshes_visible: next.meshes_visible,
+            meshes_wireframe: next.meshes_wireframe,
+            meshes_opacity: next.meshes_opacity,
+            arrows_visible: next.arrows_visible,
+            show_scale_bar: next.show_scale_bar,
+            show_colorbar: next.show_colorbar,
+            caption_text: next.caption_text,
+        });
+    }
+
+    Vertical {
+        padding: MaterialStyleMetrics.spacing_8;
+        spacing: MaterialStyleMetrics.spacing_6;
+
+        HorizontalLayout {
+            alignment: space-between;
+            spacing: MaterialStyleMetrics.spacing_6;
+
+            MaterialText {
+                text: "Oblique Slice Plane";
+                style: MaterialTypography.label_large;
+                color: MaterialPalette.on_surface;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+
+            CheckBox {
+                check_state: root.overlays.slice_enabled ? CheckState.checked : CheckState.unchecked;
+                checked_state_changed(state) => {
+                    root.emit_slice(state == CheckState.checked, root.overlays.slice_nx, root.overlays.slice_ny,
+                        root.overlays.slice_nz, root.overlays.slice_offset, root.overlays.slice_slab_width,
+                        root.overlays.slice_invert);
+                }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: MaterialStyleMetrics.spacing_4;
+
+            FilledButton {
+                text: "(100)";
+                horizontal-stretch: 1;
+                clicked => {
+                    root.emit_slice(true, 1.0, 0.0, 0.0, root.overlays.slice_offset,
+                        root.overlays.slice_slab_width, root.overlays.slice_invert);
+                }
+            }
+
+            FilledButton {
+                text: "(010)";
+                horizontal-stretch: 1;
+                clicked => {
+                    root.emit_slice(true, 0.0, 1.0, 0.0, root.overlays.slice_offset,
+                        root.overlays.slice_slab_width, root.overlays.slice_invert);
+                }
+            }
+
+            FilledButton {
+                text: "(001)";
+                horizontal-stretch: 1;
+                clicked => {
+                    root.emit_slice(true, 0.0, 0.0, 1.0, root.overlays.slice_offset,
+                        root.overlays.slice_slab_width, root.overlays.slice_invert);
+                }
+            }
+
+            FilledButton {
+                text: "(111)";
+                horizontal-stretch: 1;
+                clicked => {
+                    root.emit_slice(true, 1.0, 1.0, 1.0, root.overlays.slice_offset,
+                        root.overlays.slice_slab_width, root.overlays.slice_invert);
+                }
+            }
+        }
+
+        HorizontalLayout {
+            alignment: space-between;
+            spacing: MaterialStyleMetrics.spacing_6;
+
+            MaterialText {
+                text: "Offset (Å)";
+                style: MaterialTypography.body_small;
+                color: MaterialPalette.on_surface;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+
+            NumberField {
+                width: 112px;
+                dense: true;
+                step: 0.5;
+                minimum: -500.0;
+                maximum: 500.0;
+                decimals: 1;
+                text: "" + (Math.round(root.overlays.slice_offset * 10) / 10);
+                value_changed(val) => {
+                    if (val.is-float()) {
+                        root.emit_slice(root.overlays.slice_enabled, root.overlays.slice_nx, root.overlays.slice_ny,
+                            root.overlays.slice_nz, val.to-float(), root.overlays.slice_slab_width,
+                            root.overlays.slice_invert);
+                    }
+                }
+            }
+        }
+
+        HorizontalLayout {
+            alignment: space-between;
+            spacing: MaterialStyleMetrics.spacing_6;
+
+            MaterialText {
+                text: "Slab Width (0 = Half)";
+                style: MaterialTypography.body_small;
+                color: MaterialPalette.on_surface;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+
+            NumberField {
+                width: 112px;
+                dense: true;
+                step: 0.5;
+                minimum: 0.0;
+                maximum: 500.0;
+                decimals: 1;
+                text: "" + (Math.round(root.overlays.slice_slab_width * 10) / 10);
+                value_changed(val) => {
+                    if (val.is-float()) {
+                        root.emit_slice(root.overlays.slice_enabled, root.overlays.slice_nx, root.overlays.slice_ny,
+                            root.overlays.slice_nz, root.overlays.slice_offset, val.to-float(),
+                            root.overlays.slice_invert);
+                    }
+                }
+            }
+        }
+
+        HorizontalLayout {
+            alignment: space-between;
+            spacing: MaterialStyleMetrics.spacing_6;
+
+            MaterialText {
+                text: "Invert Clipped Side";
+                style: MaterialTypography.body_small;
+                color: MaterialPalette.on_surface;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+
+            CheckBox {
+                check_state: root.overlays.slice_invert ? CheckState.checked : CheckState.unchecked;
+                checked_state_changed(state) => {
+                    root.emit_slice(root.overlays.slice_enabled, root.overlays.slice_nx, root.overlays.slice_ny,
+                        root.overlays.slice_nz, root.overlays.slice_offset, root.overlays.slice_slab_width,
+                        state == CheckState.checked);
+                }
+            }
+        }
+    }
+}
