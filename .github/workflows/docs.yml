@@ -1,15 +1,8 @@
 name: Deploy Documentation
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - "include/**"
-      - "src/**"
-      - "docs/**"
-      - "CMakeLists.txt"
-      - ".github/workflows/docs.yml"
+  schedule:
+    - cron: "0 6 * * *"
   workflow_dispatch:
 
 env:
