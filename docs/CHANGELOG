@@ -1,6 +1,39 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+## [4.13.0] - 2026-12-10
+
+### 🚀 Features & Architecture
+- **Trajectory Variance & Shaded $\pm 1\sigma$ Uncertainty Bands (`DistributionFunctions`, `DistributionPostProcessor`, `SvgHistogramRenderer`, `PdfHistogramRenderer`, `PlotController`, `CSVWriter`, `HDF5Writer`, `ArrowWriter`, `src/bindings/`)**:
+  - Added single-pass `double`-precision Welford/Chan unbiased sample variance ($s^2$, $N-1$ denominator) tracking to `Histogram` across trajectory averages (`variances`, `smoothed_variances`), $c^2$ scaling, shaded $\pm 1\sigma$ uncertainty ribbons in SVG/PDF plots with a Slint UI toggle (`Variance Band (±1σ)`), backwards-compatible `<partial>_var` / `variances/<partial>` exports in CSV/Parquet/HDF5, and Python/NumPy bindings (`47ffaf46`).
+- **Modifier Pipeline Engine, Expression VM & `.corr` Session Serialization (`PipelineEngine`, `CoreModifiers`, `PipelineSerializer`, `PipelineController`, `src/bindings/`)**:
+  - Added `PropertyTable` dynamic per-atom SoA storage in `Cell` (`9bd383ef`).
+  - Implemented the OVITO-parity `PipelineEngine`, calculator modifier adapters, core modifiers & expression VM, JSON `.corr` pipeline session serializer, Python pipeline API, and desktop GUI `PipelineController` integration (`92e357c4`, `1154bbf2`, `f090f252`, `1f7ff763`, `a4ea3652`).
+- **Crystal Defect, Microstructure & Porosity Calculators (`AcklandJonesCalculator`, `AtomicStrainCalculator`, `CSPCalculator`, `DiamondIDCalculator`, `WignerSeitzCalculator`, `PTMCalculator`, `GrainSegmentationCalculator`, `PorousAnalyzer`, `SurfaceMeshCalculator`, `DXACalculator`)**:
+  - Added crystal defect and local structural order calculators (Ackland–Jones, Atomic Strain, Centro-Symmetry Parameter, Diamond Structure ID) (`941ab73d`).
+  - Added Wigner–Seitz point-defect analysis, Polyhedral Template Matching (PTM) & grain segmentation, `PorousAnalyzer` & `SurfaceMeshCalculator`, and Dislocation Extraction Algorithm (DXA) with Python bindings (`62c01d3d`, `43b7a935`, `9a348a8d`, `f4a30712`).
+- **Render Studio: TBB BVH Ray Tracer, Quad View, Camera Timeline, Video & 3D Mesh Export (`src/render3d/`, `Structure3DController`, `ui/`)**:
+  - Added TBB-parallel BVH ray tracer with Python bindings for publication-quality rendering (`5cfb6ebc`).
+  - Added multi-viewport / quad view rendering, camera timeline, video export, viewport annotations, translucent atom property overrides, 3D scene overlays, slice planes, arrow glyphs, custom bond radii & pairwise bond cutoffs (`c80713d9`, `7179e7ad`, `4c86b237`, `5cddeb9e`, `8be14f15`, `85601a24`).
+  - Added 3D mesh and DXA dislocation line exporters for VTK, OBJ, and glTF, plus additional trajectory readers and structure writers (`1f7ff763`, `2561744d`).
+  - Linked TBB to `render3d_obj` and added missing standard headers (`bbd1c557`).
+
+### 🐛 Bug Fixes
+- **Deterministic `VACF -> VDOS -> a2F` Trajectory Dispatch (`CorrelationEngine`, `DistributionFunctions`, `PlotCatalogDiagnostics`)**:
+  - Enforced deterministic `VACF -> VDOS -> a2F` dependency resolution and execution order in `CorrelationEngine::runTrajectoryCalculators` so selecting vDoS always computes VACF first and never silently skips due to factory registration order, added bidirectional `VDOS`/`vDoS` aliases, and grouped `VDOS_Translational` alongside `VDOS` in the plot catalog (`dcf078a5`).
+- **Dropdown Menu Arrow Vertical Alignment (`input_select.slint`, `text_field.slint`)**:
+  - Vertically centered trailing dropdown arrows, leading icons, and wheel-cycling badges in `InputSelect` and `TextField`/`DropDownMenu` (`ca7e2cea`).
+
+### ♻️ Code Refactoring
+- **Modularization of Calculators, Plotters, Bindings & 3D Controllers (`src/calculators/`, `src/plotters/`, `src/render3d/`, `src/app/viewmodel/`, `src/bindings/`, `shaders/`)**:
+  - Modularized `Structure3DController`, `PhaseSearchService`, `PlotController`, plotters, 3D rendering pipelines, calculators, bindings, and pipeline components into specialized translation units and internal headers (`2cb58765`, `3c139691`, `8f29e216`, `1eb7bf7e`).
+  - Updated cylinder impostor shaders and Vulkan buffers for bond rendering (`ee47a8a6`).
+
+### 🧪 Testing & CI
+- **Automated Releases, Nightly Cross-Platform CI & Test Isolation (`.github/workflows/`, `tests/`)**:
+  - Added `prepare-release` workflow job for automated GitHub releases, restricted main CI to Linux with a nightly cross-platform workflow, and switched documentation deployment to scheduled triggers (`23956fc4`, `369138e2`, `f82c4802`).
+  - Isolated `StructureWriterTests` with unique temporary directories to prevent parallel test collisions (`a0c6d402`).
+
 ## [4.12.1] - 2026-12-07
 
 ### 🐛 Bug Fixes
