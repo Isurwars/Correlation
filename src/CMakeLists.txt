@@ -79,7 +79,11 @@ add_library(calculators_obj OBJECT
     calculators/order/LocalEntropyCalculator.cpp
     calculators/order/PTMCalculator.cpp
     calculators/order/SteinhardtCalculator.cpp
+    calculators/order/SteinhardtHarmonics.cpp
     calculators/order/DXACalculator.cpp
+    calculators/order/dxa/DxaReferenceLattices.cpp
+    calculators/order/dxa/DxaSkeletonExtractor.cpp
+    calculators/order/dxa/DxaBurgersIntegrator.cpp
     calculators/order/TenWoldeFrenkelCalculator.cpp
     calculators/order/TetrahedralCalculator.cpp
     calculators/order/WignerSeitzCalculator.cpp
@@ -92,6 +96,8 @@ add_library(calculators_obj OBJECT
     # Scattering and reciprocal space calculators
     calculators/scattering/LDOSPostProcessor.cpp
     calculators/scattering/StructureFactorCalculator.cpp
+    calculators/scattering/ReciprocalMeshBuilder.cpp
+    calculators/scattering/NufftScatteringKernel.cpp
     calculators/scattering/TDOSCalculator.cpp
     calculators/scattering/XRDCalculator.cpp
 )
@@ -192,6 +198,8 @@ endif()
 # MLIP as an OBJECT library
 set(MLIP_SOURCES
     mlip/PeriodicGraphBuilder.cpp
+    mlip/PeriodicGraphBasis.cpp
+    mlip/OrbGraphBuilder.cpp
     mlip/TorchGNNModel.cpp
     mlip/MaceGNNModel.cpp
     mlip/OrbV3GNNModel.cpp
@@ -319,6 +327,8 @@ add_library(correlation_lib STATIC
     pipeline/CalculatorModifierAdapter.cpp
     pipeline/CoreModifiers.cpp
     pipeline/ExpressionVM.cpp
+    pipeline/ExpressionLexer.cpp
+    pipeline/ExpressionCompiler.cpp
     pipeline/PipelineEngine.cpp
     pipeline/PipelineSerializer.cpp
     utils/ZipArchiveWriter.cpp

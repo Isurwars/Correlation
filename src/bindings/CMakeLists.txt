@@ -9,6 +9,9 @@ if(BUILD_PYTHON_BINDINGS)
         pipeline_bindings.cpp
         writer_bindings.cpp
         mlip_bindings.cpp
+        mlip_graph_bindings.cpp
+        mlip_model_bindings.cpp
+        mlip_dos_bindings.cpp
     )
 
     # Keep backward compatibility: the library file is named _correlation.so/.pyd
