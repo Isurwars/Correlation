@@ -90,6 +90,7 @@ void sortPlotNames(std::vector<std::string> &names) {
       {"vacf_normalized", 53},
       {"Normalized VACF", 53},
       {"VDOS", 54},
+      {"VDOS_Translational", 55},
 
       // Electronic structure & MLIP projections
       {"TDOS", 60},

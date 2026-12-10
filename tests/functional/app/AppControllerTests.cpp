@@ -1458,3 +1458,60 @@ TEST_F(AppControllerTests, DualViewOutOfRangeFrameComputesLazyOverlayAndAnnotate
   EXPECT_EQ(getRow(items_frame1, 1).label, slint::SharedString("Frame 2"));
   EXPECT_TRUE(window->global<Structure3DState>().get_structure_3d_dist_in_mean());
 }
+
+TEST_F(AppControllerTests, SelectingVdosProducesVdosInPlotListAndExportList) {
+  using correlation::real_t;
+  auto window = AppWindow::create();
+
+  auto traj = std::make_shared<correlation::core::Trajectory>();
+  traj->setTimeStep(static_cast<real_t>(1.0));
+  for (int f = 0; f < 10; ++f) {
+    correlation::core::Cell cell({static_cast<real_t>(10.0), static_cast<real_t>(10.0),
+                                  static_cast<real_t>(10.0), static_cast<real_t>(90.0),
+                                  static_cast<real_t>(90.0), static_cast<real_t>(90.0)});
+    const auto dx = static_cast<real_t>(0.05 * std::sin(0.5 * static_cast<double>(f)));
+    cell.addAtom("Ar", {static_cast<real_t>(1.0) + dx, static_cast<real_t>(1.0),
+                        static_cast<real_t>(1.0)});
+    cell.addAtom("Ar", {static_cast<real_t>(3.0) - dx, static_cast<real_t>(1.0),
+                        static_cast<real_t>(1.0)});
+    traj->addFrame(cell);
+  }
+  traj->precomputeBondCutoffs();
+  loader().setTrajectory(traj);
+
+  correlation::app::AppController controller(*window, loader(), dispatcher(), options());
+  window->global<AnalysisPanelState>().invoke_toggle_all_calculators(false);
+  window->global<AnalysisPanelState>().invoke_toggle_calculator("Vibrational Density of States",
+                                                                true);
+
+  const auto run_opts = controller.handleOptionsfromUI();
+  ASSERT_TRUE(dispatcher().runAnalysis(loader().trajectoryMut(), run_opts).has_value());
+
+  controller.getPlotController()->populatePlotList();
+  controller.populateExportAnalyses();
+
+  const auto plot_items = window->global<Plot2DState>().get_plot_items();
+  bool found_vacf_plot = false;
+  bool found_vdos_plot = false;
+  for (size_t i = 0; i < plot_items->row_count(); ++i) {
+    const auto item = getRow(plot_items, i);
+    if (item.text == "Velocity Autocorrelation") {
+      found_vacf_plot = true;
+    }
+    if (item.text == "Vibrational Density of States") {
+      found_vdos_plot = true;
+    }
+  }
+  EXPECT_TRUE(found_vacf_plot);
+  EXPECT_TRUE(found_vdos_plot);
+
+  const auto export_items = window->global<AnalysisPanelState>().get_export_analysis_items();
+  bool found_vdos_export = false;
+  for (size_t i = 0; i < export_items->row_count(); ++i) {
+    const auto item = getRow(export_items, i);
+    if (item.id == "VDOS") {
+      found_vdos_export = true;
+    }
+  }
+  EXPECT_TRUE(found_vdos_export);
+}

@@ -101,6 +101,35 @@ TEST(CorrelationEngineTests, RunAnalysisSucceedsOnSingleFrameTrajectory) {
   EXPECT_TRUE(result.value()->getAllHistograms().contains("g_r"));
 }
 
+TEST(CorrelationEngineTests, RunAnalysisComputesVDOSWhenSelectedWithoutExplicitVACF) {
+  correlation::core::Trajectory traj;
+  traj.setTimeStep(static_cast<real_t>(1.0));
+  for (int f = 0; f < 10; ++f) {
+    correlation::core::Cell cell(std::array<real_t, 6>{10.0, 10.0, 10.0, 90.0, 90.0, 90.0});
+    const auto dx = static_cast<real_t>(0.05 * std::sin(0.5 * static_cast<double>(f)));
+    cell.addAtom("Ar", correlation::math::Vector3<real_t>{static_cast<real_t>(1.0) + dx, 1.0, 1.0});
+    cell.addAtom("Ar", correlation::math::Vector3<real_t>{static_cast<real_t>(3.0) - dx, 1.0, 1.0});
+    traj.addFrame(cell);
+  }
+
+  CorrelationEngineConfig config;
+  config.time_step = static_cast<real_t>(1.0);
+  config.settings.r_max = static_cast<real_t>(5.0);
+  config.settings.r_bin_width = static_cast<real_t>(0.5);
+  // Explicitly enable ONLY VDOS (without VACF)
+  config.settings.active_calculators["Vibrational Density of States"] = true;
+  config.settings.active_calculators["VACF"] = false;
+
+  auto const result = CorrelationEngine::runAnalysis(traj, config);
+  ASSERT_TRUE(result.has_value()) << "runAnalysis failed: " << (result ? "" : result.error());
+  ASSERT_NE(result.value(), nullptr);
+  const auto &hists = result.value()->getAllHistograms();
+  EXPECT_TRUE(hists.contains("VACF"));
+  EXPECT_TRUE(hists.contains("VDOS"));
+  EXPECT_TRUE(hists.contains("VDOS_Translational"));
+  EXPECT_FALSE(hists.at("VDOS").bins.empty());
+}
+
 TEST(DistributionFunctionsTests, PartialKeyHandlesValidAndOutOfBoundsIndices) {
   correlation::core::Cell cell(std::array<real_t, 6>{10.0, 10.0, 10.0, 90.0, 90.0, 90.0});
   cell.addAtom("Si", correlation::math::Vector3<real_t>{0.0, 0.0, 0.0});

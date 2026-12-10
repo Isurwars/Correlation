@@ -177,6 +177,8 @@ struct AnalysisSettings {
         {"TWF", "TWF"},
         {"Hyperuniformity Diagnostics", "σ²_N(R), χ_H(R)"},
         {"Vibrational Density of States", "vDoS"},
+        {"VDOS", "vDoS"},
+        {"vDoS", "VDOS"},
         {"Total Density of States (TDOS)", "TDOS"},
         {"eDoS", "TDOS"},
         {"EDOS", "TDOS"},

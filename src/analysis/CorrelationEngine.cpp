@@ -244,6 +244,25 @@ private:
   ::correlation::calculators::EliashbergCalculator *eliashberg_calc_{nullptr};
 };
 
+struct DynamicChainFlags {
+  bool wants_vacf{false};
+  bool wants_vdos{false};
+  bool wants_eliashberg{false};
+};
+
+[[nodiscard]] DynamicChainFlags resolveDynamicChainFlags(const AnalysisSettings &settings) {
+  const bool wants_eliashberg =
+      settings.isActive("a2F") || settings.isActive("Eliashberg Spectral Function");
+  const bool wants_vdos = wants_eliashberg || settings.isActive("VDOS") ||
+                          settings.isActive("Vibrational Density of States") ||
+                          settings.isActive("vDoS");
+  const bool wants_vacf = wants_vdos || settings.isActive("VACF") ||
+                          settings.isActive("Velocity Autocorrelation Function");
+  return {.wants_vacf = wants_vacf,
+          .wants_vdos = wants_vdos,
+          .wants_eliashberg = wants_eliashberg};
+}
+
 } // namespace
 
 std::expected<void, std::string>
@@ -278,21 +297,40 @@ void CorrelationEngine::runTrajectoryCalculators(DistributionFunctions &distribu
     }
   }
 
+  const DynamicChainFlags flags = resolveDynamicChainFlags(settings);
+
   const auto &factory_calcs =
       ::correlation::calculators::CalculatorFactory::instance().getCalculators();
-  const ::correlation::calculators::BaseCalculator *deferred_eliashberg = nullptr;
+  const ::correlation::calculators::BaseCalculator *vacf_calc = nullptr;
+  const ::correlation::calculators::BaseCalculator *vdos_calc = nullptr;
+  const ::correlation::calculators::BaseCalculator *eliashberg_calc = nullptr;
+
+  // Tier 1: Independent trajectory calculators (e.g. MSD) + capture VACF/VDOS/Eliashberg.
   for (const auto &calc : factory_calcs) {
-    if (calc->isTrajectoryCalculator() && !calc->isFrameCalculator() && calc->isConfigured() &&
-        (settings.isActive(calc->getName()) || settings.isActive(calc->getShortName()))) {
-      if (calc->getShortName() == "a2F") {
-        deferred_eliashberg = calc.get();
-        continue;
-      }
+    if (!calc->isTrajectoryCalculator() || calc->isFrameCalculator() || !calc->isConfigured()) {
+      continue;
+    }
+    const auto sname = calc->getShortName();
+    if (sname == "VACF") {
+      vacf_calc = calc.get();
+    } else if (sname == "VDOS") {
+      vdos_calc = calc.get();
+    } else if (sname == "a2F") {
+      eliashberg_calc = calc.get();
+    } else if (settings.isActive(calc->getName()) || settings.isActive(sname)) {
       calc->calculateTrajectory(distribution_functions, trajectory, settings);
     }
   }
-  if (deferred_eliashberg != nullptr) {
-    deferred_eliashberg->calculateTrajectory(distribution_functions, trajectory, settings);
+
+  // Deterministic dependency chain: VACF -> VDOS -> Eliashberg (a2F).
+  if (flags.wants_vacf && vacf_calc != nullptr) {
+    vacf_calc->calculateTrajectory(distribution_functions, trajectory, settings);
+  }
+  if (flags.wants_vdos && vdos_calc != nullptr) {
+    vdos_calc->calculateTrajectory(distribution_functions, trajectory, settings);
+  }
+  if (flags.wants_eliashberg && eliashberg_calc != nullptr) {
+    eliashberg_calc->calculateTrajectory(distribution_functions, trajectory, settings);
   }
 }
 
