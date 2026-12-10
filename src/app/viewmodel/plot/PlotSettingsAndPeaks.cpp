@@ -85,6 +85,7 @@ void PlotController::syncMetricSettingsToUI(int index) {
   ui_settings.y_log_scale = settings.y_log_scale;
   ui_settings.show_major_grid = settings.show_major_grid;
   ui_settings.show_minor_grid = settings.show_minor_grid;
+  ui_settings.show_variance_band = settings.show_variance_band;
   ui_settings.line_width = slint::SharedString(std::format("{:.1f}", settings.line_width));
 
   window_.global<Plot2DState>().set_axis_settings(ui_settings);
@@ -214,6 +215,7 @@ void parseTickAndGridSettings(const ::PlotAxisSettings &ui_settings,
   settings.y_log_scale = ui_settings.y_log_scale;
   settings.show_major_grid = ui_settings.show_major_grid;
   settings.show_minor_grid = ui_settings.show_minor_grid;
+  settings.show_variance_band = ui_settings.show_variance_band;
 }
 
 } // namespace

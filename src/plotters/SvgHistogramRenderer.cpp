@@ -108,6 +108,7 @@ std::string renderHistogramAsSvg(const correlation::analysis::Histogram &hist,
   emitter.emitEmphasisLines(viewport, y_scale, title, config);
 
   emitter.appendRaw("  <g clip-path=\"url(#plot-area-clip)\">\n");
+  emitter.emitVarianceBands(viewport, hist.bins, series, x_scale, y_scale, config);
   emitter.emitAreaFills(viewport, hist.bins, series, x_scale, y_scale, config);
   emitter.emitPolylines(viewport, hist.bins, series, x_scale, y_scale, config);
   emitter.emitMarkers(viewport, hist.bins, series, x_scale, y_scale, config);

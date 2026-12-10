@@ -53,6 +53,7 @@ struct PlotConfig {
   bool show_minor_grid = false;               ///< Whether to render minor subdivision grid lines.
   bool show_markers = false;                  ///< Whether to render data point markers (dots).
   bool fill_area = false; ///< Whether to render matching gradient fills under the curves.
+  bool show_variance_band = true; ///< Whether to render shaded ±1σ variance bands when available.
   bool show_difference_curve =
       false; ///< Toggle overlaid absolute difference curve Y_diff = Y_ref - Y_target.
   bool y_log_scale = false; ///< Whether Y-axis uses logarithmic (log10) scale.
@@ -167,6 +168,7 @@ struct MetricPlotSettings {
   bool y_log_scale{false};
   bool show_major_grid{true};
   bool show_minor_grid{false};
+  bool show_variance_band{true};
   real_t line_width{static_cast<real_t>(3.0)};
 };
 

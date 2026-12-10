@@ -91,6 +91,51 @@ void SvgEmitter::emitEmphasisLines(const CanvasViewport &viewport, const detail:
   }
 }
 
+void SvgEmitter::emitVarianceBands(const CanvasViewport &viewport, std::span<const real_t> x_coords,
+                                   std::span<const RenderSeries> series,
+                                   const detail::NiceScale &x_scale,
+                                   const detail::NiceScale &y_scale, const PlotConfig &config) {
+  if (!config.show_variance_band || x_coords.empty()) {
+    return;
+  }
+  for (const auto &series_item : series) {
+    if (series_item.is_faded || series_item.std_devs.empty()) {
+      continue;
+    }
+    const std::size_t num_points =
+        std::min({x_coords.size(), series_item.values.size(), series_item.std_devs.size()});
+    if (num_points <= 1) {
+      continue;
+    }
+
+    std::format_to(std::back_inserter(buffer_),
+                   R"(  <polygon fill="{}" fill-opacity="0.22" stroke="none" points=")",
+                   series_item.color);
+
+    // Upper envelope (left to right)
+    for (std::size_t pt = 0; pt < num_points; ++pt) {
+      const real_t screen_x = viewport.mapX(x_coords[pt], x_scale);
+      const real_t upper_val = series_item.values[pt] + series_item.std_devs[pt];
+      const real_t screen_y = viewport.mapY(upper_val, y_scale);
+      std::format_to(std::back_inserter(buffer_), "{:.2f},{:.2f} ", screen_x, screen_y);
+    }
+
+    // Lower envelope (right to left)
+    for (std::size_t idx = num_points; idx > 0; --idx) {
+      const std::size_t pt_idx = idx - 1;
+      const real_t screen_x = viewport.mapX(x_coords[pt_idx], x_scale);
+      real_t lower_val = series_item.values[pt_idx] - series_item.std_devs[pt_idx];
+      if (config.y_log_scale) {
+        lower_val = std::max(lower_val, y_scale.min);
+      }
+      const real_t screen_y = viewport.mapY(lower_val, y_scale);
+      std::format_to(std::back_inserter(buffer_), "{:.2f},{:.2f} ", screen_x, screen_y);
+    }
+
+    buffer_.append("\" />\n");
+  }
+}
+
 void SvgEmitter::emitAreaFills(const CanvasViewport &viewport, std::span<const real_t> x_coords,
                                std::span<const RenderSeries> series,
                                const detail::NiceScale &x_scale, const detail::NiceScale &y_scale,

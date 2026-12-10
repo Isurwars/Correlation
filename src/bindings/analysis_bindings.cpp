@@ -25,6 +25,8 @@
 #include "core/Trajectory.hpp"
 #include "math/Smoothing.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <pybind11/functional.h>
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
@@ -255,6 +257,12 @@ void init_analysis(py::module_ &mod) {
                      "Dict mapping partial key (e.g. 'Si-O') to y-values.")
       .def_readwrite("smoothed_partials", &Histogram::smoothed_partials,
                      "Dict mapping partial key to smoothed y-values.")
+      .def_readwrite("variances", &Histogram::variances,
+                     "Dict mapping partial key to unbiased sample variance across frames.")
+      .def_readwrite("smoothed_variances", &Histogram::smoothed_variances,
+                     "Dict mapping partial key to smoothed variance (smoothed_sigma^2).")
+      .def_readwrite("compute_count", &Histogram::compute_count,
+                     "Number of frames/contributions accumulated in this histogram.")
       .def(
           "get_bins_numpy",
           [](const Histogram &hist) -> py::array_t<real_t> {
@@ -283,7 +291,44 @@ void init_analysis(py::module_ &mod) {
             return py::array_t<real_t>(static_cast<py::ssize_t>(iter->second.size()),
                                        iter->second.data());
           },
-          py::arg("key"), "Return a specific smoothed partial distribution as a NumPy array.");
+          py::arg("key"), "Return a specific smoothed partial distribution as a NumPy array.")
+      .def(
+          "get_variance_numpy",
+          [](const Histogram &hist, const std::string &key) -> py::array_t<real_t> {
+            const auto iter = hist.variances.find(key);
+            if (iter == hist.variances.end()) {
+              throw std::runtime_error("Variance key not found: " + key);
+            }
+            return py::array_t<real_t>(static_cast<py::ssize_t>(iter->second.size()),
+                                       iter->second.data());
+          },
+          py::arg("key"), "Return a specific partial variance as a NumPy array.")
+      .def(
+          "get_smoothed_variance_numpy",
+          [](const Histogram &hist, const std::string &key) -> py::array_t<real_t> {
+            const auto iter = hist.smoothed_variances.find(key);
+            if (iter == hist.smoothed_variances.end()) {
+              throw std::runtime_error("Smoothed variance key not found: " + key);
+            }
+            return py::array_t<real_t>(static_cast<py::ssize_t>(iter->second.size()),
+                                       iter->second.data());
+          },
+          py::arg("key"), "Return a specific smoothed partial variance as a NumPy array.")
+      .def(
+          "get_std_numpy",
+          [](const Histogram &hist, const std::string &key) -> py::array_t<real_t> {
+            const auto iter = hist.variances.find(key);
+            if (iter == hist.variances.end()) {
+              throw std::runtime_error("Variance key not found: " + key);
+            }
+            py::array_t<real_t> out(static_cast<py::ssize_t>(iter->second.size()));
+            auto *ptr = out.mutable_data();
+            for (size_t i = 0; i < iter->second.size(); ++i) {
+              ptr[i] = std::sqrt(std::max(static_cast<real_t>(0.0), iter->second[i]));
+            }
+            return out;
+          },
+          py::arg("key"), "Return a specific partial standard deviation (sqrt(var)) as a NumPy array.");
 
   // ------------------------------------------------------------------
   // StructureAnalyzer

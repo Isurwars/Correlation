@@ -142,6 +142,13 @@ void ArrowWriter::writeHistogramToParquet(const std::string &filename,
     addFloatColumn(key + "_smoothed", hist.smoothed_partials.at(key), fields, arrays);
   }
 
+  // 5. Trajectory Variance Columns (when present)
+  if (!hist.variances.empty()) {
+    for (const auto &key : getSortedKeys(hist.variances)) {
+      addFloatColumn(key + "_var", hist.variances.at(key), fields, arrays);
+    }
+  }
+
   // Attach CSV-aligned header metadata to schema
   auto metadata = arrow::key_value_metadata({"dim_label", "bin_unit", "data_unit", "description"},
                                             {dim_label, bin_unit, data_unit, description});

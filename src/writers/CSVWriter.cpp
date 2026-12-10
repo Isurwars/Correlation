@@ -105,6 +105,19 @@ buildColumns(const correlation::analysis::Histogram &hist,
     });
   }
 
+  if (!hist.variances.empty()) {
+    const std::string var_unit =
+        hist.y_unit.empty() ? "arbitrary units^2" : "(" + hist.y_unit + ")^2";
+    for (const auto &key : getSortedKeys(hist.variances)) {
+      cols.push_back({
+          .name = key + "_var",
+          .unit = var_unit,
+          .comment = key + "_var",
+          .data = &hist.variances.at(key),
+      });
+    }
+  }
+
   return cols;
 }
 

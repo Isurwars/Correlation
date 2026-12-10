@@ -112,6 +112,47 @@ TEST(ArrowWriterTests, ParquetPreservesHistogramMetadataAndUnits) {
   std::filesystem::remove_all(temp_dir);
 }
 
+TEST(ArrowWriterTests, ParquetExportsVarianceColumnsOnlyWhenPresent) {
+  std::filesystem::path temp_dir =
+      std::filesystem::temp_directory_path() / "correlation_arrow_variance_tests";
+  std::filesystem::create_directories(temp_dir);
+  std::string base_output = (temp_dir / "test_var").string();
+
+  correlation::core::Cell cell(std::array<real_t, 6>{
+      static_cast<real_t>(10.0), static_cast<real_t>(10.0), static_cast<real_t>(10.0),
+      static_cast<real_t>(90.0), static_cast<real_t>(90.0), static_cast<real_t>(90.0)});
+  cell.addAtom("Si",
+               {static_cast<real_t>(0.0), static_cast<real_t>(0.0), static_cast<real_t>(0.0)});
+
+  correlation::analysis::Histogram hist;
+  hist.x_label = "r";
+  hist.x_unit = "A";
+  hist.y_unit = "dimensionless";
+  hist.file_suffix = "_g";
+  hist.bins = {static_cast<real_t>(1.0), static_cast<real_t>(2.0)};
+  hist.partials["Total"] = {static_cast<real_t>(0.5), static_cast<real_t>(1.2)};
+  hist.variances["Total"] = {static_cast<real_t>(0.01), static_cast<real_t>(0.04)};
+  hist.compute_count = 4;
+
+  correlation::analysis::DistributionFunctions dists(cell, static_cast<real_t>(0.0));
+  dists.addHistogram("g_r", std::move(hist));
+
+  EXPECT_NO_THROW(ArrowWriter::writeAllParquet(base_output, dists, false));
+
+  std::string expected_parquet = base_output + "_g.parquet";
+  ASSERT_TRUE(std::filesystem::exists(expected_parquet));
+
+  std::shared_ptr<arrow::io::ReadableFile> infile;
+  PARQUET_ASSIGN_OR_THROW(infile, arrow::io::ReadableFile::Open(expected_parquet));
+  std::unique_ptr<parquet::arrow::FileReader> reader;
+  PARQUET_ASSIGN_OR_THROW(reader, parquet::arrow::OpenFile(infile, arrow::default_memory_pool()));
+  std::shared_ptr<arrow::Schema> schema;
+  PARQUET_THROW_NOT_OK(reader->GetSchema(&schema));
+  EXPECT_NE(schema->GetFieldByName("Total_var"), nullptr);
+
+  std::filesystem::remove_all(temp_dir);
+}
+
 } // namespace correlation::writers::testing
 
 #endif

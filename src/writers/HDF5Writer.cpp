@@ -117,6 +117,28 @@ void writeHistogramToGroup(HighFive::File &file, const std::string &name,
     dataset.createAttribute<std::string>("label", HighFive::DataSpace::From(smoothed_name))
         .write(smoothed_name);
   }
+
+  // 5. Write Trajectory Variance Subgroup (when present)
+  if (!hist.variances.empty()) {
+    HighFive::Group var_group = group.createGroup("variances");
+    const std::string var_unit =
+        hist.y_unit.empty() ? "arbitrary units^2" : "(" + hist.y_unit + ")^2";
+    std::vector<std::string> var_keys;
+    var_keys.reserve(hist.variances.size());
+    for (const auto &[key, ignored_value] : hist.variances) {
+      var_keys.push_back(key);
+    }
+    std::ranges::sort(var_keys);
+
+    for (const auto &key : var_keys) {
+      const auto &values = hist.variances.at(key);
+      const std::vector<float> float_values(values.begin(), values.end());
+      HighFive::DataSet dataset = var_group.createDataSet(key, float_values);
+      dataset.createAttribute<std::string>("units", HighFive::DataSpace::From(var_unit))
+          .write(var_unit);
+      dataset.createAttribute<std::string>("label", HighFive::DataSpace::From(key)).write(key);
+    }
+  }
 }
 
 } // namespace

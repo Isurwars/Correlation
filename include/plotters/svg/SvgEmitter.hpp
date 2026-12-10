@@ -29,6 +29,9 @@ public:
                        const detail::NiceScale &y_scale, const PlotConfig &config);
   void emitEmphasisLines(const CanvasViewport &viewport, const detail::NiceScale &y_scale,
                          std::string_view title, const PlotConfig &config);
+  void emitVarianceBands(const CanvasViewport &viewport, std::span<const real_t> x_coords,
+                         std::span<const RenderSeries> series, const detail::NiceScale &x_scale,
+                         const detail::NiceScale &y_scale, const PlotConfig &config);
   void emitAreaFills(const CanvasViewport &viewport, std::span<const real_t> x_coords,
                      std::span<const RenderSeries> series, const detail::NiceScale &x_scale,
                      const detail::NiceScale &y_scale, const PlotConfig &config);

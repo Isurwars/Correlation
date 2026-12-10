@@ -805,6 +805,18 @@ class Histogram:
         """
         Return a specific smoothed partial distribution as a NumPy array.
         """
+    def get_variance_numpy(self, key: str) -> numpy.typing.NDArray[numpy.float32]:
+        """
+        Return a specific partial variance as a NumPy array.
+        """
+    def get_smoothed_variance_numpy(self, key: str) -> numpy.typing.NDArray[numpy.float32]:
+        """
+        Return a specific smoothed partial variance as a NumPy array.
+        """
+    def get_std_numpy(self, key: str) -> numpy.typing.NDArray[numpy.float32]:
+        """
+        Return a specific partial standard deviation (sqrt(var)) as a NumPy array.
+        """
     @property
     def bins(self) -> list[float]:
         """
@@ -828,6 +840,30 @@ class Histogram:
         """
     @smoothed_partials.setter
     def smoothed_partials(self, arg0: collections.abc.Mapping[str, collections.abc.Sequence[typing.SupportsFloat | typing.SupportsIndex]]) -> None:
+        ...
+    @property
+    def variances(self) -> dict[str, list[float]]:
+        """
+        Dict mapping partial key to unbiased sample variance across frames.
+        """
+    @variances.setter
+    def variances(self, arg0: collections.abc.Mapping[str, collections.abc.Sequence[typing.SupportsFloat | typing.SupportsIndex]]) -> None:
+        ...
+    @property
+    def smoothed_variances(self) -> dict[str, list[float]]:
+        """
+        Dict mapping partial key to smoothed variance (smoothed_sigma^2).
+        """
+    @smoothed_variances.setter
+    def smoothed_variances(self, arg0: collections.abc.Mapping[str, collections.abc.Sequence[typing.SupportsFloat | typing.SupportsIndex]]) -> None:
+        ...
+    @property
+    def compute_count(self) -> int:
+        """
+        Number of frames/contributions accumulated in this histogram.
+        """
+    @compute_count.setter
+    def compute_count(self, arg0: typing.SupportsInt | typing.SupportsIndex) -> None:
         ...
     @property
     def title(self) -> str:

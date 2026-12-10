@@ -142,6 +142,7 @@ correlation::plotters::PlotConfig PlotController::buildPlotConfigFromUI() {
     const auto &settings = metric_settings_.at(target_idx);
     config.show_grid = settings.show_major_grid;
     config.show_minor_grid = settings.show_minor_grid;
+    config.show_variance_band = settings.show_variance_band;
     config.y_log_scale = settings.y_log_scale;
     if (!settings.auto_x) {
       config.manual_x_min = settings.manual_x_min;

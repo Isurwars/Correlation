@@ -718,3 +718,36 @@ TEST_F(FileWriterTests, WritesCategorizedFolderWithAlgorithmFiltering) {
 
   std::filesystem::remove_all(folder_path, error_code);
 }
+
+TEST_F(FileWriterTests, CsvExportsVarianceColumnsOnlyWhenPresent) {
+  correlation::core::Cell cell({10.0, 10.0, 10.0, 90.0, 90.0, 90.0});
+  cell.addAtom("Ar", {static_cast<real_t>(0.0), static_cast<real_t>(0.0),
+                      static_cast<real_t>(0.0)});
+
+  correlation::analysis::Histogram hist;
+  hist.x_label = "r";
+  hist.x_unit = "A";
+  hist.y_unit = "dimensionless";
+  hist.file_suffix = "_g";
+  hist.bins = {static_cast<real_t>(1.0), static_cast<real_t>(2.0)};
+  hist.partials["Total"] = {static_cast<real_t>(0.5), static_cast<real_t>(1.2)};
+  hist.variances["Total"] = {static_cast<real_t>(0.01), static_cast<real_t>(0.04)};
+  hist.compute_count = 3;
+
+  correlation::analysis::DistributionFunctions dists(cell, static_cast<real_t>(0.0));
+  dists.addHistogram("g_r", std::move(hist));
+
+  const std::string prefix = "test_var_csv_export";
+  cleanPrefix(prefix);
+
+  correlation::writers::FileWriter const writer(dists);
+  writer.write(prefix, true, false, false, false);
+
+  std::ifstream csv_file(prefix + "_g.csv");
+  ASSERT_TRUE(csv_file.good());
+  std::string header_line;
+  std::getline(csv_file, header_line);
+  EXPECT_NE(header_line.find("Total_var"), std::string::npos);
+
+  cleanPrefix(prefix);
+}

@@ -3,10 +3,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
 
+#include "analysis/DistributionFunctions.hpp"
 #include "analysis/TrajectoryAnalyzer.hpp"
 #include "core/Cell.hpp"
 #include "core/Trajectory.hpp"
 
+#include <cmath>
 #include <gtest/gtest.h>
 
 using correlation::real_t;
@@ -143,6 +145,120 @@ TEST(TrajectoryAnalyzerTests, CreateAnalyzerOutOfBoundsReturnsNullptr) {
   // Index 1 is out of bounds
   const auto analyzer_invalid = analyzer.createAnalyzer(1);
   EXPECT_EQ(analyzer_invalid, nullptr);
+}
+
+TEST(TrajectoryAnalyzerTests, ComputeMeanCalculatesUnbiasedTrajectoryVariance) {
+  auto make_dimer_cell = [](real_t sep) {
+    correlation::core::Cell cell;
+    cell.setLatticeParameters({10, 10, 10, 90, 90, 90});
+    cell.addAtom("Ar", {static_cast<real_t>(1.0), static_cast<real_t>(1.0),
+                        static_cast<real_t>(1.0)});
+    cell.addAtom("Ar", {static_cast<real_t>(1.0) + sep, static_cast<real_t>(1.0),
+                        static_cast<real_t>(1.0)});
+    return cell;
+  };
+
+  correlation::core::Trajectory traj;
+  traj.addFrame(make_dimer_cell(static_cast<real_t>(2.0)));
+  traj.addFrame(make_dimer_cell(static_cast<real_t>(2.5)));
+  traj.addFrame(make_dimer_cell(static_cast<real_t>(3.0)));
+  traj.precomputeBondCutoffs();
+
+  AnalysisSettings settings;
+  settings.r_max = static_cast<real_t>(5.0);
+  settings.r_bin_width = static_cast<real_t>(0.5);
+  settings.smoothing = true;
+  settings.smoothing_sigma = static_cast<real_t>(0.2);
+  settings.active_calculators = {{"RDF", true}};
+
+  const TrajectoryAnalyzer analyzer(traj, settings.r_max, traj.getBondCutoffsSQ());
+  auto mean_df = DistributionFunctions::computeMean(traj, analyzer, 0, settings);
+  ASSERT_NE(mean_df, nullptr);
+  ASSERT_TRUE(mean_df->hasHistogram("g_r"));
+
+  const auto &gr = mean_df->getHistogram("g_r");
+  EXPECT_EQ(gr.compute_count, 3);
+  ASSERT_TRUE(gr.variances.contains("Total"));
+  ASSERT_TRUE(gr.smoothed_variances.contains("Total"));
+  EXPECT_EQ(gr.variances.at("Total").size(), gr.partials.at("Total").size());
+
+  // Compute per-frame g(r) independently to verify exact unbiased variance s^2
+  std::vector<std::vector<real_t>> frame_totals;
+  for (size_t f = 0; f < 3; ++f) {
+    DistributionFunctions single(traj.getFrame(f), settings.r_max, traj.getBondCutoffsSQ());
+    single.calculateRDF({.r_max = settings.r_max, .r_bin_width = settings.r_bin_width});
+    frame_totals.push_back(single.getHistogram("g_r").partials.at("Total"));
+  }
+
+  bool found_nonzero_var = false;
+  for (size_t i = 0; i < gr.bins.size(); ++i) {
+    const double mean_ref =
+        (static_cast<double>(frame_totals[0][i]) + static_cast<double>(frame_totals[1][i]) +
+         static_cast<double>(frame_totals[2][i])) /
+        3.0;
+    double ss = 0.0;
+    for (size_t f = 0; f < 3; ++f) {
+      const double diff = static_cast<double>(frame_totals[f][i]) - mean_ref;
+      ss += diff * diff;
+    }
+    const double var_ref = ss / 2.0; // N - 1 = 2
+    EXPECT_NEAR(gr.partials.at("Total")[i], static_cast<real_t>(mean_ref), 1e-4);
+    EXPECT_NEAR(gr.variances.at("Total")[i], static_cast<real_t>(var_ref), 1e-3);
+    EXPECT_GE(gr.smoothed_variances.at("Total")[i], static_cast<real_t>(0.0));
+    if (var_ref > 1e-3) {
+      found_nonzero_var = true;
+    }
+  }
+  EXPECT_TRUE(found_nonzero_var);
+
+  // Single-frame trajectory must leave variances empty
+  correlation::core::Trajectory single_traj;
+  single_traj.addFrame(make_dimer_cell(static_cast<real_t>(2.0)));
+  single_traj.precomputeBondCutoffs();
+  const TrajectoryAnalyzer single_analyzer(single_traj, settings.r_max,
+                                           single_traj.getBondCutoffsSQ());
+  auto single_df = DistributionFunctions::computeMean(single_traj, single_analyzer, 0, settings);
+  ASSERT_NE(single_df, nullptr);
+  EXPECT_TRUE(single_df->getHistogram("g_r").variances.empty());
+}
+
+TEST(TrajectoryAnalyzerTests, AddNormalizeAndScalePreserveVarianceMath) {
+  correlation::core::Cell cell;
+  cell.setLatticeParameters({10, 10, 10, 90, 90, 90});
+  cell.addAtom("Ar", {static_cast<real_t>(0.0), static_cast<real_t>(0.0),
+                      static_cast<real_t>(0.0)});
+
+  auto make_df = [&](real_t v0, real_t v1) {
+    DistributionFunctions df(cell);
+    Histogram hist;
+    hist.bins = {static_cast<real_t>(1.0), static_cast<real_t>(2.0)};
+    hist.partials["Total"] = {v0, v1};
+    hist.compute_count = 1;
+    df.addHistogram("test", std::move(hist));
+    return df;
+  };
+
+  auto df1 = make_df(static_cast<real_t>(2.0), static_cast<real_t>(10.0));
+  const auto df2 = make_df(static_cast<real_t>(4.0), static_cast<real_t>(10.0));
+  const auto df3 = make_df(static_cast<real_t>(6.0), static_cast<real_t>(10.0));
+
+  df1.add(df2);
+  df1.add(df3);
+
+  const auto &hist = df1.getHistogram("test");
+  // Values {2, 4, 6} -> sum = 12, M2 = (2-4)^2 + 0 + (6-4)^2 = 8
+  // Values {10, 10, 10} -> sum = 30, M2 = 0
+  ASSERT_TRUE(hist.variances.contains("Total"));
+  EXPECT_EQ(hist.compute_count, 3);
+  EXPECT_NEAR(hist.partials.at("Total")[0], 12.0, 1e-5);
+  EXPECT_NEAR(hist.variances.at("Total")[0], 8.0, 1e-5);
+  EXPECT_NEAR(hist.partials.at("Total")[1], 30.0, 1e-5);
+  EXPECT_NEAR(hist.variances.at("Total")[1], 0.0, 1e-5);
+
+  // Scaling by c = 2 scales partials by 2 and variances by c^2 = 4
+  df1.scale(static_cast<real_t>(2.0));
+  EXPECT_NEAR(df1.getHistogram("test").partials.at("Total")[0], 24.0, 1e-5);
+  EXPECT_NEAR(df1.getHistogram("test").variances.at("Total")[0], 32.0, 1e-5);
 }
 
 } // namespace correlation::analysis

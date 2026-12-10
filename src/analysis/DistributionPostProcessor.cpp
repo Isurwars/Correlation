@@ -10,6 +10,7 @@
 #include "analysis/DistributionFunctions.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <stdexcept>
 #include <tbb/blocked_range.h>
 #include <tbb/parallel_for.h>
@@ -48,6 +49,7 @@ namespace {
 void DistributionPostProcessor::smooth(Histogram &hist, std::string_view name, real_t sigma,
                                        correlation::math::KernelType kernel) {
   hist.smoothed_partials.clear();
+  hist.smoothed_variances.clear();
 
   if (hist.bins.size() < 2) {
     return;
@@ -82,6 +84,43 @@ void DistributionPostProcessor::smooth(Histogram &hist, std::string_view name, r
 
   for (size_t i = 0; i < entries.size(); ++i) {
     hist.smoothed_partials[*entries[i].first] = std::move(results[i]);
+  }
+
+  if (hist.variances.empty()) {
+    return;
+  }
+
+  std::vector<PartialEntry> var_entries;
+  var_entries.reserve(hist.variances.size());
+  for (const auto &[key, vals] : hist.variances) {
+    var_entries.emplace_back(&key, &vals);
+  }
+
+  std::vector<std::vector<real_t>> var_results(var_entries.size());
+  tbb::parallel_for(
+      tbb::blocked_range<size_t>(0, var_entries.size()),
+      [&](const tbb::blocked_range<size_t> &range) {
+        for (size_t i = range.begin(); i != range.end(); ++i) {
+          const auto &var_vals = *var_entries[i].second;
+          std::vector<real_t> std_vals(var_vals.size());
+          for (size_t j = 0; j < var_vals.size(); ++j) {
+            std_vals[j] = std::sqrt(std::max(static_cast<real_t>(0.0), var_vals[j]));
+          }
+          auto smoothed_std = correlation::math::kernelSmoothing(std_vals, {
+                                                                               .bin_width = bin_dx,
+                                                                               .sigma = min_sigma,
+                                                                               .type = kernel,
+                                                                           });
+          for (real_t &val : smoothed_std) {
+            const real_t clamped = std::max(static_cast<real_t>(0.0), val);
+            val = clamped * clamped;
+          }
+          var_results[i] = std::move(smoothed_std);
+        }
+      });
+
+  for (size_t i = 0; i < var_entries.size(); ++i) {
+    hist.smoothed_variances[*var_entries[i].first] = std::move(var_results[i]);
   }
 }
 

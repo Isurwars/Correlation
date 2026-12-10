@@ -81,6 +81,7 @@ struct RenderContext {
 struct RenderSeries {
   std::string key;
   std::vector<real_t> values;
+  std::vector<real_t> std_devs;
   std::string color;
   real_t stroke_width{0.0};
   real_t opacity{1.0};

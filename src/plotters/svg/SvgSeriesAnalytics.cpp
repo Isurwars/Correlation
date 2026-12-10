@@ -208,9 +208,22 @@ private:
         opacity = static_cast<real_t>(0.35);
       }
 
+      const auto &var_map =
+          (!ctx.hist->smoothed_partials.empty() && !ctx.hist->smoothed_variances.empty())
+              ? ctx.hist->smoothed_variances
+              : ctx.hist->variances;
+      std::vector<real_t> std_devs;
+      if (const auto var_it = var_map.find(key); var_it != var_map.end()) {
+        std_devs.resize(var_it->second.size());
+        for (std::size_t j = 0; j < var_it->second.size(); ++j) {
+          std_devs[j] = std::sqrt(std::max(static_cast<real_t>(0.0), var_it->second[j]));
+        }
+      }
+
       styled.push_back(RenderSeries{
           .key = key,
           .values = vals,
+          .std_devs = std::move(std_devs),
           .color = color_str,
           .stroke_width = stroke_w,
           .opacity = opacity,
@@ -228,7 +241,7 @@ private:
 class PlotAnalytics {
 public:
   [[nodiscard]] static std::pair<real_t, real_t>
-  computeRawYRange(std::span<const RenderSeries> series, bool is_vdos) {
+  computeRawYRange(std::span<const RenderSeries> series, bool is_vdos, bool show_variance_band) {
     auto raw_y_min = static_cast<real_t>(0.0);
     auto raw_y_max = static_cast<real_t>(0.0);
     const bool has_ensemble_mean = std::ranges::any_of(
@@ -239,9 +252,15 @@ public:
           (series_item.key.starts_with("Frame ") || series_item.key == "Frame")) {
         continue;
       }
-      for (const real_t val : series_item.values) {
-        raw_y_max = std::max(raw_y_max, val);
-        raw_y_min = std::min(raw_y_min, val);
+      const bool use_band =
+          show_variance_band && !series_item.is_faded && !series_item.std_devs.empty();
+      for (std::size_t i = 0; i < series_item.values.size(); ++i) {
+        const real_t val = series_item.values[i];
+        const real_t sigma = (use_band && i < series_item.std_devs.size())
+                                 ? series_item.std_devs[i]
+                                 : static_cast<real_t>(0.0);
+        raw_y_max = std::max(raw_y_max, val + sigma);
+        raw_y_min = std::min(raw_y_min, val - sigma);
       }
     }
 
@@ -277,7 +296,7 @@ public:
                 const PlotConfig &config, bool is_vdos = false) {
     real_t raw_x_min = x_coords.empty() ? static_cast<real_t>(0.0) : x_coords.front();
     real_t raw_x_max = x_coords.empty() ? static_cast<real_t>(1.0) : x_coords.back();
-    auto [raw_y_min, raw_y_max] = computeRawYRange(series, is_vdos);
+    auto [raw_y_min, raw_y_max] = computeRawYRange(series, is_vdos, config.show_variance_band);
 
     const bool strict_x = config.manual_x_min.has_value() || config.manual_x_max.has_value();
     const bool strict_y = config.manual_y_min.has_value() || config.manual_y_max.has_value();

@@ -418,57 +418,117 @@ void DistributionFunctions::calculateXRD(XRDParams params) {
       correlation::calculators::MaxTheta{theta_max}, correlation::calculators::BinWidth{bin_width});
 }
 
+namespace {
+
+void accumulatePartialChan(std::vector<real_t> &this_partial, std::vector<real_t> &this_m2,
+                           const std::vector<real_t> &other_partial,
+                           const std::vector<real_t> *other_m2, double n_a, double n_b) {
+  const size_t count = std::min(this_partial.size(), other_partial.size());
+  if (this_m2.size() < count) {
+    this_m2.resize(count, static_cast<real_t>(0.0));
+  }
+  const double weight = (n_a * n_b) / (n_a + n_b);
+  for (size_t i = 0; i < count; ++i) {
+    const double mean_a = static_cast<double>(this_partial[i]) / n_a;
+    const double mean_b = static_cast<double>(other_partial[i]) / n_b;
+    const double delta = mean_b - mean_a;
+    const double m2_b =
+        (other_m2 != nullptr && i < other_m2->size()) ? static_cast<double>((*other_m2)[i]) : 0.0;
+    const double updated_m2 = static_cast<double>(this_m2[i]) + m2_b + delta * delta * weight;
+    this_m2[i] = static_cast<real_t>(std::max(0.0, updated_m2));
+    this_partial[i] += other_partial[i];
+  }
+}
+
+void accumulateMissingPartialChan(const std::vector<real_t> &present_partial,
+                                  std::vector<real_t> &target_m2,
+                                  const std::vector<real_t> *source_m2, double n_present,
+                                  double n_missing) {
+  const size_t count = present_partial.size();
+  if (target_m2.size() < count) {
+    target_m2.resize(count, static_cast<real_t>(0.0));
+  }
+  const double weight = (n_present * n_missing) / (n_present + n_missing);
+  for (size_t i = 0; i < count; ++i) {
+    const double mean_p = static_cast<double>(present_partial[i]) / n_present;
+    const double m2_src = (source_m2 != nullptr && i < source_m2->size())
+                              ? static_cast<double>((*source_m2)[i])
+                              : 0.0;
+    const double updated_m2 = static_cast<double>(target_m2[i]) + m2_src + mean_p * mean_p * weight;
+    target_m2[i] = static_cast<real_t>(std::max(0.0, updated_m2));
+  }
+}
+
+void mergeHistogramChan(Histogram &this_hist, const Histogram &other_hist) {
+  const double n_a = static_cast<double>(std::max(1, this_hist.compute_count));
+  const double n_b = static_cast<double>(std::max(1, other_hist.compute_count));
+
+  for (const auto &[key, other_partial] : other_hist.partials) {
+    const auto other_var_it = other_hist.variances.find(key);
+    const std::vector<real_t> *other_m2 =
+        (other_var_it != other_hist.variances.end()) ? &other_var_it->second : nullptr;
+
+    if (!this_hist.partials.contains(key)) {
+      this_hist.partials[key] = other_partial;
+      auto &this_m2 = this_hist.variances[key];
+      this_m2.assign(other_partial.size(), static_cast<real_t>(0.0));
+      accumulateMissingPartialChan(other_partial, this_m2, other_m2, n_b, n_a);
+    } else {
+      accumulatePartialChan(this_hist.partials[key], this_hist.variances[key], other_partial,
+                            other_m2, n_a, n_b);
+    }
+  }
+
+  for (const auto &[key, this_partial] : this_hist.partials) {
+    if (!other_hist.partials.contains(key)) {
+      accumulateMissingPartialChan(this_partial, this_hist.variances[key], nullptr, n_a, n_b);
+    }
+  }
+
+  this_hist.smoothed_partials.clear();
+  this_hist.smoothed_variances.clear();
+  this_hist.compute_count += other_hist.compute_count;
+}
+
+} // namespace
+
 void DistributionFunctions::add(const DistributionFunctions &other) {
-  // Iterate over all histograms in the other object
   for (const auto &[name, other_hist] : other.histograms_) {
-    // Check if this object has the corresponding histogram
     const auto iter = histograms_.find(name);
     if (iter == histograms_.end()) {
-      // If not found, copy it entirely (e.g. if this is the first accumulation
-      // but it shouldn't happen if we initialize with one frame)
       histograms_[name] = other_hist;
       continue;
     }
 
     auto &this_hist = iter->second;
-
-    // Consistency check (optional but recommended)
     if (this_hist.bins.size() != other_hist.bins.size()) {
-      continue; // Cannot add incompatible histograms
+      continue;
     }
-
-    // Accumulate Partials
-    for (const auto &[key, other_partial] : other_hist.partials) {
-      if (!this_hist.partials.contains(key)) {
-        this_hist.partials[key] = other_partial;
-      } else {
-        auto &this_partial = this_hist.partials[key];
-        const size_t count = std::min(this_partial.size(), other_partial.size());
-        for (size_t i = 0; i < count; ++i) {
-          this_partial[i] += other_partial[i];
-        }
-      }
-    }
-
-    // Clear smoothed partials as they are no longer valid after accumulation
-    this_hist.smoothed_partials.clear();
-
-    this_hist.compute_count += other_hist.compute_count;
+    mergeHistogramChan(this_hist, other_hist);
   }
 }
 
 void DistributionFunctions::scale(real_t factor) {
+  const real_t factor_sq = factor * factor;
   for (auto &[name, hist] : histograms_) {
     for (auto &[key, partial] : hist.partials) {
       for (auto &val : partial) {
         val *= factor;
       }
     }
-    // Also scale smoothed partials if they exist (though they shouldn't if we
-    // just accumulated)
     for (auto &[key, smoothed_partial] : hist.smoothed_partials) {
       for (auto &val : smoothed_partial) {
         val *= factor;
+      }
+    }
+    for (auto &[key, variance] : hist.variances) {
+      for (auto &val : variance) {
+        val *= factor_sq;
+      }
+    }
+    for (auto &[key, smoothed_variance] : hist.smoothed_variances) {
+      for (auto &val : smoothed_variance) {
+        val *= factor_sq;
       }
     }
   }
@@ -533,6 +593,7 @@ void DistributionFunctions::normalizeHistograms(DistributionFunctions &dist_func
   for (auto &[name, hist] : dist_funcs.histograms_) {
     if (hist.compute_count > 1) {
       const auto factor = static_cast<real_t>(hist.compute_count);
+      const auto var_denom = static_cast<real_t>(hist.compute_count - 1);
       for (auto &[key, partial] : hist.partials) {
         for (real_t &row : partial) {
           row /= factor;
@@ -543,6 +604,14 @@ void DistributionFunctions::normalizeHistograms(DistributionFunctions &dist_func
           row /= factor;
         }
       }
+      for (auto &[key, variance] : hist.variances) {
+        for (real_t &row : variance) {
+          row = std::max(static_cast<real_t>(0.0), row / var_denom);
+        }
+      }
+    } else {
+      hist.variances.clear();
+      hist.smoothed_variances.clear();
     }
   }
 }
@@ -616,6 +685,143 @@ void populateMeanStoreCurves(const DistributionFunctions &final_df,
 
 constexpr size_t LARGE_SYSTEM_ATOM_THRESHOLD = 2000;
 
+struct PartialWelfordState {
+  std::vector<double> mean;
+  std::vector<double> m2;
+};
+
+struct HistWelfordState {
+  size_t count{0};
+  std::map<std::string, PartialWelfordState> partials;
+};
+
+class DoubleWelfordAccumulator {
+public:
+  void seed(const DistributionFunctions &first_df) {
+    for (const auto &[name, hist] : first_df.getAllHistograms()) {
+      HistWelfordState state;
+      state.count = 1;
+      for (const auto &[key, vals] : hist.partials) {
+        PartialWelfordState pstate;
+        pstate.mean.resize(vals.size());
+        pstate.m2.assign(vals.size(), 0.0);
+        for (size_t i = 0; i < vals.size(); ++i) {
+          pstate.mean[i] = static_cast<double>(vals[i]);
+        }
+        state.partials.emplace(key, std::move(pstate));
+      }
+      states_.emplace(name, std::move(state));
+    }
+  }
+
+  void update(DistributionFunctions &target_df, const DistributionFunctions &frame_df) {
+    auto &target_hists = target_df.getAllHistograms();
+    for (const auto &[name, frame_hist] : frame_df.getAllHistograms()) {
+      const auto state_it = states_.find(name);
+      if (state_it == states_.end()) {
+        target_hists[name] = frame_hist;
+        HistWelfordState state;
+        state.count = 1;
+        for (const auto &[key, vals] : frame_hist.partials) {
+          PartialWelfordState pstate;
+          pstate.mean.resize(vals.size());
+          pstate.m2.assign(vals.size(), 0.0);
+          for (size_t i = 0; i < vals.size(); ++i) {
+            pstate.mean[i] = static_cast<double>(vals[i]);
+          }
+          state.partials.emplace(key, std::move(pstate));
+        }
+        states_.emplace(name, std::move(state));
+        continue;
+      }
+
+      const auto target_it = target_hists.find(name);
+      if (target_it == target_hists.end() ||
+          target_it->second.bins.size() != frame_hist.bins.size()) {
+        continue;
+      }
+
+      updateHistogram(state_it->second, frame_hist);
+    }
+  }
+
+  void finalize(DistributionFunctions &target_df) const {
+    for (auto &[name, hist] : target_df.getAllHistograms()) {
+      const auto state_it = states_.find(name);
+      if (state_it == states_.end()) {
+        continue;
+      }
+      const auto &state = state_it->second;
+      hist.compute_count = static_cast<int>(state.count);
+      hist.smoothed_partials.clear();
+      hist.smoothed_variances.clear();
+      hist.variances.clear();
+
+      for (const auto &[key, pstate] : state.partials) {
+        auto &mean_out = hist.partials[key];
+        mean_out.resize(pstate.mean.size());
+        for (size_t i = 0; i < pstate.mean.size(); ++i) {
+          mean_out[i] = static_cast<real_t>(pstate.mean[i]);
+        }
+        if (state.count > 1) {
+          const auto denom = static_cast<double>(state.count - 1);
+          auto &var_out = hist.variances[key];
+          var_out.resize(pstate.m2.size());
+          for (size_t i = 0; i < pstate.m2.size(); ++i) {
+            var_out[i] = static_cast<real_t>(std::max(0.0, pstate.m2[i] / denom));
+          }
+        }
+      }
+    }
+  }
+
+private:
+  static void updateHistogram(HistWelfordState &state, const Histogram &frame_hist) {
+    const size_t prev_count = state.count;
+    ++state.count;
+    const auto n_double = static_cast<double>(state.count);
+
+    for (const auto &[key, vals] : frame_hist.partials) {
+      const auto p_it = state.partials.find(key);
+      if (p_it == state.partials.end()) {
+        PartialWelfordState pstate;
+        pstate.mean.assign(vals.size(), 0.0);
+        pstate.m2.assign(vals.size(), 0.0);
+        const double weight = static_cast<double>(prev_count) / n_double;
+        for (size_t i = 0; i < vals.size(); ++i) {
+          const auto val = static_cast<double>(vals[i]);
+          pstate.mean[i] = val / n_double;
+          pstate.m2[i] = val * val * weight;
+        }
+        state.partials.emplace(key, std::move(pstate));
+      } else {
+        auto &pstate = p_it->second;
+        const size_t n_bins = std::min(pstate.mean.size(), vals.size());
+        for (size_t i = 0; i < n_bins; ++i) {
+          const auto val = static_cast<double>(vals[i]);
+          const double delta = val - pstate.mean[i];
+          pstate.mean[i] += delta / n_double;
+          const double delta2 = val - pstate.mean[i];
+          pstate.m2[i] += delta * delta2;
+        }
+      }
+    }
+
+    for (auto &[key, pstate] : state.partials) {
+      if (!frame_hist.partials.contains(key)) {
+        for (size_t i = 0; i < pstate.mean.size(); ++i) {
+          const double delta = -pstate.mean[i];
+          pstate.mean[i] += delta / n_double;
+          const double delta2 = -pstate.mean[i];
+          pstate.m2[i] += delta * delta2;
+        }
+      }
+    }
+  }
+
+  std::map<std::string, HistWelfordState> states_;
+};
+
 } // namespace
 
 std::unique_ptr<DistributionFunctions> DistributionFunctions::computeMean(
@@ -651,6 +857,7 @@ std::unique_ptr<DistributionFunctions> DistributionFunctions::computeMean(
   const auto &bond_cutoffs = analyzer.getBondCutoffs();
 
   std::unique_ptr<DistributionFunctions> final_df;
+  DoubleWelfordAccumulator welford_acc;
   std::mutex accumulate_mutex;
   std::atomic<size_t> completed_frames{0};
 
@@ -671,8 +878,9 @@ std::unique_ptr<DistributionFunctions> DistributionFunctions::computeMean(
       const std::scoped_lock lock(accumulate_mutex);
       if (!final_df) {
         final_df = std::move(frame_df);
+        welford_acc.seed(*final_df);
       } else {
-        final_df->add(*frame_df);
+        welford_acc.update(*final_df, *frame_df);
       }
       const size_t current_completed = ++completed_frames;
       if (progress_callback) {
@@ -702,7 +910,7 @@ std::unique_ptr<DistributionFunctions> DistributionFunctions::computeMean(
     return nullptr;
   }
 
-  normalizeHistograms(*final_df);
+  welford_acc.finalize(*final_df);
 
   if (settings.smoothing) {
     final_df->smoothAll(settings.smoothing_sigma, settings.smoothing_kernel);

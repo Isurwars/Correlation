@@ -58,6 +58,7 @@ struct PdfHistogramRenderer {
   detail::NiceScale xScale;
   detail::NiceScale yScale;
   std::map<std::string, std::vector<real_t>> partials;
+  std::map<std::string, std::vector<real_t>> std_devs;
 
   PdfHistogramRenderer(const correlation::analysis::Histogram &histogram, const PlotConfig &cfg,
                        pdf_doc *pdf_doc_ptr, struct pdf_object *pdf_page)
@@ -69,6 +70,43 @@ struct PdfHistogramRenderer {
         grid_col(parseHexColor(cfg.gridColor())), text_col(parseHexColor(cfg.textColor())) {}
 
   [[nodiscard]] real_t toPdfY(real_t y_svg) const { return canvas_height - y_svg; }
+
+  void populateStdDevs() {
+    const auto &var_map = (!hist->smoothed_partials.empty() && !hist->smoothed_variances.empty())
+                              ? hist->smoothed_variances
+                              : hist->variances;
+    std_devs.clear();
+    for (const auto &[key, ignored_vals] : partials) {
+      const auto var_it = var_map.find(key);
+      if (var_it == var_map.end()) {
+        continue;
+      }
+      std::vector<real_t> sigma_vec(var_it->second.size());
+      for (std::size_t i = 0; i < var_it->second.size(); ++i) {
+        sigma_vec[i] = std::sqrt(std::max(static_cast<real_t>(0.0), var_it->second[i]));
+      }
+      std_devs.emplace(key, std::move(sigma_vec));
+    }
+  }
+
+  void computeYBounds() {
+    const bool has_ensemble_mean = partials.contains("Ensemble Mean");
+    for (const auto &[key, vals] : partials) {
+      if (has_ensemble_mean && (key.starts_with("Frame ") || key == "Frame")) {
+        continue;
+      }
+      const auto sigma_it = config->show_variance_band ? std_devs.find(key) : std_devs.end();
+      const auto *sigma_vec = (sigma_it != std_devs.end()) ? &sigma_it->second : nullptr;
+      for (std::size_t i = 0; i < vals.size(); ++i) {
+        const real_t val = vals[i];
+        const real_t sigma = (sigma_vec != nullptr && i < sigma_vec->size())
+                                 ? (*sigma_vec)[i]
+                                 : static_cast<real_t>(0.0);
+        max_y = std::max(max_y, val + sigma);
+        min_y = std::min(min_y, val - sigma);
+      }
+    }
+  }
 
   bool prepareData() {
     min_x = hist->bins.front();
@@ -91,16 +129,8 @@ struct PdfHistogramRenderer {
       }
     }
 
-    const bool has_ensemble_mean = partials.contains("Ensemble Mean");
-    for (const auto &[key, vals] : partials) {
-      if (has_ensemble_mean && (key.starts_with("Frame ") || key == "Frame")) {
-        continue;
-      }
-      for (real_t const val : vals) {
-        max_y = std::max(max_y, val);
-        min_y = std::min(min_y, val);
-      }
-    }
+    populateStdDevs();
+    computeYBounds();
 
     const bool is_vdos =
         hist->file_suffix == "_VDOS" || hist->title == "Vibrational Density of States";
@@ -194,6 +224,58 @@ struct PdfHistogramRenderer {
         pdf_add_line(pdf, page, static_cast<float>(px0), static_cast<float>(pdf_y),
                      static_cast<float>(px1), static_cast<float>(pdf_y), 1.8F, axis_col);
       }
+    }
+  }
+
+  void drawVarianceBands() const {
+    if (!config->show_variance_band || std_devs.empty()) {
+      return;
+    }
+    std::size_t band_ci = 0;
+    for (const auto &[key, vals] : partials) {
+      uint32_t const col = parseHexColor(detail::color(band_ci++, config->palette));
+      const auto sigma_it = std_devs.find(key);
+      if (sigma_it == std_devs.end()) {
+        continue;
+      }
+      const std::size_t num_points =
+          std::min({hist->bins.size(), vals.size(), sigma_it->second.size()});
+      if (num_points <= 1) {
+        continue;
+      }
+      uint32_t const shade_col = blendColor(
+          {
+              .fg = col,
+              .bg = bg_col,
+          },
+          static_cast<real_t>(0.22));
+      std::vector<float> x_coords;
+      std::vector<float> y_coords;
+      x_coords.reserve(num_points * 2);
+      y_coords.reserve(num_points * 2);
+
+      for (std::size_t i = 0; i < num_points; ++i) {
+        const real_t screen_x =
+            detail::mapValue(hist->bins[i], xScale.min, xScale.max, px0, px1);
+        const real_t upper_y = std::clamp(
+            detail::mapValue(vals[i] + sigma_it->second[i], yScale.min, yScale.max, py1, py0), py0,
+            py1);
+        x_coords.push_back(static_cast<float>(screen_x));
+        y_coords.push_back(static_cast<float>(toPdfY(upper_y)));
+      }
+      for (std::size_t idx = num_points; idx > 0; --idx) {
+        const std::size_t pt_idx = idx - 1;
+        const real_t screen_x =
+            detail::mapValue(hist->bins[pt_idx], xScale.min, xScale.max, px0, px1);
+        const real_t lower_y =
+            std::clamp(detail::mapValue(vals[pt_idx] - sigma_it->second[pt_idx], yScale.min,
+                                        yScale.max, py1, py0),
+                       py0, py1);
+        x_coords.push_back(static_cast<float>(screen_x));
+        y_coords.push_back(static_cast<float>(toPdfY(lower_y)));
+      }
+      pdf_add_filled_polygon(pdf, page, x_coords.data(), y_coords.data(),
+                             static_cast<int>(x_coords.size()), 0.0F, shade_col);
     }
   }
 
@@ -374,6 +456,7 @@ void renderHistogramAsPdf(const correlation::analysis::Histogram &hist, const st
   if (renderer.prepareData()) {
     renderer.drawGridAndTicks();
     renderer.drawEmphasisLines();
+    renderer.drawVarianceBands();
     renderer.drawAreaFills();
     auto const legend_items = renderer.drawPolylines();
     renderer.drawMarkers();

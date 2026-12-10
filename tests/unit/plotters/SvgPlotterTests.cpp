@@ -505,4 +505,30 @@ TEST(SvgPlotterTests, VdosPlotClampsYMinToZeroAndEmitsTwoYTicks) {
   EXPECT_EQ(y_tick_count, 2U);
 }
 
+TEST(SvgPlotterTests, RendersVarianceBandWhenEnabledAndOmitsWhenDisabled) {
+  Histogram hist;
+  hist.title = "Trajectory Mean g(r)";
+  hist.bins = {1.0, 2.0, 3.0, 4.0};
+  hist.partials["Total"] = {static_cast<real_t>(0.5), static_cast<real_t>(1.5),
+                            static_cast<real_t>(1.0), static_cast<real_t>(0.8)};
+  hist.variances["Total"] = {static_cast<real_t>(0.04), static_cast<real_t>(0.25),
+                             static_cast<real_t>(0.09), static_cast<real_t>(0.01)};
+  hist.compute_count = 5;
+
+  PlotConfig config;
+  config.show_variance_band = true;
+  const std::string svg_with_band = renderHistogramAsSvg(hist, config);
+  EXPECT_NE(svg_with_band.find("fill-opacity=\"0.22\""), std::string::npos);
+
+  config.show_variance_band = false;
+  const std::string svg_without_band = renderHistogramAsSvg(hist, config);
+  EXPECT_EQ(svg_without_band.find("fill-opacity=\"0.22\""), std::string::npos);
+
+  // Single-frame histogram (no variances) should never emit variance band polygon
+  hist.variances.clear();
+  config.show_variance_band = true;
+  const std::string svg_no_var = renderHistogramAsSvg(hist, config);
+  EXPECT_EQ(svg_no_var.find("fill-opacity=\"0.22\""), std::string::npos);
+}
+
 } // namespace correlation::testing

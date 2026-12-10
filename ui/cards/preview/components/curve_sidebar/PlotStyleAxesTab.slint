@@ -220,6 +220,16 @@ export component PlotStyleAxesTab inherits ScrollView {
                     }
                 }
             }
+
+            CheckBoxRow {
+                text: "Variance Band (±1σ)";
+                check_state_bool: root.axis_settings.show_variance_band;
+                tooltip_text: "Toggle shaded ±1σ trajectory variance bands around averaged curves.";
+                checked_state_changed(s) => {
+                    root.axis_settings.show_variance_band = s;
+                    root.apply_axis_settings();
+                }
+            }
         }
 
         // 5-8. Axis Ranges, Tick Steps, Minor Subdivisions & Scaling

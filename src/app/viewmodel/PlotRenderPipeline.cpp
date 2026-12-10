@@ -46,6 +46,7 @@ namespace {
          std::abs(lhs.y_major_step - rhs.y_major_step) < 1e-4 &&
          lhs.minor_subdivisions == rhs.minor_subdivisions && lhs.show_legend == rhs.show_legend &&
          lhs.show_markers == rhs.show_markers && lhs.fill_area == rhs.fill_area &&
+         lhs.show_variance_band == rhs.show_variance_band &&
          lhs.manual_x_min == rhs.manual_x_min && lhs.manual_x_max == rhs.manual_x_max &&
          lhs.manual_y_min == rhs.manual_y_min && lhs.manual_y_max == rhs.manual_y_max &&
          lhs.reference_lines.size() == rhs.reference_lines.size();

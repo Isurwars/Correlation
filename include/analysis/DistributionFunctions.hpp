@@ -242,6 +242,13 @@ struct Histogram {
   /// Maps a partial key to its smoothed histogram values.
   std::map<std::string, std::vector<real_t>> smoothed_partials;
 
+  /// Maps a partial key to its unbiased sample variance across accumulated frames.
+  /// Empty for single-frame histograms (compute_count <= 1).
+  std::map<std::string, std::vector<real_t>> variances;
+
+  /// Maps a partial key to its smoothed variance (smoothed_sigma^2) when smoothing is applied.
+  std::map<std::string, std::vector<real_t>> smoothed_variances;
+
   int compute_count = 1; ///< Number of frames/contributions accumulated in this histogram.
 };
 
