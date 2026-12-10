@@ -12,8 +12,11 @@
 #include "plotters/PlotTypes.hpp"
 #include "plotters/pdfgen.h"
 
+#include <charconv>
 #include <cstdint>
+#include <numbers>
 #include <string>
+#include <string_view>
 
 namespace correlation::plotters::pdf_detail {
 

@@ -299,7 +299,7 @@ add_library(render3d_obj OBJECT ${RENDER3D_SOURCES})
 target_include_directories(render3d_obj PRIVATE
     ${PROJECT_SOURCE_DIR}/include
 )
-target_link_libraries(render3d_obj PRIVATE correlation_config correlation_simd_options)
+target_link_libraries(render3d_obj PRIVATE TBB::tbb correlation_config correlation_simd_options)
 if(TARGET Vulkan::Vulkan)
     target_link_libraries(render3d_obj PRIVATE Vulkan::Vulkan)
 endif()
