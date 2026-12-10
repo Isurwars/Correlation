@@ -58,17 +58,18 @@ export component TextField {
             inner_layout := HorizontalLayout {
                 padding_left: root.has_leading ? MaterialStyleMetrics.padding_2 : MaterialStyleMetrics.padding_8;
                 padding_right: root.has_trailing ? MaterialStyleMetrics.padding_2 : MaterialStyleMetrics.padding_8;
-                padding_top: MaterialStyleMetrics.padding_2;
-                padding_bottom: self.padding_top;
                 spacing: MaterialStyleMetrics.spacing_2;
 
-                if root.has_leading: IconButton {
-                    icon: root.leading_icon;
-                    enabled: root.enabled;
-                    inline: root.dense;
+                if root.has_leading: VerticalLayout {
+                    alignment: center;
+                    IconButton {
+                        icon: root.leading_icon;
+                        enabled: root.enabled;
+                        inline: root.dense;
 
-                    clicked => {
-                        root.leading_icon_clicked();
+                        clicked => {
+                            root.leading_icon_clicked();
+                        }
                     }
                 }
 
@@ -160,13 +161,17 @@ export component TextField {
                     }
                 }
 
-                if root.trailing_icon.width > 0 && root.trailing_icon.height > 0: IconButton {
-                    icon: root.trailing_icon;
-                    enabled: root.enabled;
-                    has_error: root.has_error;
+                if root.trailing_icon.width > 0 && root.trailing_icon.height > 0: VerticalLayout {
+                    alignment: center;
+                    IconButton {
+                        icon: root.trailing_icon;
+                        enabled: root.enabled;
+                        inline: root.dense;
+                        has_error: root.has_error;
 
-                    clicked => {
-                        root.trailing_icon_clicked();
+                        clicked => {
+                            root.trailing_icon_clicked();
+                        }
                     }
                 }
             }

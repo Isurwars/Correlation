@@ -152,11 +152,14 @@ export component InputSelect {
                     padding_right: MaterialStyleMetrics.padding_12;
                     spacing: MaterialStyleMetrics.spacing_8;
 
-                    if root.leading_icon.width > 0: Image {
-                        width: 18px;
-                        height: 18px;
-                        source: root.leading_icon;
-                        colorize: root.enabled ? MaterialPalette.primary : MaterialPalette.on_surface_variant;
+                    if root.leading_icon.width > 0: VerticalLayout {
+                        alignment: center;
+                        Image {
+                            width: 18px;
+                            height: 18px;
+                            source: root.leading_icon;
+                            colorize: root.enabled ? MaterialPalette.primary : MaterialPalette.on_surface_variant;
+                        }
                     }
 
                     VerticalLayout {
@@ -178,30 +181,36 @@ export component InputSelect {
                         }
                     }
 
-                    if root.wheel_cycling && root.items.length > 0: Rectangle {
-                        height: 20px;
-                        background: MaterialPalette.primary_container;
-                        border-radius: 10px;
+                    if root.wheel_cycling && root.items.length > 0: VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            height: 20px;
+                            background: MaterialPalette.primary_container;
+                            border-radius: 10px;
 
-                        HorizontalLayout {
-                            padding_left: 8px;
-                            padding_right: 8px;
-                            alignment: center;
-                            MaterialText {
-                                text: "\{root.current_index + 1} / \{root.items.length}";
-                                style: MaterialTypography.label_small;
-                                color: MaterialPalette.on_primary_container;
-                                vertical-alignment: center;
+                            HorizontalLayout {
+                                padding_left: 8px;
+                                padding_right: 8px;
+                                alignment: center;
+                                MaterialText {
+                                    text: "\{root.current_index + 1} / \{root.items.length}";
+                                    style: MaterialTypography.label_small;
+                                    color: MaterialPalette.on_primary_container;
+                                    vertical-alignment: center;
+                                }
                             }
                         }
                     }
 
-                    Image {
-                        width: 20px;
-                        height: 20px;
-                        source: root.is_open ? Icons.arrow_drop_up : Icons.arrow_drop_down;
-                        colorize: (root.is_open || touch_area.has-hover) ? MaterialPalette.primary : MaterialPalette.on_surface_variant;
-                        animate colorize { duration: 150ms; }
+                    VerticalLayout {
+                        alignment: center;
+                        Image {
+                            width: 20px;
+                            height: 20px;
+                            source: root.is_open ? Icons.arrow_drop_up : Icons.arrow_drop_down;
+                            colorize: (root.is_open || touch_area.has-hover) ? MaterialPalette.primary : MaterialPalette.on_surface_variant;
+                            animate colorize { duration: 150ms; }
+                        }
                     }
                 }
             }
