@@ -1,6 +1,12 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+## [4.13.1] - 2026-12-10
+
+### 🐛 Bug Fixes
+- **Portable Linux/macOS Release Binaries (`cmake/SIMD.cmake`)**:
+  - Gated Linux and macOS host CPU AVX2/AVX-512 probing behind `CORRELATION_OPTIMIZE_NATIVE` (default `OFF`, matching Windows) so CI-built release artifacts (`correlation-bin` AUR, AppImage, DEB, RPM, TGZ) no longer emit `-mavx512f -mfma` instructions from AVX-512 build runners and crash with `SIGILL` on CPUs without AVX-512 (`9a3d03b4`).
+
 ## [4.13.0] - 2026-12-10
 
 ### 🚀 Features & Architecture
