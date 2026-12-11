@@ -10,38 +10,35 @@ set(CORRELATION_SIMD_FLAGS "")
 set(HOST_HAS_AVX512 FALSE)
 set(HOST_HAS_AVX2 FALSE)
 
-if (CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")
-  execute_process(
-    COMMAND grep -m1 flags /proc/cpuinfo
-    OUTPUT_VARIABLE CPU_FLAGS_LINE
-    OUTPUT_STRIP_TRAILING_WHITESPACE
-    ERROR_QUIET
-  )
-  if (CPU_FLAGS_LINE MATCHES "avx512f")
-    set(HOST_HAS_AVX512 TRUE)
-  endif()
-  if (CPU_FLAGS_LINE MATCHES "avx2")
-    set(HOST_HAS_AVX2 TRUE)
-  endif()
-elseif (CMAKE_HOST_SYSTEM_NAME STREQUAL "Darwin")
-  execute_process(
-    COMMAND sysctl -n machdep.cpu.features
-    OUTPUT_VARIABLE CPU_FLAGS_LINE
-    OUTPUT_STRIP_TRAILING_WHITESPACE
-    ERROR_QUIET
-  )
-  string(TOLOWER "${CPU_FLAGS_LINE}" CPU_FLAGS_LINE)
-  if (CPU_FLAGS_LINE MATCHES "avx512f")
-    set(HOST_HAS_AVX512 TRUE)
-  endif()
-  if (CPU_FLAGS_LINE MATCHES "avx2")
-    set(HOST_HAS_AVX2 TRUE)
-  endif()
-elseif (CMAKE_HOST_SYSTEM_NAME STREQUAL "Windows")
-  # On Windows, we only enable SIMD if CORRELATION_OPTIMIZE_NATIVE is ON.
-  # This prevents 'Illegal Instruction' crashes on older CPUs when the compiler
-  # capability is misaligned with the host hardware.
-  if (CORRELATION_OPTIMIZE_NATIVE)
+if (CORRELATION_OPTIMIZE_NATIVE)
+  if (CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")
+    execute_process(
+      COMMAND grep -m1 flags /proc/cpuinfo
+      OUTPUT_VARIABLE CPU_FLAGS_LINE
+      OUTPUT_STRIP_TRAILING_WHITESPACE
+      ERROR_QUIET
+    )
+    if (CPU_FLAGS_LINE MATCHES "avx512f")
+      set(HOST_HAS_AVX512 TRUE)
+    endif()
+    if (CPU_FLAGS_LINE MATCHES "avx2")
+      set(HOST_HAS_AVX2 TRUE)
+    endif()
+  elseif (CMAKE_HOST_SYSTEM_NAME STREQUAL "Darwin")
+    execute_process(
+      COMMAND sysctl -n machdep.cpu.features
+      OUTPUT_VARIABLE CPU_FLAGS_LINE
+      OUTPUT_STRIP_TRAILING_WHITESPACE
+      ERROR_QUIET
+    )
+    string(TOLOWER "${CPU_FLAGS_LINE}" CPU_FLAGS_LINE)
+    if (CPU_FLAGS_LINE MATCHES "avx512f")
+      set(HOST_HAS_AVX512 TRUE)
+    endif()
+    if (CPU_FLAGS_LINE MATCHES "avx2")
+      set(HOST_HAS_AVX2 TRUE)
+    endif()
+  elseif (CMAKE_HOST_SYSTEM_NAME STREQUAL "Windows")
     check_cxx_compiler_flag("/arch:AVX512" COMPILER_SUPPORTS_AVX512)
     if (COMPILER_SUPPORTS_AVX512)
       set(HOST_HAS_AVX512 TRUE)
@@ -69,7 +66,11 @@ if (NOT MSVC)
     endif()
   endif()
   if (NOT CORRELATION_SIMD_FLAGS)
-    message(STATUS "SIMD: No AVX support detected – using scalar fallback")
+    if (CORRELATION_OPTIMIZE_NATIVE)
+      message(STATUS "SIMD: No AVX support detected – using portable baseline")
+    else()
+      message(STATUS "SIMD: Native AVX disabled (portable build; set -DCORRELATION_OPTIMIZE_NATIVE=ON for host AVX2/AVX-512)")
+    endif()
   endif()
 else()
   if (HOST_HAS_AVX512 AND COMPILER_SUPPORTS_AVX512)
