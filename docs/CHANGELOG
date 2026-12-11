@@ -1,6 +1,23 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+## [4.14.0] - 2026-12-11
+
+### 🚀 Features & Architecture
+- **Frozen Phonon Harmonic Calculator & Dense Eigensolver (`FrozenPhononCalculator`, `Eigensolver`, `CorrelationEngine`, `CliParser`, `src/bindings/mlip_phonon_bindings.cpp`)**:
+  - Added `FrozenPhononCalculator` with finite-displacement force-constant and dynamical-matrix construction, translational/rotational acoustic sum rule and symmetry enforcement, Monkhorst–Pack $\mathbf{q}$-mesh dispersion, total and species-projected partial phonon DOS, harmonic thermodynamics (zero-point energy, vibrational free energy, entropy, heat capacity $C_V$), and joint Eliashberg evaluation with zero extra MLIP force evaluations.
+  - Added header-only dense real-symmetric and complex-Hermitian `Eigensolver`, CLI configuration options (`--phonon-disp-step`, `--phonon-supercell`, `--phonon-q-mesh`, `--phonon-dos-sigma`), and Python/NumPy bindings (`tests/test_frozen_phonon.py`).
+- **Canonical 7-Group Analysis Taxonomy & Deterministic UI Ordering (`CalculatorGroups.hpp`, `BaseCalculator`, `AppControllerCalculators`, `OptionsSyncService`, `CliParser`, `main_cli`)**:
+  - Replaced 11 fragmented/synonym calculator group strings (`Dynamical`/`Dynamics`, `Scattering`/`Diffraction`, the 18-calculator `Structural` bucket, and `Radial`/`Diffraction`/`Advanced` singletons) with a centralized `CalculatorGroups.hpp` registry defining 7 balanced canonical groups: **Distributions & Correlations**, **Scattering & Diffraction**, **Local Order & Coordination**, **Crystals & Defects**, **Topology & Porosity**, **Dynamics & Vibrations**, and **Electronic & ML**.
+  - Replaced static-initialization-order UI grouping with deterministic canonical group sorting (expanding **Distributions & Correlations** by default) and alphabetical sorting within each group.
+  - Decoupled parameter-card visibility in `OptionsSyncService::updateActiveGroupFlags()` from raw group strings using calculator short names, and synchronized CLI `--disable-groups` help and matching with backwards-compatible legacy aliases (`radial`, `angular`, `spatial`, `advanced`, `diffraction`, `structural`, `rings`, `dynamic`, `dynamical`, `ml`).
+- **Fine-Grained MLIP Progress Reporting & EWMA ETA Smoothing (`OnboardingController`, `TDOSCalculator`, `EliashbergCalculator`, `CorrelationEngine`, `AnalysisDispatcher`)**:
+  - Propagated `progress_callback` into `TDOSCalculator`, `EliashbergCalculator` (per-frame and per-atom finite-displacement), and `FrozenPhononCalculator`, and added EWMA progress-rate ETA estimation (`formatEtaFromRemaining`) in `OnboardingController`.
+
+### 🧪 Testing
+- **Unit & Integration Tests (`CalculatorFactoryTests`, `FrozenPhononCalculatorTests`, `EigensolverTests`, `AppControllerTests`, `OptionsSyncServiceTests`, `test_frozen_phonon.py`)**:
+  - Added canonical group invariant and CLI legacy-alias tests (`AllBuiltInCalculatorsUseCanonicalGroups`, `CanonicalGroupSortOrderAndAliases`), analytic monatomic/diatomic harmonic phonon and dense eigensolver tests, and updated GUI/calculator group assertions across the test suite.
+
 ## [4.13.1] - 2026-12-10
 
 ### 🐛 Bug Fixes
