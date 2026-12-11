@@ -9,8 +9,10 @@
 #include "pipeline/detail/ExpressionVMInternal.hpp"
 
 #include <cctype>
-#include <charconv>
+#include <cerrno>
 #include <cstddef>
+#include <cstdlib>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -94,6 +96,35 @@ namespace {
   }
 }
 
+[[nodiscard]] bool parseNumberPrefix(std::string_view slice, double &out_val,
+                                     std::size_t &consumed) {
+  std::size_t scan = 0U;
+  while (scan < slice.size()) {
+    const char chr = slice[scan];
+    const bool is_num_char = std::isdigit(static_cast<unsigned char>(chr)) != 0 || chr == '.' ||
+                             chr == 'e' || chr == 'E' ||
+                             ((chr == '+' || chr == '-') && scan > 0U &&
+                              (slice[scan - 1U] == 'e' || slice[scan - 1U] == 'E'));
+    if (!is_num_char) {
+      break;
+    }
+    ++scan;
+  }
+  if (scan == 0U) {
+    return false;
+  }
+  const std::string buf(slice.substr(0U, scan));
+  errno = 0;
+  char *end_ptr = nullptr;
+  const double parsed = std::strtod(buf.c_str(), &end_ptr);
+  if (errno != 0 || end_ptr == buf.c_str()) {
+    return false;
+  }
+  out_val = parsed;
+  consumed = static_cast<std::size_t>(end_ptr - buf.c_str());
+  return true;
+}
+
 } // namespace
 
 [[nodiscard]] std::vector<Token> tokenize(std::string_view src) {
@@ -110,14 +141,11 @@ namespace {
         (cur == '.' && pos + 1U < src.size() &&
          std::isdigit(static_cast<unsigned char>(src[pos + 1U])) != 0)) {
       double val = 0.0;
-      const char *begin_ptr = src.data() + pos;
-      const char *end_ptr = src.data() + src.size();
-      const auto [ptr, ec] = std::from_chars(begin_ptr, end_ptr, val);
-      if (ec != std::errc{}) {
+      std::size_t len = 0U;
+      if (!parseNumberPrefix(src.substr(pos), val, len)) {
         tokens.push_back({.kind = TokenKind::Invalid, .text = src.substr(start, 1U), .pos = start});
         ++pos;
       } else {
-        const auto len = static_cast<std::size_t>(ptr - begin_ptr);
         pos += len;
         tokens.push_back({.kind = TokenKind::Number,
                           .text = src.substr(start, len),

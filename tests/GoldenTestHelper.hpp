@@ -110,11 +110,10 @@ public:
       throw std::runtime_error("Golden JSON parse error: expected number at offset " +
                                std::to_string(pos_));
     }
-    double val = 0.0;
-    const auto *begin_ptr = text_.data() + start;
-    const auto *end_ptr = text_.data() + pos_;
-    const auto [ptr, err] = std::from_chars(begin_ptr, end_ptr, val);
-    if (err != std::errc{} || ptr != end_ptr) {
+    const std::string num_str(text_.substr(start, pos_ - start));
+    char *end_ptr = nullptr;
+    const double val = std::strtod(num_str.c_str(), &end_ptr);
+    if (end_ptr != num_str.c_str() + num_str.size()) {
       throw std::runtime_error("Golden JSON parse error: invalid number at offset " +
                                std::to_string(start));
     }

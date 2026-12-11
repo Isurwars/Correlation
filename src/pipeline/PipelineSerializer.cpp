@@ -13,9 +13,10 @@
 
 #include <array>
 #include <cctype>
-#include <charconv>
+#include <cerrno>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <fstream>
 #include <iomanip>
 #include <map>
@@ -239,14 +240,32 @@ parsePrimitiveOrContainer(std::string_view src, std::size_t &pos, JsonDom &dom,
     return node_idx;
   }
 
-  double num = 0.0;
-  const char *begin_ptr = src.data() + pos;
-  const char *end_ptr = src.data() + src.size();
-  const auto [ptr, ec] = std::from_chars(begin_ptr, end_ptr, num);
-  if (ec != std::errc{}) {
+  std::size_t scan = pos;
+  if (scan < src.size() && (src[scan] == '-' || src[scan] == '+')) {
+    ++scan;
+  }
+  while (scan < src.size()) {
+    const char chr = src[scan];
+    const bool is_num_char = std::isdigit(static_cast<unsigned char>(chr)) != 0 || chr == '.' ||
+                             chr == 'e' || chr == 'E' ||
+                             ((chr == '+' || chr == '-') && scan > pos &&
+                              (src[scan - 1U] == 'e' || src[scan - 1U] == 'E'));
+    if (!is_num_char) {
+      break;
+    }
+    ++scan;
+  }
+  if (scan == pos) {
     return std::unexpected("Invalid JSON token at position " + std::to_string(pos));
   }
-  pos += static_cast<std::size_t>(ptr - begin_ptr);
+  const std::string num_buf(src.substr(pos, scan - pos));
+  errno = 0;
+  char *end_ptr = nullptr;
+  const double num = std::strtod(num_buf.c_str(), &end_ptr);
+  if (errno != 0 || end_ptr == num_buf.c_str()) {
+    return std::unexpected("Invalid JSON token at position " + std::to_string(pos));
+  }
+  pos += static_cast<std::size_t>(end_ptr - num_buf.c_str());
   dom.nodes[node_idx].kind = JsonNode::Kind::Number;
   dom.nodes[node_idx].num_val = num;
   return node_idx;
