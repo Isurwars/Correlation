@@ -98,7 +98,9 @@ using Quat4d = std::array<double, 4>;
 class GrainUnionFind {
 public:
   explicit GrainUnionFind(std::size_t count) : parent_(count) {
-    std::ranges::iota(parent_, 0U);
+    for (std::size_t idx = 0; idx < count; ++idx) {
+      parent_[idx] = idx;
+    }
   }
 
   [[nodiscard]] std::size_t find(std::size_t node) noexcept {
