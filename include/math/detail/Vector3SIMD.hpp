@@ -12,6 +12,7 @@
 #include "math/SIMDConfig.hpp"
 
 #include <array>
+#include <concepts>
 #include <cstddef>
 
 namespace correlation::math {
@@ -48,6 +49,20 @@ public:
   explicit Vector3(const std::array<double, 3> &arr) noexcept {
     CORRELATION_ALIGN(32) std::array<double, 4> temp = {arr[0], arr[1], arr[2], 0.0};
     _mm256_store_pd(data_.data(), _mm256_load_pd(temp.data()));
+  }
+
+  /**
+   * @brief Converting constructor from another Vector3 scalar type (e.g. Vector3<float>).
+   * @tparam U Source scalar type.
+   * @param other Source vector.
+   */
+  template <typename U>
+    requires(!std::same_as<U, double>)
+  explicit Vector3(const Vector3<U> &other) noexcept {
+    data_[0] = static_cast<double>(other.x());
+    data_[1] = static_cast<double>(other.y());
+    data_[2] = static_cast<double>(other.z());
+    data_[3] = 0.0;
   }
 
   /**
