@@ -17,6 +17,7 @@
 #include "cli/ConvertCommand.hpp"
 #include "math/Smoothing.hpp"
 
+#include <array>
 #include <span>
 #include <string>
 
@@ -80,6 +81,12 @@ struct CliOptions {
       correlation::analysis::CouplingEstimationMode::TrajectoryFluctuation; ///< Coupling mode.
   real_t eliashberg_disp_step =
       static_cast<real_t>(0.02); ///< Finite-displacement perturbation amplitude (Å).
+  real_t phonon_disp_step =
+      static_cast<real_t>(0.01); ///< Frozen-phonon finite-displacement step δ (Å).
+  std::array<int, 3> phonon_supercell{1, 1, 1}; ///< Frozen-phonon supercell replication (na nb nc).
+  std::array<int, 3> phonon_q_mesh{1, 1, 1};    ///< Frozen-phonon Monkhorst-Pack q-mesh.
+  real_t phonon_dos_sigma_mev =
+      static_cast<real_t>(0.5); ///< Frozen-phonon DOS Gaussian broadening (meV).
 };
 
 /**

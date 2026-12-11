@@ -33,7 +33,7 @@ class MSDCalculator : public ITemporalCalculator {
 public:
   [[nodiscard]] std::string_view getName() const override { return "Mean Squared Displacement"; }
   [[nodiscard]] std::string_view getShortName() const override { return "MSD"; }
-  [[nodiscard]] std::string_view getGroup() const override { return "Dynamical"; }
+  [[nodiscard]] std::string_view getGroup() const override { return groups::kDynamicsVibrations; }
   [[nodiscard]] std::string_view getDescription() const override {
     return "Computes the Mean Squared Displacement (MSD) and diffusion "
            "coefficient via the Einstein relation.";

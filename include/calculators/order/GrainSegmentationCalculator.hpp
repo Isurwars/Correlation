@@ -61,7 +61,7 @@ class GrainSegmentationCalculator : public BaseCalculator {
 public:
   [[nodiscard]] std::string_view getName() const override { return "GrainSegmentation"; }
   [[nodiscard]] std::string_view getShortName() const override { return "grains"; }
-  [[nodiscard]] std::string_view getGroup() const override { return "Structural"; }
+  [[nodiscard]] std::string_view getGroup() const override { return groups::kCrystalsDefects; }
   [[nodiscard]] std::string_view getDescription() const override {
     return "Segments polycrystalline microstructures into grains using PTM quaternion "
            "misorientation.";

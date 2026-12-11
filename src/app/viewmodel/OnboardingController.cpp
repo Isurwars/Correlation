@@ -157,26 +157,38 @@ OnboardingController::OnboardingController(::AppWindow &window, TrajectoryLoader
                                            AppController &controller)
     : window_(window), loader_(loader), controller_(controller) {}
 
-std::string OnboardingController::formatEta(float progress, double elapsed_s) {
+std::string OnboardingController::formatEtaFromRemaining(float progress, double remaining_s) {
   const float frac = std::clamp(progress, 0.0F, 1.0F);
   const int percent = static_cast<int>(std::lround(frac * 100.0F));
+  if (!(remaining_s > 0.0) || !std::isfinite(remaining_s) || frac >= 1.0F) {
+    return std::format("{}%", percent);
+  }
+  if (remaining_s >= 60.0) {
+    const int mins = static_cast<int>(remaining_s / 60.0);
+    const int secs = static_cast<int>(std::lround(remaining_s)) % 60;
+    return std::format("{}% · ~{} m {} s left", percent, mins, secs);
+  }
+  return std::format("{}% · ~{} s left", percent, static_cast<int>(std::ceil(remaining_s)));
+}
+
+std::string OnboardingController::formatEta(float progress, double elapsed_s) {
+  const float frac = std::clamp(progress, 0.0F, 1.0F);
   constexpr float MIN_RELIABLE_PROGRESS = 0.05F;
   constexpr double MIN_RELIABLE_SECONDS = 1.0;
   if (frac < MIN_RELIABLE_PROGRESS || elapsed_s < MIN_RELIABLE_SECONDS || frac >= 1.0F) {
-    return std::format("{}%", percent);
+    return formatEtaFromRemaining(frac, -1.0);
   }
   const double remaining =
       elapsed_s * (1.0 - static_cast<double>(frac)) / static_cast<double>(frac);
-  if (remaining >= 60.0) {
-    const int mins = static_cast<int>(remaining / 60.0);
-    const int secs = static_cast<int>(std::lround(remaining)) % 60;
-    return std::format("{}% · ~{} m {} s left", percent, mins, secs);
-  }
-  return std::format("{}% · ~{} s left", percent, static_cast<int>(std::ceil(remaining)));
+  return formatEtaFromRemaining(frac, remaining);
 }
 
 void OnboardingController::beginRun() {
   run_start_ = std::chrono::steady_clock::now();
+  last_progress_time_ = run_start_;
+  last_progress_ = 0.0F;
+  ewma_rate_ = 0.0;
+  rate_samples_ = 0;
   last_run_snapshot_ = captureSnapshot(window_.get_analysis_options());
   const auto &state = window_.global<OnboardingState>();
   state.set_eta_text("");
@@ -184,9 +196,31 @@ void OnboardingController::beginRun() {
 }
 
 void OnboardingController::updateProgress(float progress) {
-  const std::chrono::duration<double> elapsed = std::chrono::steady_clock::now() - run_start_;
-  window_.global<OnboardingState>().set_eta_text(
-      slint::SharedString(formatEta(progress, elapsed.count())));
+  const auto now = std::chrono::steady_clock::now();
+  const float frac = std::clamp(progress, 0.0F, 1.0F);
+  const std::chrono::duration<double> elapsed = now - run_start_;
+  const std::chrono::duration<double> delta_t = now - last_progress_time_;
+  const auto delta_p = static_cast<double>(frac - last_progress_);
+
+  if (delta_p > 1e-4 && delta_t.count() > 1e-3) {
+    const double inst_rate = delta_p / delta_t.count();
+    constexpr double EWMA_ALPHA = 0.35;
+    ewma_rate_ =
+        (rate_samples_ == 0) ? inst_rate : (EWMA_ALPHA * inst_rate + (1.0 - EWMA_ALPHA) * ewma_rate_);
+    last_progress_ = frac;
+    last_progress_time_ = now;
+    ++rate_samples_;
+  }
+
+  std::string eta_str;
+  if (ewma_rate_ > 1e-9 && frac > 0.01F && frac < 1.0F &&
+      (elapsed.count() >= 0.5 || rate_samples_ >= 2)) {
+    const double remaining_s = (1.0 - static_cast<double>(frac)) / ewma_rate_;
+    eta_str = formatEtaFromRemaining(frac, remaining_s);
+  } else {
+    eta_str = formatEta(frac, elapsed.count());
+  }
+  window_.global<OnboardingState>().set_eta_text(slint::SharedString(eta_str));
 }
 
 void OnboardingController::endRun() {

@@ -85,6 +85,7 @@ add_executable(correlation_unit_tests
     unit/calculators/HyperuniformityCalculatorTests.cpp
     unit/calculators/MLIPCalculatorTests.cpp
     unit/calculators/EliashbergCalculatorTests.cpp
+    unit/calculators/FrozenPhononCalculatorTests.cpp
     unit/calculators/SpinChargeCorrelationTests.cpp
     unit/calculators/LDOSPostProcessorTests.cpp
     unit/calculators/TDOSCalculatorTests.cpp
@@ -120,6 +121,7 @@ add_executable(correlation_unit_tests
     unit/math/SpecialFunctionsTests.cpp
     unit/math/SmoothingTests.cpp
     unit/math/FFTUtilsTests.cpp
+    unit/math/EigensolverTests.cpp
     unit/math/ConstantsTests.cpp
     unit/render3d/Math3DTests.cpp
     unit/render3d/Camera3DTests.cpp

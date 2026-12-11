@@ -35,7 +35,7 @@ class TetrahedralCalculator : public BaseCalculator {
 public:
   [[nodiscard]] std::string_view getName() const override { return "Tetrahedral"; }
   [[nodiscard]] std::string_view getShortName() const override { return "q_tet"; }
-  [[nodiscard]] std::string_view getGroup() const override { return "Structural"; }
+  [[nodiscard]] std::string_view getGroup() const override { return groups::kLocalOrder; }
   [[nodiscard]] std::string_view getDescription() const override {
     return "Computes Chau-Hardwick tetrahedral order parameter (q_tet) for 4-fold networks.";
   }

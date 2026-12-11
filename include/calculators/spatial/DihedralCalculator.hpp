@@ -67,7 +67,7 @@ class DihedralCalculator : public BaseCalculator {
 public:
   [[nodiscard]] std::string_view getName() const override { return "Dihedral Angles (Histogram)"; }
   [[nodiscard]] std::string_view getShortName() const override { return "Dihedral"; }
-  [[nodiscard]] std::string_view getGroup() const override { return "Structural"; }
+  [[nodiscard]] std::string_view getGroup() const override { return groups::kDistributions; }
   [[nodiscard]] std::string_view getDescription() const override {
     return "Computes 4-body dihedral angle histograms for structural analysis.";
   }

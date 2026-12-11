@@ -101,4 +101,54 @@ TEST(CalculatorFactoryTests, BaseCalculatorSatisfiesSegregatedContracts) {
   });
 }
 
+TEST(CalculatorFactoryTests, AllBuiltInCalculatorsUseCanonicalGroups) {
+  namespace groups = correlation::calculators::groups;
+  const auto &calculators = CalculatorFactory::instance().getCalculators();
+  ASSERT_FALSE(calculators.empty());
+  for (const auto &calc : calculators) {
+    if (calc->getName() == "MockCalculator") {
+      continue;
+    }
+    EXPECT_LT(groups::groupSortOrder(calc->getGroup()), groups::kCanonicalGroups.size())
+        << "Calculator '" << calc->getName() << "' uses non-canonical group '" << calc->getGroup()
+        << "'";
+  }
+}
+
+TEST(CalculatorFactoryTests, CanonicalGroupSortOrderAndAliases) {
+  namespace groups = correlation::calculators::groups;
+  EXPECT_EQ(groups::groupSortOrder(groups::kDistributions), 0U);
+  EXPECT_EQ(groups::groupSortOrder(groups::kScattering), 1U);
+  EXPECT_EQ(groups::groupSortOrder(groups::kLocalOrder), 2U);
+  EXPECT_EQ(groups::groupSortOrder(groups::kCrystalsDefects), 3U);
+  EXPECT_EQ(groups::groupSortOrder(groups::kTopologyPorosity), 4U);
+  EXPECT_EQ(groups::groupSortOrder(groups::kDynamicsVibrations), 5U);
+  EXPECT_EQ(groups::groupSortOrder(groups::kElectronicML), 6U);
+  EXPECT_EQ(groups::groupSortOrder("CustomPluginGroup"), groups::kCanonicalGroups.size());
+
+  // Canonical slugs and case-insensitive display names
+  EXPECT_TRUE(groups::matchesGroupToken(groups::kDistributions, "distributions"));
+  EXPECT_TRUE(groups::matchesGroupToken(groups::kDistributions, "distributions & correlations"));
+  EXPECT_TRUE(groups::matchesGroupToken(groups::kScattering, "scattering"));
+  EXPECT_TRUE(groups::matchesGroupToken(groups::kDynamicsVibrations, "dynamics"));
+
+  // Legacy CLI aliases
+  EXPECT_TRUE(groups::matchesGroupToken(groups::kDistributions, "radial"));
+  EXPECT_TRUE(groups::matchesGroupToken(groups::kDistributions, "angular"));
+  EXPECT_TRUE(groups::matchesGroupToken(groups::kDistributions, "spatial"));
+  EXPECT_TRUE(groups::matchesGroupToken(groups::kDistributions, "advanced"));
+  EXPECT_TRUE(groups::matchesGroupToken(groups::kScattering, "diffraction"));
+  EXPECT_TRUE(groups::matchesGroupToken(groups::kLocalOrder, "structural"));
+  EXPECT_TRUE(groups::matchesGroupToken(groups::kCrystalsDefects, "structural"));
+  EXPECT_TRUE(groups::matchesGroupToken(groups::kTopologyPorosity, "rings"));
+  EXPECT_TRUE(groups::matchesGroupToken(groups::kDynamicsVibrations, "dynamic"));
+  EXPECT_TRUE(groups::matchesGroupToken(groups::kDynamicsVibrations, "dynamical"));
+  EXPECT_TRUE(groups::matchesGroupToken(groups::kElectronicML, "ml"));
+  EXPECT_TRUE(groups::matchesGroupToken(groups::kElectronicML, "machine learning"));
+
+  // Non-matching tokens
+  EXPECT_FALSE(groups::matchesGroupToken(groups::kScattering, "radial"));
+  EXPECT_FALSE(groups::matchesGroupToken(groups::kDynamicsVibrations, "topology"));
+}
+
 } // namespace correlation::testing

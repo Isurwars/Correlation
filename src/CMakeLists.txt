@@ -45,6 +45,7 @@ add_library(calculators_obj OBJECT
 
     # Machine learning calculators
     calculators/ml/EliashbergCalculator.cpp
+    calculators/ml/FrozenPhononCalculator.cpp
     calculators/ml/MLIPCalculator.cpp
     calculators/ml/SpinCorrelationCalculator.cpp
     calculators/ml/ChargeCorrelationCalculator.cpp

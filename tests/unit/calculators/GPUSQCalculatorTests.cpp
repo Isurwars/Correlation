@@ -22,7 +22,7 @@ TEST(GPUSQCalculatorTests, DiscoveryInCalculatorFactory) {
   ASSERT_NE(calc, nullptr);
   EXPECT_EQ(calc->getName(), "Static Structure Factor (GPU)");
   EXPECT_EQ(calc->getShortName(), "S_Q_GPU");
-  EXPECT_EQ(calc->getGroup(), "Scattering");
+  EXPECT_EQ(calc->getGroup(), "Scattering & Diffraction");
   EXPECT_EQ(factory.getCalculator("S(Q) — GPU Accelerated"), calc);
   EXPECT_TRUE(calc->isFrameCalculator());
   EXPECT_FALSE(calc->isTrajectoryCalculator());

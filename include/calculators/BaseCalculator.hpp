@@ -9,6 +9,7 @@
 #pragma once
 
 #include "analysis/DistributionFunctions.hpp"
+#include "calculators/CalculatorGroups.hpp"
 #include "calculators/contracts/IFrameCalculator.hpp"
 #include "calculators/contracts/ITrajectoryCalculator.hpp"
 #include "core/Trajectory.hpp"
@@ -43,8 +44,8 @@ public:
   [[nodiscard]] std::string_view getShortName() const override = 0;
 
   /**
-   * @brief Returns the UI group this calculator belongs to (e.g., "Radial",
-   * "Angular", "Dynamic", "Rings").
+   * @brief Returns the canonical UI group this calculator belongs to (see
+   * `correlation::calculators::groups`).
    * @return The group name for UI categorization.
    */
   [[nodiscard]] std::string_view getGroup() const override = 0;

@@ -104,7 +104,7 @@ class SurfaceMeshCalculator : public BaseCalculator {
 public:
   [[nodiscard]] std::string_view getName() const override { return "SurfaceMesh"; }
   [[nodiscard]] std::string_view getShortName() const override { return "surface"; }
-  [[nodiscard]] std::string_view getGroup() const override { return "Structural"; }
+  [[nodiscard]] std::string_view getGroup() const override { return groups::kTopologyPorosity; }
   [[nodiscard]] std::string_view getDescription() const override {
     return "Computes Connolly SES/SAS and Gaussian surface meshes, accessible/inaccessible "
            "volumes, and porous densities.";

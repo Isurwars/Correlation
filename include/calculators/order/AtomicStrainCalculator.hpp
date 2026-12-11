@@ -59,7 +59,7 @@ class AtomicStrainCalculator : public BaseCalculator {
 public:
   [[nodiscard]] std::string_view getName() const override { return "AtomicStrain"; }
   [[nodiscard]] std::string_view getShortName() const override { return "strain"; }
-  [[nodiscard]] std::string_view getGroup() const override { return "Dynamics"; }
+  [[nodiscard]] std::string_view getGroup() const override { return groups::kCrystalsDefects; }
   [[nodiscard]] std::string_view getDescription() const override {
     return "Computes local Green-Lagrangian strain tensor, von Mises shear strain, and D^2_min.";
   }

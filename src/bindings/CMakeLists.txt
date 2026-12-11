@@ -12,6 +12,7 @@ if(BUILD_PYTHON_BINDINGS)
         mlip_graph_bindings.cpp
         mlip_model_bindings.cpp
         mlip_dos_bindings.cpp
+        mlip_phonon_bindings.cpp
     )
 
     # Keep backward compatibility: the library file is named _correlation.so/.pyd

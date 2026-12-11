@@ -18,5 +18,6 @@ void init_mlip(py::module_ &mod) {
   bindMlipInterface(mod);
   bindTdos(mod);
   bindEliashberg(mod);
+  bindFrozenPhonon(mod);
   bindGraphDescriptors(mod);
 }

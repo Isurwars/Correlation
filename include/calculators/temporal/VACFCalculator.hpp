@@ -27,7 +27,7 @@ public:
     return "Velocity Autocorrelation Function";
   }
   [[nodiscard]] std::string_view getShortName() const override { return "VACF"; }
-  [[nodiscard]] std::string_view getGroup() const override { return "Dynamical"; }
+  [[nodiscard]] std::string_view getGroup() const override { return groups::kDynamicsVibrations; }
   [[nodiscard]] std::string_view getDescription() const override {
     return "Computes the Velocity Autocorrelation Function (VACF).";
   }

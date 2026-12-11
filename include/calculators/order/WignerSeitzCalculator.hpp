@@ -54,7 +54,7 @@ class WignerSeitzCalculator : public BaseCalculator {
 public:
   [[nodiscard]] std::string_view getName() const override { return "WignerSeitz"; }
   [[nodiscard]] std::string_view getShortName() const override { return "ws"; }
-  [[nodiscard]] std::string_view getGroup() const override { return "Dynamics"; }
+  [[nodiscard]] std::string_view getGroup() const override { return groups::kCrystalsDefects; }
   [[nodiscard]] std::string_view getDescription() const override {
     return "Identifies vacancies, interstitials, and antisites via Wigner-Seitz reference-cell "
            "analysis.";

@@ -32,9 +32,9 @@ void printGeneralOptions(const char *program) {
       << "  -v, --version             Show version info\n"
       << "  -h, --help                Show this help message\n\n"
       << "Calculator Selection:\n"
-      << "  -g, --disable-groups <list> Comma-separated groups to disable: radial, scattering,\n"
-      << "                            structural, spatial, angular, dynamic, rings,\n"
-      << "                            topology (default: none)\n\n";
+      << "  -g, --disable-groups <list> Comma-separated groups to disable: distributions,\n"
+      << "                            scattering, local-order, crystals, topology, dynamics,\n"
+      << "                            electronic (legacy aliases supported; default: none)\n\n";
 }
 
 void printParameterOptions() {
@@ -252,9 +252,27 @@ void applyMaterialDefaults(const CLI::App &app, CliOptions &opts) {
   return true;
 }
 
+bool validatePhononOptions(const CliOptions &opts) {
+  if (opts.phonon_disp_step <= 0.0) {
+    std::cerr << "Error: --phonon-disp-step must be strictly positive.\n";
+    return false;
+  }
+  if (opts.phonon_dos_sigma_mev <= 0.0) {
+    std::cerr << "Error: --phonon-dos-sigma must be strictly positive.\n";
+    return false;
+  }
+  for (size_t i = 0; i < 3; ++i) {
+    if (opts.phonon_supercell.at(i) < 1 || opts.phonon_q_mesh.at(i) < 1) {
+      std::cerr << "Error: --phonon-supercell and --phonon-q-mesh entries must be >= 1.\n";
+      return false;
+    }
+  }
+  return true;
+}
+
 bool validateOptions(const CliOptions &opts) {
   return validateRadialAndScatteringOptions(opts) && validateAngularAndRingOptions(opts) &&
-         validateSimulationAndOutputOptions(opts);
+         validateSimulationAndOutputOptions(opts) && validatePhononOptions(opts);
 }
 } // namespace
 
@@ -324,6 +342,10 @@ bool parseArgs(std::span<const char *const> argv, CliOptions &opts) {
   app.add_option("--ldos-temp", opts.ldos_electronic_temp_k);
   app.add_option("--eliashberg-mu-star", opts.eliashberg_mu_star);
   app.add_option("--eliashberg-disp-step", opts.eliashberg_disp_step);
+  app.add_option("--phonon-disp-step", opts.phonon_disp_step);
+  app.add_option("--phonon-supercell", opts.phonon_supercell)->expected(3);
+  app.add_option("--phonon-q-mesh", opts.phonon_q_mesh)->expected(3);
+  app.add_option("--phonon-dos-sigma", opts.phonon_dos_sigma_mev);
 
   std::map<std::string, correlation::analysis::LDOSBroadeningKernel> const ldos_kernel_map = {
       {"none", correlation::analysis::LDOSBroadeningKernel::None},

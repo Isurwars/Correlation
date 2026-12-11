@@ -24,7 +24,7 @@ class ClusterCalculator : public BaseCalculator {
 public:
   [[nodiscard]] std::string_view getName() const override { return "Cluster Size Distribution"; }
   [[nodiscard]] std::string_view getShortName() const override { return "Clusters"; }
-  [[nodiscard]] std::string_view getGroup() const override { return "Topology"; }
+  [[nodiscard]] std::string_view getGroup() const override { return groups::kTopologyPorosity; }
   [[nodiscard]] std::string_view getDescription() const override {
     return "Identifies connected components (clusters) and computes cluster size distribution.";
   }

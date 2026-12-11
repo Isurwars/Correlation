@@ -40,7 +40,7 @@ public:
 
   [[nodiscard]] std::string_view getName() const override { return "Spin Correlation"; }
   [[nodiscard]] std::string_view getShortName() const override { return "SpinCorr"; }
-  [[nodiscard]] std::string_view getGroup() const override { return "Machine Learning"; }
+  [[nodiscard]] std::string_view getGroup() const override { return groups::kElectronicML; }
   [[nodiscard]] std::string_view getDescription() const override {
     return "Evaluates spatial spin-spin correlation <S_i · S_j>(r) and magnetic moment RDF.";
   }

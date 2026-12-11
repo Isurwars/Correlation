@@ -52,6 +52,7 @@ void bindSpinChargeCalculators(const py::module_ &mod);
 void bindMlipInterface(const py::module_ &mod);
 void bindTdos(const py::module_ &mod);
 void bindEliashberg(const py::module_ &mod);
+void bindFrozenPhonon(const py::module_ &mod);
 void bindGraphDescriptors(py::module_ &mod);
 
 } // namespace correlation::bindings::mlip_detail

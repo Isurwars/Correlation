@@ -160,21 +160,19 @@ void OptionsSyncService::updateActiveGroupFlags(
     if (!isCalculatorEnabled(*calc, opts, active_registry)) {
       continue;
     }
-    const std::string_view grp = calc->getGroup();
     const std::string_view sname = calc->getShortName();
-    if (grp == "Radial") {
+    if (sname == "RDF") {
       has_radial = true;
-    } else if (grp == "Scattering" || grp == "Diffraction") {
+    } else if (sname == "SQ" || sname == "S_Q_GPU") {
       has_scattering = true;
-    } else if (grp == "Angular") {
-      has_angular = true;
-    } else if (grp == "Rings" || grp == "Topology") {
-      has_rings = true;
-    }
-    if (sname == "SQ" || sname == "S_Q_GPU") {
       has_sq = true;
     } else if (sname == "XRD" || sname == "XRD_GPU") {
+      has_scattering = true;
       has_xrd = true;
+    } else if (sname == "PAD" || sname == "DAD" || sname == "Angle" || sname == "Dihedral") {
+      has_angular = true;
+    } else if (sname == "RD" || sname == "Clusters") {
+      has_rings = true;
     } else if (sname == "LEF" || sname == "Hyperuniformity" || sname == "VACF" || sname == "VDOS" ||
                sname == "a2F") {
       has_advanced_params = true;

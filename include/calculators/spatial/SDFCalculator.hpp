@@ -29,7 +29,7 @@ public:
     return "Spatial Distribution Function (3D)";
   }
   [[nodiscard]] std::string_view getShortName() const override { return "SDF"; }
-  [[nodiscard]] std::string_view getGroup() const override { return "Spatial"; }
+  [[nodiscard]] std::string_view getGroup() const override { return groups::kDistributions; }
   [[nodiscard]] std::string_view getDescription() const override {
     return "Computes the 3D Spatial Distribution Function (SDF) density grid.";
   }

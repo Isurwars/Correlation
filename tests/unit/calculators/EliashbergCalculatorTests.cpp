@@ -83,7 +83,7 @@ TEST(EliashbergCalculatorTests, DiscoveryInCalculatorFactory) {
   const auto *calc = factory.getCalculator("Eliashberg Spectral Function");
   ASSERT_NE(calc, nullptr);
   EXPECT_EQ(calc->getShortName(), "a2F");
-  EXPECT_EQ(calc->getGroup(), "Machine Learning");
+  EXPECT_EQ(calc->getGroup(), "Electronic & ML");
   EXPECT_FALSE(calc->isFrameCalculator());
   EXPECT_TRUE(calc->isTrajectoryCalculator());
 }

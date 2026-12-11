@@ -73,7 +73,7 @@ class PTMCalculator : public BaseCalculator {
 public:
   [[nodiscard]] std::string_view getName() const override { return "PTM"; }
   [[nodiscard]] std::string_view getShortName() const override { return "ptm"; }
-  [[nodiscard]] std::string_view getGroup() const override { return "Structural"; }
+  [[nodiscard]] std::string_view getGroup() const override { return groups::kCrystalsDefects; }
   [[nodiscard]] std::string_view getDescription() const override {
     return "Polyhedral Template Matching (PTM) crystal classification and orientation quaternions.";
   }

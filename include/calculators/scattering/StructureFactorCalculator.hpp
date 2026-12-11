@@ -28,7 +28,7 @@ class StructureFactorCalculator : public BaseCalculator {
 public:
   [[nodiscard]] std::string_view getName() const override { return "Static Structure Factor"; }
   [[nodiscard]] std::string_view getShortName() const override { return "SQ"; }
-  [[nodiscard]] std::string_view getGroup() const override { return "Scattering"; }
+  [[nodiscard]] std::string_view getGroup() const override { return groups::kScattering; }
   [[nodiscard]] std::string_view getDescription() const override {
     return "Computes the static structure factor S(Q) via plane wave summation "
            "over reciprocal lattice vectors (for periodic systems).";

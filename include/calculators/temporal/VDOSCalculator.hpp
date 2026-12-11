@@ -49,7 +49,7 @@ public:
     return "Vibrational Density of States";
   }
   [[nodiscard]] std::string_view getShortName() const override { return "VDOS"; }
-  [[nodiscard]] std::string_view getGroup() const override { return "Dynamical"; }
+  [[nodiscard]] std::string_view getGroup() const override { return groups::kDynamicsVibrations; }
   [[nodiscard]] std::string_view getDescription() const override {
     return "Computes the Vibrational Density of States (VDOS).";
   }

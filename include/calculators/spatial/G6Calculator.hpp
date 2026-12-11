@@ -42,7 +42,7 @@ public:
     return "Bond-Orientational Correlation (G6)";
   }
   [[nodiscard]] std::string_view getShortName() const override { return "G6"; }
-  [[nodiscard]] std::string_view getGroup() const override { return "Spatial"; }
+  [[nodiscard]] std::string_view getGroup() const override { return groups::kDistributions; }
   [[nodiscard]] std::string_view getDescription() const override {
     return "Computes radial bond-orientational correlation g6(r) and extracts correlation length xi_6.";
   }

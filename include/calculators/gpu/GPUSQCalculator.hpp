@@ -39,7 +39,7 @@ public:
     return "Static Structure Factor (GPU)";
   }
   [[nodiscard]] std::string_view getShortName() const override { return "S_Q_GPU"; }
-  [[nodiscard]] std::string_view getGroup() const override { return "Scattering"; }
+  [[nodiscard]] std::string_view getGroup() const override { return groups::kScattering; }
   [[nodiscard]] std::string_view getDescription() const override {
     return "GPU-accelerated static structure factor S(Q). Falls back to CPU "
            "when no compatible GPU is detected.";

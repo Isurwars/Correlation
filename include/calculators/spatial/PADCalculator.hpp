@@ -21,7 +21,7 @@ class PADCalculator : public BaseCalculator {
 public:
   [[nodiscard]] std::string_view getName() const override { return "Plane Angle Distribution"; }
   [[nodiscard]] std::string_view getShortName() const override { return "PAD"; }
-  [[nodiscard]] std::string_view getGroup() const override { return "Angular"; }
+  [[nodiscard]] std::string_view getGroup() const override { return groups::kDistributions; }
   [[nodiscard]] std::string_view getDescription() const override {
     return "Computes the Plane-Angle Distribution (PAD).";
   }

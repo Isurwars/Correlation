@@ -355,7 +355,7 @@ TEST_F(HyperuniformityCalculatorTests, CalculatorInterfaceIsCorrect) {
   const HyperuniformityCalculator calc;
   EXPECT_FALSE(calc.getName().empty());
   EXPECT_FALSE(calc.getShortName().empty());
-  EXPECT_EQ(calc.getGroup(), "Advanced");
+  EXPECT_EQ(calc.getGroup(), "Distributions & Correlations");
   EXPECT_TRUE(calc.isFrameCalculator());
   EXPECT_FALSE(calc.isTrajectoryCalculator());
   EXPECT_FALSE(calc.getDescription().empty());

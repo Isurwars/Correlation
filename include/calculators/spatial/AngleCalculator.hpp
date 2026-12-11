@@ -65,7 +65,7 @@ class AngleCalculator : public BaseCalculator {
 public:
   [[nodiscard]] std::string_view getName() const override { return "Bond Angles (Histogram)"; }
   [[nodiscard]] std::string_view getShortName() const override { return "Angle"; }
-  [[nodiscard]] std::string_view getGroup() const override { return "Structural"; }
+  [[nodiscard]] std::string_view getGroup() const override { return groups::kDistributions; }
   [[nodiscard]] std::string_view getDescription() const override {
     return "Computes 3-body plane angle histograms for structural analysis.";
   }

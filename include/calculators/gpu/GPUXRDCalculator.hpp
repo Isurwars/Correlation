@@ -57,7 +57,7 @@ public:
 
   [[nodiscard]] std::string_view getName() const override { return "X-Ray Diffraction (GPU)"; }
   [[nodiscard]] std::string_view getShortName() const override { return "XRD_GPU"; }
-  [[nodiscard]] std::string_view getGroup() const override { return "Diffraction"; }
+  [[nodiscard]] std::string_view getGroup() const override { return groups::kScattering; }
   [[nodiscard]] std::string_view getDescription() const override {
     return "GPU-accelerated X-Ray Diffraction (XRD) pattern calculation using direct Debye scattering.";
   }

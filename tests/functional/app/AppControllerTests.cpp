@@ -863,11 +863,12 @@ TEST_F(AppControllerTests, CalculatorToggleDoesNotCollapseExpandedSubTree) {
   auto window = AppWindow::create();
   const correlation::app::AppController controller(*window, loader(), dispatcher(), options());
 
-  const auto scattering = findGroupRow(*window, "Scattering");
+  const auto scattering = findGroupRow(*window, "Scattering & Diffraction");
   ASSERT_TRUE(scattering.has_value());
   const auto model_before = window->global<AnalysisPanelState>().get_calculator_groups();
 
-  window->global<AnalysisPanelState>().invoke_set_calculator_group_expanded("Scattering", true);
+  window->global<AnalysisPanelState>().invoke_set_calculator_group_expanded(
+      "Scattering & Diffraction", true);
   ASSERT_TRUE(groupAt(*window, *scattering).expanded);
 
   const auto group = groupAt(*window, *scattering);
@@ -884,16 +885,19 @@ TEST_F(AppControllerTests, GroupTriStateToggleKeepsExpansionAndUpdatesCounts) {
   auto window = AppWindow::create();
   const correlation::app::AppController controller(*window, loader(), dispatcher(), options());
 
-  const auto radial = findGroupRow(*window, "Radial");
+  const auto radial = findGroupRow(*window, "Distributions & Correlations");
   ASSERT_TRUE(radial.has_value());
-  window->global<AnalysisPanelState>().invoke_set_calculator_group_expanded("Radial", true);
+  window->global<AnalysisPanelState>().invoke_set_calculator_group_expanded(
+      "Distributions & Correlations", true);
 
-  window->global<AnalysisPanelState>().invoke_toggle_calculator_group("Radial", false);
+  window->global<AnalysisPanelState>().invoke_toggle_calculator_group(
+      "Distributions & Correlations", false);
   auto group = groupAt(*window, *radial);
   EXPECT_TRUE(group.expanded);
   EXPECT_EQ(group.enabled_count, 0);
 
-  window->global<AnalysisPanelState>().invoke_toggle_calculator_group("Radial", true);
+  window->global<AnalysisPanelState>().invoke_toggle_calculator_group(
+      "Distributions & Correlations", true);
   group = groupAt(*window, *radial);
   EXPECT_TRUE(group.expanded);
   EXPECT_EQ(group.enabled_count, group.total_count);
@@ -923,7 +927,7 @@ TEST_F(AppControllerTests, EnablingVdosAutomaticallyMarksVacf) {
   window->global<AnalysisPanelState>().invoke_toggle_calculator("Vibrational Density of States", true);
 
   // VACF must also be marked as enabled
-  const auto dynamical_idx = findGroupRow(*window, "Dynamical");
+  const auto dynamical_idx = findGroupRow(*window, "Dynamics & Vibrations");
   ASSERT_TRUE(dynamical_idx.has_value());
   const auto dyn_group = groupAt(*window, *dynamical_idx);
   ASSERT_NE(dyn_group.calculators, nullptr);

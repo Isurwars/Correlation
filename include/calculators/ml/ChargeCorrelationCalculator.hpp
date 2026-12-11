@@ -38,7 +38,7 @@ public:
 
   [[nodiscard]] std::string_view getName() const override { return "Charge Pair Distribution"; }
   [[nodiscard]] std::string_view getShortName() const override { return "ChargePDF"; }
-  [[nodiscard]] std::string_view getGroup() const override { return "Machine Learning"; }
+  [[nodiscard]] std::string_view getGroup() const override { return groups::kElectronicML; }
   [[nodiscard]] std::string_view getDescription() const override {
     return "Evaluates charge-weighted pair distribution g_qq(r) and cumulative screening integral Q(r).";
   }

@@ -203,7 +203,7 @@ TEST_F(OptionsSyncServiceTests, ReadFromUIMarksVacfWhenVdosIsEnabled) {
 
   auto groups_model = std::make_shared<slint::VectorModel<CalculatorGroup>>();
   CalculatorGroup dyn_group;
-  dyn_group.name = "Dynamical";
+  dyn_group.name = "Dynamics & Vibrations";
 
   auto calcs_model = std::make_shared<slint::VectorModel<CalculatorInfo>>();
   CalculatorInfo vdos_info;

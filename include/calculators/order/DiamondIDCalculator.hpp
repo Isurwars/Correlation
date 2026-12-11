@@ -44,7 +44,7 @@ class DiamondIDCalculator : public BaseCalculator {
 public:
   [[nodiscard]] std::string_view getName() const override { return "DiamondID"; }
   [[nodiscard]] std::string_view getShortName() const override { return "diamond"; }
-  [[nodiscard]] std::string_view getGroup() const override { return "Structural"; }
+  [[nodiscard]] std::string_view getGroup() const override { return groups::kCrystalsDefects; }
   [[nodiscard]] std::string_view getDescription() const override {
     return "Identifies cubic and hexagonal diamond (lonsdaleite / ice Ih) networks via "
            "2nd-neighbor CNA.";

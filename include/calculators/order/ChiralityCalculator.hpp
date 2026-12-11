@@ -24,7 +24,7 @@ class ChiralityCalculator : public BaseCalculator {
 public:
   [[nodiscard]] std::string_view getName() const override { return "Chiral Order Parameter"; }
   [[nodiscard]] std::string_view getShortName() const override { return "COP"; }
-  [[nodiscard]] std::string_view getGroup() const override { return "Structural"; }
+  [[nodiscard]] std::string_view getGroup() const override { return groups::kLocalOrder; }
   [[nodiscard]] std::string_view getDescription() const override {
     return "Computes the Chiral Order Parameter (COP) distribution.";
   }

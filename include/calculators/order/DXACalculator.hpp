@@ -118,7 +118,7 @@ class DXACalculator : public BaseCalculator {
 public:
   [[nodiscard]] std::string_view getName() const override { return "Dislocation Analysis (DXA)"; }
   [[nodiscard]] std::string_view getShortName() const override { return "dxa"; }
-  [[nodiscard]] std::string_view getGroup() const override { return "Structural"; }
+  [[nodiscard]] std::string_view getGroup() const override { return groups::kCrystalsDefects; }
   [[nodiscard]] std::string_view getDescription() const override {
     return "Dislocation Extraction Algorithm (DXA) for FCC, BCC, and HCP crystals.";
   }

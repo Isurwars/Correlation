@@ -11,6 +11,7 @@
 #include "analysis/TrajectoryAnalyzer.hpp"
 #include "calculators/CalculatorFactory.hpp"
 #include "calculators/ml/EliashbergCalculator.hpp"
+#include "calculators/ml/FrozenPhononCalculator.hpp"
 #include "calculators/ml/MLIPCalculator.hpp"
 #include "calculators/order/HyperuniformityCalculator.hpp"
 #include "calculators/scattering/TDOSCalculator.hpp"
@@ -181,36 +182,18 @@ public:
         settings.isActive("MLIP") || settings.isActive("ML Interatomic Potential (ORB-v3)");
     const bool wants_eliashberg =
         settings.isActive("a2F") || settings.isActive("Eliashberg Spectral Function");
-    if (!wants_tdos && !wants_mlip && !wants_eliashberg) {
+    const bool wants_phonon =
+        settings.isActive("Phonon") || settings.isActive("Frozen Phonon (Harmonic)");
+    if (!wants_tdos && !wants_mlip && !wants_eliashberg && !wants_phonon) {
       return;
     }
 
     const auto &calcs = ::correlation::calculators::CalculatorFactory::instance().getCalculators();
     for (const auto &calc : calcs) {
-      if (auto *tdos = dynamic_cast<::correlation::calculators::TDOSCalculator *>(calc.get());
-          tdos != nullptr && tdos->getModel() == nullptr) {
-        ensureModelLoaded(settings.mlip_model_path);
-        if (owned_model_ && owned_model_->isLoaded()) {
-          tdos_calc_ = tdos;
-          tdos_calc_->setModel(owned_model_.get());
-        }
-      } else if (auto *mlip =
-                     dynamic_cast<::correlation::calculators::MLIPCalculator *>(calc.get());
-                 mlip != nullptr && mlip->getModel() == nullptr) {
-        ensureModelLoaded(settings.mlip_model_path);
-        if (owned_model_ && owned_model_->isLoaded()) {
-          mlip_calc_ = mlip;
-          mlip_calc_->setModel(owned_model_.get());
-        }
-      } else if (auto *eliash =
-                     dynamic_cast<::correlation::calculators::EliashbergCalculator *>(calc.get());
-                 eliash != nullptr && eliash->getModel() == nullptr) {
-        ensureModelLoaded(settings.mlip_model_path);
-        if (owned_model_ && owned_model_->isLoaded()) {
-          eliashberg_calc_ = eliash;
-          eliashberg_calc_->setModel(owned_model_.get());
-        }
-      }
+      bindIfNeeded(calc.get(), settings.mlip_model_path, tdos_calc_);
+      bindIfNeeded(calc.get(), settings.mlip_model_path, mlip_calc_);
+      bindIfNeeded(calc.get(), settings.mlip_model_path, eliashberg_calc_);
+      bindIfNeeded(calc.get(), settings.mlip_model_path, phonon_calc_);
     }
   }
 
@@ -224,6 +207,9 @@ public:
     if (eliashberg_calc_ != nullptr) {
       eliashberg_calc_->setModel(nullptr);
     }
+    if (phonon_calc_ != nullptr) {
+      phonon_calc_->setModel(nullptr);
+    }
   }
 
   ScopedMLIPModelBinder(const ScopedMLIPModelBinder &) = delete;
@@ -232,6 +218,18 @@ public:
   ScopedMLIPModelBinder &operator=(ScopedMLIPModelBinder &&) = delete;
 
 private:
+  template <typename CalcT>
+  void bindIfNeeded(::correlation::calculators::BaseCalculator *calc, const std::string &model_path,
+                    CalcT *&slot) {
+    if (auto *typed = dynamic_cast<CalcT *>(calc); typed != nullptr && typed->getModel() == nullptr) {
+      ensureModelLoaded(model_path);
+      if (owned_model_ && owned_model_->isLoaded()) {
+        slot = typed;
+        slot->setModel(owned_model_.get());
+      }
+    }
+  }
+
   void ensureModelLoaded(const std::string &model_path) {
     if (!owned_model_) {
       owned_model_ = std::make_unique<::correlation::mlip::OrbV3GNNModel>(model_path);
@@ -242,6 +240,7 @@ private:
   ::correlation::calculators::TDOSCalculator *tdos_calc_{nullptr};
   ::correlation::calculators::MLIPCalculator *mlip_calc_{nullptr};
   ::correlation::calculators::EliashbergCalculator *eliashberg_calc_{nullptr};
+  ::correlation::calculators::FrozenPhononCalculator *phonon_calc_{nullptr};
 };
 
 struct DynamicChainFlags {
@@ -480,25 +479,46 @@ CorrelationEngine::runAnalysis(correlation::core::Trajectory &trajectory,
       }
     };
 
-    const auto cb_dist = [&progress_callback](float progress, const std::string &msg) {
-      if (progress_callback) {
-        progress_callback(progress, msg);
-      }
-    };
-
     const TrajectoryAnalyzer trajectory_analyzer(
         trajectory, config.settings.r_max, active_cutoffs, StartFrame{start_f},
         EndFrame{static_cast<size_t>(config.max_frame)}, true, cb_structure);
 
     const ScopedMLIPModelBinder mlip_binder(config.settings);
 
+    const DynamicChainFlags traj_flags = resolveDynamicChainFlags(config.settings);
+    const bool has_traj_mlip = traj_flags.wants_eliashberg && trajectory.getFrameCount() >= 2;
+    const float frame_budget = has_traj_mlip ? 0.55F : 0.92F;
+
+    const auto cb_frame = [&progress_callback, frame_budget](float progress,
+                                                             const std::string &msg) {
+      if (progress_callback) {
+        progress_callback(std::clamp(progress, 0.0F, 1.0F) * frame_budget, msg);
+      }
+    };
+
+    AnalysisSettings frame_settings = config.settings;
+    if (progress_callback && trajectory_analyzer.getNumFrames() <= 1) {
+      frame_settings.progress_callback = cb_frame;
+    }
+
     auto dist_funcs = DistributionFunctions::computeMean(trajectory, trajectory_analyzer, start_f,
-                                                         config.settings, cb_dist);
+                                                         frame_settings, cb_frame);
 
     if (dist_funcs) {
-      runTrajectoryCalculators(*dist_funcs, trajectory, config.settings);
+      AnalysisSettings traj_settings = config.settings;
+      if (progress_callback) {
+        const float traj_span = 0.98F - frame_budget;
+        traj_settings.progress_callback = [&progress_callback, frame_budget, traj_span](
+                                              float progress, const std::string &msg) {
+          progress_callback(frame_budget + std::clamp(progress, 0.0F, 1.0F) * traj_span, msg);
+        };
+      }
+      runTrajectoryCalculators(*dist_funcs, trajectory, traj_settings);
       calculateDynamicProperties(*dist_funcs);
       calculateHyperuniformityDiagnostics(*dist_funcs);
+      if (progress_callback) {
+        progress_callback(1.0F, "Analysis complete.");
+      }
     }
 
     return dist_funcs;

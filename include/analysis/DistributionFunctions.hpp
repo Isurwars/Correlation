@@ -186,6 +186,9 @@ struct AnalysisSettings {
         {"Eliashberg Spectral Function", "a2F"},
         {"Eliashberg", "a2F"},
         {"alpha2F", "a2F"},
+        {"Frozen Phonon (Harmonic)", "Phonon"},
+        {"FrozenPhonon", "Phonon"},
+        {"phonon", "Phonon"},
     };
     if (const auto alias_it = ALIAS_MAP.find(calc_id); alias_it != ALIAS_MAP.end()) {
       if (const auto ait = active_calculators.find(std::string(alias_it->second));
@@ -202,6 +205,8 @@ struct AnalysisSettings {
       correlation::math::KernelType::Gaussian; ///< The kernel to use for smoothing.
 
   std::atomic<bool> *cancel_flag = nullptr; ///< Pointer to a cancellation flag.
+  /// Optional thread-safe progress callback for long-running (e.g. MLIP) calculators.
+  std::function<void(float, const std::string &)> progress_callback;
   XRDParams xrd_params{};                   ///< Parameters for XRD calculation.
   std::string mlip_model_path;              ///< Optional path to MLIP/LDOS binary weight file.
 
@@ -222,6 +227,14 @@ struct AnalysisSettings {
       CouplingEstimationMode::TrajectoryFluctuation; ///< Deformation-sensitivity estimator mode.
   real_t eliashberg_disp_step =
       static_cast<real_t>(0.02); ///< Finite-displacement perturbation amplitude (Å).
+
+  // Frozen-phonon harmonic lattice dynamics settings
+  real_t phonon_disp_step =
+      static_cast<real_t>(0.01); ///< Finite-displacement step δ for force constants (Å).
+  std::array<int, 3> phonon_supercell{1, 1, 1}; ///< Supercell replication (n_a, n_b, n_c).
+  std::array<int, 3> phonon_q_mesh{1, 1, 1};    ///< Monkhorst-Pack q-mesh for Phonon DOS.
+  real_t phonon_dos_sigma_mev =
+      static_cast<real_t>(0.5); ///< Gaussian broadening width for Phonon DOS (meV).
 };
 
 // A structure to hold all data related to a single histogram.

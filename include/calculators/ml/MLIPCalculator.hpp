@@ -29,7 +29,7 @@ public:
     return "ML Interatomic Potential (ORB-v3)";
   }
   [[nodiscard]] std::string_view getShortName() const override { return "MLIP"; }
-  [[nodiscard]] std::string_view getGroup() const override { return "Machine Learning"; }
+  [[nodiscard]] std::string_view getGroup() const override { return groups::kElectronicML; }
   [[nodiscard]] std::string_view getDescription() const override {
     return "Evaluates atomic energy, forces, and stress using ORB-v3 / ORB-mol model family.";
   }

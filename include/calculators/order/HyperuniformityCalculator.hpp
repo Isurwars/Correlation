@@ -57,7 +57,7 @@ class HyperuniformityCalculator : public BaseCalculator {
 public:
   [[nodiscard]] std::string_view getName() const override { return "Hyperuniformity Diagnostics"; }
   [[nodiscard]] std::string_view getShortName() const override { return "Hyperuniformity"; }
-  [[nodiscard]] std::string_view getGroup() const override { return "Advanced"; }
+  [[nodiscard]] std::string_view getGroup() const override { return groups::kDistributions; }
   [[nodiscard]] std::string_view getDescription() const override {
     return "Computes local number variance sigma2_N(R) and hyperuniformity index chi_H(R).";
   }

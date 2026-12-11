@@ -94,7 +94,7 @@ TEST(TDOSCalculatorTests, DiscoveryInCalculatorFactory) {
 
   ASSERT_NE(calc, nullptr);
   EXPECT_EQ(calc->getShortName(), "TDOS");
-  EXPECT_EQ(calc->getGroup(), "Machine Learning");
+  EXPECT_EQ(calc->getGroup(), "Electronic & ML");
   EXPECT_TRUE(calc->isFrameCalculator());
   EXPECT_TRUE(calc->isTrajectoryCalculator());
 }

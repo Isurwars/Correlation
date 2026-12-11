@@ -33,7 +33,7 @@ public:
 
   [[nodiscard]] std::string_view getName() const override { return "Steinhardt Order Parameters"; }
   [[nodiscard]] std::string_view getShortName() const override { return "Steinhardt"; }
-  [[nodiscard]] std::string_view getGroup() const override { return "Structural"; }
+  [[nodiscard]] std::string_view getGroup() const override { return groups::kLocalOrder; }
   [[nodiscard]] std::string_view getDescription() const override {
     return "Computes Steinhardt Bond-Orientational Parameters (Q4, Q6, W6).";
   }

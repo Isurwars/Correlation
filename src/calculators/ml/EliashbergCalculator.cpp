@@ -103,6 +103,7 @@ struct TrajectorySamples {
 
   std::vector<real_t> energies;
   std::vector<math::Vector3<real_t>> prev_raw_positions;
+  size_t evaluated_frames = 0;
   for (const size_t f_idx : indices) {
     if (cancel_flag != nullptr && cancel_flag->load()) {
       return {};
@@ -112,6 +113,13 @@ struct TrajectorySamples {
       continue;
     }
     const auto out = model.evaluate(cell);
+    ++evaluated_frames;
+    if (params.progress_callback && !indices.empty()) {
+      params.progress_callback(static_cast<float>(evaluated_frames) /
+                                   static_cast<float>(indices.size()),
+                               "MLIP Eliashberg: frame " + std::to_string(evaluated_frames) +
+                                   " / " + std::to_string(indices.size()));
+    }
     if (out.ldos_bins == 0 || out.ldos.empty()) {
       continue;
     }
@@ -512,6 +520,12 @@ SpeciesCouplingWeights FiniteDisplacementCouplingEstimator::estimate(
 
   weights.total_fermi_dos = static_cast<real_t>(total_fermi_sum / static_cast<double>(n_atoms));
   const size_t max_per_species = std::max<size_t>(1, params.samples_per_species);
+  size_t total_target_samples = 0;
+  for (const auto &[sym, atom_indices] : atoms_by_species) {
+    (void)sym;
+    total_target_samples += std::min(atom_indices.size(), max_per_species);
+  }
+  size_t total_completed_samples = 0;
 
   for (const auto &[sym, atom_indices] : atoms_by_species) {
     const double n_alpha = species_fermi_sum[sym] / static_cast<double>(atom_indices.size());
@@ -527,6 +541,14 @@ SpeciesCouplingWeights FiniteDisplacementCouplingEstimator::estimate(
       grad_sq_acc += evaluateAtomFiniteGradientSq(ref_cell, atom_indices[sample_idx], model,
                                                   energies, delta, params.electronic_temp_k);
       ++evaluated_count;
+      ++total_completed_samples;
+      if (params.progress_callback && total_target_samples > 0) {
+        params.progress_callback(static_cast<float>(total_completed_samples) /
+                                     static_cast<float>(total_target_samples),
+                                 "MLIP Eliashberg: atom " +
+                                     std::to_string(total_completed_samples) + " / " +
+                                     std::to_string(total_target_samples));
+      }
     }
 
     const double mean_grad_sq =
@@ -647,6 +669,7 @@ void EliashbergCalculator::calculateTrajectory(analysis::DistributionFunctions &
   params.coupling_mode = settings.eliashberg_coupling_mode;
   params.displacement_step = settings.eliashberg_disp_step;
   params.electronic_temp_k = settings.ldos_electronic_temp_k;
+  params.progress_callback = settings.progress_callback;
 
   auto res = calculate(traj, vdos_it->second, params, nullptr, settings.cancel_flag);
   if (!res.spectral_function.bins.empty()) {

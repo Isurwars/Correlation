@@ -25,7 +25,7 @@ TEST(GPUXRDCalculatorTests, DiscoveryInCalculatorFactory) {
   ASSERT_NE(calc, nullptr);
   EXPECT_EQ(calc->getName(), "X-Ray Diffraction (GPU)");
   EXPECT_EQ(calc->getShortName(), "XRD_GPU");
-  EXPECT_EQ(calc->getGroup(), "Diffraction");
+  EXPECT_EQ(calc->getGroup(), "Scattering & Diffraction");
   EXPECT_EQ(factory.getCalculator("XRD — GPU Accelerated"), calc);
   EXPECT_TRUE(calc->isFrameCalculator());
   EXPECT_FALSE(calc->isTrajectoryCalculator());

@@ -10,7 +10,9 @@
 #include "AppWindow.h"
 #include "app/core/AppController.hpp"
 #include "calculators/CalculatorFactory.hpp"
+#include "calculators/CalculatorGroups.hpp"
 
+#include <algorithm>
 #include <map>
 #include <memory>
 #include <string>
@@ -41,7 +43,7 @@ bool isDefaultDisabledCalculator(const correlation::calculators::BaseCalculator 
 
 using CalculatorPtrList = std::vector<const correlation::calculators::BaseCalculator *>;
 
-/// Calculators bucketed by group, preserving factory registration order of groups.
+/// Calculators bucketed by group, sorted deterministically by canonical group order.
 struct GroupedCalculators {
   std::vector<std::string> order;
   std::map<std::string, CalculatorPtrList, std::less<>> members;
@@ -57,6 +59,16 @@ struct GroupedCalculators {
       grouped.order.push_back(grp);
     }
     grouped.members[grp].push_back(calc.get());
+  }
+  std::ranges::sort(grouped.order, [](const std::string &lhs, const std::string &rhs) {
+    const size_t lhs_rank = ::correlation::calculators::groups::groupSortOrder(lhs);
+    const size_t rhs_rank = ::correlation::calculators::groups::groupSortOrder(rhs);
+    return (lhs_rank != rhs_rank) ? (lhs_rank < rhs_rank) : (lhs < rhs);
+  });
+  for (auto &[grp_name, calcs] : grouped.members) {
+    std::ranges::sort(calcs, [](const auto *lhs, const auto *rhs) {
+      return lhs->getName() < rhs->getName();
+    });
   }
   return grouped;
 }
@@ -159,7 +171,7 @@ bool AppController::isCalculatorGroupExpanded(std::string_view group_name,
       found_it != calculator_group_expanded_.end()) {
     return found_it->second;
   }
-  return group_name == "Radial" || group_index == 0;
+  return group_name == ::correlation::calculators::groups::kDistributions || group_index == 0;
 }
 
 void AppController::populateCalculatorGroups() {

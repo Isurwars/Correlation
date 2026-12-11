@@ -38,7 +38,7 @@ class CSPCalculator : public BaseCalculator {
 public:
   [[nodiscard]] std::string_view getName() const override { return "Centrosymmetry"; }
   [[nodiscard]] std::string_view getShortName() const override { return "csp"; }
-  [[nodiscard]] std::string_view getGroup() const override { return "Structural"; }
+  [[nodiscard]] std::string_view getGroup() const override { return groups::kCrystalsDefects; }
   [[nodiscard]] std::string_view getDescription() const override {
     return "Computes Kelchner-Plimpton-Hamilton centrosymmetry parameter (CSP) for defect "
            "detection.";

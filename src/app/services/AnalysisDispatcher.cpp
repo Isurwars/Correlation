@@ -75,6 +75,10 @@ toEngineConfig(const ProgramOptions &options, std::atomic<bool> *cancel_flag) {
   config.settings.eliashberg_mu_star = options.eliashberg_mu_star;
   config.settings.eliashberg_coupling_mode = options.eliashberg_coupling_mode;
   config.settings.eliashberg_disp_step = options.eliashberg_disp_step;
+  config.settings.phonon_disp_step = options.phonon_disp_step;
+  config.settings.phonon_supercell = options.phonon_supercell;
+  config.settings.phonon_q_mesh = options.phonon_q_mesh;
+  config.settings.phonon_dos_sigma_mev = options.phonon_dos_sigma_mev;
 
   config.bond_cutoffs = options.bond_cutoffs;
   config.min_frame = options.min_frame;

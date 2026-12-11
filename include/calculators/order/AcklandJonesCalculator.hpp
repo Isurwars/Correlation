@@ -39,7 +39,7 @@ class AcklandJonesCalculator : public BaseCalculator {
 public:
   [[nodiscard]] std::string_view getName() const override { return "AcklandJones"; }
   [[nodiscard]] std::string_view getShortName() const override { return "aj"; }
-  [[nodiscard]] std::string_view getGroup() const override { return "Structural"; }
+  [[nodiscard]] std::string_view getGroup() const override { return groups::kCrystalsDefects; }
   [[nodiscard]] std::string_view getDescription() const override {
     return "Classifies local crystal structure (FCC, HCP, BCC, ICO) via Ackland-Jones bond-angle "
            "analysis.";

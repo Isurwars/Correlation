@@ -33,7 +33,7 @@ class RDFCalculator : public ISpatialCalculator {
 public:
   [[nodiscard]] std::string_view getName() const override { return "Radial Distribution Function"; }
   [[nodiscard]] std::string_view getShortName() const override { return "RDF"; }
-  [[nodiscard]] std::string_view getGroup() const override { return "Radial"; }
+  [[nodiscard]] std::string_view getGroup() const override { return groups::kDistributions; }
   [[nodiscard]] std::string_view getDescription() const override {
     return "Computes radial distribution functions g(r), J(r), and G(r).";
   }

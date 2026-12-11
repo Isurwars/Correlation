@@ -78,7 +78,7 @@ class PorousAnalyzer : public BaseCalculator {
 public:
   [[nodiscard]] std::string_view getName() const override { return "PorousAnalyzer"; }
   [[nodiscard]] std::string_view getShortName() const override { return "porous"; }
-  [[nodiscard]] std::string_view getGroup() const override { return "Structural"; }
+  [[nodiscard]] std::string_view getGroup() const override { return groups::kTopologyPorosity; }
   [[nodiscard]] std::string_view getDescription() const override {
     return "Computes LCD/PLD pore diameters, Gelb-Gubbins PSD, percolation dimensionality, and "
            "tortuosity.";

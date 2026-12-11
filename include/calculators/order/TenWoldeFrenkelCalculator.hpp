@@ -36,7 +36,7 @@ class TenWoldeFrenkelCalculator : public BaseCalculator {
 public:
   [[nodiscard]] std::string_view getName() const override { return "Ten Wolde-Frenkel"; }
   [[nodiscard]] std::string_view getShortName() const override { return "TWF"; }
-  [[nodiscard]] std::string_view getGroup() const override { return "Structural"; }
+  [[nodiscard]] std::string_view getGroup() const override { return groups::kLocalOrder; }
   [[nodiscard]] std::string_view getDescription() const override {
     return "Computes Ten Wolde-Frenkel mutual bond coherence (N_conn) and solid-like fractions.";
   }

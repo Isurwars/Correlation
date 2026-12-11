@@ -16,6 +16,7 @@
 
 #include <atomic>
 #include <cstddef>
+#include <functional>
 #include <map>
 #include <memory>
 #include <span>
@@ -41,6 +42,8 @@ struct EliashbergParams {
       static_cast<real_t>(300.0)}; /**< Electronic temperature for N_i(E_F) evaluation (K). */
   real_t omega_min_mev{
       static_cast<real_t>(0.5)}; /**< Low-frequency cutoff (meV) for 1/ω integral stability. */
+  std::function<void(float, const std::string &)>
+      progress_callback; /**< Optional progress callback (0..1, status). */
 };
 
 /**
@@ -128,7 +131,7 @@ public:
 
   [[nodiscard]] std::string_view getName() const override { return "Eliashberg Spectral Function"; }
   [[nodiscard]] std::string_view getShortName() const override { return "a2F"; }
-  [[nodiscard]] std::string_view getGroup() const override { return "Machine Learning"; }
+  [[nodiscard]] std::string_view getGroup() const override { return groups::kElectronicML; }
   [[nodiscard]] std::string_view getDescription() const override {
     return "Estimates the Eliashberg spectral function α²F(ω), λ, ω_log, and Allen-Dynes T_c from "
            "hybrid MLIP LDOS coupling sensitivity and vibrational VDOS.";

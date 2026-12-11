@@ -24,7 +24,7 @@ TEST(GPUSteinhardtCalculatorTests, DiscoveryInCalculatorFactory) {
   ASSERT_NE(calc, nullptr);
   EXPECT_EQ(calc->getName(), "Steinhardt Order Parameters (GPU)");
   EXPECT_EQ(calc->getShortName(), "Steinhardt_GPU");
-  EXPECT_EQ(calc->getGroup(), "Structural");
+  EXPECT_EQ(calc->getGroup(), "Local Order & Coordination");
   EXPECT_EQ(factory.getCalculator("Steinhardt Parameter — GPU Accelerated"), calc);
   EXPECT_TRUE(calc->isFrameCalculator());
   EXPECT_FALSE(calc->isTrajectoryCalculator());

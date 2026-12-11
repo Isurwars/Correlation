@@ -216,6 +216,14 @@ void storeResultInDistributions(correlation::analysis::DistributionFunctions &di
   }
 }
 
+void reportTdosFrameProgress(const TDOSParams &params, size_t frame_idx, size_t total_frames) {
+  if (params.progress_callback) {
+    params.progress_callback(static_cast<float>(frame_idx + 1) / static_cast<float>(total_frames),
+                             "MLIP TDOS: frame " + std::to_string(frame_idx + 1) + " / " +
+                                 std::to_string(total_frames));
+  }
+}
+
 } // namespace
 
 void TDOSCalculator::calculateFrame(correlation::analysis::DistributionFunctions &dists,
@@ -233,7 +241,8 @@ void TDOSCalculator::calculateTrajectory(
   if (model_ == nullptr) {
     return;
   }
-  const auto params = buildParamsFromSettings(model_, settings);
+  auto params = buildParamsFromSettings(model_, settings);
+  params.progress_callback = settings.progress_callback;
   storeResultInDistributions(dists,
                              calculateTrajectoryDetailed(traj, params, settings.cancel_flag));
 }
@@ -308,6 +317,7 @@ LDOSResult TDOSCalculator::calculateTrajectoryDetailed(const correlation::core::
 
     const auto &cell = traj.getFrame(frame_idx);
     if (cell.atoms().empty()) {
+      reportTdosFrameProgress(params, frame_idx, total_frames);
       continue;
     }
 
@@ -332,6 +342,7 @@ LDOSResult TDOSCalculator::calculateTrajectoryDetailed(const correlation::core::
       }
     }
     ++processed_frames;
+    reportTdosFrameProgress(params, frame_idx, total_frames);
   }
 
   if (processed_frames == 0 || num_bins == 0) {

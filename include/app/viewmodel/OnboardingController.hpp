@@ -103,6 +103,14 @@ public:
    */
   [[nodiscard]] static std::string formatEta(float progress, double elapsed_s);
 
+  /**
+   * @brief Formats an ETA string from a known remaining duration in seconds.
+   * @param[in] progress Normalised progress in [0, 1].
+   * @param[in] remaining_s Estimated remaining seconds (< 0 suppresses ETA).
+   * @return Display text such as "42% · ~12 s left".
+   */
+  [[nodiscard]] static std::string formatEtaFromRemaining(float progress, double remaining_s);
+
 private:
   void applySuggestedPreset();
   void applySnapshotToUI(const OptionsSnapshot &snap);
@@ -113,6 +121,10 @@ private:
   AppController &controller_;
   bool quick_start_pending_ = false;
   std::chrono::steady_clock::time_point run_start_{};
+  std::chrono::steady_clock::time_point last_progress_time_{};
+  float last_progress_ = 0.0F;
+  double ewma_rate_ = 0.0;
+  size_t rate_samples_ = 0;
 
   bool has_last_run_ = false;
   OptionsSnapshot last_run_snapshot_{};

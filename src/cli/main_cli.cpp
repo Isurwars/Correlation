@@ -16,6 +16,7 @@
 #include "cli/CliParser.hpp"
 
 #include "calculators/CalculatorFactory.hpp"
+#include "calculators/CalculatorGroups.hpp"
 
 #include <algorithm>
 #include <iostream>
@@ -73,9 +74,13 @@ void populateActiveCalculators(const correlation::cli::CliOptions &cli,
   }
 
   for (const auto &calc : factory_calcs) {
-    std::string const calc_group = toLower(std::string(calc->getGroup()));
-    bool const active = (!disabled_groups.contains(calc_group)) &&
-                        (!isDefaultDisabledCalculator(calc.get())) && calc->isConfigured();
+    const std::string_view calc_group = calc->getGroup();
+    const bool is_disabled =
+        std::ranges::any_of(disabled_groups, [calc_group](const std::string &token) {
+          return correlation::calculators::groups::matchesGroupToken(calc_group, token);
+        });
+    bool const active =
+        (!is_disabled) && (!isDefaultDisabledCalculator(calc.get())) && calc->isConfigured();
     opts.active_calculators[std::string(calc->getName())] = active;
     opts.active_calculators[std::string(calc->getShortName())] = active;
   }
@@ -139,6 +144,10 @@ int main(int argc, char *argv[]) {
   opts.eliashberg_mu_star = cli.eliashberg_mu_star;
   opts.eliashberg_coupling_mode = cli.eliashberg_coupling_mode;
   opts.eliashberg_disp_step = cli.eliashberg_disp_step;
+  opts.phonon_disp_step = cli.phonon_disp_step;
+  opts.phonon_supercell = cli.phonon_supercell;
+  opts.phonon_q_mesh = cli.phonon_q_mesh;
+  opts.phonon_dos_sigma_mev = cli.phonon_dos_sigma_mev;
 
   // Initialize active calculators
   populateActiveCalculators(cli, opts);

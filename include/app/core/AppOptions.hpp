@@ -198,6 +198,10 @@ struct ProgramOptions {
   correlation::analysis::CouplingEstimationMode eliashberg_coupling_mode =
       AppDefaults::ELIASHBERG_COUPLING_MODE;
   real_t eliashberg_disp_step = AppDefaults::ELIASHBERG_DISP_STEP;
+  real_t phonon_disp_step = static_cast<real_t>(0.01);
+  std::array<int, 3> phonon_supercell{1, 1, 1};
+  std::array<int, 3> phonon_q_mesh{1, 1, 1};
+  real_t phonon_dos_sigma_mev = static_cast<real_t>(0.5);
 };
 
 } // namespace correlation::app

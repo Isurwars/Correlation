@@ -15,6 +15,7 @@
 
 #include <atomic>
 #include <cstddef>
+#include <functional>
 #include <vector>
 
 namespace correlation::calculators {
@@ -39,6 +40,8 @@ struct TDOSParams {
   size_t rebin_num_bins{0}; /**< Optional target bin count for re-binning (0 = keep native). */
   bool compute_idos{true};  /**< Compute companion Integrated DOS (IDOS) histogram. */
   bool retain_per_atom_ldos{false}; /**< Retain full [N_atoms * N_bins] per-atom LDOS buffer. */
+  std::function<void(float, const std::string &)>
+      progress_callback; /**< Optional per-frame progress callback (0..1, status). */
 };
 
 /**
@@ -69,7 +72,7 @@ public:
     return "Total Density of States (TDOS)";
   }
   [[nodiscard]] std::string_view getShortName() const override { return "TDOS"; }
-  [[nodiscard]] std::string_view getGroup() const override { return "Machine Learning"; }
+  [[nodiscard]] std::string_view getGroup() const override { return groups::kElectronicML; }
   [[nodiscard]] std::string_view getDescription() const override {
     return "Computes the Total Density of States (TDOS), Integrated DOS (IDOS), and Fermi-level "
            "electronic diagnostics from MLIP per-atom Local Density of States predictions.";
