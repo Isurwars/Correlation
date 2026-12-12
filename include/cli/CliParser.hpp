@@ -16,6 +16,7 @@
 #include "analysis/AnalysisTypes.hpp"
 #include "cli/ConvertCommand.hpp"
 #include "math/Smoothing.hpp"
+#include "mlip/MLIPModelFactory.hpp"
 
 #include <array>
 #include <span>
@@ -68,7 +69,12 @@ struct CliOptions {
   bool show_help = false;                      ///< Flag indicating if help usage was requested.
   bool is_convert_command = false;             ///< Flag indicating convert subcommand was invoked.
   ConvertOptions convert_options{};            ///< Options for convert subcommand.
-  std::string mlip_model_path;                 ///< Optional path to MLIP/LDOS binary weight file.
+  correlation::mlip::MLIPBackend mlip_backend =
+      correlation::mlip::MLIPBackend::Auto; ///< MLIP backend (auto, orbv3, mace, torchgnn).
+  std::string mlip_model_path;              ///< Optional path to MLIP/LDOS model weight file.
+  std::string mlip_device = "cpu";          ///< Target device for MLIP inference ("cpu", "cuda").
+  real_t mlip_cutoff =
+      static_cast<real_t>(0.0); ///< MLIP neighbor cutoff in Å (0 = model default).
   correlation::analysis::LDOSBroadeningKernel ldos_broadening_kernel =
       correlation::analysis::LDOSBroadeningKernel::None; ///< LDOS spectral broadening kernel.
   real_t ldos_broadening_sigma =

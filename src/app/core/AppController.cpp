@@ -24,6 +24,7 @@
 #include "app/viewmodel/PlotController.hpp"
 #include "app/viewmodel/PresetController.hpp"
 #include "app/viewmodel/Structure3DController.hpp"
+#include "mlip/MLIPModelFactory.hpp"
 
 #include <nfd.h>
 
@@ -80,6 +81,9 @@ AppController::AppController(::AppWindow &window, TrajectoryLoader &loader,
 #else
   window_.global<AnalysisPanelState>().set_parquet_available(false);
 #endif
+
+  window_.global<AnalysisPanelState>().set_mlip_libtorch_available(
+      correlation::mlip::MLIPModelFactory::hasLibTorch());
 
   // Set application version string for UI display
   window_.set_app_version(slint::SharedString(std::string("v") + CORRELATION_VERSION_STRING));

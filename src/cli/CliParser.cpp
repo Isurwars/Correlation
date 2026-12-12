@@ -72,7 +72,10 @@ void printParameterOptions() {
       << "  --vacf-max-lag <int>      Max VACF lag frames, -1=auto N/2 (default: -1)\n"
       << "  --vdos-window <str>       VDOS window: hann, blackman, gaussian, none (default: hann)\n"
       << "  --vdos-zero-pad <int>     VDOS FFT zero-padding multiplier >= 1 (default: 4)\n"
-      << "  --mlip-model <path>       Path to ORB-v3 + LDOS binary weights (default: auto)\n"
+      << "  --mlip-backend <str>      MLIP backend: auto, orbv3, mace, torchgnn (default: auto)\n"
+      << "  --mlip-model <path>       Path to MLIP/LDOS model weights (default: auto)\n"
+      << "  --mlip-device <str>       MLIP compute device: cpu, cuda, cuda:0 (default: cpu)\n"
+      << "  --mlip-cutoff <float>     MLIP neighbor cutoff in A, 0=model default (default: 0.0)\n"
       << "  --ldos-kernel <str>       LDOS broadening: none, gaussian, lorentzian (default: none)\n"
       << "  --ldos-sigma <float>      Additional LDOS broadening width in eV (default: 0.0)\n"
       << "  --ldos-temp <float>       Electronic smearing temperature in K (default: 300.0)\n"
@@ -270,9 +273,24 @@ bool validatePhononOptions(const CliOptions &opts) {
   return true;
 }
 
+bool validateMlipOptions(const CliOptions &opts) {
+  if (opts.mlip_cutoff < 0.0) {
+    std::cerr << "Error: --mlip-cutoff cannot be negative (use 0 for model default).\n";
+    return false;
+  }
+  if (opts.mlip_cutoff > correlation::math::MAX_CUTOFF_RADIUS) {
+    std::cerr << "Error: --mlip-cutoff (" << opts.mlip_cutoff
+              << " Å) exceeds safe maximum radius of " << correlation::math::MAX_CUTOFF_RADIUS
+              << " Å.\n";
+    return false;
+  }
+  return true;
+}
+
 bool validateOptions(const CliOptions &opts) {
   return validateRadialAndScatteringOptions(opts) && validateAngularAndRingOptions(opts) &&
-         validateSimulationAndOutputOptions(opts) && validatePhononOptions(opts);
+         validateSimulationAndOutputOptions(opts) && validatePhononOptions(opts) &&
+         validateMlipOptions(opts);
 }
 } // namespace
 
@@ -338,6 +356,23 @@ bool parseArgs(std::span<const char *const> argv, CliOptions &opts) {
   app.add_option("--lef-cutoff", opts.lef_cutoff);
   app.add_option("--lef-sigma", opts.lef_sigma);
   app.add_option("--mlip-model", opts.mlip_model_path);
+  std::map<std::string, correlation::mlip::MLIPBackend> const mlip_backend_map = {
+      {"auto", correlation::mlip::MLIPBackend::Auto},
+      {"orbv3", correlation::mlip::MLIPBackend::OrbV3},
+      {"orb-v3", correlation::mlip::MLIPBackend::OrbV3},
+      {"orb", correlation::mlip::MLIPBackend::OrbV3},
+      {"mace", correlation::mlip::MLIPBackend::Mace},
+      {"torchgnn", correlation::mlip::MLIPBackend::TorchGNN},
+      {"torch-gnn", correlation::mlip::MLIPBackend::TorchGNN},
+      {"torch", correlation::mlip::MLIPBackend::TorchGNN},
+  };
+  app.add_option("--mlip-backend", opts.mlip_backend,
+                 "MLIP inference backend (auto, orbv3, mace, torchgnn)")
+      ->transform(CLI::CheckedTransformer(mlip_backend_map, CLI::ignore_case));
+  app.add_option("--mlip-device", opts.mlip_device,
+                 "MLIP execution device (e.g., cpu, cuda, cuda:0)");
+  app.add_option("--mlip-cutoff", opts.mlip_cutoff,
+                 "MLIP neighbor cutoff in Angstroms (0 uses model default)");
   app.add_option("--ldos-sigma", opts.ldos_broadening_sigma);
   app.add_option("--ldos-temp", opts.ldos_electronic_temp_k);
   app.add_option("--eliashberg-mu-star", opts.eliashberg_mu_star);

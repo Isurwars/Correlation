@@ -11,6 +11,7 @@
 #include "calculators/ml/EliashbergCalculator.hpp"
 #include "calculators/scattering/LDOSPostProcessor.hpp"
 #include "math/Eigensolver.hpp"
+#include "mlip/MLIPModelFactory.hpp"
 #include "mlip/OrbV3GNNModel.hpp"
 #include "physics/PhysicalData.hpp"
 
@@ -1134,12 +1135,25 @@ void FrozenPhononCalculator::calculateFrame(
   params.mu_star = settings.eliashberg_mu_star;
   params.electronic_temp_k = settings.ldos_electronic_temp_k;
 
-  std::unique_ptr<correlation::mlip::OrbV3GNNModel> owned_model;
+  std::unique_ptr<correlation::mlip::MLIPInterface> owned_model;
   if (params.model == nullptr) {
-    owned_model = std::make_unique<correlation::mlip::OrbV3GNNModel>(settings.mlip_model_path);
-    if (!owned_model->isLoaded()) {
+    const correlation::mlip::MLIPModelConfig cfg{
+        .backend = settings.mlip_backend,
+        .model_path = settings.mlip_model_path,
+        .device = settings.mlip_device,
+        .cutoff = settings.mlip_cutoff,
+    };
+    auto created = correlation::mlip::MLIPModelFactory::create(cfg);
+    if (!created) {
+      const bool explicit_request =
+          (settings.mlip_backend != correlation::mlip::MLIPBackend::Auto) ||
+          !settings.mlip_model_path.empty();
+      if (explicit_request) {
+        throw std::runtime_error(created.error());
+      }
       return;
     }
+    owned_model = std::move(*created);
     params.model = owned_model.get();
   }
 

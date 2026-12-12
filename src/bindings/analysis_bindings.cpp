@@ -181,6 +181,17 @@ void init_analysis(py::module_ &mod) {
                " max_sq=" + std::to_string(range.max_sq) + ">";
       });
 
+  py::enum_<correlation::mlip::MLIPBackend>(
+      mod, "MLIPBackend", "Supported Machine Learning Interatomic Potential inference backends.")
+      .value("Auto", correlation::mlip::MLIPBackend::Auto,
+             "Auto-detect backend from file magic bytes or extension.")
+      .value("OrbV3", correlation::mlip::MLIPBackend::OrbV3,
+             "Native C++23 ORB-v3 + LDOSHead engine (.bin).")
+      .value("Mace", correlation::mlip::MLIPBackend::Mace,
+             "LibTorch MACE TorchScript engine (.model / .pt).")
+      .value("TorchGNN", correlation::mlip::MLIPBackend::TorchGNN,
+             "LibTorch generic TorchScript GNN engine (.pt).");
+
   // ------------------------------------------------------------------
   // AnalysisSettings
   // ------------------------------------------------------------------
@@ -236,6 +247,15 @@ void init_analysis(py::module_ &mod) {
                      "Time-domain window for VDOS (VDOSWindowType). Default VDOSWindowType.Hann.")
       .def_readwrite("vdos_zero_pad", &AnalysisSettings::vdos_zero_pad,
                      "Zero-padding multiplier for VDOS FFT (>= 1). Default 4.")
+      // MLIP Engine Options
+      .def_readwrite("mlip_backend", &AnalysisSettings::mlip_backend,
+                     "MLIP inference backend (MLIPBackend). Default MLIPBackend.Auto.")
+      .def_readwrite("mlip_model_path", &AnalysisSettings::mlip_model_path,
+                     "Optional path to MLIP/LDOS model weight file.")
+      .def_readwrite("mlip_device", &AnalysisSettings::mlip_device,
+                     "Target compute device for MLIP inference ('cpu', 'cuda', 'cuda:0').")
+      .def_readwrite("mlip_cutoff", &AnalysisSettings::mlip_cutoff,
+                     "Neighbor cutoff override in Å (<= 0 uses model default). Default 0.0.")
       .def(
           "is_active",
           [](const AnalysisSettings &settings, const std::string &idx) {

@@ -12,6 +12,7 @@
 #include "analysis/DistributionFunctions.hpp"
 #include "math/Precision.hpp"
 #include "math/Smoothing.hpp"
+#include "mlip/MLIPModelFactory.hpp"
 
 #include <map>
 #include <string>
@@ -184,8 +185,17 @@ struct ProgramOptions {
   /** @brief Bond cutoff ranges for neighbor & topological calculations. */
   correlation::analysis::BondCutoffMatrix bond_cutoffs;
 
-  /** @brief Optional path to MLIP/LDOS binary model weights. */
+  /** @brief MLIP inference backend (Auto, OrbV3, Mace, TorchGNN). */
+  correlation::mlip::MLIPBackend mlip_backend = correlation::mlip::MLIPBackend::Auto;
+
+  /** @brief Optional path to MLIP/LDOS model weights. */
   std::string mlip_model_path;
+
+  /** @brief Target compute device for MLIP inference ("cpu", "cuda", "cuda:0"). */
+  std::string mlip_device = "cpu";
+
+  /** @brief MLIP neighbor cutoff radius in Angstroms (<= 0 uses model default). */
+  real_t mlip_cutoff = static_cast<real_t>(0.0);
 
   // Electronic LDOS / TDOS & Eliashberg α²F(ω) options
   correlation::analysis::LDOSBroadeningKernel ldos_broadening_kernel =

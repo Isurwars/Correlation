@@ -195,5 +195,22 @@ TEST_F(OptionsResetServiceTests, SetXRDPresetAppliesCorrectWavelengths) {
   EXPECT_EQ(win.get_analysis_options().xrd_lambda, "2.2897");
 }
 
+TEST_F(OptionsResetServiceTests, ResetMLIPRestoresDefaults) {
+  auto &win = window();
+  auto opts = win.get_analysis_options();
+  opts.mlip_backend = 2;
+  opts.mlip_model_path = "/tmp/custom.model";
+  opts.mlip_device = "cuda:0";
+  opts.mlip_cutoff = "6.5";
+  win.set_analysis_options(opts);
+
+  OptionsResetService::resetMLIP(win);
+  opts = win.get_analysis_options();
+  EXPECT_EQ(opts.mlip_backend, 0);
+  EXPECT_EQ(opts.mlip_model_path, "");
+  EXPECT_EQ(opts.mlip_device, "cpu");
+  EXPECT_EQ(opts.mlip_cutoff, "0.0");
+}
+
 } // namespace
 } // namespace correlation::app

@@ -63,6 +63,12 @@ public:
   static void resetAdvanced(AppWindow &window);
 
   /**
+   * @brief Restores default MLIP engine options in the UI.
+   * @param[in,out] window Target UI window.
+   */
+  static void resetMLIP(AppWindow &window);
+
+  /**
    * @brief Restores default trajectory analysis options in the UI.
    * @param[in,out] window Target UI window.
    * @param[in] loader Source TrajectoryLoader containing frame count and trajectory data.

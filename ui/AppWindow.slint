@@ -174,7 +174,11 @@ export component AppWindow inherits Window {
         xrd_lambda: "1.5406",
         xrd_theta_min: "10.0",
         xrd_theta_max: "140.0",
-        xrd_bin_width: "0.05"
+        xrd_bin_width: "0.05",
+        mlip_backend: 0,
+        mlip_model_path: "",
+        mlip_device: "cpu",
+        mlip_cutoff: "0.0",
     };
     in-out property <AppErrors> app_errors;
     in-out property <[BondCutoff]> bond_cutoffs: [];

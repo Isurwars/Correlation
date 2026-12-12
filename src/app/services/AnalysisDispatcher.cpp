@@ -66,7 +66,10 @@ toEngineConfig(const ProgramOptions &options, std::atomic<bool> *cancel_flag) {
   config.settings.vdos_zero_pad = options.vdos_zero_pad;
   config.settings.cancel_flag = cancel_flag;
   config.settings.xrd_params = options.xrd_params;
+  config.settings.mlip_backend = options.mlip_backend;
   config.settings.mlip_model_path = options.mlip_model_path;
+  config.settings.mlip_device = options.mlip_device;
+  config.settings.mlip_cutoff = options.mlip_cutoff;
   config.settings.ldos_broadening_kernel = options.ldos_broadening_kernel;
   config.settings.ldos_broadening_sigma = options.ldos_broadening_sigma;
   config.settings.ldos_electronic_temp_k = options.ldos_electronic_temp_k;

@@ -25,6 +25,7 @@ import {
 import {
     AdvancedOptionsCard,
 } from "../../cards/advanced/AdvancedOptionsCard.slint";
+import { MLIPOptionsCard } from "../../cards/advanced/MLIPOptionsCard.slint";
 
 /// Modular Host Component for Panel 2: Analyses Selection & Dynamically Gated Parameters
 export component AnalysesPanel inherits Rectangle {
@@ -35,6 +36,8 @@ export component AnalysesPanel inherits Rectangle {
     in property <bool> has_xrd_active: false;
     in property <bool> has_rings_active: false;
     in property <bool> has_advanced_params_active: false;
+    in property <bool> has_mlip_active: false;
+    in property <bool> mlip_libtorch_available: false;
 
     // Calculator Selection state
     in-out property <[CalculatorGroup]> calculator_groups: [];
@@ -56,6 +59,7 @@ export component AnalysesPanel inherits Rectangle {
     callback reset_rings_options();
     callback reset_smoothing_options();
     callback reset_advanced_options();
+    callback reset_mlip_options();
 
     ScrollView {
         width: 100%;
@@ -145,6 +149,19 @@ export component AnalysesPanel inherits Rectangle {
                 vdos_zero_pad <=> root.analysis_options.vdos_zero_pad;
                 vdos_zero_pad_error: root.app_errors.vdos_zero_pad_error;
                 reset => { root.reset_advanced_options(); }
+            }
+
+            // 7. MLIP Engine Options (when MLIP / TDOS / Eliashberg / Phonon is active)
+            if root.has_mlip_active: MLIPOptionsCard {
+                expanded: false;
+                file_loaded: root.file_loaded;
+                libtorch_available: root.mlip_libtorch_available;
+                mlip_backend <=> root.analysis_options.mlip_backend;
+                mlip_model_path <=> root.analysis_options.mlip_model_path;
+                mlip_device <=> root.analysis_options.mlip_device;
+                mlip_cutoff <=> root.analysis_options.mlip_cutoff;
+                mlip_cutoff_error: root.app_errors.mlip_cutoff_error;
+                reset => { root.reset_mlip_options(); }
             }
         }
     }

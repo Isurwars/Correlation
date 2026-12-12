@@ -231,5 +231,35 @@ TEST_F(OptionsSyncServiceTests, ReadFromUIMarksVacfWhenVdosIsEnabled) {
   EXPECT_TRUE(res->active_calculators.at("VACF"));
 }
 
+TEST_F(OptionsSyncServiceTests, RoundTripMlipOptionsAndValidation) {
+  auto &win = window();
+  ProgramOptions opts;
+  opts.input_file = "sample.xyz";
+  opts.mlip_backend = correlation::mlip::MLIPBackend::Mace;
+  opts.mlip_model_path = "/models/mace.model";
+  opts.mlip_device = "cuda:0";
+  opts.mlip_cutoff = static_cast<real_t>(6.5);
+
+  OptionsSyncService::writeToUI(win, opts);
+  const auto ui_opts = win.get_analysis_options();
+  EXPECT_EQ(ui_opts.mlip_backend, static_cast<int>(correlation::mlip::MLIPBackend::Mace));
+  EXPECT_EQ(ui_opts.mlip_model_path, "/models/mace.model");
+  EXPECT_EQ(ui_opts.mlip_device, "cuda:0");
+  EXPECT_EQ(ui_opts.mlip_cutoff, "6.5");
+
+  const auto read_res = OptionsSyncService::readFromUI(win, 5);
+  ASSERT_TRUE(read_res.has_value());
+  EXPECT_EQ(read_res->mlip_backend, correlation::mlip::MLIPBackend::Mace);
+  EXPECT_EQ(read_res->mlip_model_path, "/models/mace.model");
+  EXPECT_EQ(read_res->mlip_device, "cuda:0");
+  EXPECT_NEAR(read_res->mlip_cutoff, 6.5, 1e-5);
+
+  auto bad_ui = win.get_analysis_options();
+  bad_ui.mlip_cutoff = "-2.0";
+  win.set_analysis_options(bad_ui);
+  const auto bad_res = OptionsSyncService::readFromUI(win, 5);
+  EXPECT_FALSE(bad_res.has_value());
+}
+
 } // namespace
 } // namespace correlation::app

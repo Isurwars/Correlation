@@ -43,7 +43,7 @@ struct BlockingError {
   constexpr int PANEL_SETUP = 1;
   constexpr int PANEL_ANALYSES = 2;
   constexpr int PANEL_PLOT2D = 3;
-  const std::array<FieldEntry, 25> fields{{
+  const std::array<FieldEntry, 26> fields{{
       {.label = "R max", .message = &errs.r_max_error, .panel = PANEL_SETUP},
       {.label = "R bin width", .message = &errs.r_bin_error, .panel = PANEL_SETUP},
       {.label = "Q max", .message = &errs.q_max_error, .panel = PANEL_ANALYSES},
@@ -79,6 +79,7 @@ struct BlockingError {
       {.label = "XRD θ min", .message = &errs.xrd_theta_min_error, .panel = PANEL_ANALYSES},
       {.label = "XRD θ max", .message = &errs.xrd_theta_max_error, .panel = PANEL_ANALYSES},
       {.label = "XRD bin width", .message = &errs.xrd_bin_width_error, .panel = PANEL_ANALYSES},
+      {.label = "MLIP cutoff", .message = &errs.mlip_cutoff_error, .panel = PANEL_ANALYSES},
   }};
   for (const auto &entry : fields) {
     if (!entry.message->empty()) {
@@ -117,6 +118,7 @@ void resetAppErrors(AppErrors &errs) {
   errs.xrd_theta_min_error = "";
   errs.xrd_theta_max_error = "";
   errs.xrd_bin_width_error = "";
+  errs.mlip_cutoff_error = "";
 }
 
 [[nodiscard]] bool areErrorsDifferent(const AppErrors &lhs, const AppErrors &rhs) {
@@ -140,7 +142,8 @@ void resetAppErrors(AppErrors &errs) {
          lhs.xrd_lambda_error != rhs.xrd_lambda_error ||
          lhs.xrd_theta_min_error != rhs.xrd_theta_min_error ||
          lhs.xrd_theta_max_error != rhs.xrd_theta_max_error ||
-         lhs.xrd_bin_width_error != rhs.xrd_bin_width_error;
+         lhs.xrd_bin_width_error != rhs.xrd_bin_width_error ||
+         lhs.mlip_cutoff_error != rhs.mlip_cutoff_error;
 }
 
 [[nodiscard]] std::string formatEffectiveFrames(const AnalysisOptions &opts, int total_frames) {
@@ -386,6 +389,20 @@ bool InputValidator::validateOtherAnalysisOptions(const AnalysisOptions &opts, A
 
   if (const auto res = ValidationRuleService::parsePositiveInt(opts.vdos_zero_pad.data()); !res) {
     errs.vdos_zero_pad_error = slint::SharedString(res.error());
+    valid = false;
+  }
+
+  try {
+    size_t pos = 0;
+    const std::string cutoff_str = opts.mlip_cutoff.data();
+    const double cutoff_val = std::stod(cutoff_str, &pos);
+    if (pos != cutoff_str.size() || cutoff_val < 0.0 ||
+        cutoff_val > static_cast<double>(correlation::math::MAX_CUTOFF_RADIUS)) {
+      errs.mlip_cutoff_error = "Must be between 0.0 and 50.0";
+      valid = false;
+    }
+  } catch (const std::exception &) {
+    errs.mlip_cutoff_error = "Must be a valid number ≥ 0.0";
     valid = false;
   }
 

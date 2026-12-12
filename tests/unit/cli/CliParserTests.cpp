@@ -723,3 +723,30 @@ TEST_F(CliParserTests, ConvertSubcommandExecutionFailsOnMissingFile) {
   };
   EXPECT_EQ(correlation::cli::executeConvert(opts), 1);
 }
+
+TEST_F(CliParserTests, MlipBackendDeviceAndCutoffOptions) {
+  ArgBuilder args{
+      "correlation-cli", "input.poscar", "--mlip-backend", "mace",
+      "--mlip-model",    "mace.model",   "--mlip-device",  "cuda:0",
+      "--mlip-cutoff",   "6.5",
+  };
+  correlation::cli::CliOptions opts;
+  ASSERT_TRUE(correlation::cli::parseArgs(args.argc(), args.data(), opts));
+  EXPECT_EQ(opts.mlip_backend, correlation::mlip::MLIPBackend::Mace);
+  EXPECT_EQ(opts.mlip_model_path, "mace.model");
+  EXPECT_EQ(opts.mlip_device, "cuda:0");
+  EXPECT_THAT(opts.mlip_cutoff, correlation::testing::IsRealEq(static_cast<real_t>(6.5)));
+}
+
+TEST_F(CliParserTests, MlipInvalidBackendAndNegativeCutoffFail) {
+  {
+    ArgBuilder args{"correlation-cli", "input.poscar", "--mlip-backend", "invalid_engine"};
+    correlation::cli::CliOptions opts;
+    EXPECT_FALSE(correlation::cli::parseArgs(args.argc(), args.data(), opts));
+  }
+  {
+    ArgBuilder args{"correlation-cli", "input.poscar", "--mlip-cutoff", "-1.0"};
+    correlation::cli::CliOptions opts;
+    EXPECT_FALSE(correlation::cli::parseArgs(args.argc(), args.data(), opts));
+  }
+}

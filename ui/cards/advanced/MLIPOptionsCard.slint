@@ -1,0 +1,68 @@
+// Correlation - Liquid and Amorphous Solid Analysis Tool
+// Copyright © 2013-2026 Isaías Rodríguez (isurwars@gmail.com)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
+
+import { DropDownMenu } from "../../material/material.slint";
+import { OptionSection } from "../common/OptionSection.slint";
+import { ValidatedField } from "../common/ValidatedField.slint";
+
+export component MLIPOptionsCard inherits OptionSection {
+    title: "MLIP Engine Options";
+    reset_enabled: root.file_loaded;
+
+    in property <bool> file_loaded;
+    in property <bool> libtorch_available: false;
+    in-out property <int> mlip_backend;
+    in-out property <string> mlip_model_path;
+    in-out property <string> mlip_device;
+    in-out property <string> mlip_cutoff;
+    in property <string> mlip_cutoff_error: "";
+
+    DropDownMenu {
+        enabled: root.file_loaded;
+        width: 100%;
+        label: "MLIP Backend";
+        tooltip_text: "Inference backend used for MLIP, TDOS, Eliashberg α²F(ω), and Frozen Phonon calculators.\n\n🔬 Auto: Detects ORB-v3 (.bin / CORRORB3 magic), MACE (.model), or TorchGNN (.pt) from the model file.\n\n🔬 ORB-v3: Zero-dependency native C++23 engine.\n\n🔬 MACE / TorchGNN: Require LibTorch (-DCORRELATION_ENABLE_LIBTORCH=ON).";
+        items: [
+            { text: "Auto (Detect)", enabled: true },
+            { text: "ORB-v3 (Native C++)", enabled: true },
+            {
+                text: root.libtorch_available ? "MACE (LibTorch)" : "MACE (LibTorch — Unavailable)",
+                enabled: root.libtorch_available,
+            },
+            {
+                text: root.libtorch_available ? "TorchGNN (LibTorch)" : "TorchGNN (LibTorch — Unavailable)",
+                enabled: root.libtorch_available,
+            },
+        ];
+        current-index <=> root.mlip_backend;
+    }
+
+    ValidatedField {
+        field_enabled: root.file_loaded;
+        label: "Model Weight Path";
+        text <=> root.mlip_model_path;
+        tooltip_text: "Optional path to an MLIP model file (.bin, .model, or .pt).\n\n📏 Leave empty to auto-discover the default ORB-v3 weights (cellulose_ldos.bin).";
+    }
+
+    ValidatedField {
+        field_enabled: root.file_loaded;
+        label: "Compute Device";
+        text <=> root.mlip_device;
+        tooltip_text: "Target execution device for LibTorch backends (e.g., cpu, cuda, cuda:0).\n\n📏 Recommended: cpu (or cuda when GPU LibTorch is enabled).";
+    }
+
+    ValidatedField {
+        field_enabled: root.file_loaded;
+        label: "Neighbor Cutoff (Å)";
+        text <=> root.mlip_cutoff;
+        error: root.mlip_cutoff_error;
+        stepper: true;
+        step: 0.5;
+        minimum: 0.0;
+        maximum: 20.0;
+        decimals: 1;
+        tooltip_text: "Radial neighbor cutoff override in Angstroms for TorchScript MLIP graphs.\n\n📏 Set to 0.0 to use the model's default cutoff (5.0 Å for MACE/TorchGNN, header r_max for ORB-v3).";
+    }
+}

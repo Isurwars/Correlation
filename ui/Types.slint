@@ -99,6 +99,10 @@ export struct AnalysisOptions {
     xrd_theta_min: string,
     xrd_theta_max: string,
     xrd_bin_width: string,
+    mlip_backend: int,
+    mlip_model_path: string,
+    mlip_device: string,
+    mlip_cutoff: string,
 }
 
 export struct AppErrors {
@@ -127,6 +131,7 @@ export struct AppErrors {
     xrd_theta_min_error: string,
     xrd_theta_max_error: string,
     xrd_bin_width_error: string,
+    mlip_cutoff_error: string,
 }
 
 export struct ExportConfig {

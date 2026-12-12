@@ -183,6 +183,8 @@ export component SidePanelHost inherits Vertical {
             has_xrd_active: AnalysisPanelState.has_xrd_active;
             has_rings_active: AnalysisPanelState.has_rings_active;
             has_advanced_params_active: AnalysisPanelState.has_advanced_params_active;
+            has_mlip_active: AnalysisPanelState.has_mlip_active;
+            mlip_libtorch_available: AnalysisPanelState.mlip_libtorch_available;
 
             calculator_groups <=> AnalysisPanelState.calculator_groups;
             total_calculator_count: AnalysisPanelState.total_calculator_count;
@@ -202,6 +204,7 @@ export component SidePanelHost inherits Vertical {
             reset_rings_options => { AnalysisPanelState.reset_rings_options(); }
             reset_smoothing_options => { AnalysisPanelState.reset_smoothing_options(); }
             reset_advanced_options => { AnalysisPanelState.reset_advanced_options(); }
+            reset_mlip_options => { AnalysisPanelState.reset_mlip_options(); }
         }
 
         // Panel 3: 2D Plot Inspector

@@ -16,7 +16,7 @@
 #include "calculators/order/HyperuniformityCalculator.hpp"
 #include "calculators/scattering/TDOSCalculator.hpp"
 #include "math/Constants.hpp"
-#include "mlip/OrbV3GNNModel.hpp"
+#include "mlip/MLIPModelFactory.hpp"
 
 #include <iostream>
 #ifdef _OPENMP
@@ -190,10 +190,10 @@ public:
 
     const auto &calcs = ::correlation::calculators::CalculatorFactory::instance().getCalculators();
     for (const auto &calc : calcs) {
-      bindIfNeeded(calc.get(), settings.mlip_model_path, tdos_calc_);
-      bindIfNeeded(calc.get(), settings.mlip_model_path, mlip_calc_);
-      bindIfNeeded(calc.get(), settings.mlip_model_path, eliashberg_calc_);
-      bindIfNeeded(calc.get(), settings.mlip_model_path, phonon_calc_);
+      bindIfNeeded(calc.get(), settings, tdos_calc_);
+      bindIfNeeded(calc.get(), settings, mlip_calc_);
+      bindIfNeeded(calc.get(), settings, eliashberg_calc_);
+      bindIfNeeded(calc.get(), settings, phonon_calc_);
     }
   }
 
@@ -219,24 +219,45 @@ public:
 
 private:
   template <typename CalcT>
-  void bindIfNeeded(::correlation::calculators::BaseCalculator *calc, const std::string &model_path,
-                    CalcT *&slot) {
+  void bindIfNeeded(::correlation::calculators::BaseCalculator *calc,
+                    const AnalysisSettings &settings, CalcT *&slot) {
     if (auto *typed = dynamic_cast<CalcT *>(calc); typed != nullptr && typed->getModel() == nullptr) {
-      ensureModelLoaded(model_path);
-      if (owned_model_ && owned_model_->isLoaded()) {
+      ensureModelLoaded(settings);
+      if (owned_model_) {
         slot = typed;
         slot->setModel(owned_model_.get());
       }
     }
   }
 
-  void ensureModelLoaded(const std::string &model_path) {
-    if (!owned_model_) {
-      owned_model_ = std::make_unique<::correlation::mlip::OrbV3GNNModel>(model_path);
+  void ensureModelLoaded(const AnalysisSettings &settings) {
+    if (load_attempted_) {
+      return;
+    }
+    load_attempted_ = true;
+
+    const correlation::mlip::MLIPModelConfig cfg{
+        .backend = settings.mlip_backend,
+        .model_path = settings.mlip_model_path,
+        .device = settings.mlip_device,
+        .cutoff = settings.mlip_cutoff,
+    };
+    auto created = correlation::mlip::MLIPModelFactory::create(cfg);
+    if (created) {
+      owned_model_ = std::move(*created);
+      return;
+    }
+
+    const bool explicit_request =
+        (settings.mlip_backend != correlation::mlip::MLIPBackend::Auto) ||
+        !settings.mlip_model_path.empty();
+    if (explicit_request) {
+      throw std::runtime_error(created.error());
     }
   }
 
-  std::unique_ptr<::correlation::mlip::OrbV3GNNModel> owned_model_;
+  bool load_attempted_{false};
+  std::unique_ptr<::correlation::mlip::MLIPInterface> owned_model_;
   ::correlation::calculators::TDOSCalculator *tdos_calc_{nullptr};
   ::correlation::calculators::MLIPCalculator *mlip_calc_{nullptr};
   ::correlation::calculators::EliashbergCalculator *eliashberg_calc_{nullptr};

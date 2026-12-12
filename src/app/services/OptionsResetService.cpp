@@ -106,6 +106,15 @@ void OptionsResetService::resetAdvanced(AppWindow &window) {
   window.set_analysis_options(opts);
 }
 
+void OptionsResetService::resetMLIP(AppWindow &window) {
+  auto opts = window.get_analysis_options();
+  opts.mlip_backend = 0;
+  opts.mlip_model_path = "";
+  opts.mlip_device = "cpu";
+  opts.mlip_cutoff = "0.0";
+  window.set_analysis_options(opts);
+}
+
 void OptionsResetService::resetTrajectory(AppWindow &window, const TrajectoryLoader &loader) {
   auto opts = window.get_analysis_options();
   if (loader.getFrameCount() > 0) {

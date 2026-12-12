@@ -18,6 +18,7 @@ export global AnalysisPanelState {
     // Format availability
     in-out property <bool> hdf5_available: true;
     in-out property <bool> parquet_available: true;
+    in-out property <bool> mlip_libtorch_available: false;
 
     // Presets
     in-out property <[MenuItem]> preset_items: [];
@@ -35,6 +36,7 @@ export global AnalysisPanelState {
     in-out property <bool> has_angular_active: false;
     in-out property <bool> has_rings_active: false;
     in-out property <bool> has_advanced_params_active: false;
+    in-out property <bool> has_mlip_active: false;
 
     // Diagnostics & sanity badge
     in-out property <SanityBadgeState> sanity_badge_state: {
@@ -97,6 +99,7 @@ export global AnalysisPanelState {
     callback reset_rings_options();
     callback reset_smoothing_options();
     callback reset_advanced_options();
+    callback reset_mlip_options();
     callback reset_trajectory_options();
     callback reset_export_settings();
     callback reset_material_type();

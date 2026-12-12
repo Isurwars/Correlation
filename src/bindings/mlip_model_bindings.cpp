@@ -13,8 +13,10 @@
 #include "core/Cell.hpp"
 #include "core/Trajectory.hpp"
 #include "mlip/MLIPInterface.hpp"
+#include "mlip/MLIPModelFactory.hpp"
 #include "mlip/MaceGNNModel.hpp"
 #include "mlip/OrbV3GNNModel.hpp"
+#include "mlip/TorchGNNModel.hpp"
 #include "mlip_bindings_internal.hpp"
 
 #include <pybind11/numpy.h>
@@ -305,6 +307,59 @@ void bindMlipInterface(const py::module_ &mod) {
                   py::arg("preferred_path") = "", "Find default cellulose_ldos.bin model path.")
       .def("is_loaded", &OrbV3GNNModel::isLoaded, "Check if model weights are loaded.")
       .def("model_path", &OrbV3GNNModel::modelPath, "Return resolved path to loaded weight file.");
+
+  py::class_<TorchGNNModel, MLIPInterface>(
+      mod, "TorchGNNModel",
+      "Native LibTorch generic TorchScript GNN inference engine for atomic systems.")
+      .def(py::init<std::string, std::string, real_t>(), py::arg("model_path"),
+           py::arg("device") = "cpu", py::arg("cutoff") = static_cast<real_t>(5.0),
+           "Construct TorchGNNModel from TorchScript .pt file.")
+      .def("is_loaded", &TorchGNNModel::isLoaded, "Check if model weights are loaded.")
+      .def_property("cutoff", &TorchGNNModel::cutoff, &TorchGNNModel::setCutoff,
+                    "Neighbor cutoff radius in Angstroms.");
+
+  py::class_<MLIPModelConfig>(mod, "MLIPModelConfig",
+                              "Runtime configuration for MLIPModelFactory.")
+      .def(py::init<>())
+      .def_readwrite("backend", &MLIPModelConfig::backend,
+                     "Target MLIPBackend (default MLIPBackend.Auto).")
+      .def_readwrite("model_path", &MLIPModelConfig::model_path,
+                     "Filesystem path to model weights (empty = auto).")
+      .def_readwrite("device", &MLIPModelConfig::device,
+                     "Execution device ('cpu', 'cuda', 'cuda:0').")
+      .def_readwrite("cutoff", &MLIPModelConfig::cutoff,
+                     "Neighbor cutoff in Å (<= 0 uses model default).");
+
+  py::class_<MLIPModelFactory>(mod, "MLIPModelFactory",
+                               "Unified factory for instantiating MLIP inference engines.")
+      .def_static("has_libtorch", &MLIPModelFactory::hasLibTorch,
+                  "Return True if LibTorch support was compiled in.")
+      .def_static("is_backend_available", &MLIPModelFactory::isBackendAvailable, py::arg("backend"),
+                  "Return True if the specified MLIPBackend is available in this build.")
+      .def_static("backend_name", &MLIPModelFactory::backendName, py::arg("backend"),
+                  "Return canonical lowercase name for an MLIPBackend.")
+      .def_static(
+          "parse_backend",
+          [](const std::string &name) {
+            auto res = MLIPModelFactory::parseBackend(name);
+            if (!res) {
+              throw py::value_error(res.error());
+            }
+            return *res;
+          },
+          py::arg("name"), "Parse a case-insensitive backend string into MLIPBackend.")
+      .def_static("detect_backend", &MLIPModelFactory::detectBackend, py::arg("model_path"),
+                  "Detect concrete MLIPBackend from file magic bytes or extension.")
+      .def_static(
+          "create",
+          [](const MLIPModelConfig &config) -> std::unique_ptr<MLIPInterface> {
+            auto res = MLIPModelFactory::create(config);
+            if (!res) {
+              throw std::runtime_error(res.error());
+            }
+            return std::move(*res);
+          },
+          py::arg("config"), "Create and validate an MLIPInterface engine from MLIPModelConfig.");
 
   py::class_<MLIPCalculator, BaseCalculator>(
       mod, "MLIPCalculator", "Calculator interface for machine learning interatomic potentials.")

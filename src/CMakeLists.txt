@@ -204,6 +204,7 @@ set(MLIP_SOURCES
     mlip/TorchGNNModel.cpp
     mlip/MaceGNNModel.cpp
     mlip/OrbV3GNNModel.cpp
+    mlip/MLIPModelFactory.cpp
     mlip/GraphDescriptors.cpp
 )
 

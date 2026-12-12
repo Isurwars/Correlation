@@ -9,6 +9,7 @@
 #include "app/services/OptionsSyncService.hpp"
 #include "calculators/CalculatorFactory.hpp"
 #include "math/Constants.hpp"
+#include "mlip/MLIPModelFactory.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -155,6 +156,7 @@ void OptionsSyncService::updateActiveGroupFlags(
   bool has_angular = false;
   bool has_rings = false;
   bool has_advanced_params = false;
+  bool has_mlip = false;
 
   for (const auto &calc : calculators) {
     if (!isCalculatorEnabled(*calc, opts, active_registry)) {
@@ -173,9 +175,13 @@ void OptionsSyncService::updateActiveGroupFlags(
       has_angular = true;
     } else if (sname == "RD" || sname == "Clusters") {
       has_rings = true;
-    } else if (sname == "LEF" || sname == "Hyperuniformity" || sname == "VACF" || sname == "VDOS" ||
-               sname == "a2F") {
+    } else if (sname == "LEF" || sname == "Hyperuniformity" || sname == "VACF" || sname == "VDOS") {
       has_advanced_params = true;
+    } else if (sname == "a2F") {
+      has_advanced_params = true;
+      has_mlip = true;
+    } else if (sname == "MLIP" || sname == "TDOS" || sname == "Phonon") {
+      has_mlip = true;
     }
   }
 
@@ -186,6 +192,9 @@ void OptionsSyncService::updateActiveGroupFlags(
   window.global<AnalysisPanelState>().set_has_angular_active(has_angular);
   window.global<AnalysisPanelState>().set_has_rings_active(has_rings);
   window.global<AnalysisPanelState>().set_has_advanced_params_active(has_advanced_params);
+  window.global<AnalysisPanelState>().set_has_mlip_active(has_mlip);
+  window.global<AnalysisPanelState>().set_mlip_libtorch_available(
+      correlation::mlip::MLIPModelFactory::hasLibTorch());
 }
 
 void OptionsSyncService::writeToUI(AppWindow &window, const ProgramOptions &options) {
@@ -216,6 +225,10 @@ void OptionsSyncService::writeToUI(AppWindow &window, const ProgramOptions &opti
   opts.xrd_theta_min = slint::SharedString(std::format("{:.1f}", options.xrd_params.theta_min));
   opts.xrd_theta_max = slint::SharedString(std::format("{:.1f}", options.xrd_params.theta_max));
   opts.xrd_bin_width = slint::SharedString(std::format("{:.2f}", options.xrd_params.bin_width));
+  opts.mlip_backend = static_cast<int>(options.mlip_backend);
+  opts.mlip_model_path = slint::SharedString(options.mlip_model_path);
+  opts.mlip_device = slint::SharedString(options.mlip_device.empty() ? "cpu" : options.mlip_device);
+  opts.mlip_cutoff = slint::SharedString(std::format("{:.1f}", options.mlip_cutoff));
 
   opts.min_frame = slint::SharedString(std::to_string(options.min_frame + 1));
   if (options.max_frame == -1) {
@@ -276,6 +289,11 @@ OptionsSyncService::readFromUI(const AppWindow &window, size_t frame_count,
   opt.xrd_params.theta_min = safeParse(ui_opts.xrd_theta_min, opt.xrd_params.theta_min);
   opt.xrd_params.theta_max = safeParse(ui_opts.xrd_theta_max, opt.xrd_params.theta_max);
   opt.xrd_params.bin_width = safeParse(ui_opts.xrd_bin_width, opt.xrd_params.bin_width);
+  const int mlip_backend_idx = std::clamp(ui_opts.mlip_backend, 0, 3);
+  opt.mlip_backend = static_cast<correlation::mlip::MLIPBackend>(mlip_backend_idx);
+  opt.mlip_model_path = ui_opts.mlip_model_path.data();
+  opt.mlip_device = ui_opts.mlip_device.empty() ? "cpu" : std::string(ui_opts.mlip_device.data());
+  opt.mlip_cutoff = safeParse(ui_opts.mlip_cutoff, opt.mlip_cutoff);
 
   parseFrameSelection(ui_opts, frame_count, opt);
 
@@ -290,6 +308,9 @@ OptionsSyncService::readFromUI(const AppWindow &window, size_t frame_count,
   }
   if (opt.q_max > 0.0 && opt.q_bin_width > opt.q_max) {
     return std::unexpected("q_bin_width must be ≤ q_max");
+  }
+  if (opt.mlip_cutoff < 0.0 || opt.mlip_cutoff > correlation::math::MAX_CUTOFF_RADIUS) {
+    return std::unexpected("mlip_cutoff must be between 0.0 and 50.0 Å");
   }
 
   opt.bond_cutoffs = bond_cutoffs;

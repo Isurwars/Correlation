@@ -137,7 +137,10 @@ int main(int argc, char *argv[]) {
   opts.vdos_zero_pad = static_cast<size_t>(cli.vdos_zero_pad);
   opts.smoothing_kernel = cli.smoothing_kernel;
   opts.material_type = cli.material_type;
+  opts.mlip_backend = cli.mlip_backend;
   opts.mlip_model_path = cli.mlip_model_path;
+  opts.mlip_device = cli.mlip_device;
+  opts.mlip_cutoff = cli.mlip_cutoff;
   opts.ldos_broadening_kernel = cli.ldos_broadening_kernel;
   opts.ldos_broadening_sigma = cli.ldos_broadening_sigma;
   opts.ldos_electronic_temp_k = cli.ldos_electronic_temp_k;

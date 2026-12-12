@@ -552,6 +552,11 @@ void AppController::registerPresetAndOptionCallbacks() {
     static_cast<void>(input_validator_->validateInputs());
     markResultsStaleIfDone();
   });
+  window_.global<AnalysisPanelState>().on_reset_mlip_options([this] {
+    OptionsResetService::resetMLIP(window_);
+    static_cast<void>(input_validator_->validateInputs());
+    markResultsStaleIfDone();
+  });
   window_.global<AnalysisPanelState>().on_reset_trajectory_options([this] {
     OptionsResetService::resetTrajectory(window_, loader_);
     static_cast<void>(input_validator_->validateInputs());

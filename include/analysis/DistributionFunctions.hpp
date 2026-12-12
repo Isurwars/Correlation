@@ -15,6 +15,7 @@
 #include "core/Trajectory.hpp"
 #include "math/Constants.hpp"
 #include "math/Smoothing.hpp"
+#include "mlip/MLIPModelFactory.hpp"
 
 #include <atomic>
 #include <functional>
@@ -207,8 +208,13 @@ struct AnalysisSettings {
   std::atomic<bool> *cancel_flag = nullptr; ///< Pointer to a cancellation flag.
   /// Optional thread-safe progress callback for long-running (e.g. MLIP) calculators.
   std::function<void(float, const std::string &)> progress_callback;
-  XRDParams xrd_params{};                   ///< Parameters for XRD calculation.
-  std::string mlip_model_path;              ///< Optional path to MLIP/LDOS binary weight file.
+  XRDParams xrd_params{}; ///< Parameters for XRD calculation.
+  correlation::mlip::MLIPBackend mlip_backend =
+      correlation::mlip::MLIPBackend::Auto; ///< MLIP inference backend (Auto, OrbV3, Mace, TorchGNN).
+  std::string mlip_model_path;              ///< Optional path to MLIP/LDOS model weight file.
+  std::string mlip_device = "cpu";          ///< Target device for MLIP inference ("cpu", "cuda").
+  real_t mlip_cutoff =
+      static_cast<real_t>(0.0); ///< MLIP neighbor cutoff in Å (<= 0 uses model default).
 
   // Electronic LDOS / TDOS post-processing settings
   LDOSBroadeningKernel ldos_broadening_kernel =

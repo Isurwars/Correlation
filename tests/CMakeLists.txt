@@ -93,6 +93,7 @@ add_executable(correlation_unit_tests
     unit/mlip/TorchGNNModelTests.cpp
     unit/mlip/MaceGNNModelTests.cpp
     unit/mlip/OrbV3GNNModelTests.cpp
+    unit/mlip/MLIPModelFactoryTests.cpp
     unit/mlip/GraphDescriptorsTests.cpp
     unit/calculators/GPUSteinhardtCalculatorTests.cpp
     unit/calculators/GPUDistanceCalculatorTests.cpp
