@@ -12,7 +12,7 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_BINARY_DIR)
     message(FATAL_ERROR "In-source builds are prohibited. Run cmake -B <build_dir> instead.")
 endif()
 
-project(Correlation VERSION 4.14.0 LANGUAGES CXX C)
+project(Correlation VERSION 4.15.0 LANGUAGES CXX C)
 
 # -----------------------------------------------------------
 # Auto-generate packaging files from templates.
@@ -448,6 +448,19 @@ if (WIN32)
     set(CPACK_NSIS_URL_INFO_ABOUT "https://github.com/Isurwars/Correlation")
     set(CPACK_NSIS_CONTACT "isurwars@gmail.com")
     set(CPACK_NSIS_MODIFY_PATH ON)
+    # Upgrades: silently remove the previous version before installing the new one.
+    set(CPACK_NSIS_ENABLE_UNINSTALL_BEFORE_INSTALL ON)
+    # Installs for all users (admin, Program Files); ask the user to close a running instance.
+    set(CPACK_NSIS_EXTRA_PREINSTALL_COMMANDS [=[
+correlation_check_running:
+  nsExec::ExecToStack 'cmd /c tasklist /NH /FI "IMAGENAME eq correlation.exe" | find /I "correlation.exe"'
+  Pop $0
+  Pop $1
+  StrCmp $0 "0" 0 correlation_not_running
+  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Correlation is currently running.$\r$\n$\r$\nPlease close it, then click Retry to continue the installation." /SD IDCANCEL IDRETRY correlation_check_running
+  Abort
+correlation_not_running:
+]=])
 elseif (APPLE)
     set(CPACK_GENERATOR "DragNDrop")
     set(CPACK_DMG_VOLUME_NAME "correlation")

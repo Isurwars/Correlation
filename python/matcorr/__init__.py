@@ -16,7 +16,7 @@ except PackageNotFoundError:
     try:
         __version__ = version("correlation-analysis")
     except PackageNotFoundError:
-        __version__ = "4.14.0"
+        __version__ = "4.15.0"
 
 # Import all core capabilities from correlation engine
 try:

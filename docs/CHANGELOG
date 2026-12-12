@@ -1,6 +1,28 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+## [4.15.0] - 2026-12-12
+
+### 🚀 Features & Architecture
+- **In-App Update Notifications (`UpdateChecker`, `UpdatePolicy`, `SettingsManager`, `AppController`, `UpdateDialog.slint`, `AppWindow.slint`, `AppFooter.slint`)** (`3544617b`):
+  - Added a non-blocking release dialog that shows the GitHub release notes (JSON-unescaped) with **Download**, **Remind me later** (3 days), **Skip this version**, and **Don't check again** actions; the footer badge is retained.
+  - Added persisted `check_for_updates`, `skipped_update_version`, and `update_remind_after` settings and the pure, unit-tested `UpdateChecker::shouldNotify()` policy gate (opt-out, skipped tag, snooze window, newer-version check).
+  - Fixed the footer tooltip rendering a doubled `vv` version prefix.
+- **Windows Installer Improvements (`CMakeLists.txt` NSIS, `packaging/correlation.iss.in`)** (`3544617b`):
+  - Installs for all users by default (admin) and asks the user to close a running Correlation before installing, with a Retry/Cancel prompt; the NSIS installer now uninstalls the previous version before installing so upgrades replace the old install cleanly.
+  - The Inno Setup template gains a stable `AppId`, `PrivilegesRequiredOverridesAllowed=dialog`, Restart Manager `CloseApplications`/`RestartApplications`, and `{autodesktop}` shortcuts.
+- **Multi-Backend MLIP Model Factory (`MLIPModelFactory`, `CorrelationEngine`, `CliParser`, `OptionsSyncService`, `MLIPOptionsCard.slint`, `src/bindings/mlip_model_bindings.cpp`)** (`ebc0be8d`):
+  - Added `MLIPModelFactory` to construct machine-learning interatomic potentials (e.g. MACE, ORB-v3) behind a single backend-agnostic interface, with new GUI options card, CLI options, input validation, option reset/sync services, and Python bindings.
+
+### 🔧 Release Engineering
+- **Changelog in GitHub Release Notes (`.github/workflows/release.yml`)**:
+  - The final "Publish Release Summary" job previously overwrote the changelog-based release body with only the download table; it now prepends the matching `docs/CHANGELOG` section to `RELEASE_NOTES.md`.
+
+### 🧪 Testing
+- **Unit Tests (`UpdateCheckerTests`, `SettingsManagerTests`, `MLIPModelFactoryTests`, `CliParserTests`, `OptionsSyncServiceTests`, `OptionsResetServiceTests`)**:
+  - Added tests for escaped/`null` release notes, update-policy gating, update-preference persistence, and the MLIP factory/CLI/options paths.
+  - Adjusted test tolerances and increased timeouts for ThreadSanitizer and code-coverage builds (`5ba5c100`).
+
 ## [4.14.0] - 2026-12-11
 
 ### 🚀 Features & Architecture

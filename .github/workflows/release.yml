@@ -399,10 +399,24 @@ jobs:
           LINUX_RPM=$(ls correlation-*-Linux.rpm 2>/dev/null | head -n 1 || echo "")
           LINUX_TGZ=$(ls correlation-*-Linux.tar.gz 2>/dev/null | head -n 1 || echo "")
 
+          # Fetch this version's section from docs/CHANGELOG
+          awk -v prefix="## [${VERSION}]" '
+            index($0, prefix) == 1 { found=1; next }
+            found && /^## \[/ { exit }
+            found { print }
+          ' ../docs/CHANGELOG > changelog_section.md
+
           cat <<EOF > ../RELEASE_NOTES.md
           # Correlation ${TAG}
 
           Official release binaries organized by operating system.
+
+          ---
+
+          ## 📝 What's Changed
+          EOF
+          cat changelog_section.md >> ../RELEASE_NOTES.md
+          cat <<EOF >> ../RELEASE_NOTES.md
 
           ---
 
