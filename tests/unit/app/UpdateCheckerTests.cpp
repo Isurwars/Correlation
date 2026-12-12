@@ -72,4 +72,48 @@ TEST(UpdateCheckerTests, OpenUrlEmptyStringSafelyNoops) {
   EXPECT_NO_THROW(UpdateChecker::openUrlInBrowser(""));
 }
 
+TEST(UpdateCheckerTests, ParsesEscapedReleaseNotes) {
+  using correlation::app::UpdateChecker;
+
+  const std::string json =
+      R"({"tag_name":"v4.15.0","body":"## New\r\n- \"fast\" PDF\\path","x":1})";
+  const auto release = UpdateChecker::parseReleaseJson(json);
+  ASSERT_TRUE(release.has_value());
+  EXPECT_EQ(release->body, "## New\n- \"fast\" PDF\\path");
+}
+
+TEST(UpdateCheckerTests, NullBodyYieldsEmptyNotes) {
+  using correlation::app::UpdateChecker;
+
+  const auto release =
+      UpdateChecker::parseReleaseJson(R"({"tag_name":"v4.15.0","body":null,"name":"x"})");
+  ASSERT_TRUE(release.has_value());
+  EXPECT_TRUE(release->body.empty());
+}
+
+TEST(UpdateCheckerTests, ShouldNotifyHonorsPolicy) {
+  using correlation::app::ReleaseInfo;
+  using correlation::app::UpdateChecker;
+  using correlation::app::UpdatePolicy;
+
+  const ReleaseInfo rel{.tag_name = "v4.15.0", .html_url = "", .body = ""};
+  UpdatePolicy policy;
+  EXPECT_TRUE(UpdateChecker::shouldNotify(rel, "4.14.0", policy, 1000));
+  EXPECT_FALSE(UpdateChecker::shouldNotify(rel, "4.15.0", policy, 1000)); // not newer
+
+  policy.remind_after_epoch = 2000; // snoozed
+  EXPECT_FALSE(UpdateChecker::shouldNotify(rel, "4.14.0", policy, 1000));
+  EXPECT_TRUE(UpdateChecker::shouldNotify(rel, "4.14.0", policy, 2000));
+
+  policy = {};
+  policy.skipped_version = "v4.15.0"; // skipped
+  EXPECT_FALSE(UpdateChecker::shouldNotify(rel, "4.14.0", policy, 1000));
+  const ReleaseInfo newer{.tag_name = "v4.16.0", .html_url = "", .body = ""};
+  EXPECT_TRUE(UpdateChecker::shouldNotify(newer, "4.14.0", policy, 1000));
+
+  policy = {};
+  policy.enabled = false; // opt-out
+  EXPECT_FALSE(UpdateChecker::shouldNotify(rel, "4.14.0", policy, 1000));
+}
+
 } // namespace

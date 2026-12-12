@@ -26,6 +26,9 @@ struct AppSettings {
   float middle_col_width{220.0F};
   float dual_split_ratio{0.5F};
   bool dark_theme{true};
+  bool check_for_updates{true};       ///< Query GitHub for new releases at startup.
+  std::string skipped_update_version; ///< Release tag the user chose to skip.
+  int64_t update_remind_after{0};     ///< Unix time before which no update prompt is shown.
   std::vector<std::string> recent_files;
 };
 

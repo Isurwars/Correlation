@@ -14,10 +14,13 @@
 #include <thread>
 #endif
 
+#include <algorithm>
 #include <array>
 #include <cctype>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <ctime>
 #include <tuple>
 #include <vector>
 
@@ -87,6 +90,44 @@ std::vector<int> parseSemver(std::string_view ver) {
   return parts;
 }
 
+/// Decodes a JSON string body starting right after its opening quote.
+/// Returns nullopt if the closing quote is missing.
+std::optional<std::string> unescapeJsonString(const std::string &json, size_t pos) {
+  std::string out;
+  while (pos < json.size()) {
+    const char ch = json[pos++];
+    if (ch == '"') {
+      return out;
+    }
+    if (ch != '\\') {
+      out.push_back(ch);
+      continue;
+    }
+    if (pos >= json.size()) {
+      break;
+    }
+    const char esc = json[pos++];
+    switch (esc) {
+    case 'n':
+      out.push_back('\n');
+      break;
+    case 'r':
+      break; // drop CR (GitHub bodies use \r\n)
+    case 't':
+      out.push_back('\t');
+      break;
+    case 'u':
+      pos = std::min(pos + 4, json.size()); // non-ASCII escapes are not rendered
+      out.push_back('?');
+      break;
+    default:
+      out.push_back(esc); // \" \\ \/
+      break;
+    }
+  }
+  return std::nullopt;
+}
+
 std::optional<std::string> extractJsonStringField(const std::string &json, std::string_view key) {
   const size_t key_pos = json.find(key);
   if (key_pos == std::string::npos) {
@@ -98,17 +139,13 @@ std::optional<std::string> extractJsonStringField(const std::string &json, std::
     return std::nullopt;
   }
 
-  const size_t open_quote = json.find('"', colon_pos + 1);
-  if (open_quote == std::string::npos) {
-    return std::nullopt;
+  const size_t value_pos = json.find_first_not_of(" \t\r\n", colon_pos + 1);
+  if (value_pos == std::string::npos || json[value_pos] != '"') {
+    return std::nullopt; // missing or non-string value (e.g. null)
   }
+  const size_t open_quote = value_pos;
 
-  const size_t close_quote = json.find('"', open_quote + 1);
-  if (close_quote == std::string::npos) {
-    return std::nullopt;
-  }
-
-  return json.substr(open_quote + 1, close_quote - open_quote - 1);
+  return unescapeJsonString(json, open_quote + 1);
 }
 
 } // namespace
@@ -128,10 +165,23 @@ std::optional<ReleaseInfo> UpdateChecker::parseReleaseJson(const std::string &js
   }
 
   const auto url = extractJsonStringField(json, "\"html_url\"");
+  const auto body = extractJsonStringField(json, "\"body\"");
   return ReleaseInfo{
       .tag_name = *tag,
       .html_url = url.value_or("https://github.com/Isurwars/Correlation/releases"),
+      .body = body.value_or(""),
   };
+}
+
+bool UpdateChecker::shouldNotify(const ReleaseInfo &release, const std::string &current_version,
+                                 const UpdatePolicy &policy, std::int64_t now_epoch) {
+  if (!policy.enabled || !isNewerVersion(release.tag_name, current_version)) {
+    return false;
+  }
+  if (!policy.skipped_version.empty() && policy.skipped_version == release.tag_name) {
+    return false;
+  }
+  return now_epoch >= policy.remind_after_epoch;
 }
 
 #ifdef _WIN32
@@ -267,18 +317,26 @@ void UpdateChecker::openUrlInBrowser(const std::string &url) {
 #endif
 
 #if __has_include("AppWindow.h")
-void UpdateChecker::checkForUpdatesAsync(AppWindow &window, const std::string &current_version) {
-  std::jthread([&window, current_version]() {
+void UpdateChecker::checkForUpdatesAsync(AppWindow &window, const std::string &current_version,
+                                         const UpdatePolicy &policy) {
+  if (!policy.enabled) {
+    return;
+  }
+  std::jthread([&window, current_version, policy]() {
     try {
       const auto release = fetchLatestRelease();
-      if (release.has_value() && isNewerVersion(release->tag_name, current_version)) {
+      const auto now = static_cast<std::int64_t>(std::time(nullptr));
+      if (release.has_value() && shouldNotify(*release, current_version, policy, now)) {
         const std::string tag = release->tag_name;
+        const std::string notes = release->body;
         const std::string url = release->html_url.empty()
                                     ? "https://github.com/Isurwars/Correlation/releases"
                                     : release->html_url;
 
-        slint::invoke_from_event_loop([&window, tag, url]() {
+        slint::invoke_from_event_loop([&window, tag, url, notes]() {
           window.set_update_version(slint::SharedString(tag));
+          window.set_update_notes(slint::SharedString(notes));
+          window.set_update_dialog_open(true);
           window.set_update_url(slint::SharedString(url));
           window.set_update_available(true);
         });
@@ -290,7 +348,8 @@ void UpdateChecker::checkForUpdatesAsync(AppWindow &window, const std::string &c
 }
 #else
 void UpdateChecker::checkForUpdatesAsync(AppWindow & /*window*/,
-                                         const std::string & /*current_version*/) {
+                                         const std::string & /*current_version*/,
+                                         const UpdatePolicy & /*policy*/) {
   // No-op in headless test builds without Slint AppWindow
 }
 #endif

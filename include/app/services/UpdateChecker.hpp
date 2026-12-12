@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <optional>
 #include <string>
 
@@ -22,6 +23,17 @@ namespace correlation::app {
 struct ReleaseInfo {
   std::string tag_name; ///< The release tag (e.g. "v3.9.1").
   std::string html_url; ///< Web page URL for the release download.
+  std::string body;     ///< Release notes (markdown), unescaped.
+};
+
+/**
+ * @struct UpdatePolicy
+ * @brief User preferences that gate whether an update prompt is shown.
+ */
+struct UpdatePolicy {
+  bool enabled{true};                 ///< false disables the network check entirely.
+  std::string skipped_version;        ///< Tag the user chose to skip (e.g. "v4.15.0").
+  std::int64_t remind_after_epoch{0}; ///< Suppress prompts until this Unix time.
 };
 
 /**
@@ -35,8 +47,22 @@ public:
    *        If a newer version is found, safely dispatches UI updates to AppWindow.
    * @param window The Slint AppWindow instance.
    * @param current_version The current application version string (e.g. "3.9.0").
+   * @param policy User preferences (opt-out, skipped version, remind-later).
    */
-  static void checkForUpdatesAsync(AppWindow &window, const std::string &current_version);
+  static void checkForUpdatesAsync(AppWindow &window, const std::string &current_version,
+                                   const UpdatePolicy &policy);
+
+  /**
+   * @brief Decides whether a fetched release should be surfaced to the user.
+   * @param release Latest release metadata.
+   * @param current_version Running version.
+   * @param policy User preferences.
+   * @param now_epoch Current Unix time in seconds.
+   * @return true if the release is newer, not skipped, and not snoozed.
+   */
+  [[nodiscard]] static bool shouldNotify(const ReleaseInfo &release,
+                                         const std::string &current_version,
+                                         const UpdatePolicy &policy, std::int64_t now_epoch);
 
   /**
    * @brief Compares two semantic version strings (e.g. "v3.9.1" vs "3.9.0").

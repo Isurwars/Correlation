@@ -249,5 +249,6 @@ private:
   void handleSelectDualLeftPlot(int idx);
   void registerPresetAndOptionCallbacks();
   void registerExportCallbacks();
+  void registerUpdateCallbacks();
 };
 } // namespace correlation::app

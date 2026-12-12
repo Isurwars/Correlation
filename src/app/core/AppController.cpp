@@ -29,6 +29,8 @@
 #include <nfd.h>
 
 #include <algorithm>
+#include <cstdint>
+#include <ctime>
 #include <filesystem>
 #include <memory>
 #include <span>
@@ -97,8 +99,8 @@ AppController::AppController(::AppWindow &window, TrajectoryLoader &loader,
   preset_controller_ = std::make_unique<PresetController>(window_, options_, *this);
   onboarding_controller_ = std::make_unique<OnboardingController>(window_, loader_, *this);
   structure_3d_controller_ = std::make_unique<Structure3DController>(window_, options_);
-  pipeline_controller_ = std::make_unique<PipelineController>(
-      window_, [this](const pipeline::PipelineState &state) {
+  pipeline_controller_ =
+      std::make_unique<PipelineController>(window_, [this](const pipeline::PipelineState &state) {
         if (structure_3d_controller_ != nullptr) {
           structure_3d_controller_->applyPipelineState(state);
         }
@@ -135,7 +137,29 @@ AppController::AppController(::AppWindow &window, TrajectoryLoader &loader,
   bond_cutoff_controller_.evaluateSanityState();
 
   // Asynchronously check for GitHub releases in the background without interrupting the user
-  UpdateChecker::checkForUpdatesAsync(window_, CORRELATION_VERSION_STRING);
+  registerUpdateCallbacks();
+  UpdateChecker::checkForUpdatesAsync(
+      window_, CORRELATION_VERSION_STRING,
+      UpdatePolicy{.enabled = settings_.check_for_updates,
+                   .skipped_version = settings_.skipped_update_version,
+                   .remind_after_epoch = settings_.update_remind_after});
+}
+
+void AppController::registerUpdateCallbacks() {
+  constexpr std::int64_t kRemindDelaySeconds = 3LL * 24 * 3600;
+  window_.on_update_remind_later([this]() {
+    settings_.update_remind_after =
+        static_cast<std::int64_t>(std::time(nullptr)) + kRemindDelaySeconds;
+    saveSettings();
+  });
+  window_.on_update_skip_version([this]() {
+    settings_.skipped_update_version = std::string(window_.get_update_version().data());
+    saveSettings();
+  });
+  window_.on_update_disable_checks([this]() {
+    settings_.check_for_updates = false;
+    saveSettings();
+  });
 }
 
 AppController::AppController(::AppWindow &window, TrajectoryLoader &loader,

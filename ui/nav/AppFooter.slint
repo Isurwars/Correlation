@@ -127,7 +127,7 @@ export component AppFooter inherits Rectangle {
 
                 update_touch := TooltipTarget {
                     mouse-cursor: pointer;
-                    tooltip_text: "New release v" + root.update_version + " is available. Click to open GitHub Releases.";
+                    tooltip_text: "New release " + root.update_version + " is available. Click to open GitHub Releases.";
                     clicked => {
                         root.open_url(root.update_url);
                     }

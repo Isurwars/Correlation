@@ -73,6 +73,20 @@ TEST_F(SettingsManagerTests, RoundTripSerialization) {
   EXPECT_FALSE(loaded.dark_theme);
 }
 
+TEST_F(SettingsManagerTests, UpdatePreferencesRoundTrip) {
+  correlation::app::AppSettings settings;
+  EXPECT_TRUE(settings.check_for_updates);
+  settings.check_for_updates = false;
+  settings.skipped_update_version = "v4.15.0";
+  settings.update_remind_after = 1790000000;
+  ASSERT_TRUE(correlation::app::SettingsManager::save(settings));
+
+  const auto loaded = correlation::app::SettingsManager::load();
+  EXPECT_FALSE(loaded.check_for_updates);
+  EXPECT_EQ(loaded.skipped_update_version, "v4.15.0");
+  EXPECT_EQ(loaded.update_remind_after, 1790000000);
+}
+
 TEST_F(SettingsManagerTests, ClampingBounds) {
   correlation::app::AppSettings out_of_bounds;
   out_of_bounds.window_width = 500U;

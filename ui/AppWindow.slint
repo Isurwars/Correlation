@@ -50,6 +50,7 @@ import { PipelineState } from "state/PipelineState.slint";
 import { AnalysisPanelState } from "state/AnalysisPanelState.slint";
 import { AppKeyboardShortcuts } from "shell/AppKeyboardShortcuts.slint";
 import { AppOverlaysHost } from "shell/AppOverlaysHost.slint";
+import { UpdateDialog } from "cards/common/UpdateDialog.slint";
 import { AppWorkspaceSplitter } from "shell/AppWorkspaceSplitter.slint";
 
 export { CrystalMarker, OnboardingState, Structure3DState, Plot2DState, PipelineState, AnalysisPanelState }
@@ -112,7 +113,12 @@ export component AppWindow inherits Window {
     in-out property <bool> update_available: false;
     in-out property <string> update_version: "";
     in-out property <string> update_url: "https://github.com/Isurwars/Correlation/releases";
+    in-out property <string> update_notes: "";
+    in-out property <bool> update_dialog_open: false;
     callback open_url(string);
+    callback update_remind_later();
+    callback update_skip_version();
+    callback update_disable_checks();
 
     /// File status and metadata
     in property <bool> file_loaded: false;
@@ -594,5 +600,30 @@ export component AppWindow inherits Window {
         toggle_zen_mode => { root.toggle_zen_mode(); }
         preview_tab_changed(t) => { root.preview_tab_changed(t); }
         load_sample(s) => { root.load_sample(s); }
+    }
+
+    UpdateDialog {
+        show: root.update_dialog_open;
+        version: root.update_version;
+        current_version: root.app_version;
+        notes: root.update_notes;
+        download => {
+            root.update_dialog_open = false;
+            root.open_url(root.update_url);
+        }
+        remind_later => {
+            root.update_dialog_open = false;
+            root.update_remind_later();
+        }
+        skip_version => {
+            root.update_dialog_open = false;
+            root.update_available = false;
+            root.update_skip_version();
+        }
+        disable_checks => {
+            root.update_dialog_open = false;
+            root.update_available = false;
+            root.update_disable_checks();
+        }
     }
 }

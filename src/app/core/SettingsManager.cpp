@@ -58,6 +58,15 @@ std::string extractJsonValue(const std::string &line, const std::string &key) {
   return line.substr(start, end - start);
 }
 
+std::string unquote(std::string value) {
+  const auto first = value.find('"');
+  const auto last = value.rfind('"');
+  if (first == std::string::npos || last == first) {
+    return "";
+  }
+  return value.substr(first + 1, last - first - 1);
+}
+
 void parseRecentFiles(const std::string &line, AppSettings &settings) {
   const auto pos = line.find("\"recent_files\"");
   if (pos == std::string::npos) {
@@ -106,6 +115,15 @@ void parseSettingsLine(const std::string &line, AppSettings &settings) {
   if (const auto val = extractJsonValue(line, "dark_theme"); !val.empty()) {
     settings.dark_theme = (val.find("false") == std::string::npos);
   }
+  if (const auto val = extractJsonValue(line, "check_for_updates"); !val.empty()) {
+    settings.check_for_updates = (val.find("false") == std::string::npos);
+  }
+  if (const auto val = extractJsonValue(line, "skipped_update_version"); !val.empty()) {
+    settings.skipped_update_version = unquote(val);
+  }
+  if (const auto val = extractJsonValue(line, "update_remind_after"); !val.empty()) {
+    settings.update_remind_after = std::stoll(val);
+  }
   parseRecentFiles(line, settings);
 }
 
@@ -150,6 +168,9 @@ bool SettingsManager::save(const AppSettings &settings) {
     out << "  \"middle_col_width\": " << settings.middle_col_width << ",\n";
     out << "  \"dual_split_ratio\": " << settings.dual_split_ratio << ",\n";
     out << "  \"dark_theme\": " << (settings.dark_theme ? "true" : "false") << ",\n";
+    out << "  \"check_for_updates\": " << (settings.check_for_updates ? "true" : "false") << ",\n";
+    out << "  \"skipped_update_version\": \"" << settings.skipped_update_version << "\",\n";
+    out << "  \"update_remind_after\": " << settings.update_remind_after << ",\n";
     out << "  \"recent_files\": [";
     for (size_t i = 0; i < settings.recent_files.size(); ++i) {
       out << "\"" << settings.recent_files[i] << "\"";
