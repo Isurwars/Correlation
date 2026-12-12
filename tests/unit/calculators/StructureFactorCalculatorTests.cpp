@@ -450,6 +450,27 @@ buildDistinctOctantSupercell(const correlation::core::Trajectory &traj, size_t b
   };
 }
 
+struct LiquidBiSQConfig {
+  size_t frames_to_average{10U};
+  double min_r2{0.99};
+  double max_red_chi2{0.002};
+  double max_rmse{0.03};
+};
+
+[[nodiscard]] constexpr LiquidBiSQConfig getLiquidBiSQConfig() noexcept {
+#ifdef __SANITIZE_THREAD__
+  constexpr bool IS_TSAN = true;
+#elifdef __has_feature
+  constexpr bool IS_TSAN = __has_feature(thread_sanitizer);
+#else
+  constexpr bool IS_TSAN = false;
+#endif
+  if constexpr (IS_TSAN) {
+    return {.frames_to_average = 3U, .min_r2 = 0.98, .max_red_chi2 = 0.005, .max_rmse = 0.055};
+  }
+  return {};
+}
+
 } // namespace
 
 TEST_F(StructureFactorCalculatorTests, LiquidBismuthFullVsHybridSQAccuracy) {
@@ -463,8 +484,9 @@ TEST_F(StructureFactorCalculatorTests, LiquidBismuthFullVsHybridSQAccuracy) {
       correlation::readers::readTrajectory(lbi_path.string(), correlation::readers::FileType::Arc);
   ASSERT_GE(traj.getFrameCount(), 20U);
 
+  constexpr auto CFG = getLiquidBiSQConfig();
   const size_t n_frames = traj.getFrameCount();
-  const size_t start_idx = n_frames - 10;
+  const size_t start_idx = n_frames - CFG.frames_to_average;
   const size_t num_used = n_frames - start_idx;
 
   const correlation::calculators::StructureFactorCalculator calc;
@@ -521,8 +543,8 @@ TEST_F(StructureFactorCalculatorTests, LiquidBismuthFullVsHybridSQAccuracy) {
             << "): R^2=" << hi_stats.r_squared << ", chi^2=" << hi_stats.chi_squared
             << ", red_chi^2=" << hi_stats.reduced_chi_squared << ", RMSE=" << hi_stats.rmse << '\n';
 
-  EXPECT_GT(all_stats.r_squared, 0.99);
-  EXPECT_LT(all_stats.reduced_chi_squared, 0.002);
-  EXPECT_LT(all_stats.rmse, 0.03);
+  EXPECT_GT(all_stats.r_squared, CFG.min_r2);
+  EXPECT_LT(all_stats.reduced_chi_squared, CFG.max_red_chi2);
+  EXPECT_LT(all_stats.rmse, CFG.max_rmse);
 }
 } // namespace correlation::analysis

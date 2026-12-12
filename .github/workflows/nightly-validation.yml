@@ -75,6 +75,7 @@ jobs:
         run: |
           mkdir -p coverage-report
           gcovr -r . build-cov \
+            --gcov-ignore-parse-errors=negative_hits.warn_once_per_file \
             --filter 'src/' --filter 'include/' \
             --exclude 'src/ui/' --exclude 'src/render3d/' \
             --txt coverage-report/summary.txt \
