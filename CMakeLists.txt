@@ -457,7 +457,7 @@ correlation_check_running:
   Pop $0
   Pop $1
   StrCmp $0 "0" 0 correlation_not_running
-  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Correlation is currently running.$\r$\n$\r$\nPlease close it, then click Retry to continue the installation." /SD IDCANCEL IDRETRY correlation_check_running
+  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Correlation is currently running. Please close it, then click Retry to continue the installation." /SD IDCANCEL IDRETRY correlation_check_running
   Abort
 correlation_not_running:
 ]=])
