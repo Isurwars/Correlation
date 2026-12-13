@@ -1,6 +1,14 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+## [4.15.1] - 2026-12-12
+
+### 🐛 Bug Fixes
+- **Windows NSIS Packaging (`CMakeLists.txt`, `.github/actions/package-desktop/action.yml`)**:
+  - Fixed the `v4.15.0` Windows installer build failing in `makensis` by removing backslash escape sequences from the running-app prompt added to `CPACK_NSIS_EXTRA_PREINSTALL_COMMANDS` (`c81206ae`).
+  - CI now prints `NSISOutput.log` when CPack NSIS packaging fails (`4d575e85`).
+- `v4.15.0` was never published as a complete release; this release contains all of its changes (see below).
+
 ## [4.15.0] - 2026-12-12
 
 ### 🚀 Features & Architecture
