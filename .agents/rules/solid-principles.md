@@ -1,11 +1,11 @@
 ---
-trigger: glob
-globs: "**/*.hpp, **/*.cpp, **/*.cxx, **/*.h, **/*.cc"
+trigger: model_decision
+description: Use when designing or refactoring C++ class structure, interfaces, templates/concepts, or dependency boundaries.
 ---
 
 # Rule: SOLID Architectural Principles for High-Performance C++23
 
-*Activation Mode: Glob (`**/*.{hpp,cpp,cxx,h,cc}`)*
+*Activation Mode: Model decision (architecture/design work)*
 
 ## 1. Architecture Baseline
 

@@ -1,6 +1,6 @@
 ---
 trigger: glob
-globs: "**/*.hpp, **/*.cpp, **/*.cxx, **/*.h, **/*.cc, **/*.c"
+globs: "**/*.hpp, **/*.cpp, **/*.cxx, **/*.h, **/*.cc, **/*.c, **/*.cu, **/*.cuh"
 ---
 
 # Rule: C++ Code Style, Memory Safety, and Modern Standards
@@ -14,7 +14,6 @@ globs: "**/*.hpp, **/*.cpp, **/*.cxx, **/*.h, **/*.cc, **/*.c"
   - **Clang:** `-Wfloat-conversion -Wimplicit-float-conversion -Wshorten-64-to-32 -Werror=float-conversion -Werror=implicit-float-conversion -Werror=shorten-64-to-32`
   - **GCC:** `-Wfloat-conversion -Werror=float-conversion`
   - **MSVC:** `/W4 /we4244 /we4267 /we4305`
-- **Cognitive Complexity Gate:** Function cognitive complexity must be $\le 25$ (`readability-function-cognitive-complexity`). See [complexity-gate](file:///home/isurwars/Projects/Correlation/.agents/rules/complexity-gate.md).
 - **Zero Narrowing & Precision Portability (`C4244`, `C4267`, `C4305`):**
   - Implicit narrowing conversions (`double` to `real_t`/`float`, `size_t` to `AtomID`/`uint32_t` or `int`, `int` to `char`) are hard compilation and `clang-tidy` errors.
   - Always cast floating-point literals assigned or passed to `real_t` with `static_cast<real_t>(...)` (and use `std::numbers::*_v<real_t>` for mathematical constants).
@@ -51,8 +50,12 @@ CI builds on Windows (MSVC `/W4`, `/std:c++latest`); a GCC-only build is not pro
 - **Restructure, don't annotate:** Treat `readability-qualified-auto` hits on iterators as false positives. Resolve them by replacing the held iterator with a range-for loop, index, or `std::optional` return — never by adding `*`.
 - **Format strings:** Keep `std::format` argument counts and types explicit and verifiable; a compile-time-check failure on MSVC often cascades from an earlier type error.
 
+## 4. Cognitive Complexity Gate (≤ 25)
+- Every function must satisfy `readability-function-cognitive-complexity` ≤ 25; verify with `clang-tidy -p build <file>` and require zero warnings.
+- Resolve by decomposition, never suppression: parameter structs, single-responsibility helpers (anonymous namespace / `private:`), guard clauses and early returns, `std::ranges` algorithms instead of nested loops.
+- Step-by-step workflow: [refactor-complexity](file:///home/isurwars/Projects/Correlation/.agents/skills/refactor-complexity/SKILL.md).
+
 ## Reference
 
 - **See rule:** [solid-principles](file:///home/isurwars/Projects/Correlation/.agents/rules/solid-principles.md) for C++23 SOLID architectural standards (concepts vs interfaces, Single Responsibility, Dependency Inversion).
-- **See skill:** [solid-design](file:///home/isurwars/Projects/Correlation/.agents/skills/cpp23-scientific/SKILL.md) for practical C++23 SOLID patterns, anti-pattern catalogs, and refactoring guidelines.
-- **See skill:** [cpp-standards](file:///home/isurwars/Projects/Correlation/.agents/skills/cpp23-scientific/SKILL.md) for comprehensive C++ coding standards and guidelines (RAII, smart pointers, modern C++20/23 architecture, const correctness, move semantics, concurrency patterns).
+- **See skill:** [cpp23-scientific](file:///home/isurwars/Projects/Correlation/.agents/skills/cpp23-scientific/SKILL.md) for comprehensive C++ coding standards and guidelines (RAII, smart pointers, modern C++20/23 architecture, const correctness, move semantics, concurrency patterns).
