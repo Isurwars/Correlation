@@ -1,6 +1,6 @@
 ---
 name: pybind11
-description: Direct high-performance Python bindings creation, zero-copy NumPy buffer transfers, GIL management, and C++/Python memory safety. Use when editing or reviewing Python bindings in src/bindings/.
+description: pybind11 bindings, zero-copy NumPy, GIL handling. Use when editing or reviewing src/bindings/.
 ---
 
 # Pybind11 Python Interoperability

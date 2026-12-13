@@ -1,6 +1,6 @@
 ---
 name: cpp23-scientific
-description: Enforce modern C++23 standards, SOLID zero-cost abstractions, RAII, and cache-aligned OpenMP/TBB parallelism for scientific calculators. Use when writing, refactoring, or profiling C++23 compute code.
+description: C++23 standards, RAII, SOLID zero-cost abstractions, cache-aligned OpenMP/TBB. Use when writing or refactoring C++ compute code.
 ---
 
 # C++23 Scientific Computing & SOLID Architecture

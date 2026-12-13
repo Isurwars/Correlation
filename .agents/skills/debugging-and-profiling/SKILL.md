@@ -1,6 +1,6 @@
 ---
 name: debugging-and-profiling
-description: Disciplined root-cause diagnosis, LLVM/GCC sanitizers (ASan, UBSan, TSan), and heap/memory profiling (Valgrind, Heaptrack) for C++23 bugs, races, and leaks. Use when diagnosing crashes, regressions, data races, or memory bloat.
+description: Root-cause diagnosis with sanitizers (ASan/UBSan/TSan) and Valgrind/Heaptrack. Use for crashes, races, leaks, or memory bloat.
 ---
 
 # Debugging, Sanitizers & Memory Profiling

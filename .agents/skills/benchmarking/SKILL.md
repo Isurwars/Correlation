@@ -1,6 +1,6 @@
 ---
 name: benchmarking
-description: Enforce data-oriented design (SoA vs AoS), SIMD vectorization, Google Benchmark microbenchmarks, and cache-line alignment. Use when profiling or optimizing throughput and latency.
+description: Data-oriented design, SIMD, and Google Benchmark microbenchmarks. Use when profiling or optimizing throughput/latency.
 ---
 
 # Microbenchmarking & Performance Optimization

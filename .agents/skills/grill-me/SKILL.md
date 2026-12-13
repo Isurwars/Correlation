@@ -1,6 +1,6 @@
 ---
 name: grill-me
-description: Relentless Socratic interrogation and brainstorming interview to stress-test designs, extract crisp specifications, and lock decisions before any implementation begins. Use when exploring features, clarifying plans, or when user asks to "grill me".
+description: "Socratic one-question-at-a-time interview that ends in a confirmed Understanding Lock. Use when exploring features, clarifying plans, or when asked to \"grill me\"."
 ---
 
 # Grill-Me Protocol

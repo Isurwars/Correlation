@@ -1,6 +1,6 @@
 ---
 name: to-spec
-description: Transform brainstorming notes, feature requests, or design discussions into an actionable, formal technical specification. Use when user asks to "spec this out", "write a spec", or before kicking off major architectural work.
+description: Turn notes or discussions into a formal technical spec. Use when asked to spec something out or before major architectural work.
 ---
 
 # To-Spec

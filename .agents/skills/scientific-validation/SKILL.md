@@ -1,6 +1,6 @@
 ---
 name: scientific-validation
-description: Enforce physical invariants, sum rules, literature benchmark calibration, and single-precision numerical stability for atomistic structural and dynamic calculators. Use when adding or calibrating calculators, order parameters, or phase markers.
+description: Sum rules, literature benchmarks, and single-precision stability checks. Use when adding or calibrating calculators or order parameters.
 ---
 
 # Scientific Validation & Physical Invariants

@@ -1,6 +1,6 @@
 ---
 name: refactor-complexity
-description: Guide architectural refactoring to keep function cognitive complexity strictly below threshold (<= 25). Decomposes monolithic functions into modular subroutines and parameter structs without inline suppressions. Use when resolving clang-tidy cognitive complexity warnings.
+description: Decompose functions to keep cognitive complexity ≤ 25 without NOLINT. Use when clang-tidy reports readability-function-cognitive-complexity.
 ---
 
 # Cognitive Complexity Refactoring

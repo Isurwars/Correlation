@@ -1,6 +1,6 @@
 ---
 name: graphify
-description: Maintain and regenerate Graphify knowledge graph to eliminate context drift and enable caveman navigation. Use when files are added, moved, or deleted.
+description: Regenerate the Graphify knowledge graph in graphify-out/. Use after files are added, moved, or deleted, or when a plan completes.
 ---
 
 # Graphify Automation & Sync Protocol

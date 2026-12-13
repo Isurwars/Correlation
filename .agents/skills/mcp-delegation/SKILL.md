@@ -1,6 +1,6 @@
 ---
 name: mcp-delegation
-description: Direct targeted task delegation to local MCP inference models (llama-cpp-mcp) with prompt contracts, payload constraints, and circuit breakers.
+description: Prompt envelope, constraints, and circuit breaker for delegating atomic tasks to llama-cpp-mcp. Use when delegating a kernel or focused analysis to the local MCP model.
 ---
 
 # MCP Delegation Protocol

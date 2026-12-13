@@ -1,6 +1,6 @@
 ---
 name: tdd
-description: Test-driven development (Red-Green-Refactor) and self-correcting build-test loop. Use when implementing new functionality, writing tests before code, or iterating on test failures.
+description: Red-Green-Refactor and build-test loop. Use when implementing features or iterating on failing tests.
 ---
 
 # Test-Driven Development (TDD) Loop

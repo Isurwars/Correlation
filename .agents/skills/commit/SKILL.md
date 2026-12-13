@@ -1,6 +1,6 @@
 ---
 name: commit
-description: Generate and validate Conventional Commits from git staged diffs. Use when crafting commits, preparing pull requests, or validating commit message format.
+description: Generate and validate Conventional Commits from staged diffs. Use when crafting commits or PR titles.
 ---
 
 # Conventional Commit Standards

@@ -1,6 +1,6 @@
 ---
 name: release-engineering
-description: End-to-end release workflow for Correlation: 8-file version bump, docs/CHANGELOG generation from Conventional Commits, CMake release verification, annotated git tagging, and Linux/Windows/macOS packaging. Use when preparing releases or updating changelogs.
+description: Version bump, changelog, tagging, and packaging for Correlation. Use when preparing a release or updating the changelog.
 ---
 
 # Release Engineering & Packaging

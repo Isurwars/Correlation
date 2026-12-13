@@ -1,6 +1,6 @@
 ---
 name: slint-development
-description: Unified guide for Slint UI components, Material Design 3 tokens, C++23 MVVM backend integration, and slint-lsp 1.19.0 / slint-compiler verification. Use when editing .slint files or Slint C++ ViewModels.
+description: Slint components, Material 3 tokens, C++ MVVM, slint-lsp verification. Use when editing .slint files or Slint ViewModels.
 ---
 
 # Slint UI & C++23 MVVM Development

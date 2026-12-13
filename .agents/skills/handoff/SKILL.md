@@ -1,6 +1,6 @@
 ---
 name: handoff
-description: Compress and document conversation state, active technical decisions, and pending tasks into a structured handoff artifact. Use when ending a session, handing work off to another agent/session, or saving progress.
+description: Write a structured handoff artifact of state, decisions, and pending tasks. Use when ending a session or passing work to another agent.
 ---
 
 # Session Handoff

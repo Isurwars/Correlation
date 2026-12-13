@@ -1,6 +1,6 @@
 ---
 name: code-review
-description: Comprehensive pre-commit and pre-merge code review checklist. Use when the user asks to "review code", "check changes", or before committing critical features.
+description: Pre-commit/pre-merge review checklist. Use when asked to review code or check changes, or before committing critical features.
 ---
 
 # Code Review

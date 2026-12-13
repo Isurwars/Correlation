@@ -1,6 +1,6 @@
 ---
 name: vulkan-3d-rendering
-description: Guide Vulkan offscreen rendering, GLSL compute shaders, SPIR-V header regeneration, zero-copy Scene3D snapshots, and CPU SoftwareRasterizer parity in src/render3d/ and shaders/. Use when editing 3D rendering, halos, or compute shaders.
+description: Vulkan offscreen rendering, compute shaders, SPIR-V headers, Scene3D snapshots. Use when editing src/render3d/ or shaders/.
 ---
 
 # Vulkan 3D Rendering & Compute Shaders
