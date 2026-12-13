@@ -451,13 +451,18 @@ if (WIN32)
     # Upgrades: silently remove the previous version before installing the new one.
     set(CPACK_NSIS_ENABLE_UNINSTALL_BEFORE_INSTALL ON)
     # Installs for all users (admin, Program Files); ask the user to close a running instance.
+    # NOTE: CPack mangles double quotes, semicolons and backslashes in this block, so it uses
+    # NSIS backtick strings and forward slashes, and detects a running app via a locked exe.
     set(CPACK_NSIS_EXTRA_PREINSTALL_COMMANDS [=[
 correlation_check_running:
-  nsExec::ExecToStack 'cmd /c tasklist /NH /FI "IMAGENAME eq correlation.exe" | find /I "correlation.exe"'
-  Pop $0
-  Pop $1
-  StrCmp $0 "0" 0 correlation_not_running
-  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Correlation is currently running. Please close it, then click Retry to continue the installation." /SD IDCANCEL IDRETRY correlation_check_running
+  IfFileExists `$INSTDIR/bin/correlation.exe` 0 correlation_not_running
+  ClearErrors
+  FileOpen $0 `$INSTDIR/bin/correlation.exe` a
+  IfErrors correlation_locked 0
+  FileClose $0
+  Goto correlation_not_running
+correlation_locked:
+  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION `Correlation is currently running. Please close it, then click Retry to continue the installation.` /SD IDCANCEL IDRETRY correlation_check_running
   Abort
 correlation_not_running:
 ]=])
