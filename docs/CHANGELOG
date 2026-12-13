@@ -1,6 +1,13 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+## [4.15.2] - 2026-12-12
+
+### 🐛 Bug Fixes
+- **Windows NSIS Packaging (`CMakeLists.txt`)**:
+  - Fixed the Windows installer build failing in `makensis` (`StrCmp expects 3-4 parameters`): CPack mangles double quotes, semicolons, and backslashes in `CPACK_NSIS_EXTRA_PREINSTALL_COMMANDS`, which corrupted the `tasklist` command. The running-app check now uses only NSIS backtick strings and forward slashes, and detects a running Correlation by testing whether `bin/correlation.exe` is locked, prompting Retry/Cancel.
+- `v4.15.0` and `v4.15.1` were not published as complete releases; this release contains all of their changes.
+
 ## [4.15.1] - 2026-12-12
 
 ### 🐛 Bug Fixes
