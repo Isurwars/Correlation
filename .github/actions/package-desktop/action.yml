@@ -50,8 +50,15 @@ runs:
         Start-Sleep -Seconds 3
         cpack -G NSIS --verbose
         if ($LASTEXITCODE -ne 0) {
-          Write-Error "CPack NSIS failed (exit $LASTEXITCODE)"
-          exit $LASTEXITCODE
+          $code = $LASTEXITCODE
+          $log = "_CPack_Packages/win64/NSIS/NSISOutput.log"
+          if (Test-Path $log) {
+            Write-Host "::group::NSISOutput.log"
+            Get-Content $log
+            Write-Host "::endgroup::"
+          }
+          Write-Error "CPack NSIS failed (exit $code)"
+          exit $code
         }
 
     - name: Package Release (macOS)
