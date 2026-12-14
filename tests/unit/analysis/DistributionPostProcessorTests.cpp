@@ -98,6 +98,36 @@ TEST(DistributionPostProcessorTests, MatchesAliasedAndFormattedNamesForScaling) 
   EXPECT_LT(h_sq_alias.smoothed_partials["Total"][2], base_hist.partials["Total"][2]);
 }
 
+TEST(DistributionPostProcessorTests, CpuAndGpuSqAndXrdUseIdenticalScaling) {
+  Histogram base_hist;
+  base_hist.bins = {
+      static_cast<real_t>(0.00), static_cast<real_t>(0.05), static_cast<real_t>(0.10),
+      static_cast<real_t>(0.15), static_cast<real_t>(0.20),
+  };
+  base_hist.partials["Total"] = {
+      static_cast<real_t>(0.0),  static_cast<real_t>(10.0), static_cast<real_t>(20.0),
+      static_cast<real_t>(10.0), static_cast<real_t>(0.0),
+  };
+
+  Histogram h_rdf = base_hist;
+  Histogram h_sq_cpu = base_hist;
+  Histogram h_sq_gpu = base_hist;
+  Histogram h_xrd_cpu = base_hist;
+  Histogram h_xrd_gpu = base_hist;
+
+  constexpr auto SIGMA = static_cast<real_t>(0.1);
+  DistributionPostProcessor::smooth(h_rdf, "g_r", SIGMA);
+  DistributionPostProcessor::smooth(h_sq_cpu, "S_q", SIGMA);
+  DistributionPostProcessor::smooth(h_sq_gpu, "S_Q_gpu", SIGMA);
+  DistributionPostProcessor::smooth(h_xrd_cpu, "XRD", SIGMA);
+  DistributionPostProcessor::smooth(h_xrd_gpu, "XRD_gpu", SIGMA);
+
+  EXPECT_EQ(h_sq_cpu.smoothed_partials["Total"], h_sq_gpu.smoothed_partials["Total"]);
+  EXPECT_EQ(h_xrd_cpu.smoothed_partials["Total"], h_xrd_gpu.smoothed_partials["Total"]);
+  EXPECT_LT(h_xrd_cpu.smoothed_partials["Total"][2], h_sq_cpu.smoothed_partials["Total"][2]);
+  EXPECT_LT(h_sq_cpu.smoothed_partials["Total"][2], h_rdf.smoothed_partials["Total"][2]);
+}
+
 TEST(DistributionPostProcessorTests, SmoothAllOperatesOnHistogramMap) {
   std::map<std::string, Histogram> map;
 

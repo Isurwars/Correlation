@@ -27,8 +27,13 @@ namespace {
 }
 
 [[nodiscard]] constexpr bool isStructureFactor(std::string_view name) noexcept {
-  return name == "S_q" || name == "SQ" || name == "S(Q)" || name.contains("S(Q)") ||
+  return name == "S_q" || name == "S_Q" || name == "S_Q_gpu" || name == "SQ" || name == "S(Q)" ||
+         name.contains("S_q") || name.contains("S_Q") || name.contains("S(Q)") ||
          name.contains("Structure Factor") || name == "Static Structure Factor";
+}
+
+[[nodiscard]] constexpr bool isXrdPattern(std::string_view name) noexcept {
+  return name == "XRD" || name == "XRD_gpu" || name.contains("XRD") || name.contains("X-Ray");
 }
 
 [[nodiscard]] real_t computeEffectiveSigma(std::string_view name, real_t sigma,
@@ -37,6 +42,9 @@ namespace {
   if (isAngularDistribution(name)) {
     constexpr auto ANGULAR_DOMAIN_SCALE = static_cast<real_t>(28.0);
     effective_sigma = sigma * ANGULAR_DOMAIN_SCALE;
+  } else if (isXrdPattern(name)) {
+    constexpr auto XRD_DOMAIN_SCALE = static_cast<real_t>(5.0);
+    effective_sigma = sigma * XRD_DOMAIN_SCALE;
   } else if (isStructureFactor(name)) {
     constexpr auto SQ_DOMAIN_SCALE = static_cast<real_t>(2.0);
     effective_sigma = sigma * SQ_DOMAIN_SCALE;
