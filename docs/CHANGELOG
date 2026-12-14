@@ -1,6 +1,42 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+## [5.0.0] - 2026-12-14
+
+### 🚀 Features & Architecture
+- **Reverse Monte Carlo (RMC) & Parallel Tempering Inverse Structure Solver (`correlation_inverse`, `RMCPanel.slint`, `RMCController`)** (`fe18a07a`, `17dab815`, `d9edd4e2`, `0686eeaf`, `5641e321`, `8d2ef4f8`, `00b426bb`, `baf6f9cb`, `e6cb3300`, `ddd48057`, `1287fba3`, `795723fc`, `cec9d6b3`):
+  - Introduced the standalone C++23 `correlation_inverse` static library with drift-free double-precision `MutableCell`, triclinic $O(1)$ `CellList`, `BondedNeighborList`, `RandomBoxPacker`, hard `MinDistanceConstraint`, and soft `CoordinationConstraint`.
+  - Implemented incremental $O(N_{\text{neigh}})$ observables: `IncrementalPDF` ($g(r)$/$G(r)$ with exact `RDFCalculator` parity), `IncrementalPAD` ($\text{PAD}(\theta)$ with exact `PADCalculator` parity), `IncrementalSQ` (Lorch-windowed sine-Fourier $S(Q)$), and `IncrementalXRD` (Cromer–Mann per-pair $I(2\theta)$ matching `XRDCalculator`).
+  - Added lock-free cache-aligned `RMCReplica` and TBB-parallel `ParallelTemperingRunner` with empirical median-$|\Delta E|$ temperature auto-calibration, $T=0$ greedy coldest replica, adaptive stall cooling, multi-scale Gaussian displacements, bond-preserving spherical-arc moves, $R^2$ target normalization, and medium-range radial importance weighting.
+  - Added dedicated **Panel 7 (`RMCPanel.slint`)** with live scientific-notation $\chi^2$ telemetry (individual rows for Best, PDF, PAD, $S(Q)$, and XRD), separate **Use S(Q)** (default ON) and **Use XRD** (default OFF) toggles with live weight sliders, **Use Smoothed Targets** toggle (default OFF), **Suggest Loaded** / **Use Active Analysis** workflows, and Extended XYZ export.
+  - Integrated live Vulkan 3D structure streaming and 2D Mini-HUD / Dual-View plot updates labeled `"RMC"` via `PerFrameDistributionStore::setFrameLabelOverride`.
+- **Automatic Material Classification & Dynamic 2D Mini-HUD (`FileIOHandler`, `Structure3DPlayback`, `DistributionHUDCard.slint`)** (`cc0249b7`):
+  - Added fast $6\,\text{Å}$ first-peak FWHM analysis on structure load to automatically suggest Amorphous, Liquid, or Crystalline presets (defaulting safely to Amorphous).
+  - Enhanced the 3D viewport 2D Mini-HUD with stronger active-metric accent styling, automatic disabling of uncalculated metrics (`S(Q)`/`XRD`), and safe fallback so the HUD never hides when switching metrics.
+- **Presets Directory Environment Override (`PresetManager`)** (`f48937c8`):
+  - Added `CORRELATION_PRESETS_DIR` environment variable support for custom preset storage locations.
+
+### 🐛 Bug Fixes
+- **2D Plot Axis "Auto" Locking & Defaults (`PlotAxesControls.slint`, `Plot2DState.slint`, `PlotSettingsAndPeaks.cpp`)** (`5c399373`):
+  - Fixed **Auto** checkboxes for X-Axis, Y-Axis, and Major Tick Steps so checking **Auto** clears and locks (`enabled`/`read_only`) the input fields and restores automatic limits instead of being overridden by stale text; initialized `Plot2DState.axis_settings` defaults to `auto_*: true`.
+- **CPU vs. GPU Smoothing Parity for $S(Q)$ & XRD (`DistributionPostProcessor.cpp`)** (`234ebdb6`):
+  - Fixed `"S_Q_gpu"` missing `isStructureFactor` (which previously received half the smoothing bandwidth of `"S_q"`), and added a unified `5.0×` $2\theta$ domain scale for both `"XRD"` and `"XRD_gpu"`.
+- **Y-Axis Tick Label & Title Overlap (`PlotTypes.hpp`, SVG & PDF Renderers)** (`82157e79`):
+  - Added shared `collapseWideYTicksToMinMax` across SVG and PDF histogram/comparison renderers so distributions with wide Y-labels ($\ge 4$ visible characters, e.g., $H(r)$, PAD, XRD, VDOS) automatically use 2 ticks (`{min, max}`) instead of overlapping the centered Y-axis title.
+- **Responsive Panel Layouts (`RMCPanel.slint`, `PipelinePanel.slint`, `SetupPanel.slint`, `AnalysesPanel.slint`)** (`cc0249b7`, `526dfd4a`):
+  - Fixed `ScrollView` height/width collapse in RMC and Pipeline panels, added width-threshold button wrapping, moved `PresetManagerCard` into Analyses & Parameters, and placed `MaterialTypeCard` above Trajectory Slicing.
+
+### ♻️ Code Refactoring & Presets
+- **Amorphous & Liquid Smoothing Presets (`AppOptions.hpp`, `DistributionPostProcessor.cpp`, `DomainPresetRegistry.cpp`)** (`3968d050`):
+  - Increased default Gaussian smoothing bandwidths (`SMOOTHING_SIGMA`: `0.10 → 0.14`, `SMOOTHING_SIGMA_LIQUID`: `0.15 → 0.20`, PAD angular domain scale: `20× → 28×`) while preserving all bin widths ($\Delta r$, $\Delta Q$, $\Delta \theta$), and synced all domain presets to `AppDefaults`.
+- **Codebase Formatting & Agent Docs (`AGENTS.md`, `.agents/`)** (`3f379191`, `2d60059c`, `cd53f0e6`):
+  - Applied repository-wide formatting and streamlined `.agents/` rules and skill descriptions.
+
+### 🧪 Testing
+- **Inverse RMC & Scattering Test Suites (`InverseP1Tests`–`InverseP5Tests`, `DistributionPostProcessorTests`, `SvgPlotterTests`, `AppControllerTests`, `OptionsResetServiceTests`)**:
+  - Added 14 unit and integration tests for `MutableCell`, `CellList`, `RandomBoxPacker`, `MinDistanceConstraint`, `IncrementalPDF`, `BondedNeighborList`, `IncrementalPAD`, `CoordinationConstraint`, `TargetCurveLoader`, `ParallelTemperingRunner`, `IncrementalSQ`, and `IncrementalXRD`.
+  - Added parity tests for CPU/GPU `S(Q)` and `XRD` smoothing and wide Y-label tick collapsing; updated GUI reset tests to reference `AppDefaults` directly.
+
 ## [4.15.2] - 2026-12-12
 
 ### 🐛 Bug Fixes
