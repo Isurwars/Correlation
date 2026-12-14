@@ -29,8 +29,8 @@ const std::vector<DomainPresetDefinition> &buildDomainPresets() {
           .q_bin_width = static_cast<real_t>(0.02),
           .angle_bin_width = static_cast<real_t>(0.25),
           .max_ring_size = 12,
-          .smoothing = false,
-          .smoothing_sigma = static_cast<real_t>(0.02),
+          .smoothing = true,
+          .smoothing_sigma = AppDefaults::SMOOTHING_SIGMA,
           .enabled_calculators = {"RDF", "PAD", "RD", "CN", "S(Q)"},
       },
       DomainPresetDefinition{
@@ -46,7 +46,7 @@ const std::vector<DomainPresetDefinition> &buildDomainPresets() {
           .angle_bin_width = static_cast<real_t>(0.5),
           .max_ring_size = 8,
           .smoothing = true,
-          .smoothing_sigma = static_cast<real_t>(0.08),
+          .smoothing_sigma = AppDefaults::SMOOTHING_SIGMA_LIQUID,
           .enabled_calculators = {"RDF", "PAD", "MSD", "VACF", "Hydrogen Bond", "CN"},
       },
       DomainPresetDefinition{
@@ -62,7 +62,7 @@ const std::vector<DomainPresetDefinition> &buildDomainPresets() {
           .angle_bin_width = static_cast<real_t>(0.5),
           .max_ring_size = 8,
           .smoothing = true,
-          .smoothing_sigma = static_cast<real_t>(0.05),
+          .smoothing_sigma = AppDefaults::SMOOTHING_SIGMA_LIQUID,
           .enabled_calculators = {"RDF", "S(Q)", "CN", "MSD"},
       },
       DomainPresetDefinition{
@@ -77,8 +77,8 @@ const std::vector<DomainPresetDefinition> &buildDomainPresets() {
           .q_bin_width = static_cast<real_t>(0.02),
           .angle_bin_width = static_cast<real_t>(0.25),
           .max_ring_size = 10,
-          .smoothing = false,
-          .smoothing_sigma = static_cast<real_t>(0.02),
+          .smoothing = true,
+          .smoothing_sigma = AppDefaults::SMOOTHING_SIGMA,
           .enabled_calculators = {"RDF", "S(Q)", "CN", "CNA", "Voronoi", "Local Entropy"},
       },
   };

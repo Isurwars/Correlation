@@ -35,7 +35,7 @@ namespace {
                                            real_t bin_dx) noexcept {
   real_t effective_sigma = sigma;
   if (isAngularDistribution(name)) {
-    constexpr auto ANGULAR_DOMAIN_SCALE = static_cast<real_t>(20.0);
+    constexpr auto ANGULAR_DOMAIN_SCALE = static_cast<real_t>(28.0);
     effective_sigma = sigma * ANGULAR_DOMAIN_SCALE;
   } else if (isStructureFactor(name)) {
     constexpr auto SQ_DOMAIN_SCALE = static_cast<real_t>(2.0);

@@ -49,7 +49,7 @@ struct AppDefaults {
   static constexpr real_t ANGLE_BIN_WIDTH =
       static_cast<real_t>(0.25); ///< Default bin width for ADF (Degrees).
   static constexpr real_t SMOOTHING_SIGMA =
-      static_cast<real_t>(0.1); ///< Default Gaussian smoothing sigma.
+      static_cast<real_t>(0.14); ///< Default Gaussian smoothing sigma (Amorphous).
   static constexpr real_t LEF_CUTOFF =
       static_cast<real_t>(5.0); ///< Default cutoff for local entropy.
   static constexpr real_t LEF_SIGMA =
@@ -65,7 +65,7 @@ struct AppDefaults {
   static constexpr real_t R_BIN_WIDTH_LIQUID = static_cast<real_t>(0.05);
   static constexpr real_t Q_BIN_WIDTH_LIQUID = static_cast<real_t>(0.05);
   static constexpr real_t ANGLE_BIN_WIDTH_LIQUID = static_cast<real_t>(0.5);
-  static constexpr real_t SMOOTHING_SIGMA_LIQUID = static_cast<real_t>(0.15);
+  static constexpr real_t SMOOTHING_SIGMA_LIQUID = static_cast<real_t>(0.20);
 
   /** @brief Default smoothing kernel. */
   static constexpr decltype(correlation::math::KernelType::Gaussian) SMOOTHING_KERNEL =
