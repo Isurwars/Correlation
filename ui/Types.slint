@@ -473,6 +473,21 @@ export struct RenderStudioState {
     ffmpeg_available: bool,
 }
 
+export struct RMCStatusState {
+    running: bool,
+    has_targets: bool,
+    has_best_cell: bool,
+    total_moves: int,
+    completed_rounds: int,
+    best_chi2: string,
+    pdf_chi2: string,
+    pad_chi2: string,
+    acceptance_rate: string,
+    moves_per_sec: string,
+    status_message: string,
+    target_summary: string,
+}
+
 
 
 

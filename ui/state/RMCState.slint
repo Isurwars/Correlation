@@ -1,0 +1,50 @@
+// Correlation - Liquid and Amorphous Solid Analysis Tool
+// Copyright © 2013-2026 Isaías Rodríguez (isurwars@gmail.com)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
+
+import { RMCStatusState } from "../Types.slint";
+
+/// Global state and callbacks for the Reverse Monte Carlo (RMC) inverse solver (Panel 7).
+export global RMCState {
+    in-out property <RMCStatusState> status: {
+        running: false,
+        has_targets: false,
+        has_best_cell: false,
+        total_moves: 0,
+        completed_rounds: 0,
+        best_chi2: "—",
+        pdf_chi2: "—",
+        pad_chi2: "—",
+        acceptance_rate: "—",
+        moves_per_sec: "—",
+        status_message: "Load targets or use active analysis to start RMC.",
+        target_summary: "No targets loaded",
+    };
+
+    // Live-adjustable weights (g(r) + PAD on by default; S(Q) opt-in OFF)
+    in-out property <float> pdf_weight: 1.0;
+    in-out property <float> pad_weight: 1.0;
+    in-out property <float> cn_weight: 0.0;
+    in-out property <bool> sq_enabled: false;
+
+    // Grid & Parallel Tempering parameters
+    in-out property <int> num_replicas: 4;
+    in-out property <string> r_max: "8.0";
+    in-out property <string> r_bin_width: "0.1";
+    in-out property <string> angle_bin_width: "2.0";
+    in-out property <string> r_min: "1.8";
+    in-out property <string> bond_cutoff: "2.8";
+    in-out property <string> pack_composition: "Si:64";
+    in-out property <string> pack_density: "0.050";
+
+    callback rmc_use_active_analysis();
+    callback rmc_load_pdf_target();
+    callback rmc_load_pad_target();
+    callback rmc_pack_random_box();
+    callback rmc_start();
+    callback rmc_stop();
+    callback rmc_reset();
+    callback rmc_update_weights(float, float, float, bool);
+    callback rmc_export_best_cell();
+}

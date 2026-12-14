@@ -1,0 +1,301 @@
+// Correlation - Liquid and Amorphous Solid Analysis Tool
+// Copyright © 2013-2026 Isaías Rodríguez (isurwars@gmail.com)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
+
+import {
+    MaterialPalette,
+    MaterialStyleMetrics,
+    MaterialTypography,
+    MaterialText,
+    OutlinedCard,
+    FilledButton,
+    CheckBoxRow,
+    MaterialSlider,
+    ScrollView,
+    Vertical,
+} from "../../material/material.slint";
+import { RMCStatusState } from "../../Types.slint";
+
+component MetricRow inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> value;
+    alignment: space-between;
+    spacing: MaterialStyleMetrics.spacing_6;
+
+    MaterialText {
+        text: root.label;
+        style: MaterialTypography.body_small;
+        color: MaterialPalette.on_surface_variant;
+        vertical-alignment: center;
+    }
+
+    MaterialText {
+        text: root.value;
+        style: MaterialTypography.label_medium;
+        color: MaterialPalette.on_surface;
+        vertical-alignment: center;
+    }
+}
+
+component CompactTextParam inherits HorizontalLayout {
+    in property <string> label;
+    in-out property <string> value;
+    in property <bool> enabled: true;
+    alignment: space-between;
+    spacing: MaterialStyleMetrics.spacing_6;
+
+    MaterialText {
+        text: root.label;
+        style: MaterialTypography.body_small;
+        color: MaterialPalette.on_surface_variant;
+        vertical-alignment: center;
+    }
+
+    Rectangle {
+        width: 112px;
+        height: 28px;
+        border-radius: 6px;
+        border-width: 1px;
+        border-color: MaterialPalette.outline_variant;
+        background: MaterialPalette.surface_container_lowest;
+
+        TextInput {
+            x: 8px;
+            y: 4px;
+            width: parent.width - 16px;
+            height: parent.height - 8px;
+            text <=> root.value;
+            enabled: root.enabled;
+            color: MaterialPalette.on_surface;
+            font-size: 12px;
+            vertical-alignment: center;
+        }
+    }
+}
+
+/// Panel 7: Reverse Monte Carlo (RMC) + Parallel Tempering inverse structure solver.
+export component RMCPanel inherits Rectangle {
+    in property <bool> analysis_done: false;
+    in property <RMCStatusState> status;
+
+    in-out property <float> pdf_weight: 1.0;
+    in-out property <float> pad_weight: 1.0;
+    in-out property <float> cn_weight: 0.0;
+    in-out property <bool> sq_enabled: false;
+
+    in-out property <int> num_replicas: 4;
+    in-out property <string> r_max: "8.0";
+    in-out property <string> r_bin_width: "0.1";
+    in-out property <string> angle_bin_width: "2.0";
+    in-out property <string> r_min: "1.8";
+    in-out property <string> bond_cutoff: "2.8";
+    in-out property <string> pack_composition: "Si:64";
+    in-out property <string> pack_density: "0.050";
+
+    callback use_active_analysis();
+    callback load_pdf_target();
+    callback load_pad_target();
+    callback pack_random_box();
+    callback start_rmc();
+    callback stop_rmc();
+    callback reset_rmc();
+    callback update_weights(float, float, float, bool);
+    callback export_best_cell();
+
+    ScrollView {
+        content_height: rmc_content.preferred-height;
+
+        rmc_content := Vertical {
+            spacing: MaterialStyleMetrics.spacing_8;
+
+            // 1. Live Telemetry & Controls Card
+            OutlinedCard {
+                Vertical {
+                    padding: MaterialStyleMetrics.spacing_8;
+                    spacing: MaterialStyleMetrics.spacing_6;
+
+                    MaterialText {
+                        text: "Reverse Monte Carlo";
+                        style: MaterialTypography.label_large;
+                        color: MaterialPalette.primary;
+                    }
+
+                    MaterialText {
+                        text: root.status.status_message;
+                        style: MaterialTypography.body_small;
+                        color: MaterialPalette.on_surface_variant;
+                        wrap: word-wrap;
+                    }
+
+                    HorizontalLayout {
+                        spacing: MaterialStyleMetrics.spacing_6;
+
+                        FilledButton {
+                            text: root.status.running ? "Stop" : "Start RMC";
+                            enabled: root.status.running || root.status.has_targets;
+                            horizontal-stretch: 1;
+                            clicked => {
+                                if (root.status.running) {
+                                    root.stop_rmc();
+                                } else {
+                                    root.start_rmc();
+                                }
+                            }
+                        }
+
+                        FilledButton {
+                            text: "Reset";
+                            enabled: !root.status.running;
+                            clicked => { root.reset_rmc(); }
+                        }
+                    }
+
+                    MetricRow { label: "Best χ²"; value: root.status.best_chi2; }
+                    MetricRow { label: "PDF χ² / PAD χ²"; value: root.status.pdf_chi2 + " / " + root.status.pad_chi2; }
+                    MetricRow { label: "Acceptance"; value: root.status.acceptance_rate; }
+                    MetricRow { label: "Throughput"; value: root.status.moves_per_sec; }
+                    MetricRow { label: "PT Rounds"; value: root.status.completed_rounds + ""; }
+
+                    FilledButton {
+                        text: "Export Best Structure";
+                        enabled: root.status.has_best_cell && !root.status.running;
+                        clicked => { root.export_best_cell(); }
+                    }
+                }
+            }
+
+            // 2. Target Distributions Card (g(r) + PAD default)
+            OutlinedCard {
+                Vertical {
+                    padding: MaterialStyleMetrics.spacing_8;
+                    spacing: MaterialStyleMetrics.spacing_6;
+
+                    MaterialText {
+                        text: "Target Curves";
+                        style: MaterialTypography.label_medium;
+                        color: MaterialPalette.on_surface;
+                    }
+
+                    MaterialText {
+                        text: root.status.target_summary;
+                        style: MaterialTypography.body_small;
+                        color: MaterialPalette.on_surface_variant;
+                        wrap: word-wrap;
+                    }
+
+                    FilledButton {
+                        text: "Use Active Analysis (g(r) + PAD)";
+                        enabled: root.analysis_done && !root.status.running;
+                        clicked => { root.use_active_analysis(); }
+                    }
+
+                    HorizontalLayout {
+                        spacing: MaterialStyleMetrics.spacing_6;
+
+                        FilledButton {
+                            text: "Load PDF CSV";
+                            enabled: !root.status.running;
+                            horizontal-stretch: 1;
+                            clicked => { root.load_pdf_target(); }
+                        }
+
+                        FilledButton {
+                            text: "Load PAD CSV";
+                            enabled: !root.status.running;
+                            horizontal-stretch: 1;
+                            clicked => { root.load_pad_target(); }
+                        }
+                    }
+                }
+            }
+
+            // 3. Live Objective Weights Card
+            OutlinedCard {
+                Vertical {
+                    padding: MaterialStyleMetrics.spacing_8;
+                    spacing: MaterialStyleMetrics.spacing_6;
+
+                    MaterialText {
+                        text: "Objective Weights (Live)";
+                        style: MaterialTypography.label_medium;
+                        color: MaterialPalette.on_surface;
+                    }
+
+                    MaterialSlider {
+                        label: "g(r) / PDF Weight";
+                        display_text: Math.round(root.pdf_weight * 100) / 100 + "";
+                        minimum: 0.0;
+                        maximum: 5.0;
+                        value: root.pdf_weight;
+                        changed(val) => {
+                            root.pdf_weight = val;
+                            root.update_weights(val, root.pad_weight, root.cn_weight, root.sq_enabled);
+                        }
+                    }
+
+                    MaterialSlider {
+                        label: "PAD(θ) Weight";
+                        display_text: Math.round(root.pad_weight * 100) / 100 + "";
+                        minimum: 0.0;
+                        maximum: 5.0;
+                        value: root.pad_weight;
+                        changed(val) => {
+                            root.pad_weight = val;
+                            root.update_weights(root.pdf_weight, val, root.cn_weight, root.sq_enabled);
+                        }
+                    }
+
+                    MaterialSlider {
+                        label: "CN Penalty Weight";
+                        display_text: Math.round(root.cn_weight * 100) / 100 + "";
+                        minimum: 0.0;
+                        maximum: 5.0;
+                        value: root.cn_weight;
+                        changed(val) => {
+                            root.cn_weight = val;
+                            root.update_weights(root.pdf_weight, root.pad_weight, val, root.sq_enabled);
+                        }
+                    }
+
+                    CheckBoxRow {
+                        text: "Opt-in S(Q) / XRD (High Cost)";
+                        check_state_bool: root.sq_enabled;
+                        checked_state_changed(checked) => {
+                            root.sq_enabled = checked;
+                            root.update_weights(root.pdf_weight, root.pad_weight, root.cn_weight, checked);
+                        }
+                    }
+                }
+            }
+
+            // 4. Starting Box & Geometric Constraints Card
+            OutlinedCard {
+                Vertical {
+                    padding: MaterialStyleMetrics.spacing_8;
+                    spacing: MaterialStyleMetrics.spacing_6;
+
+                    MaterialText {
+                        text: "Initial Box & Constraints";
+                        style: MaterialTypography.label_medium;
+                        color: MaterialPalette.on_surface;
+                    }
+
+                    CompactTextParam { label: "Composition"; value <=> root.pack_composition; enabled: !root.status.running; }
+                    CompactTextParam { label: "Density (at/Å³)"; value <=> root.pack_density; enabled: !root.status.running; }
+                    CompactTextParam { label: "r_min (Å)"; value <=> root.r_min; enabled: !root.status.running; }
+                    CompactTextParam { label: "Bond Cutoff (Å)"; value <=> root.bond_cutoff; enabled: !root.status.running; }
+                    CompactTextParam { label: "r_max (Å)"; value <=> root.r_max; enabled: !root.status.running; }
+                    CompactTextParam { label: "Δr (Å)"; value <=> root.r_bin_width; enabled: !root.status.running; }
+                    CompactTextParam { label: "Δθ (deg)"; value <=> root.angle_bin_width; enabled: !root.status.running; }
+
+                    FilledButton {
+                        text: "Generate Random Packed Box";
+                        enabled: !root.status.running;
+                        clicked => { root.pack_random_box(); }
+                    }
+                }
+            }
+        }
+    }
+}

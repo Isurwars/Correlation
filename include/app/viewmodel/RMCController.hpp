@@ -1,0 +1,104 @@
+/**
+ * @file RMCController.hpp
+ * @brief Slint MVVM ViewModel controller for Reverse Monte Carlo (RMC) & live 3D visualization.
+ * @copyright Copyright © 2013-2026 Isaías Rodríguez (isurwars@gmail.com)
+ * @par License
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+#pragma once
+
+#include "app/services/AnalysisDispatcher.hpp"
+#include "app/services/TrajectoryLoader.hpp"
+#include "core/Cell.hpp"
+#include "inverse/engine/ParallelTemperingRunner.hpp"
+#include "inverse/engine/RMCConfig.hpp"
+
+#include <atomic>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <string>
+#include <thread>
+#include <vector>
+
+class AppWindow;
+
+namespace correlation::app {
+
+class Structure3DController;
+
+/**
+ * @class RMCController
+ * @brief Coordinates background Parallel Tempering RMC execution, Slint RMCState updates,
+ *        and throttled live structure snapshots into Structure3DController.
+ */
+class RMCController {
+public:
+  RMCController(::AppWindow &window, TrajectoryLoader &loader, AnalysisDispatcher &dispatcher,
+                Structure3DController *structure_3d_controller);
+  ~RMCController();
+
+  RMCController(const RMCController &) = delete;
+  RMCController &operator=(const RMCController &) = delete;
+  RMCController(RMCController &&) = delete;
+  RMCController &operator=(RMCController &&) = delete;
+
+  /// @brief Binds all RMCState Slint callbacks to this controller.
+  void registerCallbacks();
+
+  /// @brief Imports g(r) and PAD histograms from the most recent forward analysis as RMC targets.
+  void handleUseActiveAnalysis();
+
+  /// @brief Loads an experimental PDF/g(r) CSV/XY curve via native file dialog.
+  void handleLoadPdfTarget();
+
+  /// @brief Loads an experimental PAD CSV/XY curve via native file dialog.
+  void handleLoadPadTarget();
+
+  /// @brief Packs a random periodic cubic box from RMCState composition, density, and r_min.
+  void handlePackRandomBox();
+
+  /// @brief Starts asynchronous Parallel Tempering RMC on a background std::jthread.
+  void handleStart();
+
+  /// @brief Requests cooperative cancellation and joins the background RMC worker.
+  void handleStop();
+
+  /// @brief Resets RMC telemetry and clears cached best structure.
+  void handleReset();
+
+  /// @brief Applies updated objective weights live to a running ParallelTemperingRunner.
+  void handleUpdateWeights(float pdf_w, float pad_w, float cn_w, bool sq_on);
+
+  /// @brief Exports the best reconstructed Cell as an Extended XYZ file via native save dialog.
+  void handleExportBestCell();
+
+private:
+  void publishStatusMessage(const std::string &message);
+  void syncTargetSummaryToUi();
+  void applySnapshotOnUiThread(const std::shared_ptr<const inverse::RMCSnapshot> &snap,
+                               bool finished);
+  [[nodiscard]] std::optional<core::Cell> resolveInitialCell();
+  [[nodiscard]] inverse::RMCConfig buildConfigFromUi(std::size_t num_species) const;
+
+  ::AppWindow &window_;
+  TrajectoryLoader &loader_;
+  AnalysisDispatcher &dispatcher_;
+  Structure3DController *structure_3d_controller_{nullptr};
+
+  std::shared_ptr<std::atomic<bool>> alive_{std::make_shared<std::atomic<bool>>(true)};
+  std::atomic<bool> ui_update_pending_{false};
+  std::atomic<bool> running_{false};
+
+  std::mutex state_mutex_;
+  std::vector<inverse::TargetCurve> pdf_targets_;
+  std::vector<inverse::TargetCurve> pad_targets_;
+  std::map<std::string, double> pair_weights_;
+  std::optional<core::Cell> initial_cell_;
+  std::shared_ptr<const inverse::RMCSnapshot> latest_snapshot_;
+  std::shared_ptr<inverse::ParallelTemperingRunner> active_runner_;
+  std::jthread worker_;
+};
+
+} // namespace correlation::app

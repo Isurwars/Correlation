@@ -37,6 +37,7 @@ import {
     MeasurementLabelItem,
     HoveredAtomInfo,
     CameraBookmarkItem,
+    RMCStatusState,
 } from "Types.slint";
 
 import { MiniSideBar } from "nav/MiniSideBar.slint";
@@ -47,13 +48,14 @@ import { OnboardingState } from "Onboarding.slint";
 import { Structure3DState } from "state/Structure3DState.slint";
 import { Plot2DState } from "state/Plot2DState.slint";
 import { PipelineState } from "state/PipelineState.slint";
+import { RMCState } from "state/RMCState.slint";
 import { AnalysisPanelState } from "state/AnalysisPanelState.slint";
 import { AppKeyboardShortcuts } from "shell/AppKeyboardShortcuts.slint";
 import { AppOverlaysHost } from "shell/AppOverlaysHost.slint";
 import { UpdateDialog } from "cards/common/UpdateDialog.slint";
 import { AppWorkspaceSplitter } from "shell/AppWorkspaceSplitter.slint";
 
-export { CrystalMarker, OnboardingState, Structure3DState, Plot2DState, PipelineState, AnalysisPanelState }
+export { CrystalMarker, OnboardingState, Structure3DState, Plot2DState, PipelineState, RMCState, AnalysisPanelState }
 export {
     AtomCount,
     BondCutoff,
@@ -80,6 +82,7 @@ export {
     MeasurementLabelItem,
     HoveredAtomInfo,
     CameraBookmarkItem,
+    RMCStatusState,
 }
 
 // ============================================================================

@@ -24,6 +24,7 @@ import {
 import { Structure3DState } from "../state/Structure3DState.slint";
 import { Plot2DState } from "../state/Plot2DState.slint";
 import { PipelineState } from "../state/PipelineState.slint";
+import { RMCState } from "../state/RMCState.slint";
 import { AnalysisPanelState } from "../state/AnalysisPanelState.slint";
 
 import { StructurePanel } from "panels/StructurePanel.slint";
@@ -31,6 +32,7 @@ import { SetupPanel } from "panels/SetupPanel.slint";
 import { AnalysesPanel } from "panels/AnalysesPanel.slint";
 import { ExportPanel } from "panels/ExportPanel.slint";
 import { PipelinePanel } from "panels/PipelinePanel.slint";
+import { RMCPanel } from "panels/RMCPanel.slint";
 import { CurveSidebar } from "../cards/preview/components/CurveSidebar.slint";
 import { Structure3DSidebar } from "../cards/preview/components/Structure3DSidebar.slint";
 
@@ -80,7 +82,9 @@ export component SidePanelHost inherits Vertical {
                 root.active_panel == 1 ? "Main Setup" :
                 root.active_panel == 2 ? "Analyses & Options" :
                 root.active_panel == 3 ? "2D Plot" :
-                root.active_panel == 4 ? "3D Scene" : "Export";
+                root.active_panel == 4 ? "3D Scene" :
+                root.active_panel == 6 ? "Modifier Pipeline" :
+                root.active_panel == 7 ? "Reverse Monte Carlo" : "Export";
             style: MaterialTypography.title_small;
             color: MaterialPalette.on_surface;
             vertical-alignment: center;
@@ -418,6 +422,39 @@ export component SidePanelHost inherits Vertical {
             clear_cache => { PipelineState.pipeline_clear_cache(); }
             save_session => { PipelineState.pipeline_save_session(); }
             load_session => { PipelineState.pipeline_load_session(); }
+        }
+
+        // Panel 7: Reverse Monte Carlo
+        panel_rmc := RMCPanel {
+            width: 100%;
+            height: 100%;
+            visible: root.active_panel == 7;
+            analysis_done: root.workflow_state.analysis_done;
+            status: RMCState.status;
+            pdf_weight <=> RMCState.pdf_weight;
+            pad_weight <=> RMCState.pad_weight;
+            cn_weight <=> RMCState.cn_weight;
+            sq_enabled <=> RMCState.sq_enabled;
+            num_replicas <=> RMCState.num_replicas;
+            r_max <=> RMCState.r_max;
+            r_bin_width <=> RMCState.r_bin_width;
+            angle_bin_width <=> RMCState.angle_bin_width;
+            r_min <=> RMCState.r_min;
+            bond_cutoff <=> RMCState.bond_cutoff;
+            pack_composition <=> RMCState.pack_composition;
+            pack_density <=> RMCState.pack_density;
+
+            use_active_analysis => { RMCState.rmc_use_active_analysis(); }
+            load_pdf_target => { RMCState.rmc_load_pdf_target(); }
+            load_pad_target => { RMCState.rmc_load_pad_target(); }
+            pack_random_box => { RMCState.rmc_pack_random_box(); }
+            start_rmc => { RMCState.rmc_start(); }
+            stop_rmc => { RMCState.rmc_stop(); }
+            reset_rmc => { RMCState.rmc_reset(); }
+            update_weights(pdf_w, pad_w, cn_w, sq_on) => {
+                RMCState.rmc_update_weights(pdf_w, pad_w, cn_w, sq_on);
+            }
+            export_best_cell => { RMCState.rmc_export_best_cell(); }
         }
     }
 }

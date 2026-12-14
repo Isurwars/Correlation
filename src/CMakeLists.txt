@@ -475,6 +475,7 @@ if(BUILD_GUI)
         app/viewmodel/OnboardingController.cpp
         app/viewmodel/PipelineController.cpp
         app/viewmodel/PresetController.cpp
+        app/viewmodel/RMCController.cpp
         app/viewmodel/Structure3DController.cpp
         app/viewmodel/structure3d/Structure3DCamera.cpp
         app/viewmodel/structure3d/Structure3DInspection.cpp
@@ -500,6 +501,7 @@ if(BUILD_GUI)
     )
     target_link_libraries(app_gui_obj PUBLIC
         correlation_lib
+        correlation_inverse
         app_services_obj
         Slint::Slint
         nfd

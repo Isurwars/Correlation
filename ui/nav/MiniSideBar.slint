@@ -112,6 +112,16 @@ export component MiniSideBar inherits Rectangle {
             }
         }
 
+        // Panel 7: Reverse Monte Carlo
+        btn_rmc := NavRailItem {
+            icon: Icons.shuffle;
+            active: root.active_panel == 7;
+            tooltip: "Reverse Monte Carlo (RMC)\n\n🎲 Incremental Parallel Tempering solver fitting g(r) + PAD with live 3D structure evolution.";
+            clicked => {
+                root.select_panel(root.active_panel == 7 ? -1 : 7);
+            }
+        }
+
         // Panel 5: Export
         btn_export := NavRailItem {
             icon: Icons.save;

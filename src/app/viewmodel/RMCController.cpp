@@ -1,0 +1,506 @@
+/**
+ * @file RMCController.cpp
+ * @brief Implementation of Slint MVVM ViewModel for Reverse Monte Carlo (RMC).
+ * @copyright Copyright © 2013-2026 Isaías Rodríguez (isurwars@gmail.com)
+ * @par License
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+#include "app/viewmodel/RMCController.hpp"
+#include "AppWindow.h"
+#include "app/viewmodel/Structure3DController.hpp"
+#include "inverse/io/TargetCurveLoader.hpp"
+#include "inverse/state/RandomBoxPacker.hpp"
+
+#include <nfd.h>
+#include <slint.h>
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <format>
+#include <fstream>
+#include <iomanip>
+#include <sstream>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace correlation::app {
+
+namespace {
+
+[[nodiscard]] double parseDoubleOr(std::string_view text, double fallback) noexcept {
+  try {
+    const std::string str(text);
+    const double val = std::stod(str);
+    return std::isfinite(val) ? val : fallback;
+  } catch (...) {
+    return fallback;
+  }
+}
+
+[[nodiscard]] std::vector<std::pair<std::string, std::size_t>>
+parseCompositionString(std::string_view text) {
+  std::vector<std::pair<std::string, std::size_t>> result;
+  std::string normalized(text);
+  std::ranges::replace(normalized, ',', ' ');
+  std::istringstream iss(normalized);
+  std::string token;
+  while (iss >> token) {
+    const auto colon = token.find(':');
+    if (colon == std::string::npos || colon == 0 || colon + 1 >= token.size()) {
+      continue;
+    }
+    const std::string sym = token.substr(0, colon);
+    try {
+      const auto count = static_cast<std::size_t>(std::stoul(token.substr(colon + 1)));
+      if (count > 0) {
+        result.emplace_back(sym, count);
+      }
+    } catch (...) {
+      continue;
+    }
+  }
+  return result;
+}
+
+[[nodiscard]] bool writeExtendedXyz(const std::string &path, const core::Cell &cell) {
+  std::ofstream out(path);
+  if (!out.is_open()) {
+    return false;
+  }
+  const auto &lat = cell.latticeVectors();
+  out << cell.atomCount() << "\n";
+  out << std::fixed << std::setprecision(8) << "Lattice=\"" << lat[0].x() << " " << lat[0].y()
+      << " " << lat[0].z() << " " << lat[1].x() << " " << lat[1].y() << " " << lat[1].z() << " "
+      << lat[2].x() << " " << lat[2].y() << " " << lat[2].z()
+      << "\" Properties=species:S:1:pos:R:3 pbc=\"T T T\"\n";
+  for (const auto &atom : cell.atomSpan()) {
+    const auto &pos = atom.position();
+    out << atom.element().symbol << " " << pos.x() << " " << pos.y() << " " << pos.z() << "\n";
+  }
+  return out.good();
+}
+
+[[nodiscard]] std::vector<double> makeUniformGrid(double start_half_step, double step,
+                                                  std::size_t count) {
+  std::vector<double> bins(count, 0.0);
+  for (std::size_t idx = 0; idx < count; ++idx) {
+    bins[idx] = start_half_step + (static_cast<double>(idx) * step);
+  }
+  return bins;
+}
+
+} // namespace
+
+RMCController::RMCController(::AppWindow &window, TrajectoryLoader &loader,
+                             AnalysisDispatcher &dispatcher,
+                             Structure3DController *structure_3d_controller)
+    : window_(window), loader_(loader), dispatcher_(dispatcher),
+      structure_3d_controller_(structure_3d_controller) {}
+
+RMCController::~RMCController() {
+  alive_->store(false, std::memory_order_release);
+  handleStop();
+}
+
+void RMCController::registerCallbacks() {
+  const auto &rmc = window_.global<RMCState>();
+  rmc.on_rmc_use_active_analysis([this] { handleUseActiveAnalysis(); });
+  rmc.on_rmc_load_pdf_target([this] { handleLoadPdfTarget(); });
+  rmc.on_rmc_load_pad_target([this] { handleLoadPadTarget(); });
+  rmc.on_rmc_pack_random_box([this] { handlePackRandomBox(); });
+  rmc.on_rmc_start([this] { handleStart(); });
+  rmc.on_rmc_stop([this] { handleStop(); });
+  rmc.on_rmc_reset([this] { handleReset(); });
+  rmc.on_rmc_update_weights([this](float pdf_w, float pad_w, float cn_w, bool sq_on) {
+    handleUpdateWeights(pdf_w, pad_w, cn_w, sq_on);
+  });
+  rmc.on_rmc_export_best_cell([this] { handleExportBestCell(); });
+}
+
+void RMCController::publishStatusMessage(const std::string &message) {
+  const auto &rmc = window_.global<RMCState>();
+  auto status = rmc.get_status();
+  status.status_message = slint::SharedString(message);
+  rmc.set_status(status);
+}
+
+void RMCController::syncTargetSummaryToUi() {
+  std::size_t pdf_count = 0;
+  std::size_t pad_count = 0;
+  {
+    const std::scoped_lock lock(state_mutex_);
+    pdf_count = pdf_targets_.size();
+    pad_count = pad_targets_.size();
+  }
+  const auto &rmc = window_.global<RMCState>();
+  auto status = rmc.get_status();
+  status.has_targets = (pdf_count > 0 || pad_count > 0);
+  status.target_summary = slint::SharedString(
+      std::format("Targets: {} PDF curve(s), {} PAD curve(s)", pdf_count, pad_count));
+  rmc.set_status(status);
+}
+
+void RMCController::handleUseActiveAnalysis() {
+  const auto *gr_hist = dispatcher_.getHistogram("g_r");
+  const auto *pad_hist = dispatcher_.getHistogram("PAD");
+  if (gr_hist == nullptr && pad_hist == nullptr) {
+    publishStatusMessage("No g(r) or PAD results available. Run an analysis first.");
+    return;
+  }
+
+  const std::vector<std::string> total_only = {"Total"};
+  {
+    const std::scoped_lock lock(state_mutex_);
+    pdf_targets_.clear();
+    pad_targets_.clear();
+    pair_weights_.clear();
+
+    if (gr_hist != nullptr) {
+      if (const auto loaded = inverse::loadTargetsFromHistogram(*gr_hist, total_only, 1.0);
+          loaded.has_value()) {
+        pdf_targets_ = *loaded;
+      }
+      for (const auto &[key, val] : dispatcher_.getAshcroftWeights()) {
+        pair_weights_[key] = static_cast<double>(val);
+      }
+    }
+    if (pad_hist != nullptr) {
+      if (const auto loaded = inverse::loadTargetsFromHistogram(*pad_hist, total_only, 500.0);
+          loaded.has_value()) {
+        pad_targets_ = *loaded;
+      }
+    }
+  }
+
+  syncTargetSummaryToUi();
+  publishStatusMessage("Loaded active analysis g(r) + PAD as RMC targets.");
+}
+
+void RMCController::handleLoadPdfTarget() {
+  nfdchar_t *out_path = nullptr;
+  const std::array<nfdfilteritem_t, 1> filters = {
+      {{.name = "CSV / XY Data", .spec = "csv,xy,dat,txt"}}};
+  if (NFD_OpenDialog(&out_path, filters.data(), 1, nullptr) != NFD_OKAY || out_path == nullptr) {
+    return;
+  }
+  const std::string path_str(out_path);
+  NFD_FreePath(out_path);
+
+  const auto loaded = inverse::loadTargetFromFile(path_str, "Total", 1.0);
+  if (!loaded.has_value()) {
+    publishStatusMessage("PDF load failed: " + loaded.error().message);
+    return;
+  }
+  {
+    const std::scoped_lock lock(state_mutex_);
+    pdf_targets_ = {*loaded};
+  }
+  syncTargetSummaryToUi();
+  publishStatusMessage("Loaded external PDF target curve.");
+}
+
+void RMCController::handleLoadPadTarget() {
+  nfdchar_t *out_path = nullptr;
+  const std::array<nfdfilteritem_t, 1> filters = {
+      {{.name = "CSV / XY Data", .spec = "csv,xy,dat,txt"}}};
+  if (NFD_OpenDialog(&out_path, filters.data(), 1, nullptr) != NFD_OKAY || out_path == nullptr) {
+    return;
+  }
+  const std::string path_str(out_path);
+  NFD_FreePath(out_path);
+
+  const auto loaded = inverse::loadTargetFromFile(path_str, "Total", 500.0);
+  if (!loaded.has_value()) {
+    publishStatusMessage("PAD load failed: " + loaded.error().message);
+    return;
+  }
+  {
+    const std::scoped_lock lock(state_mutex_);
+    pad_targets_ = {*loaded};
+  }
+  syncTargetSummaryToUi();
+  publishStatusMessage("Loaded external PAD target curve.");
+}
+
+void RMCController::handlePackRandomBox() {
+  const auto &rmc = window_.global<RMCState>();
+  const auto comp = parseCompositionString(std::string_view(rmc.get_pack_composition()));
+  const double density = parseDoubleOr(std::string_view(rmc.get_pack_density()), 0.05);
+  const double r_min = parseDoubleOr(std::string_view(rmc.get_r_min()), 1.8);
+
+  if (comp.empty()) {
+    publishStatusMessage("Invalid composition. Use format e.g. 'Si:64' or 'Si:32,O:64'.");
+    return;
+  }
+
+  inverse::PackingSpec spec;
+  spec.composition = comp;
+  spec.number_density = density;
+  spec.min_distances.assign(comp.size() * comp.size(), r_min);
+  spec.seed = 2026;
+
+  const auto packed = inverse::packRandomBox(spec);
+  if (!packed.has_value()) {
+    publishStatusMessage("Packing failed: " + packed.error().message);
+    return;
+  }
+
+  {
+    const std::scoped_lock lock(state_mutex_);
+    initial_cell_ = *packed;
+  }
+  if (structure_3d_controller_ != nullptr) {
+    structure_3d_controller_->setCell(*packed);
+  }
+  publishStatusMessage(std::format("Packed random box ({} atoms).", packed->atomCount()));
+}
+
+std::optional<core::Cell> RMCController::resolveInitialCell() {
+  {
+    const std::scoped_lock lock(state_mutex_);
+    if (initial_cell_.has_value()) {
+      return initial_cell_;
+    }
+  }
+  const auto *traj = loader_.trajectory();
+  if (traj != nullptr && traj->getFrameCount() > 0) {
+    return traj->firstFrame();
+  }
+  return std::nullopt;
+}
+
+inverse::RMCConfig RMCController::buildConfigFromUi(std::size_t num_species) const {
+  const auto &rmc = window_.global<RMCState>();
+  const double r_max = std::max(1.0, parseDoubleOr(std::string_view(rmc.get_r_max()), 8.0));
+  const double dr_bin = std::max(0.01, parseDoubleOr(std::string_view(rmc.get_r_bin_width()), 0.1));
+  const double angle_bin =
+      std::max(0.5, parseDoubleOr(std::string_view(rmc.get_angle_bin_width()), 2.0));
+  const double r_min = std::max(0.0, parseDoubleOr(std::string_view(rmc.get_r_min()), 1.8));
+  const double bond_cut =
+      std::max(0.0, parseDoubleOr(std::string_view(rmc.get_bond_cutoff()), 2.8));
+
+  const auto pdf_bins =
+      makeUniformGrid(0.5 * dr_bin, dr_bin, static_cast<std::size_t>(std::floor(r_max / dr_bin)));
+  const auto pad_bins = makeUniformGrid(
+      0.5 * angle_bin, angle_bin,
+      std::max<std::size_t>(1, static_cast<std::size_t>(std::ceil(180.0 / angle_bin))));
+
+  inverse::RMCConfig cfg;
+  cfg.pdf_config.r_max = r_max;
+  cfg.pdf_config.r_bin_width = dr_bin;
+  cfg.pdf_config.quantity = inverse::PdfQuantity::PairCorrelationG;
+  cfg.pad_config.angle_bin_width = angle_bin;
+  cfg.min_distances.assign(num_species * num_species, r_min);
+  cfg.bond_cutoffs.assign(num_species * num_species, bond_cut);
+  cfg.num_replicas = static_cast<std::size_t>(std::max(1, rmc.get_num_replicas()));
+  cfg.weights = {
+      .pdf_weight = static_cast<double>(rmc.get_pdf_weight()),
+      .pad_weight = static_cast<double>(rmc.get_pad_weight()),
+      .cn_weight = static_cast<double>(rmc.get_cn_weight()),
+      .sq_weight = rmc.get_sq_enabled() ? 1.0 : 0.0,
+  };
+
+  for (const auto &raw_pdf : pdf_targets_) {
+    if (const auto resampled = inverse::resampleTargetCurve(raw_pdf, pdf_bins);
+        resampled.has_value()) {
+      cfg.pdf_config.targets.push_back(*resampled);
+    }
+  }
+  for (const auto &raw_pad : pad_targets_) {
+    if (const auto resampled = inverse::resampleTargetCurve(raw_pad, pad_bins);
+        resampled.has_value()) {
+      cfg.pad_config.targets.push_back(*resampled);
+    }
+  }
+  cfg.pdf_config.pair_weights = pair_weights_;
+  return cfg;
+}
+
+void RMCController::applySnapshotOnUiThread(const std::shared_ptr<const inverse::RMCSnapshot> &snap,
+                                            bool finished) {
+  if (snap == nullptr) {
+    return;
+  }
+  const auto &rmc = window_.global<RMCState>();
+  auto status = rmc.get_status();
+  status.running = !finished;
+  status.has_best_cell = !snap->best_cell.isEmpty();
+  status.total_moves = static_cast<int>(std::min<std::uint64_t>(snap->total_moves, 2'000'000'000U));
+  status.completed_rounds = static_cast<int>(snap->completed_rounds);
+  status.best_chi2 = slint::SharedString(std::format("{:.4g}", snap->best_chi2));
+  status.pdf_chi2 = slint::SharedString(std::format("{:.4g}", snap->pdf_chi2));
+  status.pad_chi2 = slint::SharedString(std::format("{:.4g}", snap->pad_chi2));
+  status.acceptance_rate =
+      slint::SharedString(std::format("{:.1f}%", snap->acceptance_rate * 100.0));
+  status.moves_per_sec =
+      slint::SharedString(std::format("{:.1f}k / s", snap->moves_per_second / 1000.0));
+  status.status_message = slint::SharedString(finished ? "RMC stopped." : "RMC running...");
+  rmc.set_status(status);
+
+  if (structure_3d_controller_ != nullptr && !snap->best_cell.isEmpty()) {
+    structure_3d_controller_->setCell(snap->best_cell);
+  }
+}
+
+void RMCController::handleStart() {
+  if (running_.load(std::memory_order_acquire)) {
+    return;
+  }
+  const auto init_cell = resolveInitialCell();
+  if (!init_cell.has_value() || init_cell->isEmpty()) {
+    publishStatusMessage("Load a structure or generate a random packed box first.");
+    return;
+  }
+
+  inverse::RMCConfig cfg;
+  {
+    const std::scoped_lock lock(state_mutex_);
+    if (pdf_targets_.empty() && pad_targets_.empty()) {
+      publishStatusMessage("Load at least one PDF or PAD target curve first.");
+      return;
+    }
+    cfg = buildConfigFromUi(init_cell->elements().size());
+  }
+
+  auto runner_exp = inverse::ParallelTemperingRunner::create(*init_cell, std::move(cfg));
+  if (!runner_exp.has_value()) {
+    publishStatusMessage("RMC init failed: " + runner_exp.error().message);
+    return;
+  }
+
+  std::shared_ptr<inverse::ParallelTemperingRunner> shared_runner = std::move(*runner_exp);
+  {
+    const std::scoped_lock lock(state_mutex_);
+    active_runner_ = shared_runner;
+  }
+
+  running_.store(true, std::memory_order_release);
+  {
+    const auto &rmc = window_.global<RMCState>();
+    auto status = rmc.get_status();
+    status.running = true;
+    status.status_message = "RMC running...";
+    rmc.set_status(status);
+  }
+
+  auto alive_token = alive_;
+  worker_ = std::jthread([this, shared_runner = std::move(shared_runner),
+                          alive_token = std::move(alive_token)](const std::stop_token &stop_tok) {
+    const auto on_snapshot = [this,
+                              &alive_token](std::shared_ptr<const inverse::RMCSnapshot> snap) {
+      {
+        const std::scoped_lock lock(state_mutex_);
+        latest_snapshot_ = std::move(snap);
+      }
+      if (!ui_update_pending_.exchange(true, std::memory_order_acq_rel)) {
+        slint::invoke_from_event_loop([this, alive_token] {
+          ui_update_pending_.store(false, std::memory_order_release);
+          if (!alive_token->load(std::memory_order_acquire)) {
+            return;
+          }
+          std::shared_ptr<const inverse::RMCSnapshot> latest;
+          {
+            const std::scoped_lock lock(state_mutex_);
+            latest = latest_snapshot_;
+          }
+          applySnapshotOnUiThread(latest, !running_.load(std::memory_order_acquire));
+        });
+      }
+    };
+
+    auto final_snap = shared_runner->run(0, stop_tok, on_snapshot, 2);
+    {
+      const std::scoped_lock lock(state_mutex_);
+      latest_snapshot_ = std::move(final_snap);
+      active_runner_.reset();
+    }
+    running_.store(false, std::memory_order_release);
+
+    slint::invoke_from_event_loop([this, alive_token] {
+      if (!alive_token->load(std::memory_order_acquire)) {
+        return;
+      }
+      std::shared_ptr<const inverse::RMCSnapshot> latest;
+      {
+        const std::scoped_lock lock(state_mutex_);
+        latest = latest_snapshot_;
+      }
+      applySnapshotOnUiThread(latest, true);
+    });
+  });
+}
+
+void RMCController::handleStop() {
+  if (worker_.joinable()) {
+    worker_.request_stop();
+    worker_.join();
+  }
+  running_.store(false, std::memory_order_release);
+}
+
+void RMCController::handleReset() {
+  handleStop();
+  {
+    const std::scoped_lock lock(state_mutex_);
+    latest_snapshot_.reset();
+    initial_cell_.reset();
+  }
+  const auto &rmc = window_.global<RMCState>();
+  auto status = rmc.get_status();
+  status.running = false;
+  status.has_best_cell = false;
+  status.total_moves = 0;
+  status.completed_rounds = 0;
+  status.best_chi2 = "—";
+  status.pdf_chi2 = "—";
+  status.pad_chi2 = "—";
+  status.acceptance_rate = "—";
+  status.moves_per_sec = "—";
+  status.status_message = "RMC state reset.";
+  rmc.set_status(status);
+}
+
+void RMCController::handleUpdateWeights(float pdf_w, float pad_w, float cn_w, bool sq_on) {
+  const std::scoped_lock lock(state_mutex_);
+  if (active_runner_ != nullptr) {
+    active_runner_->updateWeights({
+        .pdf_weight = static_cast<double>(pdf_w),
+        .pad_weight = static_cast<double>(pad_w),
+        .cn_weight = static_cast<double>(cn_w),
+        .sq_weight = sq_on ? 1.0 : 0.0,
+    });
+  }
+}
+
+void RMCController::handleExportBestCell() {
+  core::Cell best_copy;
+  {
+    const std::scoped_lock lock(state_mutex_);
+    if (latest_snapshot_ == nullptr || latest_snapshot_->best_cell.isEmpty()) {
+      publishStatusMessage("No reconstructed structure available to export.");
+      return;
+    }
+    best_copy = latest_snapshot_->best_cell;
+  }
+
+  nfdchar_t *save_path = nullptr;
+  const std::array<nfdfilteritem_t, 1> filters = {
+      {{.name = "Extended XYZ Structure", .spec = "xyz"}}};
+  if (NFD_SaveDialog(&save_path, filters.data(), 1, nullptr, "rmc_best.xyz") != NFD_OKAY ||
+      save_path == nullptr) {
+    return;
+  }
+  const std::string path_str(save_path);
+  NFD_FreePath(save_path);
+
+  if (writeExtendedXyz(path_str, best_copy)) {
+    publishStatusMessage("Exported best RMC structure to " + path_str);
+  } else {
+    publishStatusMessage("Failed to write structure file: " + path_str);
+  }
+}
+
+} // namespace correlation::app
