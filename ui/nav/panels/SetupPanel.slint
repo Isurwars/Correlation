@@ -9,7 +9,6 @@ import {
     MaterialStyleMetrics,
     MaterialTypography,
     MaterialText,
-    MenuItem,
     OutlinedCard,
     ScrollView,
     TooltipTarget,
@@ -32,7 +31,6 @@ import {
 import {
     MaterialTypeCard,
 } from "../../cards/operations/MaterialTypeCard.slint";
-import { PresetManagerCard } from "../../cards/presets/PresetManagerCard.slint";
 import { BondCutoffsCard } from "../../cards/common/BondCutoffsCard.slint";
 import { RDFOptionsCard } from "../../cards/common/RDFOptionsCard.slint";
 import {
@@ -55,15 +53,9 @@ export component SetupPanel inherits Rectangle {
     in property <bool> has_radial_active: true;
     in property <bool> has_angular_active: true;
 
-    // Material Type & Presets state
+    // Material Type state
     in-out property <int> material_type: 0;
     callback reset_material_type();
-    in property <[MenuItem]> preset_items: [];
-    in-out property <int> selected_preset: -1;
-    callback load_preset(int);
-    callback save_preset(string);
-    callback delete_preset(int);
-    callback reset_presets();
 
     // Bond Cutoffs state
     in property <[AtomCount]> atom_counts: [];
@@ -206,7 +198,14 @@ export component SetupPanel inherits Rectangle {
                     }
                 }
 
-                // 3. Minimal Core Sampling Parameters (above the fold)
+                // 3. Material Type & Core Sampling Parameters (above the fold)
+                MaterialTypeCard {
+                    expanded: true;
+                    file_loaded: root.file_loaded;
+                    material_type <=> root.material_type;
+                    reset => { root.reset_material_type(); }
+                }
+
                 if root.file_metadata.num_frames > 1: TrajectoryOptionsCard {
                     file_loaded: root.file_loaded;
                     num_frames: root.file_metadata.num_frames;
@@ -256,23 +255,6 @@ export component SetupPanel inherits Rectangle {
                     apply_global_cutoff(cutoff) => { root.apply_global_cutoff(cutoff); }
                     apply_scaled_cutoffs(factor) => { root.apply_scaled_cutoffs(factor); }
                     set_uniform_cutoff(max_val) => { root.set_uniform_cutoff(max_val); }
-                }
-
-                MaterialTypeCard {
-                    expanded: false;
-                    file_loaded: root.file_loaded;
-                    material_type <=> root.material_type;
-                    reset => { root.reset_material_type(); }
-                }
-
-                PresetManagerCard {
-                    enabled: root.file_loaded;
-                    preset_items: root.preset_items;
-                    selected_preset <=> root.selected_preset;
-                    load_preset(idx) => { root.load_preset(idx); }
-                    save_preset(name) => { root.save_preset(name); }
-                    delete_preset(idx) => { root.delete_preset(idx); }
-                    reset => { root.reset_presets(); }
                 }
             }
         }

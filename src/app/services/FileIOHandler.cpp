@@ -13,7 +13,9 @@
 #include "app/viewmodel/OnboardingController.hpp"
 #include "app/viewmodel/PipelineController.hpp"
 #include "app/viewmodel/PlotController.hpp"
+#include "app/viewmodel/PresetController.hpp"
 #include "app/viewmodel/Structure3DController.hpp"
+#include "calculators/spatial/RDFCalculator.hpp"
 #include "physics/PhysicalData.hpp"
 #include "readers/NaturalSort.hpp"
 #include "render3d/ElementColors.hpp"
@@ -64,6 +66,118 @@ namespace {
     }
   }
   return opts;
+}
+
+[[nodiscard]] std::map<std::string, real_t> buildConcentrationWeights(const core::Cell &cell) {
+  const auto &elements = cell.elements();
+  std::vector<double> counts(elements.size(), 0.0);
+  for (const auto &atom : cell.atomSpan()) {
+    const int elem_id = atom.elementId();
+    if (elem_id >= 0 && static_cast<std::size_t>(elem_id) < counts.size()) {
+      counts[static_cast<std::size_t>(elem_id)] += 1.0;
+    }
+  }
+  const auto total_n = static_cast<double>(cell.atomCount());
+  std::map<std::string, real_t> weights;
+  if (total_n <= 0.0) {
+    return weights;
+  }
+  for (std::size_t idx_a = 0; idx_a < elements.size(); ++idx_a) {
+    for (std::size_t idx_b = idx_a; idx_b < elements.size(); ++idx_b) {
+      const double conc_a = counts[idx_a] / total_n;
+      const double conc_b = counts[idx_b] / total_n;
+      const double w_val = (idx_a == idx_b) ? (conc_a * conc_a) : (2.0 * conc_a * conc_b);
+      weights[elements[idx_a].symbol + "-" + elements[idx_b].symbol] = static_cast<real_t>(w_val);
+    }
+  }
+  return weights;
+}
+
+[[nodiscard]] double measureFirstPeakFwhm(const std::vector<real_t> &bins,
+                                          const std::vector<real_t> &g_vals) noexcept {
+  if (bins.size() < 5 || bins.size() != g_vals.size()) {
+    return -1.0;
+  }
+  std::size_t peak_idx = 0;
+  double peak_val = 0.0;
+  for (std::size_t idx = 0; idx < bins.size(); ++idx) {
+    const auto r_val = static_cast<double>(bins[idx]);
+    if (r_val < 0.8 || r_val > 5.0) {
+      continue;
+    }
+    const auto g_cur = static_cast<double>(g_vals[idx]);
+    if (g_cur > peak_val) {
+      peak_val = g_cur;
+      peak_idx = idx;
+    }
+  }
+  if (peak_val < 1.2 || peak_idx == 0 || peak_idx + 1 >= bins.size()) {
+    return -1.0;
+  }
+
+  const double half_max = 0.5 * peak_val;
+  auto r_left = static_cast<double>(bins[peak_idx]);
+  for (std::size_t idx = peak_idx; idx > 0; --idx) {
+    const auto g_hi = static_cast<double>(g_vals[idx]);
+    const auto g_lo = static_cast<double>(g_vals[idx - 1]);
+    if (g_lo <= half_max) {
+      const double denom = std::max(1e-9, g_hi - g_lo);
+      const double frac = (half_max - g_lo) / denom;
+      r_left = static_cast<double>(bins[idx - 1]) +
+               (frac * (static_cast<double>(bins[idx]) - static_cast<double>(bins[idx - 1])));
+      break;
+    }
+  }
+
+  auto r_right = static_cast<double>(bins[peak_idx]);
+  for (std::size_t idx = peak_idx; idx + 1 < bins.size(); ++idx) {
+    const auto g_hi = static_cast<double>(g_vals[idx]);
+    const auto g_lo = static_cast<double>(g_vals[idx + 1]);
+    if (g_lo <= half_max) {
+      const double denom = std::max(1e-9, g_hi - g_lo);
+      const double frac = (g_hi - half_max) / denom;
+      r_right = static_cast<double>(bins[idx]) +
+                (frac * (static_cast<double>(bins[idx + 1]) - static_cast<double>(bins[idx])));
+      break;
+    }
+  }
+  return r_right - r_left;
+}
+
+/// Fast 6 A g(r) material-regime classifier: 0=Amorphous (default), 1=Liquid, 2=Crystalline.
+[[nodiscard]] int suggestMaterialTypeFromFastRDF(const core::Cell &cell) noexcept {
+  constexpr int AMORPHOUS = 0;
+  constexpr int LIQUID = 1;
+  constexpr int CRYSTALLINE = 2;
+  try {
+    if (cell.isEmpty() || static_cast<double>(cell.volume()) <= 1e-9) {
+      return AMORPHOUS;
+    }
+    const auto weights = buildConcentrationWeights(cell);
+    const auto results = calculators::RDFCalculator::calculate(
+        cell, nullptr, weights, static_cast<real_t>(6.0), static_cast<real_t>(0.04));
+    const auto gr_it = results.find("g_r");
+    if (gr_it == results.end()) {
+      return AMORPHOUS;
+    }
+    const auto tot_it = gr_it->second.partials.find("Total");
+    if (tot_it == gr_it->second.partials.end()) {
+      return AMORPHOUS;
+    }
+    const double fwhm = measureFirstPeakFwhm(gr_it->second.bins, tot_it->second);
+    if (fwhm <= 0.0) {
+      return AMORPHOUS;
+    }
+    if (fwhm < 0.22) {
+      return CRYSTALLINE;
+    }
+    if (fwhm > 0.55) {
+      return LIQUID;
+    }
+    return AMORPHOUS;
+  } catch (...) {
+    return AMORPHOUS;
+  }
 }
 
 void dispatchStatusUpdate(AppWindow &window, std::shared_ptr<std::atomic<bool>> alive,
@@ -455,6 +569,19 @@ void FileIOHandler::onTrajectoryLoadSuccess(const std::string &filepath) {
     opts.frame_stride = "1";
     opts.max_frame = slint::SharedString(std::to_string(loader_.getFrameCount()));
     window_.set_analysis_options(opts);
+  }
+
+  // Fast 6 A g(r) check on equilibrated (last) frame to suggest Amorphous / Liquid / Crystalline
+  if (auto *preset_ctrl = controller_.getPresetController(); preset_ctrl != nullptr) {
+    int suggested_type = 0; // Default: Amorphous
+    const auto *traj = loader_.trajectory();
+    if (traj != nullptr && traj->getFrameCount() > 0) {
+      const core::Cell sample_cell = traj->getFrame(traj->getFrameCount() - 1);
+      suggested_type = suggestMaterialTypeFromFastRDF(sample_cell);
+    } else if (loader_.cell() != nullptr) {
+      suggested_type = suggestMaterialTypeFromFastRDF(*loader_.cell());
+    }
+    preset_ctrl->handleMaterialTypeChanged(suggested_type);
   }
 
   window_.set_active_panel(static_cast<int>(SidebarPanel::Setup));

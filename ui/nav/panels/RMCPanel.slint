@@ -53,7 +53,7 @@ component CompactTextParam inherits HorizontalLayout {
     }
 
     Rectangle {
-        width: 112px;
+        width: 100px;
         height: 28px;
         border-radius: 6px;
         border-width: 1px;
@@ -71,6 +71,48 @@ component CompactTextParam inherits HorizontalLayout {
             font-size: 12px;
             vertical-alignment: center;
         }
+    }
+}
+
+component ResponsiveTwoButtons inherits VerticalLayout {
+    in property <bool> stacked: false;
+    in property <string> primary_text;
+    in property <bool> primary_enabled: true;
+    in property <string> secondary_text;
+    in property <bool> secondary_enabled: true;
+    callback primary_clicked();
+    callback secondary_clicked();
+
+    spacing: MaterialStyleMetrics.spacing_4;
+
+    if !root.stacked: HorizontalLayout {
+        spacing: MaterialStyleMetrics.spacing_6;
+
+        FilledButton {
+            text: root.primary_text;
+            enabled: root.primary_enabled;
+            horizontal-stretch: 1;
+            clicked => { root.primary_clicked(); }
+        }
+
+        FilledButton {
+            text: root.secondary_text;
+            enabled: root.secondary_enabled;
+            horizontal-stretch: 1;
+            clicked => { root.secondary_clicked(); }
+        }
+    }
+
+    if root.stacked: FilledButton {
+        text: root.primary_text;
+        enabled: root.primary_enabled;
+        clicked => { root.primary_clicked(); }
+    }
+
+    if root.stacked: FilledButton {
+        text: root.secondary_text;
+        enabled: root.secondary_enabled;
+        clicked => { root.secondary_clicked(); }
     }
 }
 
@@ -104,6 +146,8 @@ export component RMCPanel inherits Rectangle {
     callback update_weights(float, float, float, bool);
     callback export_best_cell();
 
+    property <bool> stack_buttons: root.width < 300px;
+
     ScrollView {
         width: 100%;
         height: 100%;
@@ -132,27 +176,20 @@ export component RMCPanel inherits Rectangle {
                         wrap: word-wrap;
                     }
 
-                    HorizontalLayout {
-                        spacing: MaterialStyleMetrics.spacing_6;
-
-                        FilledButton {
-                            text: root.status.running ? "Stop" : "Start RMC";
-                            enabled: root.status.running || root.status.has_targets;
-                            horizontal-stretch: 1;
-                            clicked => {
-                                if (root.status.running) {
-                                    root.stop_rmc();
-                                } else {
-                                    root.start_rmc();
-                                }
+                    ResponsiveTwoButtons {
+                        stacked: root.stack_buttons;
+                        primary_text: root.status.running ? "Stop" : "Start RMC";
+                        primary_enabled: root.status.running || root.status.has_targets;
+                        secondary_text: "Reset";
+                        secondary_enabled: !root.status.running;
+                        primary_clicked => {
+                            if (root.status.running) {
+                                root.stop_rmc();
+                            } else {
+                                root.start_rmc();
                             }
                         }
-
-                        FilledButton {
-                            text: "Reset";
-                            enabled: !root.status.running;
-                            clicked => { root.reset_rmc(); }
-                        }
+                        secondary_clicked => { root.reset_rmc(); }
                     }
 
                     MetricRow { label: "Best χ²"; value: root.status.best_chi2; }
@@ -189,27 +226,19 @@ export component RMCPanel inherits Rectangle {
                     }
 
                     FilledButton {
-                        text: "Use Active Analysis (g(r) + PAD)";
+                        text: "Use Active Analysis";
                         enabled: root.analysis_done && !root.status.running;
                         clicked => { root.use_active_analysis(); }
                     }
 
-                    HorizontalLayout {
-                        spacing: MaterialStyleMetrics.spacing_6;
-
-                        FilledButton {
-                            text: "Load PDF CSV";
-                            enabled: !root.status.running;
-                            horizontal-stretch: 1;
-                            clicked => { root.load_pdf_target(); }
-                        }
-
-                        FilledButton {
-                            text: "Load PAD CSV";
-                            enabled: !root.status.running;
-                            horizontal-stretch: 1;
-                            clicked => { root.load_pad_target(); }
-                        }
+                    ResponsiveTwoButtons {
+                        stacked: root.stack_buttons;
+                        primary_text: "Load PDF CSV";
+                        primary_enabled: !root.status.running;
+                        secondary_text: "Load PAD CSV";
+                        secondary_enabled: !root.status.running;
+                        primary_clicked => { root.load_pdf_target(); }
+                        secondary_clicked => { root.load_pad_target(); }
                     }
                 }
             }
@@ -293,22 +322,14 @@ export component RMCPanel inherits Rectangle {
                     CompactTextParam { label: "Δr (Å)"; value <=> root.r_bin_width; enabled: !root.status.running; }
                     CompactTextParam { label: "Δθ (deg)"; value <=> root.angle_bin_width; enabled: !root.status.running; }
 
-                    HorizontalLayout {
-                        spacing: MaterialStyleMetrics.spacing_6;
-
-                        FilledButton {
-                            text: "Suggest from Loaded";
-                            enabled: !root.status.running;
-                            horizontal-stretch: 1;
-                            clicked => { root.suggest_from_loaded(); }
-                        }
-
-                        FilledButton {
-                            text: "Pack Random Box";
-                            enabled: !root.status.running;
-                            horizontal-stretch: 1;
-                            clicked => { root.pack_random_box(); }
-                        }
+                    ResponsiveTwoButtons {
+                        stacked: root.stack_buttons;
+                        primary_text: "Suggest Loaded";
+                        primary_enabled: !root.status.running;
+                        secondary_text: "Pack Random";
+                        secondary_enabled: !root.status.running;
+                        primary_clicked => { root.suggest_from_loaded(); }
+                        secondary_clicked => { root.pack_random_box(); }
                     }
                 }
             }

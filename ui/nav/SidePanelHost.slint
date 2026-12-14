@@ -151,12 +151,6 @@ export component SidePanelHost inherits Vertical {
 
             material_type <=> root.material_type;
             reset_material_type => { AnalysisPanelState.reset_material_type(); }
-            preset_items: AnalysisPanelState.preset_items;
-            selected_preset <=> AnalysisPanelState.selected_preset;
-            load_preset(idx) => { AnalysisPanelState.load_preset(idx); }
-            save_preset(name) => { AnalysisPanelState.save_preset(name); }
-            delete_preset(idx) => { AnalysisPanelState.delete_preset(idx); }
-            reset_presets => { AnalysisPanelState.reset_presets(); }
 
             atom_counts: root.file_metadata.atom_counts;
             bond_cutoffs <=> root.bond_cutoffs;
@@ -199,6 +193,13 @@ export component SidePanelHost inherits Vertical {
             set_calculator_group_expanded(grp, exp) => { AnalysisPanelState.set_calculator_group_expanded(grp, exp); }
             set_all_calculator_groups_expanded(exp) => { AnalysisPanelState.set_all_calculator_groups_expanded(exp); }
             reset_analyses_selection => { AnalysisPanelState.reset_analyses_selection(); }
+
+            preset_items: AnalysisPanelState.preset_items;
+            selected_preset <=> AnalysisPanelState.selected_preset;
+            load_preset(idx) => { AnalysisPanelState.load_preset(idx); }
+            save_preset(name) => { AnalysisPanelState.save_preset(name); }
+            delete_preset(idx) => { AnalysisPanelState.delete_preset(idx); }
+            reset_presets => { AnalysisPanelState.reset_presets(); }
 
             analysis_options <=> root.analysis_options;
             app_errors: root.app_errors;

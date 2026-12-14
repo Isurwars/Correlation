@@ -23,6 +23,7 @@ export component SegmentedButton {
     in property <string> tooltip_text: "";
     in property <int> current_index: 0;
     in property <bool> enabled: true;
+    in property <bool> emphasized: false;
     in property <length> segment_height: MaterialStyleMetrics.size_30;
 
     callback selected(index: int);
@@ -54,14 +55,17 @@ export component SegmentedButton {
             }
             Rectangle {
                 border_radius: MaterialStyleMetrics.border_radius_full;
-                background: parent.active ? MaterialPalette.secondary_container : transparent;
+                background: !parent.active ? transparent
+                    : root.emphasized ? MaterialPalette.primary : MaterialPalette.secondary_container;
                 animate background { duration: MaterialAnimations.base_duration; }
             }
             MaterialText {
                 text: item.label;
                 style: MaterialTypography.label_small;
-                color: !parent.usable ? MaterialPalette.outline
-                    : parent.active ? MaterialPalette.on_secondary_container : MaterialPalette.on_surface;
+                font_weight: (parent.active && root.emphasized) ? 700 : 500;
+                color: !parent.usable ? MaterialPalette.outline.with_alpha(55%)
+                    : !parent.active ? MaterialPalette.on_surface
+                    : root.emphasized ? MaterialPalette.on_primary : MaterialPalette.on_secondary_container;
                 horizontal-alignment: center;
                 vertical-alignment: center;
             }

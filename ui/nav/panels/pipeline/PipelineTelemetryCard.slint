@@ -46,12 +46,16 @@ component TelemetryChip inherits Rectangle {
 
 /// Session persistence (.corr) actions and live pipeline telemetry counters.
 export component PipelineTelemetryCard inherits OutlinedCard {
+    in property <length> host_width: 320px;
     in property <bool> enabled: true;
     in property <PipelineStatusState> status;
 
     callback save_session();
     callback load_session();
     callback clear_cache();
+
+    property <bool> narrow_chips: root.host_width < 290px;
+    property <bool> narrow_actions: root.host_width < 320px;
 
     Vertical {
         padding: MaterialStyleMetrics.spacing_8;
@@ -77,35 +81,31 @@ export component PipelineTelemetryCard inherits OutlinedCard {
             }
         }
 
-        HorizontalLayout {
+        if !root.narrow_chips: HorizontalLayout {
             spacing: MaterialStyleMetrics.spacing_4;
 
-            TelemetryChip {
-                horizontal-stretch: 1;
-                label: "Atoms";
-                value: "" + root.status.atom_count;
-            }
+            TelemetryChip { horizontal-stretch: 1; label: "Atoms"; value: "" + root.status.atom_count; }
+            TelemetryChip { horizontal-stretch: 1; label: "Sel"; value: "" + root.status.selected_count; }
+            TelemetryChip { horizontal-stretch: 1; label: "Tris"; value: "" + root.status.mesh_triangles; }
+            TelemetryChip { horizontal-stretch: 1; label: "DXA"; value: "" + root.status.dislocation_segments; }
+        }
 
-            TelemetryChip {
-                horizontal-stretch: 1;
-                label: "Sel";
-                value: "" + root.status.selected_count;
-            }
+        if root.narrow_chips: VerticalLayout {
+            spacing: MaterialStyleMetrics.spacing_4;
 
-            TelemetryChip {
-                horizontal-stretch: 1;
-                label: "Tris";
-                value: "" + root.status.mesh_triangles;
+            HorizontalLayout {
+                spacing: MaterialStyleMetrics.spacing_4;
+                TelemetryChip { horizontal-stretch: 1; label: "Atoms"; value: "" + root.status.atom_count; }
+                TelemetryChip { horizontal-stretch: 1; label: "Sel"; value: "" + root.status.selected_count; }
             }
-
-            TelemetryChip {
-                horizontal-stretch: 1;
-                label: "DXA";
-                value: "" + root.status.dislocation_segments;
+            HorizontalLayout {
+                spacing: MaterialStyleMetrics.spacing_4;
+                TelemetryChip { horizontal-stretch: 1; label: "Tris"; value: "" + root.status.mesh_triangles; }
+                TelemetryChip { horizontal-stretch: 1; label: "DXA"; value: "" + root.status.dislocation_segments; }
             }
         }
 
-        HorizontalLayout {
+        if !root.narrow_actions: HorizontalLayout {
             spacing: MaterialStyleMetrics.spacing_6;
 
             FilledButton {
@@ -114,18 +114,42 @@ export component PipelineTelemetryCard inherits OutlinedCard {
                 horizontal-stretch: 1;
                 clicked => { root.save_session(); }
             }
-
             FilledButton {
                 text: "Load .corr";
                 enabled: root.enabled;
                 horizontal-stretch: 1;
                 clicked => { root.load_session(); }
             }
-
             FilledButton {
-                text: "Cache (" + root.status.cached_entries + ")";
+                text: "Clear Cache";
                 enabled: root.enabled;
-                tooltip: "Clear prefix LRU cache (" + root.status.cache_hits + " hits).";
+                horizontal-stretch: 1;
+                clicked => { root.clear_cache(); }
+            }
+        }
+
+        if root.narrow_actions: VerticalLayout {
+            spacing: MaterialStyleMetrics.spacing_4;
+
+            HorizontalLayout {
+                spacing: MaterialStyleMetrics.spacing_4;
+
+                FilledButton {
+                    text: "Save .corr";
+                    enabled: root.enabled;
+                    horizontal-stretch: 1;
+                    clicked => { root.save_session(); }
+                }
+                FilledButton {
+                    text: "Load .corr";
+                    enabled: root.enabled;
+                    horizontal-stretch: 1;
+                    clicked => { root.load_session(); }
+                }
+            }
+            FilledButton {
+                text: "Clear Cache";
+                enabled: root.enabled;
                 clicked => { root.clear_cache(); }
             }
         }

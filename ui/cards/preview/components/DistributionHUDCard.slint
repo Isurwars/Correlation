@@ -16,6 +16,10 @@ import {
 export component DistributionHUDCard inherits Rectangle {
     in property <image> chart_image;
     in property <int> active_metric: 0; // 0 = g(r), 1 = PAD, 2 = S(Q), 3 = XRD
+    in property <bool> has_rdf: true;
+    in property <bool> has_pad: false;
+    in property <bool> has_sq: false;
+    in property <bool> has_xrd: false;
     in property <string> peak_text: "";
     in property <int> current_frame: 0;
     in property <bool> frame_in_mean: true;
@@ -45,19 +49,20 @@ export component DistributionHUDCard inherits Rectangle {
             spacing: MaterialStyleMetrics.spacing_6;
 
             SegmentedButton {
-                width: 176px;
+                width: 184px;
                 segment_height: MaterialStyleMetrics.size_20;
+                emphasized: true;
                 model: [
-                    { label: "g(r)", enabled: true },
-                    { label: "PAD", enabled: true },
-                    { label: "S(Q)", enabled: true },
-                    { label: "XRD", enabled: true },
+                    { label: "g(r)", enabled: root.has_rdf },
+                    { label: "PAD", enabled: root.has_pad },
+                    { label: "S(Q)", enabled: root.has_sq },
+                    { label: "XRD", enabled: root.has_xrd },
                 ];
                 tooltips: [
-                    "Show Radial Distribution Function g(r) in mini-HUD.",
-                    "Show Plane-Angle Distribution (PAD) in mini-HUD.",
-                    "Show Static Structure Factor S(Q) in mini-HUD.",
-                    "Show X-Ray Diffraction Pattern I(2θ) in mini-HUD.",
+                    root.has_rdf ? "Show Radial Distribution Function g(r) in mini-HUD." : "g(r) not calculated.",
+                    root.has_pad ? "Show Plane-Angle Distribution (PAD) in mini-HUD." : "PAD not calculated.",
+                    root.has_sq ? "Show Static Structure Factor S(Q) in mini-HUD." : "S(Q) not calculated.",
+                    root.has_xrd ? "Show X-Ray Diffraction Pattern I(2θ) in mini-HUD." : "XRD not calculated.",
                 ];
                 current_index: root.active_metric;
                 selected(i) => { root.set_metric(i); }

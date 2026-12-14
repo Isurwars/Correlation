@@ -56,6 +56,7 @@ export component PipelinePanel inherits Rectangle {
             spacing: MaterialStyleMetrics.spacing_8;
 
             PipelineTelemetryCard {
+                host_width: root.width;
                 enabled: root.enabled;
                 status: root.status;
                 save_session => { root.save_session(); }
@@ -64,6 +65,7 @@ export component PipelinePanel inherits Rectangle {
             }
 
             PipelineAddModifierCard {
+                host_width: root.width;
                 enabled: root.enabled;
                 active_category <=> root.active_category;
                 add_modifier(type_id) => { root.add_modifier(type_id); }

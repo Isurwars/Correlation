@@ -36,12 +36,86 @@ component CategoryFilterChip inherits Rectangle {
     }
 }
 
+component ResponsiveFourButtons inherits VerticalLayout {
+    in property <bool> enabled: true;
+    in property <bool> single_column: false;
+    in property <string> label_0;
+    in property <string> id_0;
+    in property <string> label_1;
+    in property <string> id_1;
+    in property <string> label_2;
+    in property <string> id_2;
+    in property <string> label_3;
+    in property <string> id_3;
+    callback add_modifier(string);
+
+    spacing: MaterialStyleMetrics.spacing_4;
+
+    if !root.single_column: HorizontalLayout {
+        spacing: MaterialStyleMetrics.spacing_4;
+
+        FilledButton {
+            text: root.label_0;
+            enabled: root.enabled;
+            horizontal-stretch: 1;
+            clicked => { root.add_modifier(root.id_0); }
+        }
+        FilledButton {
+            text: root.label_1;
+            enabled: root.enabled;
+            horizontal-stretch: 1;
+            clicked => { root.add_modifier(root.id_1); }
+        }
+    }
+
+    if !root.single_column: HorizontalLayout {
+        spacing: MaterialStyleMetrics.spacing_4;
+
+        FilledButton {
+            text: root.label_2;
+            enabled: root.enabled;
+            horizontal-stretch: 1;
+            clicked => { root.add_modifier(root.id_2); }
+        }
+        FilledButton {
+            text: root.label_3;
+            enabled: root.enabled;
+            horizontal-stretch: 1;
+            clicked => { root.add_modifier(root.id_3); }
+        }
+    }
+
+    if root.single_column: FilledButton {
+        text: root.label_0;
+        enabled: root.enabled;
+        clicked => { root.add_modifier(root.id_0); }
+    }
+    if root.single_column: FilledButton {
+        text: root.label_1;
+        enabled: root.enabled;
+        clicked => { root.add_modifier(root.id_1); }
+    }
+    if root.single_column: FilledButton {
+        text: root.label_2;
+        enabled: root.enabled;
+        clicked => { root.add_modifier(root.id_2); }
+    }
+    if root.single_column: FilledButton {
+        text: root.label_3;
+        enabled: root.enabled;
+        clicked => { root.add_modifier(root.id_3); }
+    }
+}
+
 /// Categorized modifier catalog picker for adding stages to the pipeline stack.
 export component PipelineAddModifierCard inherits OutlinedCard {
+    in property <length> host_width: 320px;
     in property <bool> enabled: true;
     in-out property <int> active_category: 0;
 
     callback add_modifier(string);
+
+    property <bool> compact: root.host_width < 250px;
 
     Vertical {
         padding: MaterialStyleMetrics.spacing_8;
@@ -99,149 +173,74 @@ export component PipelineAddModifierCard inherits OutlinedCard {
             }
         }
 
-        if root.active_category == 0 || root.active_category == 1: HorizontalLayout {
-            spacing: MaterialStyleMetrics.spacing_4;
-
-            FilledButton {
-                text: "PTM";
-                enabled: root.enabled;
-                horizontal-stretch: 1;
-                clicked => { root.add_modifier("calculator.ptm"); }
-            }
-            FilledButton {
-                text: "Ackland-J";
-                enabled: root.enabled;
-                horizontal-stretch: 1;
-                clicked => { root.add_modifier("calculator.ackland_jones"); }
-            }
-            FilledButton {
-                text: "Diamond";
-                enabled: root.enabled;
-                horizontal-stretch: 1;
-                clicked => { root.add_modifier("calculator.diamond_id"); }
-            }
-            FilledButton {
-                text: "Grains";
-                enabled: root.enabled;
-                horizontal-stretch: 1;
-                clicked => { root.add_modifier("calculator.grain_segmentation"); }
-            }
+        if root.active_category == 0 || root.active_category == 1: ResponsiveFourButtons {
+            enabled: root.enabled;
+            single_column: root.compact;
+            label_0: "PTM";
+            id_0: "calculator.ptm";
+            label_1: "Ackland-J";
+            id_1: "calculator.ackland_jones";
+            label_2: "Diamond";
+            id_2: "calculator.diamond_id";
+            label_3: "Grains";
+            id_3: "calculator.grain_segmentation";
+            add_modifier(id) => { root.add_modifier(id); }
         }
 
-        if root.active_category == 0 || root.active_category == 2: HorizontalLayout {
-            spacing: MaterialStyleMetrics.spacing_4;
-
-            FilledButton {
-                text: "CSP";
-                enabled: root.enabled;
-                horizontal-stretch: 1;
-                clicked => { root.add_modifier("calculator.csp"); }
-            }
-            FilledButton {
-                text: "Strain";
-                enabled: root.enabled;
-                horizontal-stretch: 1;
-                clicked => { root.add_modifier("calculator.atomic_strain"); }
-            }
-            FilledButton {
-                text: "Wigner-S";
-                enabled: root.enabled;
-                horizontal-stretch: 1;
-                clicked => { root.add_modifier("calculator.wigner_seitz"); }
-            }
-            FilledButton {
-                text: "DXA";
-                enabled: root.enabled;
-                horizontal-stretch: 1;
-                clicked => { root.add_modifier("calculator.dxa"); }
-            }
+        if root.active_category == 0 || root.active_category == 2: ResponsiveFourButtons {
+            enabled: root.enabled;
+            single_column: root.compact;
+            label_0: "CSP";
+            id_0: "calculator.csp";
+            label_1: "Strain";
+            id_1: "calculator.atomic_strain";
+            label_2: "Wigner-S";
+            id_2: "calculator.wigner_seitz";
+            label_3: "DXA";
+            id_3: "calculator.dxa";
+            add_modifier(id) => { root.add_modifier(id); }
         }
 
-        if root.active_category == 0 || root.active_category == 3: HorizontalLayout {
-            spacing: MaterialStyleMetrics.spacing_4;
-
-            FilledButton {
-                text: "Expr Sel";
-                enabled: root.enabled;
-                horizontal-stretch: 1;
-                clicked => { root.add_modifier("modifier.expression_selection"); }
-            }
-            FilledButton {
-                text: "Type";
-                enabled: root.enabled;
-                horizontal-stretch: 1;
-                clicked => { root.add_modifier("modifier.select_type"); }
-            }
-            FilledButton {
-                text: "Expand";
-                enabled: root.enabled;
-                horizontal-stretch: 1;
-                clicked => { root.add_modifier("modifier.expand_selection"); }
-            }
-            FilledButton {
-                text: "Delete";
-                enabled: root.enabled;
-                horizontal-stretch: 1;
-                clicked => { root.add_modifier("modifier.delete_selected"); }
-            }
+        if root.active_category == 0 || root.active_category == 3: ResponsiveFourButtons {
+            enabled: root.enabled;
+            single_column: root.compact;
+            label_0: "Expr Sel";
+            id_0: "modifier.expression_selection";
+            label_1: "Type";
+            id_1: "modifier.select_type";
+            label_2: "Expand";
+            id_2: "modifier.expand_selection";
+            label_3: "Delete";
+            id_3: "modifier.delete_selected";
+            add_modifier(id) => { root.add_modifier(id); }
         }
 
-        if root.active_category == 0 || root.active_category == 4: HorizontalLayout {
-            spacing: MaterialStyleMetrics.spacing_4;
-
-            FilledButton {
-                text: "Color Map";
-                enabled: root.enabled;
-                horizontal-stretch: 1;
-                clicked => { root.add_modifier("modifier.color_coding"); }
-            }
-            FilledButton {
-                text: "Assign RGB";
-                enabled: root.enabled;
-                horizontal-stretch: 1;
-                clicked => { root.add_modifier("modifier.assign_color"); }
-            }
-            FilledButton {
-                text: "Compute";
-                enabled: root.enabled;
-                horizontal-stretch: 1;
-                clicked => { root.add_modifier("modifier.compute_property"); }
-            }
-            FilledButton {
-                text: "Invert";
-                enabled: root.enabled;
-                horizontal-stretch: 1;
-                clicked => { root.add_modifier("modifier.invert_selection"); }
-            }
+        if root.active_category == 0 || root.active_category == 4: ResponsiveFourButtons {
+            enabled: root.enabled;
+            single_column: root.compact;
+            label_0: "Color Map";
+            id_0: "modifier.color_coding";
+            label_1: "Assign RGB";
+            id_1: "modifier.assign_color";
+            label_2: "Compute";
+            id_2: "modifier.compute_property";
+            label_3: "Invert";
+            id_3: "modifier.invert_selection";
+            add_modifier(id) => { root.add_modifier(id); }
         }
 
-        if root.active_category == 0 || root.active_category == 5: HorizontalLayout {
-            spacing: MaterialStyleMetrics.spacing_4;
-
-            FilledButton {
-                text: "Surface";
-                enabled: root.enabled;
-                horizontal-stretch: 1;
-                clicked => { root.add_modifier("calculator.surface_mesh"); }
-            }
-            FilledButton {
-                text: "Porous";
-                enabled: root.enabled;
-                horizontal-stretch: 1;
-                clicked => { root.add_modifier("calculator.porous"); }
-            }
-            FilledButton {
-                text: "Slice";
-                enabled: root.enabled;
-                horizontal-stretch: 1;
-                clicked => { root.add_modifier("modifier.slice_plane"); }
-            }
-            FilledButton {
-                text: "Wrap PBC";
-                enabled: root.enabled;
-                horizontal-stretch: 1;
-                clicked => { root.add_modifier("modifier.wrap_unwrap_pbc"); }
-            }
+        if root.active_category == 0 || root.active_category == 5: ResponsiveFourButtons {
+            enabled: root.enabled;
+            single_column: root.compact;
+            label_0: "Surface";
+            id_0: "calculator.surface_mesh";
+            label_1: "Porous";
+            id_1: "calculator.porous";
+            label_2: "Slice";
+            id_2: "modifier.slice_plane";
+            label_3: "Wrap PBC";
+            id_3: "modifier.wrap_unwrap_pbc";
+            add_modifier(id) => { root.add_modifier(id); }
         }
     }
 }

@@ -5,6 +5,7 @@
 
 import {
     MaterialStyleMetrics,
+    MenuItem,
     ScrollView,
     Vertical,
 } from "../../material/material.slint";
@@ -26,6 +27,7 @@ import {
     AdvancedOptionsCard,
 } from "../../cards/advanced/AdvancedOptionsCard.slint";
 import { MLIPOptionsCard } from "../../cards/advanced/MLIPOptionsCard.slint";
+import { PresetManagerCard } from "../../cards/presets/PresetManagerCard.slint";
 
 /// Modular Host Component for Panel 2: Analyses Selection & Dynamically Gated Parameters
 export component AnalysesPanel inherits Rectangle {
@@ -49,6 +51,14 @@ export component AnalysesPanel inherits Rectangle {
     callback set_calculator_group_expanded(string, bool);
     callback set_all_calculator_groups_expanded(bool);
     callback reset_analyses_selection();
+
+    // Parameters Presets state
+    in property <[MenuItem]> preset_items: [];
+    in-out property <int> selected_preset: -1;
+    callback load_preset(int);
+    callback save_preset(string);
+    callback delete_preset(int);
+    callback reset_presets();
 
     // Parameter options & errors
     in-out property <AnalysisOptions> analysis_options;
@@ -82,6 +92,17 @@ export component AnalysesPanel inherits Rectangle {
                 set_calculator_group_expanded(grp, exp) => { root.set_calculator_group_expanded(grp, exp); }
                 set_all_calculator_groups_expanded(exp) => { root.set_all_calculator_groups_expanded(exp); }
                 reset => { root.reset_analyses_selection(); }
+            }
+
+            // 1b. Parameter Presets
+            PresetManagerCard {
+                enabled: root.file_loaded;
+                preset_items: root.preset_items;
+                selected_preset <=> root.selected_preset;
+                load_preset(idx) => { root.load_preset(idx); }
+                save_preset(name) => { root.save_preset(name); }
+                delete_preset(idx) => { root.delete_preset(idx); }
+                reset => { root.reset_presets(); }
             }
 
             // 2. Structure Factor S(Q) Options (only when S(Q) is active)

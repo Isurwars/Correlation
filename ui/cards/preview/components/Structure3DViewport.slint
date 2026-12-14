@@ -72,6 +72,10 @@ export component Structure3DViewport inherits Rectangle {
     // Distribution Mini-Graph HUD
     in-out property <bool> dist_hud_visible: true;
     in property <bool> dist_has_data: false;
+    in property <bool> dist_has_rdf: false;
+    in property <bool> dist_has_pad: false;
+    in property <bool> dist_has_sq: false;
+    in property <bool> dist_has_xrd: false;
     in property <image> dist_chart_image;
     in-out property <int> dist_active_metric: 0;
     in property <string> dist_peak_text: "";
@@ -374,6 +378,10 @@ export component Structure3DViewport inherits Rectangle {
             y: parent.height - self.height - (root.total_frames > 1 ? 66px : 16px);
             chart_image: root.dist_chart_image;
             active_metric: root.dist_active_metric;
+            has_rdf: root.dist_has_rdf;
+            has_pad: root.dist_has_pad;
+            has_sq: root.dist_has_sq;
+            has_xrd: root.dist_has_xrd;
             peak_text: root.dist_peak_text;
             current_frame: root.current_frame;
             frame_in_mean: root.dist_in_mean;

@@ -315,9 +315,13 @@ void Structure3DController::handleSelectDistributionMetric(int metric_index) {
   if (metric_index < 0 || metric_index > 3) {
     return;
   }
+  const auto requested = static_cast<analysis::DistributionMetric>(metric_index);
   {
     const std::scoped_lock lock(mutex_);
-    active_dist_metric_ = static_cast<analysis::DistributionMetric>(metric_index);
+    if (!distribution_store_ || !distribution_store_->hasData(requested)) {
+      return;
+    }
+    active_dist_metric_ = requested;
   }
   syncDistributionHUDToWindow();
 }
@@ -362,11 +366,35 @@ void Structure3DController::syncDistributionHUDToWindow() {
       active_frame = streamer_.hasTrajectory() ? streamer_.currentFrameIndex() : 0UL;
     }
 
-    window_.global<Structure3DState>().set_structure_3d_dist_hud_visible(visible);
+    const auto &state = window_.global<Structure3DState>();
+    state.set_structure_3d_dist_hud_visible(visible);
 
-    if (!store || !visible || !store->hasData(metric)) {
-      window_.global<Structure3DState>().set_structure_3d_dist_has_data(false);
+    const bool has_rdf = store && store->hasData(analysis::DistributionMetric::RDF);
+    const bool has_pad = store && store->hasData(analysis::DistributionMetric::PAD);
+    const bool has_sq = store && store->hasData(analysis::DistributionMetric::SQ);
+    const bool has_xrd = store && store->hasData(analysis::DistributionMetric::XRD);
+    state.set_structure_3d_dist_has_rdf(has_rdf);
+    state.set_structure_3d_dist_has_pad(has_pad);
+    state.set_structure_3d_dist_has_sq(has_sq);
+    state.set_structure_3d_dist_has_xrd(has_xrd);
+
+    if (!store || !visible || (!has_rdf && !has_pad && !has_sq && !has_xrd)) {
+      state.set_structure_3d_dist_has_data(false);
       return;
+    }
+
+    if (!store->hasData(metric)) {
+      if (has_rdf) {
+        metric = analysis::DistributionMetric::RDF;
+      } else if (has_pad) {
+        metric = analysis::DistributionMetric::PAD;
+      } else if (has_sq) {
+        metric = analysis::DistributionMetric::SQ;
+      } else {
+        metric = analysis::DistributionMetric::XRD;
+      }
+      const std::scoped_lock lock(mutex_);
+      active_dist_metric_ = metric;
     }
 
     store->ensureFrame(active_frame);
