@@ -175,17 +175,20 @@ void normalizeCurveToR2Scale(inverse::TargetCurve &curve) noexcept {
   }
 }
 
-[[nodiscard]] double computeScaleInvariantTempMin(const core::Cell &cell, double r_min,
-                                                  double dr_bin,
-                                                  const inverse::RMCConfig &cfg) noexcept {
-  const auto n_atoms = static_cast<double>(std::max<std::size_t>(1, cell.atomCount()));
-  const double vol = std::max(1.0, static_cast<double>(cell.volume()));
-  const double r_ref = std::max(1.0, r_min + 0.5);
-  constexpr double FOUR_PI = 4.0 * 3.14159265358979323846;
-  const double delta_g = (2.0 * vol) / (FOUR_PI * r_ref * r_ref * dr_bin * n_atoms * n_atoms);
-  const double pdf_scale =
-      cfg.pdf_config.targets.empty() ? 1.0 : cfg.pdf_config.targets.front().weight;
-  return std::clamp(0.25 * delta_g * delta_g * pdf_scale, 1e-9, 0.01);
+[[nodiscard]] double readActiveBondCutoffFromUi(const ::AppWindow &window, const core::Cell &cell) {
+  if (const auto model = window.get_bond_cutoffs(); model != nullptr && model->row_count() > 0) {
+    double max_cut = 0.0;
+    for (std::size_t idx = 0; idx < model->row_count(); ++idx) {
+      if (const auto row = model->row_data(idx); row.has_value()) {
+        const double val = parseDoubleOr(std::string_view(row->max_distance), 0.0);
+        max_cut = std::max(max_cut, val);
+      }
+    }
+    if (max_cut > 0.5) {
+      return max_cut;
+    }
+  }
+  return estimateBondCutoffFromCell(cell);
 }
 
 [[nodiscard]] std::vector<real_t> toRealVector(const std::vector<double> &src) {
@@ -313,7 +316,7 @@ void RMCController::handleSuggestFromLoaded() {
   const auto *gr_hist = dispatcher_.getHistogram("g_r");
   const auto *pad_hist = dispatcher_.getHistogram("PAD");
   const double r_min = estimateRMinFromHistogram(gr_hist, cell);
-  const double bond_cut = estimateBondCutoffFromCell(cell);
+  const double bond_cut = readActiveBondCutoffFromUi(window_, cell);
 
   const auto &rmc = window_.global<RMCState>();
   if (!comp.empty()) {
@@ -585,10 +588,9 @@ void RMCController::handleStart() {
     }
     cfg = buildConfigFromUi(init_cell->elements().size());
   }
-  const double r_min_ref = cfg.min_distances.empty() ? 1.8 : cfg.min_distances.front();
-  cfg.temp_min =
-      computeScaleInvariantTempMin(*init_cell, r_min_ref, cfg.pdf_config.r_bin_width, cfg);
-  cfg.temp_max = cfg.temp_min * 50.0;
+  cfg.auto_calibrate_temperature = true;
+  cfg.adaptive_cooling = true;
+  cfg.greedy_coldest_replica = true;
 
   auto runner_exp = inverse::ParallelTemperingRunner::create(*init_cell, cfg);
   if (!runner_exp.has_value()) {

@@ -43,15 +43,21 @@ struct RMCConfig {
   RMCWeights weights;                               ///< Initial objective weights.
 
   std::size_t num_replicas{4};        ///< Number of Parallel Tempering replicas (>= 1).
-  double temp_min{0.01};              ///< Effective temperature of coldest replica (slot 0).
-  double temp_max{0.5};               ///< Effective temperature of hottest replica (slot R-1).
+  double temp_min{0.01};              ///< Effective temperature of coldest PT replica.
+  double temp_max{0.5};               ///< Effective temperature of hottest PT replica.
   double initial_step_size{0.15};     ///< Initial max Cartesian displacement per axis (Angstroms).
-  double min_step_size{0.01};         ///< Lower bound for adaptive displacement step size (A).
+  double min_step_size{0.03};         ///< Lower bound for adaptive displacement step size (A).
   double max_step_size{1.0};          ///< Upper bound for adaptive displacement step size (A).
   double swap_probability{0.05};      ///< Probability of proposing a chemical species swap.
+  double arc_move_probability{0.25};  ///< Probability of bond-preserving spherical-arc PAD move.
   std::size_t exchange_interval{500}; ///< Trial moves per replica between PT swap rounds.
   std::size_t adapt_interval{250};    ///< Trial moves per replica between step-size updates.
-  std::uint64_t seed{1337};           ///< Base deterministic PRNG seed.
+  bool auto_calibrate_temperature{false}; ///< Calibrate PT ladder from median |dE| at startup.
+  bool adaptive_cooling{true};            ///< Cool PT ladder automatically when best chi^2 stalls.
+  std::size_t cooling_stall_rounds{8};    ///< Stalled rounds before applying cooling_factor.
+  double cooling_factor{0.75};            ///< Multiplicative temperature decay factor on stall.
+  bool greedy_coldest_replica{true};      ///< Slot 0 runs T=0 greedy quench when num_replicas >= 2.
+  std::uint64_t seed{1337};               ///< Base deterministic PRNG seed.
 };
 
 /**

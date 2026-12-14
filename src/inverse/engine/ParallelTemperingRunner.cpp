@@ -24,9 +24,20 @@ namespace {
 constexpr std::uint64_t SEED_STRIDE = 0x9E3779B97F4A7C15ULL;
 
 [[nodiscard]] double replicaTemperature(std::size_t slot, std::size_t num_replicas, double temp_min,
-                                        double temp_max) noexcept {
+                                        double temp_max, bool greedy_coldest) noexcept {
   if (num_replicas <= 1) {
     return temp_min;
+  }
+  if (greedy_coldest) {
+    if (slot == 0) {
+      return 0.0;
+    }
+    const std::size_t pt_count = num_replicas - 1;
+    if (pt_count <= 1) {
+      return temp_min;
+    }
+    const double frac = static_cast<double>(slot - 1) / static_cast<double>(pt_count - 1);
+    return temp_min * std::pow(temp_max / temp_min, frac);
   }
   const double frac = static_cast<double>(slot) / static_cast<double>(num_replicas - 1);
   return temp_min * std::pow(temp_max / temp_min, frac);
@@ -40,7 +51,8 @@ ParallelTemperingRunner::ParallelTemperingRunner(PassKey /*key*/, RMCConfig conf
                                                  double initial_best_chi2)
     : config_(std::move(config)), replicas_(std::move(replicas)), temp_order_(replicas_.size()),
       exchange_rng_(config_.seed ^ SEED_STRIDE), live_weights_(config_.weights),
-      best_cell_(std::move(initial_best_cell)), best_chi2_(initial_best_chi2) {
+      best_cell_(std::move(initial_best_cell)), best_chi2_(initial_best_chi2),
+      temp_floor_(std::max(1e-12, config_.temp_min * 1e-3)) {
   std::ranges::iota(temp_order_, std::size_t{0});
 }
 
@@ -69,14 +81,27 @@ ParallelTemperingRunner::create(const core::Cell &initial_cell, RMCConfig config
   std::vector<std::unique_ptr<RMCReplica>> replicas;
   replicas.reserve(config.num_replicas);
   for (std::size_t slot = 0; slot < config.num_replicas; ++slot) {
-    const double temp =
-        replicaTemperature(slot, config.num_replicas, config.temp_min, config.temp_max);
+    const double temp = replicaTemperature(slot, config.num_replicas, config.temp_min,
+                                           config.temp_max, config.greedy_coldest_replica);
     const std::uint64_t rep_seed = config.seed + ((slot + 1) * SEED_STRIDE);
     auto rep_exp = RMCReplica::create(initial_cell, config, temp, rep_seed);
     if (!rep_exp) {
       return std::unexpected(rep_exp.error());
     }
     replicas.push_back(std::move(*rep_exp));
+  }
+
+  if (config.auto_calibrate_temperature && !replicas.empty()) {
+    const double med_de = replicas[0]->estimateMedianDeltaE(config.weights, 200);
+    if (med_de > 0.0) {
+      config.temp_min = 0.15 * med_de;
+      config.temp_max = 6.0 * med_de;
+      for (std::size_t slot = 0; slot < replicas.size(); ++slot) {
+        const double temp = replicaTemperature(slot, config.num_replicas, config.temp_min,
+                                               config.temp_max, config.greedy_coldest_replica);
+        replicas[slot]->setTemperature(temp);
+      }
+    }
   }
 
   const double init_chi2 = replicas[0]->currentEnergy(config.weights);
@@ -112,8 +137,14 @@ void ParallelTemperingRunner::performReplicaExchanges(const RMCWeights &weights)
     const double energy_lo = rep_lo.currentEnergy(weights);
     const double energy_hi = rep_hi.currentEnergy(weights);
 
-    const double exponent = ((1.0 / temp_lo) - (1.0 / temp_hi)) * (energy_lo - energy_hi);
-    if (exponent >= 0.0 || unit(exchange_rng_) < std::exp(exponent)) {
+    bool swap_ok = false;
+    if (temp_lo <= 0.0) {
+      swap_ok = (energy_hi < energy_lo);
+    } else {
+      const double exponent = ((1.0 / temp_lo) - (1.0 / temp_hi)) * (energy_lo - energy_hi);
+      swap_ok = (exponent >= 0.0) || (unit(exchange_rng_) < std::exp(exponent));
+    }
+    if (swap_ok) {
       rep_lo.setTemperature(temp_hi);
       rep_hi.setTemperature(temp_lo);
       std::swap(temp_order_[slot], temp_order_[slot + 1]);
@@ -123,13 +154,35 @@ void ParallelTemperingRunner::performReplicaExchanges(const RMCWeights &weights)
 }
 
 void ParallelTemperingRunner::refreshGlobalBest(const RMCWeights &weights) {
+  bool improved = false;
   for (const auto &replica : replicas_) {
     const double energy = replica->currentEnergy(weights);
     if (energy < best_chi2_) {
       best_chi2_ = energy;
       best_cell_ = replica->exportCell();
+      improved = true;
     }
   }
+  if (improved) {
+    rounds_since_improvement_ = 0;
+  } else {
+    ++rounds_since_improvement_;
+  }
+}
+
+void ParallelTemperingRunner::applyAdaptiveCooling() noexcept {
+  if (!config_.adaptive_cooling || config_.cooling_stall_rounds == 0 ||
+      rounds_since_improvement_ < config_.cooling_stall_rounds) {
+    return;
+  }
+  const double factor = std::clamp(config_.cooling_factor, 0.1, 0.99);
+  for (const auto &replica : replicas_) {
+    const double cur_temp = replica->temperature();
+    if (cur_temp > 0.0) {
+      replica->setTemperature(std::max(temp_floor_, cur_temp * factor));
+    }
+  }
+  rounds_since_improvement_ = 0;
 }
 
 std::shared_ptr<const RMCSnapshot>
@@ -196,6 +249,7 @@ ParallelTemperingRunner::run(std::size_t max_rounds, const std::stop_token &stop
 
     performReplicaExchanges(weights);
     refreshGlobalBest(weights);
+    applyAdaptiveCooling();
     ++completed_rounds_;
 
     if (on_snapshot && ((round + 1) % snap_every == 0)) {

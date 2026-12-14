@@ -78,6 +78,7 @@ public:
 private:
   void performReplicaExchanges(const RMCWeights &weights);
   void refreshGlobalBest(const RMCWeights &weights);
+  void applyAdaptiveCooling() noexcept;
 
   RMCConfig config_;
   std::vector<std::unique_ptr<RMCReplica>> replicas_;
@@ -89,8 +90,10 @@ private:
 
   core::Cell best_cell_;
   double best_chi2_{0.0};
+  double temp_floor_{1e-12};
   std::uint64_t completed_rounds_{0};
   std::uint64_t exchange_accepts_{0};
+  std::size_t rounds_since_improvement_{0};
   bool even_phase_{true};
 };
 

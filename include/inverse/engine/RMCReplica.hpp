@@ -52,6 +52,12 @@ public:
    */
   void runSteps(std::size_t num_steps, const RMCWeights &weights);
 
+  /**
+   * @brief Samples dry-run trial moves (immediately rejected) to estimate median |delta E|.
+   */
+  [[nodiscard]] double estimateMedianDeltaE(const RMCWeights &weights,
+                                            std::size_t num_samples = 200);
+
   [[nodiscard]] double temperature() const noexcept { return temperature_; }
   void setTemperature(double temp) noexcept { temperature_ = temp; }
 
@@ -73,6 +79,8 @@ public:
 
 private:
   [[nodiscard]] MoveProposal sampleProposal();
+  [[nodiscard]] MoveProposal sampleArcProposal(std::size_t atom_idx);
+  [[nodiscard]] MoveProposal sampleMultiScaleDisplacement(std::size_t atom_idx);
   void commitProposal(const MoveProposal &move, bool use_bonds, bool use_sq) noexcept;
   void rejectProposal(bool use_bonds, bool use_sq) noexcept;
   void adaptStepSize() noexcept;
@@ -92,6 +100,7 @@ private:
   double min_step_size_{0.01};
   double max_step_size_{1.0};
   double swap_probability_{0.0};
+  double arc_move_probability_{0.25};
   std::size_t adapt_interval_{250};
 
   std::uint64_t total_moves_{0};
