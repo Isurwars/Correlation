@@ -16,7 +16,6 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <span>
 #include <vector>
 
 #include <tbb/blocked_range.h>
@@ -159,19 +158,19 @@ struct CandidateGatherer {
     }
   }
 
-  void collectBoundaryDisplacementSlice(size_t orig_atom_idx, int c_x, int dx, int c_y, int dy,
-                                        int c_z, const SoACoordinates &sorted_coords,
+  void collectBoundaryDisplacementSlice(size_t orig_atom_idx, int c_x, int delta_x, int c_y,
+                                        int delta_y, int c_z, const SoACoordinates &sorted_coords,
                                         const size_t *orig_indices, const size_t *bin_offsets,
                                         const correlation::math::Matrix3<real_t> &lattice,
                                         const SearchGridConfig &grid_config,
                                         bool ignore_periodic_self_interactions) {
     int shift_x = 0;
     int wrap_x = 0;
-    computePeriodicShiftAndBin(c_x, dx, grid_config.k_x, shift_x, wrap_x);
+    computePeriodicShiftAndBin(c_x, delta_x, grid_config.k_x, shift_x, wrap_x);
 
     int shift_y = 0;
     int wrap_y = 0;
-    computePeriodicShiftAndBin(c_y, dy, grid_config.k_y, shift_y, wrap_y);
+    computePeriodicShiftAndBin(c_y, delta_y, grid_config.k_y, shift_y, wrap_y);
 
     for (int dz = -grid_config.max_dz; dz <= grid_config.max_dz; ++dz) {
       int shift_z = 0;
@@ -381,9 +380,9 @@ inline SearchGridConfig buildSearchGridConfig(const correlation::core::Cell &cel
     for (int dy = -1; dy <= 1; ++dy) {
       for (int dz = -1; dz <= 1; ++dz) {
         const int delta = dx * (k_y * k_z) + dy * k_z + dz;
-        deltas[idx++] = delta;
+        deltas.at(idx++) = delta;
         if ((dx > 0) || (dx == 0 && dy > 0) || (dx == 0 && dy == 0 && dz > 0)) {
-          forward_deltas[fwd_idx++] = delta;
+          forward_deltas.at(fwd_idx++) = delta;
         }
       }
     }
@@ -419,31 +418,31 @@ inline BinSortedPositions buildBinSortedPositions(const correlation::core::Cell 
                           static_cast<size_t>(grid_config.k_z);
   std::vector<size_t> bin_counts(num_bins, 0);
 
-  const real_t k_x_f = static_cast<real_t>(grid_config.k_x);
-  const real_t k_y_f = static_cast<real_t>(grid_config.k_y);
-  const real_t k_z_f = static_cast<real_t>(grid_config.k_z);
+  const auto k_x_f = static_cast<real_t>(grid_config.k_x);
+  const auto k_y_f = static_cast<real_t>(grid_config.k_y);
+  const auto k_z_f = static_cast<real_t>(grid_config.k_z);
 
   for (size_t i = 0; i < atom_count; ++i) {
     const auto &pos = atoms[i].position();
-    real_t u =
+    real_t frac_u =
         inv_lattice[0].x() * pos.x() + inv_lattice[1].x() * pos.y() + inv_lattice[2].x() * pos.z();
-    real_t v =
+    real_t frac_v =
         inv_lattice[0].y() * pos.x() + inv_lattice[1].y() * pos.y() + inv_lattice[2].y() * pos.z();
-    real_t w =
+    real_t frac_w =
         inv_lattice[0].z() * pos.x() + inv_lattice[1].z() * pos.y() + inv_lattice[2].z() * pos.z();
 
-    u -= std::floor(u);
-    v -= std::floor(v);
-    w -= std::floor(w);
+    frac_u -= std::floor(frac_u);
+    frac_v -= std::floor(frac_v);
+    frac_w -= std::floor(frac_w);
 
     const auto &lattice = cell.latticeVectors();
-    wrapped_x[i] = u * lattice[0].x() + v * lattice[1].x() + w * lattice[2].x();
-    wrapped_y[i] = u * lattice[0].y() + v * lattice[1].y() + w * lattice[2].y();
-    wrapped_z[i] = u * lattice[0].z() + v * lattice[1].z() + w * lattice[2].z();
+    wrapped_x[i] = frac_u * lattice[0].x() + frac_v * lattice[1].x() + frac_w * lattice[2].x();
+    wrapped_y[i] = frac_u * lattice[0].y() + frac_v * lattice[1].y() + frac_w * lattice[2].y();
+    wrapped_z[i] = frac_u * lattice[0].z() + frac_v * lattice[1].z() + frac_w * lattice[2].z();
 
-    int b_x = static_cast<int>(u * k_x_f);
-    int b_y = static_cast<int>(v * k_y_f);
-    int b_z = static_cast<int>(w * k_z_f);
+    int b_x = static_cast<int>(frac_u * k_x_f);
+    int b_y = static_cast<int>(frac_v * k_y_f);
+    int b_z = static_cast<int>(frac_w * k_z_f);
 
     b_x = std::clamp(b_x, 0, grid_config.k_x - 1);
     b_y = std::clamp(b_y, 0, grid_config.k_y - 1);
@@ -491,7 +490,7 @@ inline BinSortedPositions buildBinSortedPositions(const correlation::core::Cell 
 
 template <typename Visitor>
 void forEachPairWithin(const correlation::core::Cell &cell, real_t r_max,
-                       bool ignore_periodic_self_interactions, Visitor &&visitor) {
+                       bool ignore_periodic_self_interactions, const Visitor &visitor) {
   if (r_max <= static_cast<real_t>(0.0)) {
     return;
   }

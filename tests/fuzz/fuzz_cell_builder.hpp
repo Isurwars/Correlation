@@ -24,8 +24,7 @@
 // arenas/TLS blocks cannot trigger in-process LSAN false positives (exit code 77) or oversubscribe
 // CPUs under parallel `ctest -L fuzz -j$(nproc)`.
 extern "C" inline int LLVMFuzzerInitialize(int * /*argc*/, char *** /*argv*/) {
-  static const tbb::global_control fuzz_tbb_serial(
-      tbb::global_control::max_allowed_parallelism, 1);
+  static const tbb::global_control fuzz_tbb_serial(tbb::global_control::max_allowed_parallelism, 1);
   return 0;
 }
 

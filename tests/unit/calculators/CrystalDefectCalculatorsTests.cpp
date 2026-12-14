@@ -55,9 +55,9 @@ namespace {
   const Vector3<real_t> vec_c = vec3r(0.0, 0.0, lattice_c);
   Cell unit(vec_a, vec_b, vec_c);
   unit.addAtom("Mg", vec3r(0.0, 0.0, 0.0));
-  const Vector3<real_t> second =
-      (vec_a * static_cast<real_t>(1.0 / 3.0)) + (vec_b * static_cast<real_t>(1.0 / 3.0)) +
-      (vec_c * static_cast<real_t>(0.5));
+  const Vector3<real_t> second = (vec_a * static_cast<real_t>(1.0 / 3.0)) +
+                                 (vec_b * static_cast<real_t>(1.0 / 3.0)) +
+                                 (vec_c * static_cast<real_t>(0.5));
   unit.addAtom("Mg", second);
   return unit.replicate(reps, reps, reps);
 }
@@ -165,6 +165,29 @@ TEST(CrystalDefectCalculatorsTests, DiamondIdDistinguishesCubicAndHexagonalDiamo
   }
 }
 
+namespace {
+
+void verifyAtomStrainTensor(const AtomicStrainResult &res, std::size_t idx, float expected_exx,
+                            float expected_eyy, float expected_exy) {
+  ASSERT_EQ(res.valid[idx], 1U);
+  EXPECT_NEAR(res.strain_tensors[idx][0], expected_exx, 1e-4F);
+  EXPECT_NEAR(res.strain_tensors[idx][1], expected_eyy, 1e-4F);
+  EXPECT_NEAR(res.strain_tensors[idx][2], 0.0F, 1e-4F);
+  EXPECT_NEAR(res.strain_tensors[idx][3], expected_exy, 1e-4F);
+}
+
+void verifyAffineStrainComponents(const AtomicStrainResult &res, std::size_t atom_count,
+                                  float expected_exx, float expected_eyy, float expected_exy,
+                                  float expected_vol) {
+  for (std::size_t idx = 0U; idx < atom_count; ++idx) {
+    verifyAtomStrainTensor(res, idx, expected_exx, expected_eyy, expected_exy);
+    EXPECT_NEAR(res.volumetric_strain[idx], expected_vol, 1e-4F);
+    EXPECT_NEAR(res.d2_min[idx], 0.0F, 1e-5F);
+  }
+}
+
+} // namespace
+
 TEST(CrystalDefectCalculatorsTests, AtomicStrainRecoversExactAffineTensorAndZeroD2Min) {
   const Cell ref = makeFccCu(3);
   // Apply uniform affine deformation F = [[1.05, 0.10, 0], [0, 1.0, 0], [0, 0, 1.0]]
@@ -179,8 +202,8 @@ TEST(CrystalDefectCalculatorsTests, AtomicStrainRecoversExactAffineTensorAndZero
     cur.addAtom(atom.element().symbol, deform(atom.position()));
   }
 
-  const auto res = AtomicStrainCalculator::writeToPropertyTable(
-      ref, cur, {.cutoff = static_cast<real_t>(3.0)});
+  const auto res =
+      AtomicStrainCalculator::writeToPropertyTable(ref, cur, {.cutoff = static_cast<real_t>(3.0)});
 
   ASSERT_TRUE(cur.properties().contains("strain.tensor"));
   ASSERT_TRUE(cur.properties().contains("strain.von_mises"));
@@ -193,14 +216,6 @@ TEST(CrystalDefectCalculatorsTests, AtomicStrainRecoversExactAffineTensorAndZero
   const float expected_eyy = 0.5F * (1.01F - 1.0F);
   const float expected_exy = 0.5F * 0.105F;
   const float expected_vol = (expected_exx + expected_eyy) / 3.0F;
-
-  for (std::size_t idx = 0U; idx < ref.atomCount(); ++idx) {
-    ASSERT_EQ(res.valid[idx], 1U);
-    EXPECT_NEAR(res.strain_tensors[idx][0], expected_exx, 1e-4F);
-    EXPECT_NEAR(res.strain_tensors[idx][1], expected_eyy, 1e-4F);
-    EXPECT_NEAR(res.strain_tensors[idx][2], 0.0F, 1e-4F);
-    EXPECT_NEAR(res.strain_tensors[idx][3], expected_exy, 1e-4F);
-    EXPECT_NEAR(res.volumetric_strain[idx], expected_vol, 1e-4F);
-    EXPECT_NEAR(res.d2_min[idx], 0.0F, 1e-5F);
-  }
+  verifyAffineStrainComponents(res, ref.atomCount(), expected_exx, expected_eyy, expected_exy,
+                               expected_vol);
 }

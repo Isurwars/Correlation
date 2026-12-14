@@ -9,7 +9,6 @@
 #include "AppWindow.h"
 #include "app/viewmodel/Structure3DController.hpp"
 #include "render3d/PublicationRayTracer.hpp"
-#include "render3d/RenderEngineFactory.hpp"
 #include "render3d/VideoExporter.hpp"
 
 #include <algorithm>
@@ -94,8 +93,9 @@ void Structure3DController::handleRayTracePreview(int spp, int ao_samples, float
       const auto *rgba_ptr = reinterpret_cast<const slint::Rgba8Pixel *>(result.rgba_pixels.data());
       const slint::SharedPixelBuffer<slint::Rgba8Pixel> buf(result.width, result.height, rgba_ptr);
       slint::Image img(buf);
-      safeInvokeOnWindow(
-          [this, img = std::move(img)] mutable { window_.global<Structure3DState>().set_structure_3d_image(img); });
+      safeInvokeOnWindow([this, img = std::move(img)] mutable {
+        window_.global<Structure3DState>().set_structure_3d_image(img);
+      });
     }
     studio_busy_.store(false);
     syncRenderStudioToWindow(false, "Ray-trace preview ready");

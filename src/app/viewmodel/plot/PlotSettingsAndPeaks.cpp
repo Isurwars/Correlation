@@ -8,23 +8,17 @@
 
 #include "AppWindow.h"
 #include "analysis/PeakIntegrationService.hpp"
-#include "app/formatters/PlotSeriesManager.hpp"
 #include "app/services/TrajectoryLoader.hpp"
 #include "app/viewmodel/PlotController.hpp"
-#include "app/viewmodel/PlotExportManager.hpp"
 #include "app/viewmodel/PlotRenderPipeline.hpp"
 #include "app/viewmodel/PlotViewportNavigator.hpp"
 #include "app/viewmodel/Structure3DController.hpp"
 #include "app/viewmodel/plot/PlotInternalHelpers.hpp"
 #include "core/Cell.hpp"
-#include "core/Trajectory.hpp"
 
 #include <algorithm>
-#include <cmath>
-#include <cstddef>
 #include <format>
 #include <fstream>
-#include <iomanip>
 #include <memory>
 #include <optional>
 #include <string>

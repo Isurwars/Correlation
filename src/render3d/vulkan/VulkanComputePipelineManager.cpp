@@ -7,7 +7,6 @@
  */
 
 #include "render3d/vulkan/VulkanComputePipelineManager.hpp"
-#include "render3d/vulkan/VulkanCommon.hpp"
 #include "render3d/vulkan/shaders/CellListBuildCompSpv.hpp"
 #include "render3d/vulkan/shaders/HaloApplyCompSpv.hpp"
 #include "render3d/vulkan/shaders/HistogramReduceCompSpv.hpp"

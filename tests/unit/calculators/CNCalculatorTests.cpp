@@ -94,7 +94,7 @@ TEST(CNCalculatorTests, MultiSpeciesAnyAndTotalAggregatePerAtom) {
   cell.addAtom("O", {10.0, 11.0, 10.0});
   cell.addAtom("O", {10.0, 9.0, 10.0});
 
-  real_t const neighbor_cutoff = static_cast<real_t>(1.2);
+  auto const neighbor_cutoff = static_cast<real_t>(1.2);
   BondCutoffMatrix const bond_cutoffs = {
       {
           {.min_sq = static_cast<real_t>(0.25), .max_sq = static_cast<real_t>(1.44)},

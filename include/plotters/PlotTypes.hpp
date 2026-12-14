@@ -52,7 +52,7 @@ struct PlotConfig {
   bool show_grid = true;                      ///< Whether to render background grid lines.
   bool show_minor_grid = false;               ///< Whether to render minor subdivision grid lines.
   bool show_markers = false;                  ///< Whether to render data point markers (dots).
-  bool fill_area = false; ///< Whether to render matching gradient fills under the curves.
+  bool fill_area = false;         ///< Whether to render matching gradient fills under the curves.
   bool show_variance_band = true; ///< Whether to render shaded ±1σ variance bands when available.
   bool show_difference_curve =
       false; ///< Toggle overlaid absolute difference curve Y_diff = Y_ref - Y_target.

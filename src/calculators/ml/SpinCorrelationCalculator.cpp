@@ -7,7 +7,6 @@
  */
 
 #include "calculators/ml/SpinCorrelationCalculator.hpp"
-#include "math/Constants.hpp"
 
 #include <algorithm>
 #include <cmath>

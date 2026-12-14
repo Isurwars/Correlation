@@ -173,7 +173,7 @@ real_t LDOSPostProcessor::evaluateFermiDos(std::span<const real_t> energies,
 
   // Exact analytical integration of (-df/dE) * D(E) over piecewise-linear intervals [E_i, E_{i+1}],
   // accurate even when k_B * T << delta_E (e.g. T = 300 K on coarse MLIP energy grids).
-  auto fermi = [kbt_ev](double energy) noexcept -> double {
+  const auto fermi = [kbt_ev](double energy) noexcept -> double {
     const double x = energy / kbt_ev;
     if (x > 60.0) {
       return 0.0;
@@ -183,7 +183,7 @@ real_t LDOSPostProcessor::evaluateFermiDos(std::span<const real_t> energies,
     }
     return 1.0 / (1.0 + std::exp(x));
   };
-  auto softplus_neg = [kbt_ev](double energy) noexcept -> double {
+  const auto softplus_neg = [kbt_ev](double energy) noexcept -> double {
     const double neg_x = -energy / kbt_ev;
     if (neg_x > 60.0) {
       return neg_x;

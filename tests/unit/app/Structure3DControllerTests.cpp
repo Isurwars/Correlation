@@ -260,19 +260,16 @@ TEST_F(Structure3DControllerTests, SlabClippingAndResetCullsAndRestoresAtoms) {
       .z_max = 1.0F,
   });
 
-  bool any_culled = false;
-  for (const auto &atom : controller.scene()->atoms()) {
-    if (atom.dim_factor <= 0.0F) {
-      any_culled = true;
-    }
-  }
+  const auto &atoms_after_clip = controller.scene()->atoms();
+  const bool any_culled = std::ranges::any_of(
+      atoms_after_clip, [](const auto &atom) { return atom.dim_factor <= 0.0F; });
   EXPECT_TRUE(any_culled);
 
   controller.resetSlabClip();
   EXPECT_FALSE(controller.slabClipConfig().enabled);
-  for (const auto &atom : controller.scene()->atoms()) {
-    EXPECT_GT(atom.dim_factor, 0.0F);
-  }
+  const bool all_visible = std::ranges::all_of(
+      controller.scene()->atoms(), [](const auto &atom) { return atom.dim_factor > 0.0F; });
+  EXPECT_TRUE(all_visible);
 }
 
 TEST_F(Structure3DControllerTests, RadialBrushAndCameraHudUpdateWindowState) {
@@ -286,10 +283,14 @@ TEST_F(Structure3DControllerTests, RadialBrushAndCameraHudUpdateWindowState) {
   EXPECT_FALSE(std::string_view(hud.scale_bar_label.data()).empty());
 
   controller.setRadialBrushDistance(1.5);
-  EXPECT_FALSE(std::string_view(window().global<Structure3DState>().get_structure_3d_radial_brush_text().data()).empty());
+  EXPECT_FALSE(std::string_view(
+                   window().global<Structure3DState>().get_structure_3d_radial_brush_text().data())
+                   .empty());
 
   controller.setRadialBrushDistance(std::nullopt);
-  EXPECT_TRUE(std::string_view(window().global<Structure3DState>().get_structure_3d_radial_brush_text().data()).empty());
+  EXPECT_TRUE(std::string_view(
+                  window().global<Structure3DState>().get_structure_3d_radial_brush_text().data())
+                  .empty());
 }
 
 TEST_F(Structure3DControllerTests, DepthCueingToggleAndElementVisibility) {
@@ -546,9 +547,13 @@ TEST_F(Structure3DControllerTests, RepresentationPresetsCoreColoringTrailsAndMin
 
   // Mini-HUD click triggers and clears radial shell brushing
   controller.handleMiniHudClick(0.25F);
-  EXPECT_FALSE(std::string_view(window().global<Structure3DState>().get_structure_3d_radial_brush_text().data()).empty());
+  EXPECT_FALSE(std::string_view(
+                   window().global<Structure3DState>().get_structure_3d_radial_brush_text().data())
+                   .empty());
   controller.handleMiniHudClick(-1.0F);
-  EXPECT_TRUE(std::string_view(window().global<Structure3DState>().get_structure_3d_radial_brush_text().data()).empty());
+  EXPECT_TRUE(std::string_view(
+                  window().global<Structure3DState>().get_structure_3d_radial_brush_text().data())
+                  .empty());
 }
 
 } // namespace

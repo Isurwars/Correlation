@@ -17,7 +17,6 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <filesystem>
 #include <format>
 #include <string_view>
 #include <vector>
@@ -205,8 +204,8 @@ void OnboardingController::updateProgress(float progress) {
   if (delta_p > 1e-4 && delta_t.count() > 1e-3) {
     const double inst_rate = delta_p / delta_t.count();
     constexpr double EWMA_ALPHA = 0.35;
-    ewma_rate_ =
-        (rate_samples_ == 0) ? inst_rate : (EWMA_ALPHA * inst_rate + (1.0 - EWMA_ALPHA) * ewma_rate_);
+    ewma_rate_ = (rate_samples_ == 0) ? inst_rate
+                                      : (EWMA_ALPHA * inst_rate + (1.0 - EWMA_ALPHA) * ewma_rate_);
     last_progress_ = frac;
     last_progress_time_ = now;
     ++rate_samples_;

@@ -382,8 +382,8 @@ private:
   std::vector<Atom> atoms_;       ///< Collection of atoms in the cell.
   std::vector<Element> elements_; ///< Unique elements present in the system.
   std::vector<math::Vector3<real_t>>
-      velocities_;            ///< Lazy per-atom velocities/forces (0 B when unused).
-  PropertyTable properties_;  ///< Dynamic SoA per-atom property columns (0 B when unused).
+      velocities_;           ///< Lazy per-atom velocities/forces (0 B when unused).
+  PropertyTable properties_; ///< Dynamic SoA per-atom property columns (0 B when unused).
 };
 
 } // namespace correlation::core

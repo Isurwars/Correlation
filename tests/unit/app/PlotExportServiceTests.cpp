@@ -10,6 +10,7 @@
 
 namespace {
 
+using correlation::real_t;
 using correlation::app::PlotExportService;
 
 TEST(PlotExportServiceTests, GetComparisonKeyDefaultsToTotal) {

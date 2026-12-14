@@ -494,16 +494,16 @@ struct TriangleShadeContext {
   const math::Vector3<float> unit_n =
       (n_len > 1e-6F) ? (normal_view * (1.0F / n_len)) : math::Vector3<float>{0.0F, 0.0F, 1.0F};
   const float l_len = math::norm(options.light_dir);
-  const math::Vector3<float> unit_l =
-      (l_len > 1e-6F) ? (options.light_dir * (1.0F / l_len)) : math::Vector3<float>{0.0F, 0.5F, 1.0F};
+  const math::Vector3<float> unit_l = (l_len > 1e-6F) ? (options.light_dir * (1.0F / l_len))
+                                                      : math::Vector3<float>{0.0F, 0.5F, 1.0F};
   const float raw_dot = math::dot(unit_n, unit_l);
   const float diff = double_sided ? std::abs(raw_dot) : std::max(raw_dot, 0.0F);
   const float intensity = std::clamp(options.ambient + (options.diffuse * diff), 0.0F, 1.0F);
   const auto scale_chan = [intensity](uint8_t chan) noexcept -> uint8_t {
     return static_cast<uint8_t>(std::clamp(static_cast<float>(chan) * intensity, 0.0F, 255.0F));
   };
-  const auto alpha = static_cast<uint8_t>(
-      std::clamp(static_cast<float>(base_color.a) * opacity, 0.0F, 255.0F));
+  const auto alpha =
+      static_cast<uint8_t>(std::clamp(static_cast<float>(base_color.a) * opacity, 0.0F, 255.0F));
   return RgbaColor{
       .r = scale_chan(base_color.r),
       .g = scale_chan(base_color.g),
@@ -515,7 +515,8 @@ struct TriangleShadeContext {
 void rasterizeSmoothTriangle(const MeshVertex &vert0, const MeshVertex &vert1,
                              const MeshVertex &vert2, const TriangleShadeContext &ctx,
                              SoftwareFramebuffer &framebuffer) noexcept {
-  const math::Vector3<float> centroid = (vert0.position + vert1.position + vert2.position) * (1.0F / 3.0F);
+  const math::Vector3<float> centroid =
+      (vert0.position + vert1.position + vert2.position) * (1.0F / 3.0F);
   if (!ctx.slice_plane->isPointVisible(centroid)) {
     return;
   }
@@ -523,9 +524,12 @@ void rasterizeSmoothTriangle(const MeshVertex &vert0, const MeshVertex &vert1,
   math::Vector3<float> scr0;
   math::Vector3<float> scr1;
   math::Vector3<float> scr2;
-  if (!projectPoint(vert0.position, *ctx.view_proj, framebuffer.width(), framebuffer.height(), scr0) ||
-      !projectPoint(vert1.position, *ctx.view_proj, framebuffer.width(), framebuffer.height(), scr1) ||
-      !projectPoint(vert2.position, *ctx.view_proj, framebuffer.width(), framebuffer.height(), scr2)) {
+  if (!projectPoint(vert0.position, *ctx.view_proj, framebuffer.width(), framebuffer.height(),
+                    scr0) ||
+      !projectPoint(vert1.position, *ctx.view_proj, framebuffer.width(), framebuffer.height(),
+                    scr1) ||
+      !projectPoint(vert2.position, *ctx.view_proj, framebuffer.width(), framebuffer.height(),
+                    scr2)) {
     return;
   }
 
@@ -537,14 +541,14 @@ void rasterizeSmoothTriangle(const MeshVertex &vert0, const MeshVertex &vert1,
 
   const auto max_w = static_cast<int>(framebuffer.width()) - 1;
   const auto max_h = static_cast<int>(framebuffer.height()) - 1;
-  const int min_x = std::clamp(
-      static_cast<int>(std::floor(std::min({scr0.x(), scr1.x(), scr2.x()}))), 0, max_w);
-  const int max_x = std::clamp(
-      static_cast<int>(std::ceil(std::max({scr0.x(), scr1.x(), scr2.x()}))), 0, max_w);
-  const int min_y = std::clamp(
-      static_cast<int>(std::floor(std::min({scr0.y(), scr1.y(), scr2.y()}))), 0, max_h);
-  const int max_y = std::clamp(
-      static_cast<int>(std::ceil(std::max({scr0.y(), scr1.y(), scr2.y()}))), 0, max_h);
+  const int min_x =
+      std::clamp(static_cast<int>(std::floor(std::min({scr0.x(), scr1.x(), scr2.x()}))), 0, max_w);
+  const int max_x =
+      std::clamp(static_cast<int>(std::ceil(std::max({scr0.x(), scr1.x(), scr2.x()}))), 0, max_w);
+  const int min_y =
+      std::clamp(static_cast<int>(std::floor(std::min({scr0.y(), scr1.y(), scr2.y()}))), 0, max_h);
+  const int max_y =
+      std::clamp(static_cast<int>(std::ceil(std::max({scr0.y(), scr1.y(), scr2.y()}))), 0, max_h);
 
   const math::Vector3<float> norm0 = ctx.view->transformDirection(vert0.normal);
   const math::Vector3<float> norm1 = ctx.view->transformDirection(vert1.normal);
@@ -563,7 +567,8 @@ void rasterizeSmoothTriangle(const MeshVertex &vert0, const MeshVertex &vert1,
       }
 
       const float depth = (weight0 * scr0.z()) + (weight1 * scr1.z()) + (weight2 * scr2.z());
-      const math::Vector3<float> interp_n = (norm0 * weight0) + (norm1 * weight1) + (norm2 * weight2);
+      const math::Vector3<float> interp_n =
+          (norm0 * weight0) + (norm1 * weight1) + (norm2 * weight2);
       const RgbaColor interp_c{
           .r = static_cast<uint8_t>(std::clamp((weight0 * static_cast<float>(vert0.color.r)) +
                                                    (weight1 * static_cast<float>(vert1.color.r)) +
@@ -665,12 +670,11 @@ void rasterizeSceneMeshes(const std::vector<MeshInstance> &meshes,
   }
 }
 
-void rasterizeAtomsWithTransparency(const std::vector<AtomInstance> &atoms,
-                                    const SlicePlaneConfig &slice_plane, const Matrix4<float> &view,
-                                    const Matrix4<float> &view_proj, float fov_rad, bool is_ortho,
-                                    float camera_dist, const RasterizerOptions &options,
-                                    SoftwareFramebuffer &framebuffer,
-                                    std::vector<std::pair<float, const AtomInstance *>> &translucent) {
+void rasterizeAtomsWithTransparency(
+    const std::vector<AtomInstance> &atoms, const SlicePlaneConfig &slice_plane,
+    const Matrix4<float> &view, const Matrix4<float> &view_proj, float fov_rad, bool is_ortho,
+    float camera_dist, const RasterizerOptions &options, SoftwareFramebuffer &framebuffer,
+    std::vector<std::pair<float, const AtomInstance *>> &translucent) {
   for (const auto &atom : atoms) {
     if (atom.color.a == 0U || !slice_plane.isPointVisible(atom.position)) {
       continue;

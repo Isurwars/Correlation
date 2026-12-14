@@ -125,10 +125,8 @@ void applyJacobiRotation4x4(Mat4d &mat, Mat4d &vecs, std::size_t row, std::size_
  * Used for Horn's (1987) closed-form optimal rotation quaternion.
  */
 [[nodiscard]] Quat4d dominantEigenvector4x4(Mat4d mat) noexcept {
-  Mat4d vecs{{{1.0, 0.0, 0.0, 0.0},
-              {0.0, 1.0, 0.0, 0.0},
-              {0.0, 0.0, 1.0, 0.0},
-              {0.0, 0.0, 0.0, 1.0}}};
+  Mat4d vecs{
+      {{1.0, 0.0, 0.0, 0.0}, {0.0, 1.0, 0.0, 0.0}, {0.0, 0.0, 1.0, 0.0}, {0.0, 0.0, 0.0, 1.0}}};
 
   for (int sweep = 0; sweep < 18; ++sweep) {
     for (std::size_t row = 0U; row < 4U; ++row) {
@@ -225,127 +223,121 @@ struct CrystalTemplate {
 
     // 1. SC (6 neighbors)
     templates.push_back(normalizeTemplate(
-        PTMStructureType::SC,
-        {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}}, 6U));
+        PTMStructureType::SC, {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}},
+        6U));
 
     // 2. FCC (12 neighbors)
-    templates.push_back(normalizeTemplate(
-        PTMStructureType::FCC,
-        {{1, 1, 0},
-         {1, -1, 0},
-         {-1, 1, 0},
-         {-1, -1, 0},
-         {1, 0, 1},
-         {1, 0, -1},
-         {-1, 0, 1},
-         {-1, 0, -1},
-         {0, 1, 1},
-         {0, 1, -1},
-         {0, -1, 1},
-         {0, -1, -1}},
-        12U));
+    templates.push_back(normalizeTemplate(PTMStructureType::FCC,
+                                          {{1, 1, 0},
+                                           {1, -1, 0},
+                                           {-1, 1, 0},
+                                           {-1, -1, 0},
+                                           {1, 0, 1},
+                                           {1, 0, -1},
+                                           {-1, 0, 1},
+                                           {-1, 0, -1},
+                                           {0, 1, 1},
+                                           {0, 1, -1},
+                                           {0, -1, 1},
+                                           {0, -1, -1}},
+                                          12U));
 
     // 3. HCP (12 neighbors, ideal c/a = sqrt(8/3))
     const double sqrt3 = std::sqrt(3.0);
     const double c_half = std::sqrt(2.0 / 3.0);
-    templates.push_back(normalizeTemplate(
-        PTMStructureType::HCP,
-        {{1.0, 0.0, 0.0},
-         {-1.0, 0.0, 0.0},
-         {0.5, 0.5 * sqrt3, 0.0},
-         {-0.5, 0.5 * sqrt3, 0.0},
-         {0.5, -0.5 * sqrt3, 0.0},
-         {-0.5, -0.5 * sqrt3, 0.0},
-         {0.5, sqrt3 / 6.0, c_half},
-         {-0.5, sqrt3 / 6.0, c_half},
-         {0.0, -sqrt3 / 3.0, c_half},
-         {0.5, sqrt3 / 6.0, -c_half},
-         {-0.5, sqrt3 / 6.0, -c_half},
-         {0.0, -sqrt3 / 3.0, -c_half}},
-        12U));
+    templates.push_back(normalizeTemplate(PTMStructureType::HCP,
+                                          {{1.0, 0.0, 0.0},
+                                           {-1.0, 0.0, 0.0},
+                                           {0.5, 0.5 * sqrt3, 0.0},
+                                           {-0.5, 0.5 * sqrt3, 0.0},
+                                           {0.5, -0.5 * sqrt3, 0.0},
+                                           {-0.5, -0.5 * sqrt3, 0.0},
+                                           {0.5, sqrt3 / 6.0, c_half},
+                                           {-0.5, sqrt3 / 6.0, c_half},
+                                           {0.0, -sqrt3 / 3.0, c_half},
+                                           {0.5, sqrt3 / 6.0, -c_half},
+                                           {-0.5, sqrt3 / 6.0, -c_half},
+                                           {0.0, -sqrt3 / 3.0, -c_half}},
+                                          12U));
 
     // 4. BCC (14 neighbors: 8 at 1/2<111> + 6 at <100>)
-    templates.push_back(normalizeTemplate(
-        PTMStructureType::BCC,
-        {{0.5, 0.5, 0.5},
-         {0.5, 0.5, -0.5},
-         {0.5, -0.5, 0.5},
-         {0.5, -0.5, -0.5},
-         {-0.5, 0.5, 0.5},
-         {-0.5, 0.5, -0.5},
-         {-0.5, -0.5, 0.5},
-         {-0.5, -0.5, -0.5},
-         {1, 0, 0},
-         {-1, 0, 0},
-         {0, 1, 0},
-         {0, -1, 0},
-         {0, 0, 1},
-         {0, 0, -1}},
-        8U));
+    templates.push_back(normalizeTemplate(PTMStructureType::BCC,
+                                          {{0.5, 0.5, 0.5},
+                                           {0.5, 0.5, -0.5},
+                                           {0.5, -0.5, 0.5},
+                                           {0.5, -0.5, -0.5},
+                                           {-0.5, 0.5, 0.5},
+                                           {-0.5, 0.5, -0.5},
+                                           {-0.5, -0.5, 0.5},
+                                           {-0.5, -0.5, -0.5},
+                                           {1, 0, 0},
+                                           {-1, 0, 0},
+                                           {0, 1, 0},
+                                           {0, -1, 0},
+                                           {0, 0, 1},
+                                           {0, 0, -1}},
+                                          8U));
 
     // 5. ICO (12 icosahedral vertices)
     const double phi = 0.5 * (1.0 + std::sqrt(5.0));
-    templates.push_back(normalizeTemplate(
-        PTMStructureType::ICO,
-        {{0, 1, phi},
-         {0, -1, phi},
-         {0, 1, -phi},
-         {0, -1, -phi},
-         {1, phi, 0},
-         {-1, phi, 0},
-         {1, -phi, 0},
-         {-1, -phi, 0},
-         {phi, 0, 1},
-         {-phi, 0, 1},
-         {phi, 0, -1},
-         {-phi, 0, -1}},
-        12U));
+    templates.push_back(normalizeTemplate(PTMStructureType::ICO,
+                                          {{0, 1, phi},
+                                           {0, -1, phi},
+                                           {0, 1, -phi},
+                                           {0, -1, -phi},
+                                           {1, phi, 0},
+                                           {-1, phi, 0},
+                                           {1, -phi, 0},
+                                           {-1, -phi, 0},
+                                           {phi, 0, 1},
+                                           {-phi, 0, 1},
+                                           {phi, 0, -1},
+                                           {-phi, 0, -1}},
+                                          12U));
 
     // 6. Cubic Diamond (4 first + 12 second = 16 neighbors)
-    templates.push_back(normalizeTemplate(
-        PTMStructureType::CubicDiamond,
-        {{0.25, 0.25, 0.25},
-         {0.25, -0.25, -0.25},
-         {-0.25, 0.25, -0.25},
-         {-0.25, -0.25, 0.25},
-         {0.5, 0.5, 0.0},
-         {0.5, -0.5, 0.0},
-         {-0.5, 0.5, 0.0},
-         {-0.5, -0.5, 0.0},
-         {0.5, 0.0, 0.5},
-         {0.5, 0.0, -0.5},
-         {-0.5, 0.0, 0.5},
-         {-0.5, 0.0, -0.5},
-         {0.0, 0.5, 0.5},
-         {0.0, 0.5, -0.5},
-         {0.0, -0.5, 0.5},
-         {0.0, -0.5, -0.5}},
-        4U));
+    templates.push_back(normalizeTemplate(PTMStructureType::CubicDiamond,
+                                          {{0.25, 0.25, 0.25},
+                                           {0.25, -0.25, -0.25},
+                                           {-0.25, 0.25, -0.25},
+                                           {-0.25, -0.25, 0.25},
+                                           {0.5, 0.5, 0.0},
+                                           {0.5, -0.5, 0.0},
+                                           {-0.5, 0.5, 0.0},
+                                           {-0.5, -0.5, 0.0},
+                                           {0.5, 0.0, 0.5},
+                                           {0.5, 0.0, -0.5},
+                                           {-0.5, 0.0, 0.5},
+                                           {-0.5, 0.0, -0.5},
+                                           {0.0, 0.5, 0.5},
+                                           {0.0, 0.5, -0.5},
+                                           {0.0, -0.5, 0.5},
+                                           {0.0, -0.5, -0.5}},
+                                          4U));
 
     // 7. Hexagonal Diamond (4 first + 12 second = 16 neighbors)
     const double bond_a = std::sqrt(8.0 / 3.0);
     const double hex_c = bond_a * std::sqrt(8.0 / 3.0);
     const double s3_6 = sqrt3 / 6.0;
     const double s3_3 = sqrt3 / 3.0;
-    templates.push_back(normalizeTemplate(
-        PTMStructureType::HexDiamond,
-        {{0.0, 0.0, 0.375 * hex_c},
-         {0.5 * bond_a, s3_6 * bond_a, -0.125 * hex_c},
-         {-0.5 * bond_a, s3_6 * bond_a, -0.125 * hex_c},
-         {0.0, -s3_3 * bond_a, -0.125 * hex_c},
-         {bond_a, 0.0, 0.0},
-         {-bond_a, 0.0, 0.0},
-         {0.5 * bond_a, 0.5 * sqrt3 * bond_a, 0.0},
-         {-0.5 * bond_a, 0.5 * sqrt3 * bond_a, 0.0},
-         {0.5 * bond_a, -0.5 * sqrt3 * bond_a, 0.0},
-         {-0.5 * bond_a, -0.5 * sqrt3 * bond_a, 0.0},
-         {0.5 * bond_a, s3_6 * bond_a, 0.5 * hex_c},
-         {-0.5 * bond_a, s3_6 * bond_a, 0.5 * hex_c},
-         {0.0, -s3_3 * bond_a, 0.5 * hex_c},
-         {0.5 * bond_a, s3_6 * bond_a, -0.5 * hex_c},
-         {-0.5 * bond_a, s3_6 * bond_a, -0.5 * hex_c},
-         {0.0, -s3_3 * bond_a, -0.5 * hex_c}},
-        4U));
+    templates.push_back(normalizeTemplate(PTMStructureType::HexDiamond,
+                                          {{0.0, 0.0, 0.375 * hex_c},
+                                           {0.5 * bond_a, s3_6 * bond_a, -0.125 * hex_c},
+                                           {-0.5 * bond_a, s3_6 * bond_a, -0.125 * hex_c},
+                                           {0.0, -s3_3 * bond_a, -0.125 * hex_c},
+                                           {bond_a, 0.0, 0.0},
+                                           {-bond_a, 0.0, 0.0},
+                                           {0.5 * bond_a, 0.5 * sqrt3 * bond_a, 0.0},
+                                           {-0.5 * bond_a, 0.5 * sqrt3 * bond_a, 0.0},
+                                           {0.5 * bond_a, -0.5 * sqrt3 * bond_a, 0.0},
+                                           {-0.5 * bond_a, -0.5 * sqrt3 * bond_a, 0.0},
+                                           {0.5 * bond_a, s3_6 * bond_a, 0.5 * hex_c},
+                                           {-0.5 * bond_a, s3_6 * bond_a, 0.5 * hex_c},
+                                           {0.0, -s3_3 * bond_a, 0.5 * hex_c},
+                                           {0.5 * bond_a, s3_6 * bond_a, -0.5 * hex_c},
+                                           {-0.5 * bond_a, s3_6 * bond_a, -0.5 * hex_c},
+                                           {0.0, -s3_3 * bond_a, -0.5 * hex_c}},
+                                          4U));
 
     return templates;
   }();
@@ -389,8 +381,8 @@ struct CrystalTemplate {
   Mat3d out{};
   for (std::size_t row = 0U; row < 3U; ++row) {
     for (std::size_t col = 0U; col < 3U; ++col) {
-      out.at(row).at(col) = (lhs.at(row)[0] * rhs.at(col)[0]) +
-                            (lhs.at(row)[1] * rhs.at(col)[1]) + (lhs.at(row)[2] * rhs.at(col)[2]);
+      out.at(row).at(col) = (lhs.at(row)[0] * rhs.at(col)[0]) + (lhs.at(row)[1] * rhs.at(col)[1]) +
+                            (lhs.at(row)[2] * rhs.at(col)[2]);
     }
   }
   return out;
@@ -567,9 +559,9 @@ void appendPtmImages(const math::Vector3<real_t> &base, const math::Matrix3<real
         const auto diff_x = static_cast<double>(diff.x());
         const auto diff_y = static_cast<double>(diff.y());
         const auto diff_z = static_cast<double>(diff.z());
-        out.push_back(PtmNeighbor{.vec = {diff_x, diff_y, diff_z},
-                                  .dist_sq = (diff_x * diff_x) + (diff_y * diff_y) +
-                                             (diff_z * diff_z)});
+        out.push_back(
+            PtmNeighbor{.vec = {diff_x, diff_y, diff_z},
+                        .dist_sq = (diff_x * diff_x) + (diff_y * diff_y) + (diff_z * diff_z)});
       }
     }
   }
@@ -582,7 +574,8 @@ void findNearest16(const core::Cell &cell, std::size_t atom_idx,
   const auto &pos_i = atoms[atom_idx].position();
   const auto &lat = cell.latticeVectors();
   const bool has_pbc = cell.volume() > static_cast<real_t>(1e-9);
-  const bool use_images = has_pbc && (image_range[0] > 0 || image_range[1] > 0 || image_range[2] > 0);
+  const bool use_images =
+      has_pbc && (image_range[0] > 0 || image_range[1] > 0 || image_range[2] > 0);
 
   for (std::size_t idx_j = 0U; idx_j < atoms.size(); ++idx_j) {
     const math::Vector3<real_t> raw = atoms[idx_j].position() - pos_i;
@@ -597,9 +590,9 @@ void findNearest16(const core::Cell &cell, std::size_t atom_idx,
     const auto diff_x = static_cast<double>(diff.x());
     const auto diff_y = static_cast<double>(diff.y());
     const auto diff_z = static_cast<double>(diff.z());
-    out.push_back(PtmNeighbor{.vec = {diff_x, diff_y, diff_z},
-                              .dist_sq = (diff_x * diff_x) + (diff_y * diff_y) +
-                                         (diff_z * diff_z)});
+    out.push_back(
+        PtmNeighbor{.vec = {diff_x, diff_y, diff_z},
+                    .dist_sq = (diff_x * diff_x) + (diff_y * diff_y) + (diff_z * diff_z)});
   }
 
   constexpr std::size_t K_MAX = 16U;
@@ -618,8 +611,9 @@ void findNearest16(const core::Cell &cell, std::size_t atom_idx,
 
 } // namespace
 
-std::array<float, 3> PTMCalculator::computeIpfColor(const std::array<float, 4> &quat_wxyz,
-                                                    const std::array<float, 3> &sample_axis) noexcept {
+std::array<float, 3>
+PTMCalculator::computeIpfColor(const std::array<float, 4> &quat_wxyz,
+                               const std::array<float, 3> &sample_axis) noexcept {
   const Quat4d quat{quat_wxyz[0], quat_wxyz[1], quat_wxyz[2], quat_wxyz[3]};
   const Mat3d rot = quatToRotMat(quat);
   const Vec3d axis = normalize3({sample_axis[0], sample_axis[1], sample_axis[2]});
@@ -670,7 +664,8 @@ PTMResult PTMCalculator::calculatePerAtom(const core::Cell &cell, PTMParams para
             if (!isTemplateEnabled(tmpl.type, params)) {
               continue;
             }
-            const TemplateFit fit = fitTemplate(scratch, tmpl, static_cast<double>(params.rmsd_cutoff));
+            const TemplateFit fit =
+                fitTemplate(scratch, tmpl, static_cast<double>(params.rmsd_cutoff));
             if (fit.rmsd < best_fit.rmsd) {
               best_fit = fit;
               best_type = tmpl.type;
@@ -680,10 +675,9 @@ PTMResult PTMCalculator::calculatePerAtom(const core::Cell &cell, PTMParams para
             result.structure_types[idx] = best_type;
             result.rmsd[idx] = static_cast<float>(best_fit.rmsd);
             result.scales[idx] = static_cast<float>(best_fit.scale);
-            result.orientations[idx] = {static_cast<float>(best_fit.quat[0]),
-                                        static_cast<float>(best_fit.quat[1]),
-                                        static_cast<float>(best_fit.quat[2]),
-                                        static_cast<float>(best_fit.quat[3])};
+            result.orientations[idx] = {
+                static_cast<float>(best_fit.quat[0]), static_cast<float>(best_fit.quat[1]),
+                static_cast<float>(best_fit.quat[2]), static_cast<float>(best_fit.quat[3])};
             result.ipf_colors[idx] = computeIpfColor(result.orientations[idx], params.ipf_axis);
           }
         }

@@ -119,13 +119,13 @@ inline void implicitTridiagonalQRStep(std::vector<double> &diag, std::vector<dou
     const double d_next = diag[k + 1];
     const double e_k = sub[k];
 
-    const double c2 = c_val * c_val;
-    const double s2 = s_val * s_val;
-    const double cs = c_val * s_val;
+    const double cos_sq = c_val * c_val;
+    const double sin_sq = s_val * s_val;
+    const double cos_sin = c_val * s_val;
 
-    diag[k] = c2 * d_k + 2.0 * cs * e_k + s2 * d_next;
-    diag[k + 1] = s2 * d_k - 2.0 * cs * e_k + c2 * d_next;
-    sub[k] = cs * (d_next - d_k) + (c2 - s2) * e_k;
+    diag[k] = cos_sq * d_k + 2.0 * cos_sin * e_k + sin_sq * d_next;
+    diag[k + 1] = sin_sq * d_k - 2.0 * cos_sin * e_k + cos_sq * d_next;
+    sub[k] = cos_sin * (d_next - d_k) + (cos_sq - sin_sq) * e_k;
 
     if (k + 1 < end) {
       const double e_next = sub[k + 1];
@@ -204,12 +204,12 @@ applyRealHouseholderStep(std::vector<double> &a_mat, size_t dim, size_t col_k,
     return {0.0, 0.0};
   }
 
-  const double x0 = a_mat[(col_k + 1) * dim + col_k];
-  const double signed_sigma = (x0 >= 0.0) ? sigma : -sigma;
-  const double u0 = x0 + signed_sigma;
+  const double first_elem = a_mat[(col_k + 1) * dim + col_k];
+  const double signed_sigma = (first_elem >= 0.0) ? sigma : -sigma;
+  const double u_head = first_elem + signed_sigma;
 
-  double u_norm_sq = u0 * u0;
-  u_vec[col_k + 1] = u0;
+  double u_norm_sq = u_head * u_head;
+  u_vec[col_k + 1] = u_head;
   for (size_t i = col_k + 2; i < dim; ++i) {
     u_vec[i] = a_mat[i * dim + col_k];
     u_norm_sq += u_vec[i] * u_vec[i];
@@ -236,10 +236,10 @@ applyRealHouseholderStep(std::vector<double> &a_mat, size_t dim, size_t col_k,
 
   for (size_t i = col_k + 1; i < dim; ++i) {
     double *row_i = a_mat.data() + i * dim;
-    const double ui = u_vec[i];
-    const double qi = p_vec[i];
+    const double u_val = u_vec[i];
+    const double p_val = p_vec[i];
     for (size_t j = col_k + 1; j < dim; ++j) {
-      row_i[j] -= ui * p_vec[j] + qi * u_vec[j];
+      row_i[j] -= u_val * p_vec[j] + p_val * u_vec[j];
     }
   }
 
@@ -261,17 +261,17 @@ inline void accumulateRealHouseholderQ(std::vector<double> &q_mat, size_t dim,
       continue;
     }
     const double beta = betas[step];
-    const auto &hv = householder_vecs[step];
+    const auto &h_vec = householder_vecs[step];
     const size_t offset = step + 1;
     for (size_t col = offset; col < dim; ++col) {
       double *col_ptr = q_mat.data() + col * dim;
       double dot_val = 0.0;
-      for (size_t r = 0; r < hv.size(); ++r) {
-        dot_val += hv[r] * col_ptr[offset + r];
+      for (size_t row = 0; row < h_vec.size(); ++row) {
+        dot_val += h_vec[row] * col_ptr[offset + row];
       }
       const double scale = beta * dot_val;
-      for (size_t r = 0; r < hv.size(); ++r) {
-        col_ptr[offset + r] -= scale * hv[r];
+      for (size_t row = 0; row < h_vec.size(); ++row) {
+        col_ptr[offset + row] -= scale * h_vec[row];
       }
     }
   }
@@ -320,7 +320,8 @@ inline void sortEigenpairs(std::vector<double> &eigenvalues, std::vector<Scalar>
                            size_t dim, bool has_vectors) {
   std::vector<size_t> order(dim);
   std::iota(order.begin(), order.end(), size_t{0});
-  std::ranges::sort(order, [&](size_t a, size_t b) { return eigenvalues[a] < eigenvalues[b]; });
+  std::ranges::sort(order,
+                    [&](size_t lhs, size_t rhs) { return eigenvalues[lhs] < eigenvalues[rhs]; });
 
   std::vector<double> sorted_vals(dim);
   for (size_t i = 0; i < dim; ++i) {
@@ -356,13 +357,13 @@ applyComplexHouseholderStep(std::vector<std::complex<double>> &h_mat, size_t dim
     return {0.0, Cplx{0.0, 0.0}};
   }
 
-  const Cplx x0 = h_mat[(col_k + 1) * dim + col_k];
-  const double abs_x0 = std::abs(x0);
-  const Cplx phase = (abs_x0 > 0.0) ? (x0 / abs_x0) : Cplx{1.0, 0.0};
-  const Cplx u0 = x0 + sigma * phase;
+  const Cplx first_elem = h_mat[(col_k + 1) * dim + col_k];
+  const double abs_first = std::abs(first_elem);
+  const Cplx phase = (abs_first > 0.0) ? (first_elem / abs_first) : Cplx{1.0, 0.0};
+  const Cplx u_head = first_elem + sigma * phase;
 
-  double u_norm_sq = std::norm(u0);
-  u_vec[col_k + 1] = u0;
+  double u_norm_sq = std::norm(u_head);
+  u_vec[col_k + 1] = u_head;
   for (size_t i = col_k + 2; i < dim; ++i) {
     u_vec[i] = h_mat[i * dim + col_k];
     u_norm_sq += std::norm(u_vec[i]);
@@ -389,10 +390,10 @@ applyComplexHouseholderStep(std::vector<std::complex<double>> &h_mat, size_t dim
 
   for (size_t i = col_k + 1; i < dim; ++i) {
     Cplx *row_i = h_mat.data() + i * dim;
-    const Cplx ui = u_vec[i];
-    const Cplx qi = p_vec[i];
+    const Cplx u_val = u_vec[i];
+    const Cplx p_val = p_vec[i];
     for (size_t j = col_k + 1; j < dim; ++j) {
-      row_i[j] -= ui * std::conj(p_vec[j]) + qi * std::conj(u_vec[j]);
+      row_i[j] -= u_val * std::conj(p_vec[j]) + p_val * std::conj(u_vec[j]);
     }
   }
 
@@ -468,17 +469,17 @@ inline void tridiagonalizeComplexHermitian(
       continue;
     }
     const double beta = betas[step];
-    const auto &hv = householder_vecs[step];
+    const auto &h_vec = householder_vecs[step];
     const size_t offset = step + 1;
     for (size_t col = 0; col < dim; ++col) {
       Cplx *v_col = v_mat.data() + col * dim;
       Cplx dot_val{0.0, 0.0};
-      for (size_t r = 0; r < hv.size(); ++r) {
-        dot_val += std::conj(hv[r]) * v_col[offset + r];
+      for (size_t row = 0; row < h_vec.size(); ++row) {
+        dot_val += std::conj(h_vec[row]) * v_col[offset + row];
       }
       const Cplx scale = beta * dot_val;
-      for (size_t r = 0; r < hv.size(); ++r) {
-        v_col[offset + r] -= scale * hv[r];
+      for (size_t row = 0; row < h_vec.size(); ++row) {
+        v_col[offset + row] -= scale * h_vec[row];
       }
     }
   }
@@ -501,9 +502,8 @@ inline void tridiagonalizeComplexHermitian(
  * @return SymmetricEigenResult with eigenvalues sorted in ascending order.
  * @throws std::invalid_argument if matrix.size() != dim * dim.
  */
-[[nodiscard]] inline SymmetricEigenResult solveRealSymmetric(std::span<const double> matrix,
-                                                             size_t dim,
-                                                             bool compute_vectors = true) {
+[[nodiscard]] inline SymmetricEigenResult
+solveRealSymmetric(std::span<const double> matrix, size_t dim, bool compute_vectors = true) {
   if (matrix.size() != dim * dim) {
     throw std::invalid_argument("solveRealSymmetric: matrix size must equal dim * dim.");
   }

@@ -83,8 +83,7 @@ template <typename T> [[nodiscard]] T readLe(const char *ptr) noexcept {
 [[nodiscard]] bool readNextDcdFrame(std::ifstream &input, bool has_extra_block,
                                     std::size_t coord_bytes, std::vector<char> &rec,
                                     std::vector<float> &coord_x, std::vector<float> &coord_y,
-                                    std::vector<float> &coord_z,
-                                    std::array<double, 6> &unit_cell) {
+                                    std::vector<float> &coord_z, std::array<double, 6> &unit_cell) {
   if (has_extra_block) {
     if (!readFortranRecord(input, rec) || rec.size() < 48U) {
       return false;
@@ -118,7 +117,8 @@ core::Trajectory DcdReader::readTrajectory(const std::string &filename,
   }
 
   std::vector<char> rec;
-  if (!readFortranRecord(input, rec) || rec.size() < 84U || std::memcmp(rec.data(), "CORD", 4U) != 0) {
+  if (!readFortranRecord(input, rec) || rec.size() < 84U ||
+      std::memcmp(rec.data(), "CORD", 4U) != 0) {
     throw std::runtime_error("Invalid DCD header (missing CORD magic): " + filename);
   }
 
@@ -149,9 +149,9 @@ core::Trajectory DcdReader::readTrajectory(const std::string &filename,
     traj.addFrame(buildCellFromDcdFrame(coord_x, coord_y, coord_z, unit_cell, has_extra_block));
     ++frame_idx;
     if (progress_callback && n_frames_hdr > 0U) {
-      progress_callback(std::min(1.0F, static_cast<float>(frame_idx) /
-                                           static_cast<float>(n_frames_hdr)),
-                        "Reading DCD frames");
+      progress_callback(
+          std::min(1.0F, static_cast<float>(frame_idx) / static_cast<float>(n_frames_hdr)),
+          "Reading DCD frames");
     }
   }
 

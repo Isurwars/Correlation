@@ -8,8 +8,6 @@
 
 #include "plotters/svg/SvgEmitter.hpp"
 
-#include <algorithm>
-#include <cmath>
 #include <format>
 #include <string>
 

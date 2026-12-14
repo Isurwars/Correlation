@@ -7,12 +7,9 @@
  */
 
 #include "render3d/vulkan/compute/VulkanComputeService.hpp"
-#include "render3d/vulkan/VulkanCommon.hpp"
 #include "render3d/vulkan/compute/VulkanComputePushConstants.hpp"
 
 #include <algorithm>
-#include <cmath>
-#include <cstring>
 
 namespace correlation::render3d::vulkan {
 

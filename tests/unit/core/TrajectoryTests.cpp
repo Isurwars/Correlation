@@ -51,6 +51,7 @@ protected:
     return (test_dir_ / name).string();
   }
 
+private:
   std::filesystem::path test_dir_;
 };
 } // namespace

@@ -77,8 +77,8 @@ createLibTorchModel(MLIPBackend backend, const MLIPModelConfig &config) {
   }
 
   const std::string device = config.device.empty() ? "cpu" : config.device;
-  const real_t cutoff = (config.cutoff > static_cast<real_t>(0.0)) ? config.cutoff
-                                                                   : K_DEFAULT_TORCH_CUTOFF;
+  const real_t cutoff =
+      (config.cutoff > static_cast<real_t>(0.0)) ? config.cutoff : K_DEFAULT_TORCH_CUTOFF;
 
   if (backend == MLIPBackend::Mace) {
     auto model = std::make_unique<MaceGNNModel>(config.model_path, device, cutoff);

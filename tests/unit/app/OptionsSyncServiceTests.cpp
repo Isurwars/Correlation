@@ -199,13 +199,13 @@ TEST_F(OptionsSyncServiceTests, UpdateActiveGroupFlagsSetsBooleans) {
 }
 
 TEST_F(OptionsSyncServiceTests, ReadFromUIMarksVacfWhenVdosIsEnabled) {
-  auto &win = window();
+  const auto &win = window();
 
-  auto groups_model = std::make_shared<slint::VectorModel<CalculatorGroup>>();
+  const auto groups_model = std::make_shared<slint::VectorModel<CalculatorGroup>>();
   CalculatorGroup dyn_group;
   dyn_group.name = "Dynamics & Vibrations";
 
-  auto calcs_model = std::make_shared<slint::VectorModel<CalculatorInfo>>();
+  const auto calcs_model = std::make_shared<slint::VectorModel<CalculatorInfo>>();
   CalculatorInfo vdos_info;
   vdos_info.id = "Vibrational Density of States";
   vdos_info.name = "Vibrational Density of States";

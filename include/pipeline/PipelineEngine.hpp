@@ -76,9 +76,9 @@ public:
    * @param[in] settings Optional AnalysisSettings forwarded to generic calculators.
    * @return Resulting Copy-on-Write PipelineState.
    */
-  [[nodiscard]] PipelineState
-  evaluateFrame(const core::Trajectory &trajectory, std::size_t frame_index,
-                const analysis::AnalysisSettings &settings = {}) const;
+  [[nodiscard]] PipelineState evaluateFrame(const core::Trajectory &trajectory,
+                                            std::size_t frame_index,
+                                            const analysis::AnalysisSettings &settings = {}) const;
 
   void clearCache() const;
   void setMaxCacheEntries(std::size_t max_entries);

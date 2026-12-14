@@ -13,7 +13,6 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <numeric>
 #include <unordered_map>
 #include <vector>
 
@@ -44,30 +43,18 @@ using Quat4d = std::array<double, 4>;
   static const std::array<Quat4d, 24> K_CUBIC = [] {
     const double inv_s2 = 1.0 / std::sqrt(2.0);
     return std::array<Quat4d, 24>{{
-        {1, 0, 0, 0},
-        {0, 1, 0, 0},
-        {0, 0, 1, 0},
-        {0, 0, 0, 1},
-        {inv_s2, inv_s2, 0, 0},
-        {inv_s2, -inv_s2, 0, 0},
-        {inv_s2, 0, inv_s2, 0},
-        {inv_s2, 0, -inv_s2, 0},
-        {inv_s2, 0, 0, inv_s2},
-        {inv_s2, 0, 0, -inv_s2},
-        {0, inv_s2, inv_s2, 0},
-        {0, inv_s2, -inv_s2, 0},
-        {0, inv_s2, 0, inv_s2},
-        {0, inv_s2, 0, -inv_s2},
-        {0, 0, inv_s2, inv_s2},
-        {0, 0, inv_s2, -inv_s2},
-        {0.5, 0.5, 0.5, 0.5},
-        {0.5, 0.5, 0.5, -0.5},
-        {0.5, 0.5, -0.5, 0.5},
-        {0.5, -0.5, 0.5, 0.5},
-        {0.5, 0.5, -0.5, -0.5},
-        {0.5, -0.5, 0.5, -0.5},
-        {0.5, -0.5, -0.5, 0.5},
-        {0.5, -0.5, -0.5, -0.5},
+        {1, 0, 0, 0},           {0, 1, 0, 0},
+        {0, 0, 1, 0},           {0, 0, 0, 1},
+        {inv_s2, inv_s2, 0, 0}, {inv_s2, -inv_s2, 0, 0},
+        {inv_s2, 0, inv_s2, 0}, {inv_s2, 0, -inv_s2, 0},
+        {inv_s2, 0, 0, inv_s2}, {inv_s2, 0, 0, -inv_s2},
+        {0, inv_s2, inv_s2, 0}, {0, inv_s2, -inv_s2, 0},
+        {0, inv_s2, 0, inv_s2}, {0, inv_s2, 0, -inv_s2},
+        {0, 0, inv_s2, inv_s2}, {0, 0, inv_s2, -inv_s2},
+        {0.5, 0.5, 0.5, 0.5},   {0.5, 0.5, 0.5, -0.5},
+        {0.5, 0.5, -0.5, 0.5},  {0.5, -0.5, 0.5, 0.5},
+        {0.5, 0.5, -0.5, -0.5}, {0.5, -0.5, 0.5, -0.5},
+        {0.5, -0.5, -0.5, 0.5}, {0.5, -0.5, -0.5, -0.5},
     }};
   }();
   return K_CUBIC;
@@ -164,9 +151,9 @@ float GrainSegmentationCalculator::computeMisorientationDeg(
     const std::array<float, 4> &quat_a, const std::array<float, 4> &quat_b,
     PTMStructureType structure_type) noexcept {
   const auto normalize_q = [](const std::array<float, 4> &raw) noexcept -> Quat4d {
-    const double len = std::sqrt(
-        (static_cast<double>(raw[0]) * raw[0]) + (static_cast<double>(raw[1]) * raw[1]) +
-        (static_cast<double>(raw[2]) * raw[2]) + (static_cast<double>(raw[3]) * raw[3]));
+    const double len =
+        std::sqrt((static_cast<double>(raw[0]) * raw[0]) + (static_cast<double>(raw[1]) * raw[1]) +
+                  (static_cast<double>(raw[2]) * raw[2]) + (static_cast<double>(raw[3]) * raw[3]));
     if (len <= 1e-12) {
       return {1.0, 0.0, 0.0, 0.0};
     }
@@ -204,10 +191,8 @@ void GrainSegmentationCalculator::calculateFrame(
   dists.addHistogram("GrainSegmentation", calculate(dists.cell()));
 }
 
-GrainSegmentationResult
-GrainSegmentationCalculator::calculatePerAtom(const core::Cell &cell,
-                                              GrainSegmentationParams params,
-                                              const PTMResult *precomputed_ptm) {
+GrainSegmentationResult GrainSegmentationCalculator::calculatePerAtom(
+    const core::Cell &cell, GrainSegmentationParams params, const PTMResult *precomputed_ptm) {
   const std::size_t n_atoms = cell.atomCount();
   GrainSegmentationResult result;
   result.grain_ids.assign(n_atoms, 0);

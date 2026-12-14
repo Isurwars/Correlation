@@ -55,7 +55,7 @@ GenHeaderData parseGenHeader(std::istream &stream) {
   if (!(h_iss >> raw_atom_count >> mode)) {
     throw std::runtime_error("Invalid DFTB+ GenFormat header: " + header_line);
   }
-  if (raw_atom_count <= 0 || static_cast<size_t>(raw_atom_count) > MAX_DFTB_ATOMS) {
+  if (raw_atom_count <= 0 || std::cmp_greater(raw_atom_count, MAX_DFTB_ATOMS)) {
     throw std::runtime_error("Invalid DFTB+ atom count: " + std::to_string(raw_atom_count));
   }
   const auto atom_count = static_cast<size_t>(raw_atom_count);

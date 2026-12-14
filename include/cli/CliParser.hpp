@@ -52,7 +52,7 @@ struct CliOptions {
   real_t time_step = static_cast<real_t>(1.0);  ///< Time step between trajectory frames (fs).
   real_t r_int_max = static_cast<real_t>(10.0); ///< Cutoff radius for integral properties (Å).
   bool sq_exact_direct = false; ///< Force full direct reciprocal-space S(Q) for large cells.
-  int max_ring_size = 12; ///< Maximum ring size for primitive ring statistics.
+  int max_ring_size = 12;       ///< Maximum ring size for primitive ring statistics.
   real_t smoothing_sigma = static_cast<real_t>(0.1); ///< Gaussian smoothing standard deviation.
   real_t lef_cutoff =
       static_cast<real_t>(5.0); ///< Cutoff radius for Local Entropic Fingerprint (Å).
@@ -73,8 +73,7 @@ struct CliOptions {
       correlation::mlip::MLIPBackend::Auto; ///< MLIP backend (auto, orbv3, mace, torchgnn).
   std::string mlip_model_path;              ///< Optional path to MLIP/LDOS model weight file.
   std::string mlip_device = "cpu";          ///< Target device for MLIP inference ("cpu", "cuda").
-  real_t mlip_cutoff =
-      static_cast<real_t>(0.0); ///< MLIP neighbor cutoff in Å (0 = model default).
+  real_t mlip_cutoff = static_cast<real_t>(0.0); ///< MLIP neighbor cutoff in Å (0 = model default).
   correlation::analysis::LDOSBroadeningKernel ldos_broadening_kernel =
       correlation::analysis::LDOSBroadeningKernel::None; ///< LDOS spectral broadening kernel.
   real_t ldos_broadening_sigma =
@@ -88,7 +87,7 @@ struct CliOptions {
   real_t eliashberg_disp_step =
       static_cast<real_t>(0.02); ///< Finite-displacement perturbation amplitude (Å).
   real_t phonon_disp_step =
-      static_cast<real_t>(0.01); ///< Frozen-phonon finite-displacement step δ (Å).
+      static_cast<real_t>(0.01);                ///< Frozen-phonon finite-displacement step δ (Å).
   std::array<int, 3> phonon_supercell{1, 1, 1}; ///< Frozen-phonon supercell replication (na nb nc).
   std::array<int, 3> phonon_q_mesh{1, 1, 1};    ///< Frozen-phonon Monkhorst-Pack q-mesh.
   real_t phonon_dos_sigma_mev =

@@ -21,6 +21,7 @@ globs: "**/*.hpp, **/*.cpp, **/*.cxx, **/*.h, **/*.cc, **/*.c, **/*.cu, **/*.cuh
   - Never pass raw `::tolower` or `std::tolower` to `std::ranges::transform`; always use `[](unsigned char chr) { return static_cast<char>(std::tolower(chr)); }`.
   - In `.cu` / GPU files, qualify `<cmath>` functions (`std::sqrt`, `std::cos`, `std::sin`, `std::atan2`) so `float` overloads are selected instead of C `double` functions.
 - **Prohibit NOLINT Suppressions:** Never insert `NOLINT`, `NOLINTNEXTLINE`, `NOLINTBEGIN`, `NOLINTEND`, or any inline suppression comments. Fix the root cause in code design or types.
+- **No Unused Includes (`clangd` `UnusedIncludes: Strict`):** Remove stale `#include` lines whenever editing or refactoring C++ files (keep implicit `pybind11/{stl,functional,complex}.h` type-caster headers).
 
 ## 2. Doxygen Documentation Standard
 - **Scope:** Every `class`, `struct`, `enum`, `concept`, and public/protected function in header files (`.hpp`) must include Doxygen blocks.

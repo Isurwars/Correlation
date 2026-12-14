@@ -9,7 +9,6 @@
 #include "pipeline/ExpressionVM.hpp"
 #include "pipeline/detail/ExpressionVMInternal.hpp"
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>

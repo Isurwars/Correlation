@@ -39,7 +39,8 @@ void init_pipeline(py::module_ &mod) {
       .def(py::init<>())
       .def(py::init<Cell, std::size_t>(), py::arg("cell"), py::arg("frame_index") = 0U)
       .def_property_readonly("frame_index", &PipelineState::frameIndex)
-      .def_property_readonly("cell", &PipelineState::cell, py::return_value_policy::reference_internal)
+      .def_property_readonly("cell", &PipelineState::cell,
+                             py::return_value_policy::reference_internal)
       .def_property_readonly("mesh_count",
                              [](const PipelineState &state) { return state.meshes().size(); })
       .def_property_readonly("arrow_count",
@@ -79,8 +80,8 @@ void init_pipeline(py::module_ &mod) {
       mod, "AcklandJonesModifier")
       .def(py::init<>());
 
-  py::class_<DiamondIDModifier, IModifier, std::shared_ptr<DiamondIDModifier>>(
-      mod, "DiamondIDModifier")
+  py::class_<DiamondIDModifier, IModifier, std::shared_ptr<DiamondIDModifier>>(mod,
+                                                                               "DiamondIDModifier")
       .def(py::init<>());
 
   py::class_<AtomicStrainModifier, IModifier, std::shared_ptr<AtomicStrainModifier>>(
@@ -241,7 +242,8 @@ void init_pipeline(py::module_ &mod) {
       "save_pipeline_session",
       [](const std::string &file_path, const PipelineEngine &engine, const std::string &source_path,
          std::size_t frame_index) {
-        const auto res = PipelineSerializer::saveToFile(file_path, engine, source_path, frame_index);
+        const auto res =
+            PipelineSerializer::saveToFile(file_path, engine, source_path, frame_index);
         if (!res.has_value()) {
           throw std::runtime_error(res.error());
         }
@@ -294,9 +296,8 @@ void init_pipeline(py::module_ &mod) {
           res = correlation::render3d::PublicationRayTracer::render(*scene, camera, width, height,
                                                                     params);
         }
-        py::array_t<std::uint8_t> arr(
-            {static_cast<py::ssize_t>(res.height), static_cast<py::ssize_t>(res.width),
-             py::ssize_t{4}});
+        py::array_t<std::uint8_t> arr({static_cast<py::ssize_t>(res.height),
+                                       static_cast<py::ssize_t>(res.width), py::ssize_t{4}});
         std::ranges::copy(res.rgba_pixels, arr.mutable_data());
         return arr;
       },
@@ -355,9 +356,8 @@ void init_pipeline(py::module_ &mod) {
           res = correlation::render3d::MultiViewportRenderer::render(*scene, camera, width, height,
                                                                      opts);
         }
-        py::array_t<std::uint8_t> arr(
-            {static_cast<py::ssize_t>(res.height), static_cast<py::ssize_t>(res.width),
-             py::ssize_t{4}});
+        py::array_t<std::uint8_t> arr({static_cast<py::ssize_t>(res.height),
+                                       static_cast<py::ssize_t>(res.width), py::ssize_t{4}});
         std::ranges::copy(res.rgba_pixels, arr.mutable_data());
         return arr;
       },

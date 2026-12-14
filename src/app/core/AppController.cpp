@@ -41,7 +41,7 @@ namespace correlation::app {
 
 namespace {
 
-void syncRecentFilesToWindow(::AppWindow &window, std::span<const std::string> files) {
+void syncRecentFilesToWindow(const ::AppWindow &window, std::span<const std::string> files) {
   const auto recent_model = std::make_shared<slint::VectorModel<slint::SharedString>>();
   const auto items_model = std::make_shared<slint::VectorModel<RecentFileItem>>();
   for (const auto &file : files) {
@@ -146,17 +146,17 @@ AppController::AppController(::AppWindow &window, TrajectoryLoader &loader,
 }
 
 void AppController::registerUpdateCallbacks() {
-  constexpr std::int64_t kRemindDelaySeconds = 3LL * 24 * 3600;
-  window_.on_update_remind_later([this]() {
+  constexpr std::int64_t REMIND_DELAY_SECONDS = 3LL * 24 * 3600;
+  window_.on_update_remind_later([this] {
     settings_.update_remind_after =
-        static_cast<std::int64_t>(std::time(nullptr)) + kRemindDelaySeconds;
+        static_cast<std::int64_t>(std::time(nullptr)) + REMIND_DELAY_SECONDS;
     saveSettings();
   });
-  window_.on_update_skip_version([this]() {
+  window_.on_update_skip_version([this] {
     settings_.skipped_update_version = std::string(window_.get_update_version().data());
     saveSettings();
   });
-  window_.on_update_disable_checks([this]() {
+  window_.on_update_disable_checks([this] {
     settings_.check_for_updates = false;
     saveSettings();
   });

@@ -95,12 +95,12 @@ std::vector<int> parseSemver(std::string_view ver) {
 std::optional<std::string> unescapeJsonString(const std::string &json, size_t pos) {
   std::string out;
   while (pos < json.size()) {
-    const char ch = json[pos++];
-    if (ch == '"') {
+    const char chr = json[pos++];
+    if (chr == '"') {
       return out;
     }
-    if (ch != '\\') {
-      out.push_back(ch);
+    if (chr != '\\') {
+      out.push_back(chr);
       continue;
     }
     if (pos >= json.size()) {

@@ -144,11 +144,12 @@ struct ProgramOptions {
   bool export_images = true;                  ///< Enable SVG plots export.
   std::vector<std::string> export_algorithms; ///< Filter algorithms for export (empty = all).
   real_t r_max = AppDefaults::R_MAX;          ///< Max distance for RDF calculation.
-  real_t r_bin_width = AppDefaults::R_BIN_WIDTH;            ///< Step size for RDF histogram.
-  real_t q_max = AppDefaults::Q_MAX;                        ///< Max momentum transfer for S(Q).
-  real_t q_bin_width = AppDefaults::Q_BIN_WIDTH;            ///< Step size for S(Q) histogram.
-  real_t r_int_max = AppDefaults::R_INT_MAX;                ///< Upper limit for g(r) integration.
-  bool sq_exact_direct = false; ///< Force full direct reciprocal-space S(Q) for large cells (>= 1000 atoms).
+  real_t r_bin_width = AppDefaults::R_BIN_WIDTH; ///< Step size for RDF histogram.
+  real_t q_max = AppDefaults::Q_MAX;             ///< Max momentum transfer for S(Q).
+  real_t q_bin_width = AppDefaults::Q_BIN_WIDTH; ///< Step size for S(Q) histogram.
+  real_t r_int_max = AppDefaults::R_INT_MAX;     ///< Upper limit for g(r) integration.
+  bool sq_exact_direct =
+      false; ///< Force full direct reciprocal-space S(Q) for large cells (>= 1000 atoms).
   real_t angle_bin_width = AppDefaults::ANGLE_BIN_WIDTH;    ///< Step size for ADF.
   real_t dihedral_bin_width = AppDefaults::ANGLE_BIN_WIDTH; ///< Step size for dihedral analysis.
   size_t max_ring_size =

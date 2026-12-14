@@ -28,9 +28,9 @@ namespace correlation::calculators {
  * @brief Surface definition used for mesh extraction and porous volume integration.
  */
 enum class SurfaceMeshMode : std::uint8_t {
-  ConnollySES = 0,         ///< Connolly Solvent-Excluded Surface (rolling-probe closing).
+  ConnollySES = 0,          ///< Connolly Solvent-Excluded Surface (rolling-probe closing).
   SolventAccessibleSAS = 1, ///< Solvent-Accessible Surface (probe-center envelope R_i + r_p).
-  GaussianDensity = 2,     ///< Smooth Gaussian atomic density isosurface (OVITO parity).
+  GaussianDensity = 2,      ///< Smooth Gaussian atomic density isosurface (OVITO parity).
 };
 
 /**
@@ -60,7 +60,8 @@ struct SurfaceMeshParams {
   float gaussian_isolevel{0.6F}; ///< Isosurface threshold for GaussianDensity mode.
   float mesh_opacity{0.65F};     ///< Visual opacity of generated render3d::MeshInstance.
   bool extract_mesh{true};       ///< Set false for fast volume/area-only batch screening.
-  std::unordered_map<std::string, float> custom_radii; ///< Optional per-element vdW radius overrides.
+  std::unordered_map<std::string, float>
+      custom_radii; ///< Optional per-element vdW radius overrides.
 };
 
 /**
@@ -69,16 +70,16 @@ struct SurfaceMeshParams {
  */
 struct SurfaceMeshResult {
   // Surface areas
-  double surface_area_ang2{0.0};            ///< Extracted surface area (A^2).
-  double gravimetric_surface_area_m2g{0.0}; ///< Surface area per unit framework mass (m^2/g).
+  double surface_area_ang2{0.0};             ///< Extracted surface area (A^2).
+  double gravimetric_surface_area_m2g{0.0};  ///< Surface area per unit framework mass (m^2/g).
   double volumetric_surface_area_m2cm3{0.0}; ///< Surface area per unit cell volume (m^2/cm^3).
 
   // Volumes (Angstroms^3)
-  double cell_volume_ang3{0.0};         ///< Total periodic simulation cell volume (A^3).
-  double solid_volume_ang3{0.0};        ///< Skeletal / solid framework volume (A^3).
-  double void_volume_ang3{0.0};         ///< Total void (Connolly POV or Gaussian void) volume (A^3).
-  double accessible_volume_ang3{0.0};   ///< Percolating/open probe-center accessible volume (A^3).
-  double inaccessible_volume_ang3{0.0}; ///< Closed/isolated probe-center cavity volume (A^3).
+  double cell_volume_ang3{0.0};       ///< Total periodic simulation cell volume (A^3).
+  double solid_volume_ang3{0.0};      ///< Skeletal / solid framework volume (A^3).
+  double void_volume_ang3{0.0};       ///< Total void (Connolly POV or Gaussian void) volume (A^3).
+  double accessible_volume_ang3{0.0}; ///< Percolating/open probe-center accessible volume (A^3).
+  double inaccessible_volume_ang3{0.0};    ///< Closed/isolated probe-center cavity volume (A^3).
   double connolly_open_volume_ang3{0.0};   ///< Open Connolly probe-occupiable volume (A^3).
   double connolly_closed_volume_ang3{0.0}; ///< Closed Connolly probe-occupiable volume (A^3).
 

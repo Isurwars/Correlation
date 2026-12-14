@@ -105,7 +105,7 @@ void init_writers(py::module_ &mod) {
 
   mod.def(
       "list_writers",
-      []() {
+      [] {
         std::vector<std::string> names;
         for (const auto &writer : WriterFactory::instance().getWriters()) {
           names.push_back(writer->getName());

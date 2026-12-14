@@ -9,8 +9,6 @@
 #include "analysis/PerFrameDistributionStore.hpp"
 #include "app/core/AppOptions.hpp"
 #include "app/viewmodel/Structure3DController.hpp"
-#include "core/Cell.hpp"
-#include "core/Trajectory.hpp"
 
 #include <gtest/gtest.h>
 #include <memory>
@@ -80,7 +78,9 @@ TEST_F(Structure3DControllerDistributionTests, SetsStoreAndUpdatesWindowProperti
   EXPECT_TRUE(window().global<Structure3DState>().get_structure_3d_dist_has_data());
   EXPECT_TRUE(window().global<Structure3DState>().get_structure_3d_dist_hud_visible());
   EXPECT_EQ(window().global<Structure3DState>().get_structure_3d_dist_metric(), 0);
-  EXPECT_FALSE(std::string(window().global<Structure3DState>().get_structure_3d_dist_peak_text().data()).empty());
+  EXPECT_FALSE(
+      std::string(window().global<Structure3DState>().get_structure_3d_dist_peak_text().data())
+          .empty());
 }
 
 TEST_F(Structure3DControllerDistributionTests, TogglesMetricAndUpdatesWindow) {
@@ -103,8 +103,10 @@ TEST_F(Structure3DControllerDistributionTests, TogglesMetricAndUpdatesWindow) {
 
   EXPECT_TRUE(window().global<Structure3DState>().get_structure_3d_dist_has_data());
   EXPECT_EQ(window().global<Structure3DState>().get_structure_3d_dist_metric(), 1);
-  EXPECT_NE(std::string(window().global<Structure3DState>().get_structure_3d_dist_peak_text().data()).find("109.5"),
-            std::string::npos);
+  EXPECT_NE(
+      std::string(window().global<Structure3DState>().get_structure_3d_dist_peak_text().data())
+          .find("109.5"),
+      std::string::npos);
 }
 
 TEST_F(Structure3DControllerDistributionTests, TogglesXRDMetricAndUpdatesWindow) {
@@ -123,8 +125,10 @@ TEST_F(Structure3DControllerDistributionTests, TogglesXRDMetricAndUpdatesWindow)
 
   EXPECT_TRUE(window().global<Structure3DState>().get_structure_3d_dist_has_data());
   EXPECT_EQ(window().global<Structure3DState>().get_structure_3d_dist_metric(), 3);
-  EXPECT_NE(std::string(window().global<Structure3DState>().get_structure_3d_dist_peak_text().data()).find("42.5"),
-            std::string::npos);
+  EXPECT_NE(
+      std::string(window().global<Structure3DState>().get_structure_3d_dist_peak_text().data())
+          .find("42.5"),
+      std::string::npos);
 }
 
 TEST_F(Structure3DControllerDistributionTests, TogglesHUDVisibility) {
@@ -167,8 +171,10 @@ TEST_F(Structure3DControllerDistributionTests, LazyGeneratesOutOfRangeFrameAndSe
   EXPECT_TRUE(window().global<Structure3DState>().get_structure_3d_dist_has_data());
   EXPECT_FALSE(window().global<Structure3DState>().get_structure_3d_dist_in_mean());
   EXPECT_TRUE(store->hasFrame(analysis::DistributionMetric::RDF, 0));
-  EXPECT_NE(std::string(window().global<Structure3DState>().get_structure_3d_dist_peak_text().data()).find("2.00"),
-            std::string::npos);
+  EXPECT_NE(
+      std::string(window().global<Structure3DState>().get_structure_3d_dist_peak_text().data())
+          .find("2.00"),
+      std::string::npos);
 }
 
 } // namespace

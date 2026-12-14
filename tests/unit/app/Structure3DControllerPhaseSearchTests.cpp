@@ -301,12 +301,18 @@ TEST_F(Structure3DControllerPhaseSearchTests, SlintWindowBindingSynchronization)
   controller.setPhaseDimNonMatching(true);
 
   EXPECT_TRUE(window().global<Structure3DState>().get_structure_3d_phase_enabled());
-  EXPECT_EQ(window().global<Structure3DState>().get_structure_3d_phase_preset(), static_cast<int>(CrystalPreset::FCC));
-  EXPECT_EQ(window().global<Structure3DState>().get_structure_3d_phase_descriptor(), static_cast<int>(PhaseDescriptor::Q6Bar));
-  EXPECT_FLOAT_EQ(window().global<Structure3DState>().get_structure_3d_phase_min_threshold(), 0.52F);
-  EXPECT_FLOAT_EQ(window().global<Structure3DState>().get_structure_3d_phase_max_threshold(), 0.62F);
-  EXPECT_NEAR(window().global<Structure3DState>().get_structure_3d_phase_halo_intensity(), 0.92F, 1e-4F);
-  EXPECT_NEAR(window().global<Structure3DState>().get_structure_3d_phase_halo_radius_ratio(), 1.65F, 1e-4F);
+  EXPECT_EQ(window().global<Structure3DState>().get_structure_3d_phase_preset(),
+            static_cast<int>(CrystalPreset::FCC));
+  EXPECT_EQ(window().global<Structure3DState>().get_structure_3d_phase_descriptor(),
+            static_cast<int>(PhaseDescriptor::Q6Bar));
+  EXPECT_FLOAT_EQ(window().global<Structure3DState>().get_structure_3d_phase_min_threshold(),
+                  0.52F);
+  EXPECT_FLOAT_EQ(window().global<Structure3DState>().get_structure_3d_phase_max_threshold(),
+                  0.62F);
+  EXPECT_NEAR(window().global<Structure3DState>().get_structure_3d_phase_halo_intensity(), 0.92F,
+              1e-4F);
+  EXPECT_NEAR(window().global<Structure3DState>().get_structure_3d_phase_halo_radius_ratio(), 1.65F,
+              1e-4F);
   EXPECT_TRUE(window().global<Structure3DState>().get_structure_3d_phase_dim_non_matching());
   EXPECT_EQ(window().global<Structure3DState>().get_structure_3d_phase_descriptor_name(), "q̄₆");
 }
@@ -326,15 +332,18 @@ TEST_F(Structure3DControllerPhaseSearchTests, Phase2DModeAndThresholdConfigurati
   EXPECT_EQ(controller.phaseDescriptorY(), PhaseDescriptor::QTet);
   EXPECT_EQ(window().global<Structure3DState>().get_structure_3d_phase_descriptor_y(),
             static_cast<int>(PhaseDescriptor::QTet));
-  EXPECT_EQ(window().global<Structure3DState>().get_structure_3d_phase_descriptor_name_y(), "q_tet (Tetrahedral)");
+  EXPECT_EQ(window().global<Structure3DState>().get_structure_3d_phase_descriptor_name_y(),
+            "q_tet (Tetrahedral)");
 
   controller.setPhaseThresholds2D(0.40F, 0.60F, 0.20F, 0.80F);
   EXPECT_FLOAT_EQ(controller.phaseMinThreshold(), 0.40F);
   EXPECT_FLOAT_EQ(controller.phaseMaxThreshold(), 0.60F);
   EXPECT_FLOAT_EQ(controller.phaseMinThresholdY(), 0.20F);
   EXPECT_FLOAT_EQ(controller.phaseMaxThresholdY(), 0.80F);
-  EXPECT_FLOAT_EQ(window().global<Structure3DState>().get_structure_3d_phase_min_threshold_y(), 0.20F);
-  EXPECT_FLOAT_EQ(window().global<Structure3DState>().get_structure_3d_phase_max_threshold_y(), 0.80F);
+  EXPECT_FLOAT_EQ(window().global<Structure3DState>().get_structure_3d_phase_min_threshold_y(),
+                  0.20F);
+  EXPECT_FLOAT_EQ(window().global<Structure3DState>().get_structure_3d_phase_max_threshold_y(),
+                  0.80F);
 }
 
 void verifyCrystalMarkersQ6Q4(const std::vector<CrystalMarkerData> &markers) {
@@ -561,13 +570,7 @@ TEST_F(Structure3DControllerPhaseSearchTests,
   assertAtomsHaveActiveHalos(controller.scene()->atoms());
 }
 
-TEST_F(Structure3DControllerPhaseSearchTests, DisplacementAndD2MinAffineVsPlasticInvariance) {
-  const ProgramOptions options;
-  Structure3DController controller(window(), options);
-
-  const auto frame0 = testing::crystals::createFCCCell(static_cast<real_t>(3.61), "Cu", 2, 2, 2);
-
-  // Frame 1: pure uniform affine deformation (scale X by 0.95, Y/Z by 1.02)
+std::shared_ptr<core::Trajectory> buildAffineAndPlasticCuTrajectory(const core::Cell &frame0) {
   const auto &lat0 = frame0.latticeVectors();
   const math::Vector3<real_t> vec_a(lat0[0][0] * static_cast<real_t>(0.95), lat0[0][1], lat0[0][2]);
   const math::Vector3<real_t> vec_b(lat0[1][0], lat0[1][1] * static_cast<real_t>(1.02), lat0[1][2]);
@@ -581,40 +584,52 @@ TEST_F(Structure3DControllerPhaseSearchTests, DisplacementAndD2MinAffineVsPlasti
                                          pos.z() * static_cast<real_t>(1.02)});
   }
 
-  // Frame 2: local non-affine plastic displacement of atom 0 by +0.5 A along X
   core::Cell frame2 = frame0;
   auto &atoms2 = frame2.atoms();
-  ASSERT_FALSE(atoms2.empty());
   const auto pos0 = atoms2[0].position();
   atoms2[0].setPosition(
       math::Vector3<real_t>{pos0.x() + static_cast<real_t>(0.5), pos0.y(), pos0.z()});
 
-  const auto trajectory = std::make_shared<core::Trajectory>();
+  auto trajectory = std::make_shared<core::Trajectory>();
   trajectory->addFrame(frame0);
   trajectory->addFrame(frame1);
   trajectory->addFrame(frame2);
-  controller.setTrajectory(trajectory);
+  return trajectory;
+}
 
-  // Verify Falk-Langer D2_min invariance: pure affine strain yields ~0.0 D2_min
+void verifyAffineD2MinZero(Structure3DController &controller, size_t atom_count) {
   controller.setPhaseDescriptor(PhaseDescriptor::D2Min);
   const auto desc_affine = controller.getOrComputeDescriptors(1);
   ASSERT_NE(desc_affine, nullptr);
-  ASSERT_EQ(desc_affine->d2_min.size(), frame0.atomCount());
+  ASSERT_EQ(desc_affine->d2_min.size(), atom_count);
   for (const auto val : desc_affine->d2_min) {
     EXPECT_NEAR(static_cast<double>(val), 0.0, 1e-4);
   }
+}
 
-  // Verify non-affine plastic shear produces strong positive D2_min & Displacement on atom 0
+void verifyPlasticDisplacement(Structure3DController &controller, size_t atom_count) {
   const auto desc_plastic_d2 = controller.getOrComputeDescriptors(2);
   ASSERT_NE(desc_plastic_d2, nullptr);
-  ASSERT_EQ(desc_plastic_d2->d2_min.size(), frame0.atomCount());
+  ASSERT_EQ(desc_plastic_d2->d2_min.size(), atom_count);
   EXPECT_GT(static_cast<double>(desc_plastic_d2->d2_min[0]), 0.1);
 
   controller.setPhaseDescriptor(PhaseDescriptor::Displacement);
   const auto desc_plastic_disp = controller.getOrComputeDescriptors(2);
   ASSERT_NE(desc_plastic_disp, nullptr);
-  ASSERT_EQ(desc_plastic_disp->displacement.size(), frame0.atomCount());
+  ASSERT_EQ(desc_plastic_disp->displacement.size(), atom_count);
   EXPECT_NEAR(static_cast<double>(desc_plastic_disp->displacement[0]), 0.5, 1e-3);
+}
+
+TEST_F(Structure3DControllerPhaseSearchTests, DisplacementAndD2MinAffineVsPlasticInvariance) {
+  const ProgramOptions options;
+  Structure3DController controller(window(), options);
+
+  const auto frame0 = testing::crystals::createFCCCell(static_cast<real_t>(3.61), "Cu", 2, 2, 2);
+  ASSERT_FALSE(frame0.atoms().empty());
+  controller.setTrajectory(buildAffineAndPlasticCuTrajectory(frame0));
+
+  verifyAffineD2MinZero(controller, frame0.atomCount());
+  verifyPlasticDisplacement(controller, frame0.atomCount());
 }
 
 } // namespace

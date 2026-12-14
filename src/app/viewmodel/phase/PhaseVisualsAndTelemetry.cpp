@@ -16,7 +16,6 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <numeric>
 #include <span>
 #include <tbb/blocked_range.h>
 #include <tbb/parallel_for.h>

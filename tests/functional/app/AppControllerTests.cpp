@@ -911,56 +911,53 @@ TEST_F(AppControllerTests, SelectAllAndSelectNoneCalculators) {
   EXPECT_EQ(window->global<AnalysisPanelState>().get_enabled_calculator_count(), 0);
 
   window->global<AnalysisPanelState>().invoke_toggle_all_calculators(true);
-  EXPECT_EQ(window->global<AnalysisPanelState>().get_enabled_calculator_count(), window->global<AnalysisPanelState>().get_total_calculator_count());
+  EXPECT_EQ(window->global<AnalysisPanelState>().get_enabled_calculator_count(),
+            window->global<AnalysisPanelState>().get_total_calculator_count());
   EXPECT_GT(window->global<AnalysisPanelState>().get_total_calculator_count(), 0);
 }
 
+namespace {
+
+bool isCalculatorEnabledInGroup(const CalculatorGroup &group, std::string_view name,
+                                std::string_view short_name) {
+  for (size_t ci = 0; ci < group.calculators->row_count(); ++ci) {
+    const auto row = group.calculators->row_data(ci);
+    if (row.has_value() && (std::string_view(row->name.data()) == name ||
+                            std::string_view(row->short_name.data()) == short_name)) {
+      return row->enabled;
+    }
+  }
+  return false;
+}
+
+} // namespace
+
 TEST_F(AppControllerTests, EnablingVdosAutomaticallyMarksVacf) {
   auto window = AppWindow::create();
-  correlation::app::AppController controller(*window, loader(), dispatcher(), options());
+  const correlation::app::AppController controller(*window, loader(), dispatcher(), options());
 
   // Initially ensure everything is disabled
   window->global<AnalysisPanelState>().invoke_toggle_all_calculators(false);
   EXPECT_EQ(window->global<AnalysisPanelState>().get_enabled_calculator_count(), 0);
 
   // Toggle vDoS on
-  window->global<AnalysisPanelState>().invoke_toggle_calculator("Vibrational Density of States", true);
+  window->global<AnalysisPanelState>().invoke_toggle_calculator("Vibrational Density of States",
+                                                                true);
 
   // VACF must also be marked as enabled
   const auto dynamical_idx = findGroupRow(*window, "Dynamics & Vibrations");
   ASSERT_TRUE(dynamical_idx.has_value());
   const auto dyn_group = groupAt(*window, *dynamical_idx);
   ASSERT_NE(dyn_group.calculators, nullptr);
-
-  bool vacf_enabled = false;
-  bool vdos_enabled = false;
-  for (size_t ci = 0; ci < dyn_group.calculators->row_count(); ++ci) {
-    const auto row = dyn_group.calculators->row_data(ci);
-    if (!row.has_value()) {
-      continue;
-    }
-    if (row->name == "Velocity Autocorrelation Function" || row->short_name == "VACF") {
-      vacf_enabled = row->enabled;
-    }
-    if (row->name == "Vibrational Density of States" || row->short_name == "VDOS") {
-      vdos_enabled = row->enabled;
-    }
-  }
-  EXPECT_TRUE(vdos_enabled);
-  EXPECT_TRUE(vacf_enabled);
+  EXPECT_TRUE(isCalculatorEnabledInGroup(dyn_group, "Vibrational Density of States", "VDOS"));
+  EXPECT_TRUE(isCalculatorEnabledInGroup(dyn_group, "Velocity Autocorrelation Function", "VACF"));
 
   // Now disable VACF: vDoS should automatically be disabled as well
-  window->global<AnalysisPanelState>().invoke_toggle_calculator("Velocity Autocorrelation Function", false);
+  window->global<AnalysisPanelState>().invoke_toggle_calculator("Velocity Autocorrelation Function",
+                                                                false);
   const auto dyn_group_after = groupAt(*window, *dynamical_idx);
-  for (size_t ci = 0; ci < dyn_group_after.calculators->row_count(); ++ci) {
-    const auto row = dyn_group_after.calculators->row_data(ci);
-    if (!row.has_value()) {
-      continue;
-    }
-    if (row->name == "Vibrational Density of States" || row->short_name == "VDOS") {
-      EXPECT_FALSE(row->enabled);
-    }
-  }
+  EXPECT_FALSE(
+      isCalculatorEnabledInGroup(dyn_group_after, "Vibrational Density of States", "VDOS"));
 }
 
 TEST_F(AppControllerTests, ExpandAndCollapseAllCalculatorGroups) {
@@ -1291,7 +1288,8 @@ TEST_F(AppControllerTests, DomainPresetsStaleFlagAndRadialCalibrationGuardIntegr
   // Switch to Dual View 2D Phase Heatmap -> radial calibration guard disables
   window->set_preview_active_tab(2);
   plot_ctrl->syncPlotListForActiveTab(2);
-  const int heatmap_idx = static_cast<int>(window->global<Plot2DState>().get_plot_items()->row_count()) - 1;
+  const int heatmap_idx =
+      static_cast<int>(window->global<Plot2DState>().get_plot_items()->row_count()) - 1;
   ASSERT_GE(heatmap_idx, 0);
   plot_ctrl->requestPlotUpdate(heatmap_idx, true);
   EXPECT_FALSE(window->global<Plot2DState>().get_is_radial_plot_active());
@@ -1379,7 +1377,8 @@ TEST_F(AppControllerTests, DualViewHeatmapCallbacksIntegration) {
   EXPECT_TRUE(structure_ctrl->isPhaseSearchEnabled());
 
   // Invoke preset selection (Diamond = 8)
-  window->global<Structure3DState>().invoke_set_phase_preset_3d(static_cast<int>(correlation::app::CrystalPreset::Diamond));
+  window->global<Structure3DState>().invoke_set_phase_preset_3d(
+      static_cast<int>(correlation::app::CrystalPreset::Diamond));
   EXPECT_EQ(structure_ctrl->crystalPreset(), correlation::app::CrystalPreset::Diamond);
   EXPECT_EQ(structure_ctrl->phaseDescriptor(), correlation::app::PhaseDescriptor::QTet);
   EXPECT_EQ(structure_ctrl->phaseDescriptorY(), correlation::app::PhaseDescriptor::Q6Bar);
@@ -1406,16 +1405,28 @@ TEST_F(AppControllerTests, DualViewHeatmapCallbacksIntegration) {
   EXPECT_EQ(structure_ctrl->phaseColormap(), correlation::plotters::ColormapType::Plasma);
 }
 
+namespace {
+
+void expectDualViewCurveLabels(const AppWindow &window, std::string_view first_label,
+                               std::string_view second_label) {
+  const auto items = window.global<Plot2DState>().get_curve_toggle_items();
+  ASSERT_EQ(items->row_count(), 2U);
+  EXPECT_EQ(getRow(items, 0).label, slint::SharedString(first_label));
+  EXPECT_EQ(getRow(items, 1).label, slint::SharedString(second_label));
+}
+
+} // namespace
+
 TEST_F(AppControllerTests, DualViewOutOfRangeFrameComputesLazyOverlayAndAnnotatesLabel) {
   using correlation::real_t;
   auto window = AppWindow::create();
 
-  auto traj = std::make_shared<correlation::core::Trajectory>();
-  for (int f = 0; f < 3; ++f) {
+  const auto traj = std::make_shared<correlation::core::Trajectory>();
+  for (int frame_idx = 0; frame_idx < 3; ++frame_idx) {
     correlation::core::Cell cell({static_cast<real_t>(10.0), static_cast<real_t>(10.0),
                                   static_cast<real_t>(10.0), static_cast<real_t>(90.0),
                                   static_cast<real_t>(90.0), static_cast<real_t>(90.0)});
-    const auto shift = static_cast<real_t>(f) * static_cast<real_t>(0.1);
+    const auto shift = static_cast<real_t>(frame_idx) * static_cast<real_t>(0.1);
     cell.addAtom("Pd", {static_cast<real_t>(1.0) + shift, static_cast<real_t>(1.0),
                         static_cast<real_t>(1.0)});
     cell.addAtom("Si",
@@ -1448,18 +1459,12 @@ TEST_F(AppControllerTests, DualViewOutOfRangeFrameComputesLazyOverlayAndAnnotate
   window->set_preview_active_tab(2);
   window->global<Structure3DState>().set_structure_3d_current_frame(0);
   plot_ctrl->requestPlotUpdate(0, true);
-  const auto items_frame0 = window->global<Plot2DState>().get_curve_toggle_items();
-  ASSERT_EQ(items_frame0->row_count(), 2U);
-  EXPECT_EQ(getRow(items_frame0, 0).label, slint::SharedString("Ensemble Mean"));
-  EXPECT_EQ(getRow(items_frame0, 1).label, slint::SharedString("Frame 1 (outside mean)"));
+  expectDualViewCurveLabels(*window, "Ensemble Mean", "Frame 1 (outside mean)");
 
   // Seek to Frame 1 (inside mean window): labeled cleanly as "Frame 2"
   window->global<Structure3DState>().invoke_seek_frame_3d(1);
   plot_ctrl->requestPlotUpdate(0, true);
-  const auto items_frame1 = window->global<Plot2DState>().get_curve_toggle_items();
-  ASSERT_EQ(items_frame1->row_count(), 2U);
-  EXPECT_EQ(getRow(items_frame1, 0).label, slint::SharedString("Ensemble Mean"));
-  EXPECT_EQ(getRow(items_frame1, 1).label, slint::SharedString("Frame 2"));
+  expectDualViewCurveLabels(*window, "Ensemble Mean", "Frame 2");
   EXPECT_TRUE(window->global<Structure3DState>().get_structure_3d_dist_in_mean());
 }
 
@@ -1467,16 +1472,16 @@ TEST_F(AppControllerTests, SelectingVdosProducesVdosInPlotListAndExportList) {
   using correlation::real_t;
   auto window = AppWindow::create();
 
-  auto traj = std::make_shared<correlation::core::Trajectory>();
+  const auto traj = std::make_shared<correlation::core::Trajectory>();
   traj->setTimeStep(static_cast<real_t>(1.0));
-  for (int f = 0; f < 10; ++f) {
+  for (int frame_idx = 0; frame_idx < 10; ++frame_idx) {
     correlation::core::Cell cell({static_cast<real_t>(10.0), static_cast<real_t>(10.0),
                                   static_cast<real_t>(10.0), static_cast<real_t>(90.0),
                                   static_cast<real_t>(90.0), static_cast<real_t>(90.0)});
-    const auto dx = static_cast<real_t>(0.05 * std::sin(0.5 * static_cast<double>(f)));
-    cell.addAtom("Ar", {static_cast<real_t>(1.0) + dx, static_cast<real_t>(1.0),
+    const auto disp_x = static_cast<real_t>(0.05 * std::sin(0.5 * static_cast<double>(frame_idx)));
+    cell.addAtom("Ar", {static_cast<real_t>(1.0) + disp_x, static_cast<real_t>(1.0),
                         static_cast<real_t>(1.0)});
-    cell.addAtom("Ar", {static_cast<real_t>(3.0) - dx, static_cast<real_t>(1.0),
+    cell.addAtom("Ar", {static_cast<real_t>(3.0) - disp_x, static_cast<real_t>(1.0),
                         static_cast<real_t>(1.0)});
     traj->addFrame(cell);
   }

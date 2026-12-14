@@ -106,8 +106,8 @@ struct ViewportAnnotation {
  * @brief Single vertex of an indexed 3D surface or isosurface triangle mesh.
  */
 struct MeshVertex {
-  math::Vector3<float> position{0.0F, 0.0F, 0.0F}; ///< World coordinates (Angstroms).
-  math::Vector3<float> normal{0.0F, 1.0F, 0.0F};   ///< Unit surface normal.
+  math::Vector3<float> position{0.0F, 0.0F, 0.0F};         ///< World coordinates (Angstroms).
+  math::Vector3<float> normal{0.0F, 1.0F, 0.0F};           ///< Unit surface normal.
   RgbaColor color{.r = 180, .g = 210, .b = 240, .a = 255}; ///< Per-vertex RGBA color.
 };
 
@@ -116,13 +116,13 @@ struct MeshVertex {
  * @brief Indexed triangle mesh for porous surfaces (Connolly/Alpha-Shape/Gaussian) or cutaways.
  */
 struct MeshInstance {
-  std::string name;                     ///< Identifier (e.g. "connolly_ses", "alpha_shape").
-  std::vector<MeshVertex> vertices;     ///< Vertex buffer.
-  std::vector<std::uint32_t> indices;   ///< Triangle index buffer (size multiple of 3).
-  float opacity{0.65F};                 ///< Global opacity multiplier in [0.0, 1.0].
-  bool visible{true};                   ///< Master visibility toggle.
-  bool double_sided{true};              ///< Two-sided lighting for open shells / cutaways.
-  bool wireframe{false};                ///< Optional wireframe rendering mode.
+  std::string name;                   ///< Identifier (e.g. "connolly_ses", "alpha_shape").
+  std::vector<MeshVertex> vertices;   ///< Vertex buffer.
+  std::vector<std::uint32_t> indices; ///< Triangle index buffer (size multiple of 3).
+  float opacity{0.65F};               ///< Global opacity multiplier in [0.0, 1.0].
+  bool visible{true};                 ///< Master visibility toggle.
+  bool double_sided{true};            ///< Two-sided lighting for open shells / cutaways.
+  bool wireframe{false};              ///< Optional wireframe rendering mode.
 
   /**
    * @brief Recomputes area-weighted smooth vertex normals from triangle indices.
@@ -140,7 +140,7 @@ struct ArrowInstance {
   math::Vector3<float> vector{0.0F, 0.0F, 1.0F}; ///< Direction * length (Angstroms).
   float shaft_radius{0.08F};                     ///< Cylindrical shaft radius (Angstroms).
   float head_radius{0.18F};                      ///< Cone base radius (<= 0 renders pure tube).
-  float head_length_ratio{0.28F};                ///< Cone length fraction of ||vector|| in [0, 0.8].
+  float head_length_ratio{0.28F}; ///< Cone length fraction of ||vector|| in [0, 0.8].
   RgbaColor color{.r = 255, .g = 200, .b = 60, .a = 255}; ///< Glyph RGBA color.
 };
 
@@ -181,9 +181,9 @@ struct SlicePlaneConfig {
  * @brief Styling options for generating per-atom ArrowInstance glyphs from a Vec3f PropertyColumn.
  */
 struct ArrowBuildOptions {
-  float scale{1.0F};             ///< Length multiplier applied to each vector.
-  float shaft_radius{0.08F};     ///< Cylindrical shaft radius (Angstroms).
-  float head_radius{0.18F};      ///< Cone base radius (<= 0 renders pure tubes).
+  float scale{1.0F};              ///< Length multiplier applied to each vector.
+  float shaft_radius{0.08F};      ///< Cylindrical shaft radius (Angstroms).
+  float head_radius{0.18F};       ///< Cone base radius (<= 0 renders pure tubes).
   float head_length_ratio{0.28F}; ///< Fraction of total vector length used by cone head.
   RgbaColor color{.r = 255, .g = 200, .b = 60, .a = 255}; ///< Uniform RGBA color.
 };
@@ -204,10 +204,10 @@ void tessellateArrowGlyph(const ArrowInstance &arrow, std::vector<MeshVertex> &o
  * @brief Parameter bundle configuring colormap mapping from a PropertyColumn onto Scene3D atoms.
  */
 struct PropertyColoringOptions {
-  float min_val{0.0F};        ///< Lower bound mapped to LUT index 0 (auto-range if min >= max).
-  float max_val{0.0F};        ///< Upper bound mapped to LUT index 255.
-  int component{-1};          ///< Component index for multi-component columns, or -1 for norm.
-  bool apply_to_halos{false}; ///< True to color AtomInstance::halo_color instead of base color.
+  float min_val{0.0F};         ///< Lower bound mapped to LUT index 0 (auto-range if min >= max).
+  float max_val{0.0F};         ///< Upper bound mapped to LUT index 255.
+  int component{-1};           ///< Component index for multi-component columns, or -1 for norm.
+  bool apply_to_halos{false};  ///< True to color AtomInstance::halo_color instead of base color.
   float halo_intensity{0.85F}; ///< Alpha multiplier in [0.0, 1.0] when apply_to_halos is true.
 };
 

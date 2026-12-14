@@ -374,8 +374,7 @@ VDOSCalculator::calculateDecomposed(const correlation::analysis::Histogram &vacf
   const double g0_omega = raw.total.empty() ? 0.0 : raw.total[0];
   const double fluidicity = computeFluidicity(g0_omega, static_cast<double>(vacf_total[0]),
                                               raw.omega_rad_ps, raw.total, cell);
-  const SplitSpectra split =
-      decomposeSpectra(raw, vacf_hist, cell, fluidicity, params.normalize);
+  const SplitSpectra split = decomposeSpectra(raw, vacf_hist, cell, fluidicity, params.normalize);
 
   size_t keep_count = 0;
   const auto max_freq_d = static_cast<double>(params.max_real_freq);

@@ -118,7 +118,9 @@ TEST(DomainPresetRegistryTests, ReturnsFalseOnInvalidPresetId) {
 
 TEST(DomainPresetRegistryTests, SuggestsPresetFromComposition) {
   using V = std::vector<std::string>;
-  const auto suggest = [](const V &v) { return DomainPresetRegistry::suggestPreset(v); };
+  const auto suggest = [](const V &elements) {
+    return DomainPresetRegistry::suggestPreset(elements);
+  };
   EXPECT_EQ(suggest({"H", "O"}), DomainPresetId::AqueousMolecularLiquids);
   EXPECT_EQ(suggest({"Si", "O"}), DomainPresetId::SilicateBorateGlasses);
   EXPECT_EQ(suggest({"Na", "Cl"}), DomainPresetId::MoltenSaltsIonicLiquids);

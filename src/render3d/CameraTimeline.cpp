@@ -99,27 +99,28 @@ Camera3D CameraTimeline::evaluate(double time_sec, float viewport_width,
   const auto &kf3 = keyframes_[idx3];
 
   const double span = kf2.time_sec - kf1.time_sec;
-  const double local_t = (span > 1e-9) ? std::clamp((time_sec - kf1.time_sec) / span, 0.0, 1.0) : 0.0;
+  const double local_t =
+      (span > 1e-9) ? std::clamp((time_sec - kf1.time_sec) / span, 0.0, 1.0) : 0.0;
 
   CameraKeyframe interp;
   interp.time_sec = time_sec;
   for (std::size_t axis = 0U; axis < 3U; ++axis) {
-    interp.target.at(axis) = static_cast<float>(
-        catmullRomScalar(kf0.target.at(axis), kf1.target.at(axis), kf2.target.at(axis),
-                         kf3.target.at(axis), local_t));
+    interp.target.at(axis) =
+        static_cast<float>(catmullRomScalar(kf0.target.at(axis), kf1.target.at(axis),
+                                            kf2.target.at(axis), kf3.target.at(axis), local_t));
   }
-  interp.distance = std::max(
-      0.5F, static_cast<float>(catmullRomScalar(kf0.distance, kf1.distance, kf2.distance,
-                                                kf3.distance, local_t)));
-  interp.azimuth_deg = static_cast<float>(
-      catmullRomScalar(kf0.azimuth_deg, kf1.azimuth_deg, kf2.azimuth_deg, kf3.azimuth_deg, local_t));
+  interp.distance =
+      std::max(0.5F, static_cast<float>(catmullRomScalar(kf0.distance, kf1.distance, kf2.distance,
+                                                         kf3.distance, local_t)));
+  interp.azimuth_deg = static_cast<float>(catmullRomScalar(
+      kf0.azimuth_deg, kf1.azimuth_deg, kf2.azimuth_deg, kf3.azimuth_deg, local_t));
   interp.elevation_deg = std::clamp(
       static_cast<float>(catmullRomScalar(kf0.elevation_deg, kf1.elevation_deg, kf2.elevation_deg,
                                           kf3.elevation_deg, local_t)),
       -89.0F, 89.0F);
-  interp.fov_deg = std::clamp(
-      static_cast<float>(catmullRomScalar(kf0.fov_deg, kf1.fov_deg, kf2.fov_deg, kf3.fov_deg, local_t)),
-      5.0F, 120.0F);
+  interp.fov_deg = std::clamp(static_cast<float>(catmullRomScalar(
+                                  kf0.fov_deg, kf1.fov_deg, kf2.fov_deg, kf3.fov_deg, local_t)),
+                              5.0F, 120.0F);
   interp.orthographic = (local_t < 0.5) ? kf1.orthographic : kf2.orthographic;
   return keyframeToCamera(interp, viewport_width, viewport_height);
 }

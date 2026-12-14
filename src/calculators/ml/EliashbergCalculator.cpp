@@ -140,8 +140,8 @@ struct TrajectorySamples {
                         static_cast<double>(pos.z())};
       } else {
         const auto &prev_u = samples.pos_frames.back()[i];
-        const auto delta =
-            use_pbc ? cell.minimumImage(pos - prev_raw_positions[i]) : (pos - prev_raw_positions[i]);
+        const auto delta = use_pbc ? cell.minimumImage(pos - prev_raw_positions[i])
+                                   : (pos - prev_raw_positions[i]);
         frame_pos[i] = {prev_u.x() + static_cast<double>(delta.x()),
                         prev_u.y() + static_cast<double>(delta.y()),
                         prev_u.z() + static_cast<double>(delta.z())};
@@ -543,11 +543,10 @@ SpeciesCouplingWeights FiniteDisplacementCouplingEstimator::estimate(
       ++evaluated_count;
       ++total_completed_samples;
       if (params.progress_callback && total_target_samples > 0) {
-        params.progress_callback(static_cast<float>(total_completed_samples) /
-                                     static_cast<float>(total_target_samples),
-                                 "MLIP Eliashberg: atom " +
-                                     std::to_string(total_completed_samples) + " / " +
-                                     std::to_string(total_target_samples));
+        params.progress_callback(
+            static_cast<float>(total_completed_samples) / static_cast<float>(total_target_samples),
+            "MLIP Eliashberg: atom " + std::to_string(total_completed_samples) + " / " +
+                std::to_string(total_target_samples));
       }
     }
 

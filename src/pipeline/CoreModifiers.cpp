@@ -61,8 +61,8 @@ namespace {
 
 void copyFilteredColumn(const core::PropertyColumn &src, const std::vector<std::size_t> &keep,
                         core::PropertyTable &dst_table) {
-  auto &dst = dst_table.addColumn(src.name(), src.type(), keep.size(), src.componentNames(),
-                                  src.unit());
+  auto &dst =
+      dst_table.addColumn(src.name(), src.type(), keep.size(), src.componentNames(), src.unit());
   const std::size_t stride = src.componentCount();
   switch (src.type()) {
   case core::PropertyType::Float32:
@@ -217,8 +217,8 @@ void SelectTypeModifier::apply(PipelineState &state, const EvalContext & /*ctx*/
   const auto &atoms = cell.atoms();
   std::int64_t count = 0;
   for (std::size_t idx = 0U; idx < atoms.size(); ++idx) {
-    const bool matched = std::ranges::find(element_symbols_, atoms[idx].element().symbol) !=
-                         element_symbols_.end();
+    const bool matched =
+        std::ranges::find(element_symbols_, atoms[idx].element().symbol) != element_symbols_.end();
     sel[idx] = matched ? 1U : 0U;
     count += static_cast<std::int64_t>(sel[idx]);
   }
@@ -349,8 +349,8 @@ void ComputePropertyModifier::apply(PipelineState &state, const EvalContext &ctx
   const auto values = compiled->evaluatePerAtom(state.cell(), ctx.frame_index);
   auto &cell = state.mutableCell();
   const auto *sel_col = only_selected_ ? cell.properties().find("Selection") : nullptr;
-  auto &col = cell.properties().addColumn(output_property_, core::PropertyType::Float32,
-                                          cell.atomCount());
+  auto &col =
+      cell.properties().addColumn(output_property_, core::PropertyType::Float32, cell.atomCount());
   const auto out = col.asFloat32();
   for (std::size_t idx = 0U; idx < values.size(); ++idx) {
     if (sel_col != nullptr && sel_col->type() == core::PropertyType::UInt8 &&
@@ -400,8 +400,8 @@ void ColorCodingModifier::apply(PipelineState &state, const EvalContext & /*ctx*
   const double span_val = (hi_val > lo_val + 1e-12) ? (hi_val - lo_val) : 1.0;
 
   auto &cell = state.mutableCell();
-  auto &color_col = cell.properties().addColumn("Color", core::PropertyType::Vec3f, n_atoms,
-                                                {"R", "G", "B"});
+  auto &color_col =
+      cell.properties().addColumn("Color", core::PropertyType::Vec3f, n_atoms, {"R", "G", "B"});
   const auto rgb_out = color_col.asFloat32();
   for (std::size_t idx = 0U; idx < n_atoms; ++idx) {
     const auto rgb = sampleColormap(params_.colormap, (vals[idx] - lo_val) / span_val);
@@ -427,8 +427,8 @@ void AssignColorModifier::apply(PipelineState &state, const EvalContext & /*ctx*
   auto &cell = state.mutableCell();
   const std::size_t n_atoms = cell.atomCount();
   const auto *sel_col = only_selected_ ? cell.properties().find("Selection") : nullptr;
-  auto &color_col = cell.properties().addColumn("Color", core::PropertyType::Vec3f, n_atoms,
-                                                {"R", "G", "B"});
+  auto &color_col =
+      cell.properties().addColumn("Color", core::PropertyType::Vec3f, n_atoms, {"R", "G", "B"});
   const auto rgb_out = color_col.asFloat32();
   for (std::size_t idx = 0U; idx < n_atoms; ++idx) {
     if (sel_col != nullptr && sel_col->type() == core::PropertyType::UInt8 &&
@@ -511,14 +511,11 @@ void AffineTransformModifier::apply(PipelineState &state, const EvalContext & /*
     const auto vy_d = static_cast<double>(vec.y());
     const auto vz_d = static_cast<double>(vec.z());
     const double out_x = (params_.matrix[0][0] * vx_d) + (params_.matrix[0][1] * vy_d) +
-                         (params_.matrix[0][2] * vz_d) +
-                         (add_trans ? params_.translation[0] : 0.0);
+                         (params_.matrix[0][2] * vz_d) + (add_trans ? params_.translation[0] : 0.0);
     const double out_y = (params_.matrix[1][0] * vx_d) + (params_.matrix[1][1] * vy_d) +
-                         (params_.matrix[1][2] * vz_d) +
-                         (add_trans ? params_.translation[1] : 0.0);
+                         (params_.matrix[1][2] * vz_d) + (add_trans ? params_.translation[1] : 0.0);
     const double out_z = (params_.matrix[2][0] * vx_d) + (params_.matrix[2][1] * vy_d) +
-                         (params_.matrix[2][2] * vz_d) +
-                         (add_trans ? params_.translation[2] : 0.0);
+                         (params_.matrix[2][2] * vz_d) + (add_trans ? params_.translation[2] : 0.0);
     return math::Vector3<real_t>{static_cast<real_t>(out_x), static_cast<real_t>(out_y),
                                  static_cast<real_t>(out_z)};
   };
@@ -663,7 +660,8 @@ void CombineDatasetsModifier::apply(PipelineState &state, const EvalContext & /*
   for (const auto &atom : secondary_cell_.atoms()) {
     cell.addAtom(atom.element().symbol, atom.position());
   }
-  auto &tag = cell.properties().addColumn("dataset.id", core::PropertyType::UInt8, cell.atomCount());
+  auto &tag =
+      cell.properties().addColumn("dataset.id", core::PropertyType::UInt8, cell.atomCount());
   const auto span = tag.asUInt8();
   for (std::size_t idx = 0U; idx < span.size(); ++idx) {
     span[idx] = (idx < primary_count) ? 0U : 1U;

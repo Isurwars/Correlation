@@ -84,8 +84,6 @@ inline constexpr uint32_t HaloImpostor_FRAG_SPV[] = {
     0x00000073, 0x0003003e, 0x0000006e, 0x00000074, 0x000100fd, 0x00010038,
 };
 
-inline std::span<const uint32_t> getHaloImpostorFragSpv() noexcept {
-  return HaloImpostor_FRAG_SPV;
-}
+inline std::span<const uint32_t> getHaloImpostorFragSpv() noexcept { return HaloImpostor_FRAG_SPV; }
 
 } // namespace correlation::render3d::vulkan::shaders

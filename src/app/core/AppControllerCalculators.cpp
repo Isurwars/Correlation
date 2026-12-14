@@ -66,9 +66,8 @@ struct GroupedCalculators {
     return (lhs_rank != rhs_rank) ? (lhs_rank < rhs_rank) : (lhs < rhs);
   });
   for (auto &[grp_name, calcs] : grouped.members) {
-    std::ranges::sort(calcs, [](const auto *lhs, const auto *rhs) {
-      return lhs->getName() < rhs->getName();
-    });
+    std::ranges::sort(
+        calcs, [](const auto *lhs, const auto *rhs) { return lhs->getName() < rhs->getName(); });
   }
   return grouped;
 }

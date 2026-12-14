@@ -214,7 +214,7 @@ TEST(DXACalculatorTests, BccScrewDislocationDipoleRecoversExactHalf111Burgers) {
   EXPECT_NEAR(res.lattice_constant_ang, K_A0, 0.05);
   ASSERT_GE(res.segments.size(), 2U);
   EXPECT_GT(res.total_line_length_ang, 20.0);
-  EXPECT_GE(countSegmentsMatchingBurgers(res, DislocationType::BCC_Half111, 0.5 * std::sqrt(3.0),
-                                         0.0),
-            2U);
+  EXPECT_GE(
+      countSegmentsMatchingBurgers(res, DislocationType::BCC_Half111, 0.5 * std::sqrt(3.0), 0.0),
+      2U);
 }

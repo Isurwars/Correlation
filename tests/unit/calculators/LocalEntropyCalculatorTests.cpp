@@ -200,8 +200,7 @@ TEST_F(LocalEntropyCalculatorTests, CalculatePerAtom) {
   EXPECT_TRUE(empty_res.empty());
 }
 
-TEST_F(LocalEntropyCalculatorTests, NonSymmetricTriclinicCellAndInvalidParams) {
-  // Non-symmetric triclinic lattice where lattice != lattice^T
+correlation::core::Cell makeTriclinicArCell() {
   correlation::core::Cell cell_tri({10.0, 0.0, 0.0}, {3.0, 10.0, 0.0}, {2.0, 1.5, 10.0});
   const auto &lat = cell_tri.latticeVectors();
   for (int i = 0; i < 2; ++i) {
@@ -215,6 +214,12 @@ TEST_F(LocalEntropyCalculatorTests, NonSymmetricTriclinicCellAndInvalidParams) {
       }
     }
   }
+  return cell_tri;
+}
+
+TEST_F(LocalEntropyCalculatorTests, NonSymmetricTriclinicCellAndInvalidParams) {
+  // Non-symmetric triclinic lattice where lattice != lattice^T
+  const auto cell_tri = makeTriclinicArCell();
 
   const auto entropies = correlation::calculators::LocalEntropyCalculator::calculatePerAtom(
       cell_tri, nullptr, {.cutoff = 6.0, .sigma = static_cast<real_t>(0.2)});

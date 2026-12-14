@@ -12,7 +12,6 @@
 #include "render3d/PolyhedraBuilder.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -24,7 +23,9 @@ void Structure3DController::handleToggleDepthCueing(bool enabled) {
     const std::scoped_lock lock(mutex_);
     depth_cueing_ = enabled;
   }
-  safeInvokeOnWindow([this, enabled] { window_.global<Structure3DState>().set_structure_3d_depth_cueing(enabled); });
+  safeInvokeOnWindow([this, enabled] {
+    window_.global<Structure3DState>().set_structure_3d_depth_cueing(enabled);
+  });
   requestRender();
 }
 
@@ -33,7 +34,9 @@ void Structure3DController::handleToggleSsao(bool enabled) {
     const std::scoped_lock lock(mutex_);
     ssao_enabled_ = enabled;
   }
-  safeInvokeOnWindow([this, enabled] { window_.global<Structure3DState>().set_structure_3d_ssao_enabled(enabled); });
+  safeInvokeOnWindow([this, enabled] {
+    window_.global<Structure3DState>().set_structure_3d_ssao_enabled(enabled);
+  });
   requestRender();
 }
 
@@ -67,7 +70,9 @@ void Structure3DController::handleToggleBonds(bool enabled) {
       scene_dirty_ = true;
     }
   }
-  safeInvokeOnWindow([this, enabled] { window_.global<Structure3DState>().set_structure_3d_bonds_enabled(enabled); });
+  safeInvokeOnWindow([this, enabled] {
+    window_.global<Structure3DState>().set_structure_3d_bonds_enabled(enabled);
+  });
   requestRender();
 }
 
@@ -76,7 +81,9 @@ void Structure3DController::handleToggleWireframe(bool enabled) {
     const std::scoped_lock lock(mutex_);
     render_wireframe_ = enabled;
   }
-  safeInvokeOnWindow([this, enabled] { window_.global<Structure3DState>().set_structure_3d_wireframe_enabled(enabled); });
+  safeInvokeOnWindow([this, enabled] {
+    window_.global<Structure3DState>().set_structure_3d_wireframe_enabled(enabled);
+  });
   requestRender();
 }
 
@@ -99,7 +106,8 @@ void Structure3DController::handleToggleInCell(bool enabled) {
       updateScenePhaseVisualsLocked();
     }
   }
-  safeInvokeOnWindow([this, enabled] { window_.global<Structure3DState>().set_structure_3d_in_cell(enabled); });
+  safeInvokeOnWindow(
+      [this, enabled] { window_.global<Structure3DState>().set_structure_3d_in_cell(enabled); });
   requestRender();
 }
 
@@ -109,7 +117,9 @@ void Structure3DController::handleToggleProjection(bool isometric) {
     camera_.setProjectionMode(isometric ? render3d::ProjectionMode::Orthographic
                                         : render3d::ProjectionMode::Perspective);
   }
-  safeInvokeOnWindow([this, isometric] { window_.global<Structure3DState>().set_structure_3d_isometric(isometric); });
+  safeInvokeOnWindow([this, isometric] {
+    window_.global<Structure3DState>().set_structure_3d_isometric(isometric);
+  });
   requestRender();
 }
 
@@ -132,7 +142,9 @@ void Structure3DController::setBondRadius(float radius) {
       scene_dirty_ = true;
     }
   }
-  safeInvokeOnWindow([this, clamped] { window_.global<Structure3DState>().set_structure_3d_bond_radius(clamped); });
+  safeInvokeOnWindow([this, clamped] {
+    window_.global<Structure3DState>().set_structure_3d_bond_radius(clamped);
+  });
   requestRender(true);
 }
 
@@ -178,7 +190,8 @@ void Structure3DController::handleSetAtomColorMode(int mode) {
     atom_color_mode_ = clamped;
     updateScenePhaseVisualsLocked();
   }
-  safeInvokeOnWindow([this, clamped] { window_.global<Structure3DState>().set_structure_3d_color_mode(clamped); });
+  safeInvokeOnWindow(
+      [this, clamped] { window_.global<Structure3DState>().set_structure_3d_color_mode(clamped); });
   requestRender(true);
 }
 
@@ -188,7 +201,9 @@ void Structure3DController::handleSetViewportBackground(int bg_mode) {
     const std::scoped_lock lock(mutex_);
     viewport_bg_mode_ = clamped;
   }
-  safeInvokeOnWindow([this, clamped] { window_.global<Structure3DState>().set_structure_3d_viewport_bg(clamped); });
+  safeInvokeOnWindow([this, clamped] {
+    window_.global<Structure3DState>().set_structure_3d_viewport_bg(clamped);
+  });
   requestRender(true);
 }
 
@@ -198,7 +213,9 @@ void Structure3DController::handleSetLightingPreset(int preset_idx) {
     const std::scoped_lock lock(mutex_);
     lighting_preset_ = clamped;
   }
-  safeInvokeOnWindow([this, clamped] { window_.global<Structure3DState>().set_structure_3d_lighting_preset(clamped); });
+  safeInvokeOnWindow([this, clamped] {
+    window_.global<Structure3DState>().set_structure_3d_lighting_preset(clamped);
+  });
   requestRender(true);
 }
 
@@ -211,7 +228,9 @@ void Structure3DController::handleToggleMotionTrails(bool enabled) {
     motion_trails_enabled_ = enabled;
     updateScenePhaseVisualsLocked();
   }
-  safeInvokeOnWindow([this, enabled] { window_.global<Structure3DState>().set_structure_3d_motion_trails(enabled); });
+  safeInvokeOnWindow([this, enabled] {
+    window_.global<Structure3DState>().set_structure_3d_motion_trails(enabled);
+  });
   requestRender(true);
 }
 

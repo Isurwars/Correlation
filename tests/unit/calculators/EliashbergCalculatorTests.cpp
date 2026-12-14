@@ -143,17 +143,39 @@ TEST(EliashbergCalculatorTests, AllenDynesLiteratureCalibration) {
   EXPECT_EQ(weak_diag.tc_allen_dynes_k, static_cast<real_t>(0.0));
 }
 
-TEST(EliashbergCalculatorTests, TrajectoryAndFiniteDisplacementCouplingModes) {
+namespace {
+
+correlation::core::Trajectory makeNbDimerTrajectory() {
   correlation::core::Trajectory traj;
   for (int frame_idx = 0; frame_idx < 6; ++frame_idx) {
     correlation::core::Cell cell({10.0, 10.0, 10.0, 90.0, 90.0, 90.0});
-    const real_t delta_x = static_cast<real_t>(frame_idx) * static_cast<real_t>(0.05);
+    const auto delta_x = static_cast<real_t>(frame_idx) * static_cast<real_t>(0.05);
     cell.addAtom("Nb", {delta_x, static_cast<real_t>(0.0), static_cast<real_t>(0.0)});
     cell.addAtom("Nb", {static_cast<real_t>(5.0) - delta_x, static_cast<real_t>(5.0),
                         static_cast<real_t>(5.0)});
     traj.addFrame(cell);
   }
+  return traj;
+}
 
+void verifyPositiveEliashbergResult(const EliashbergResult &res) {
+  ASSERT_TRUE(res.diagnostics.has_eliashberg);
+  EXPECT_GT(res.diagnostics.lambda, static_cast<real_t>(0.0));
+  EXPECT_GT(res.coupling_weights.eta_by_species.at("Nb"), static_cast<real_t>(0.0));
+}
+
+void verifyEliashbergModesMatch(const EliashbergResult &res_traj, const EliashbergResult &res_fd) {
+  verifyPositiveEliashbergResult(res_traj);
+  ASSERT_FALSE(res_traj.spectral_function.bins.empty());
+  verifyPositiveEliashbergResult(res_fd);
+  EXPECT_NEAR(res_traj.coupling_weights.eta_by_species.at("Nb"),
+              res_fd.coupling_weights.eta_by_species.at("Nb"), static_cast<real_t>(0.2));
+}
+
+} // namespace
+
+TEST(EliashbergCalculatorTests, TrajectoryAndFiniteDisplacementCouplingModes) {
+  const auto traj = makeNbDimerTrajectory();
   const PositionDependentMockMLIP model(static_cast<real_t>(2.0));
   const auto vdos = makeSyntheticVdos("Nb", static_cast<real_t>(5.0));
 
@@ -162,21 +184,12 @@ TEST(EliashbergCalculatorTests, TrajectoryAndFiniteDisplacementCouplingModes) {
   traj_params.coupling_mode = CouplingEstimationMode::TrajectoryFluctuation;
   const auto res_traj = EliashbergCalculator::calculate(traj, vdos, traj_params);
 
-  ASSERT_TRUE(res_traj.diagnostics.has_eliashberg);
-  ASSERT_FALSE(res_traj.spectral_function.bins.empty());
-  EXPECT_GT(res_traj.diagnostics.lambda, static_cast<real_t>(0.0));
-  EXPECT_GT(res_traj.coupling_weights.eta_by_species.at("Nb"), static_cast<real_t>(0.0));
-
   EliashbergParams fd_params;
   fd_params.model = &model;
   fd_params.coupling_mode = CouplingEstimationMode::FiniteDisplacement;
   fd_params.displacement_step = static_cast<real_t>(0.02);
   const auto res_fd = EliashbergCalculator::calculate(traj, vdos, fd_params);
-
-  ASSERT_TRUE(res_fd.diagnostics.has_eliashberg);
-  EXPECT_GT(res_fd.diagnostics.lambda, static_cast<real_t>(0.0));
-  EXPECT_NEAR(res_traj.coupling_weights.eta_by_species.at("Nb"),
-              res_fd.coupling_weights.eta_by_species.at("Nb"), static_cast<real_t>(0.2));
+  verifyEliashbergModesMatch(res_traj, res_fd);
 
   const std::atomic<bool> cancel{true};
   const auto res_cancel =

@@ -110,7 +110,8 @@ void AnalysisRunner::handleAnalysisCompletion(const std::string &err) {
     dispatcher_.bindPerFrameTrajectory(traj_shared);
   }
   controller_.getPlotController()->populatePlotList();
-  if (window_.global<Plot2DState>().get_selected_plot_index() < 0 && window_.global<Plot2DState>().get_plot_items()->row_count() > 0) {
+  if (window_.global<Plot2DState>().get_selected_plot_index() < 0 &&
+      window_.global<Plot2DState>().get_plot_items()->row_count() > 0) {
     window_.global<Plot2DState>().set_selected_plot_index(0);
     window_.global<Plot2DState>().invoke_select_plot(0);
   }

@@ -12,7 +12,6 @@
 #include <cmath>
 #include <cstddef>
 #include <format>
-#include <numbers>
 #include <span>
 #include <string>
 #include <string_view>

@@ -234,7 +234,8 @@ void Structure3DController::syncMeasurementToWindow() {
   }
   auto labels_model = std::make_shared<slint::VectorModel<MeasurementLabelItem>>(projected_labels);
   safeInvokeOnWindow([this, label = std::move(label), labels_model = std::move(labels_model)] {
-    window_.global<Structure3DState>().set_structure_3d_measurement_text(slint::SharedString(label));
+    window_.global<Structure3DState>().set_structure_3d_measurement_text(
+        slint::SharedString(label));
     window_.global<Structure3DState>().set_structure_3d_measurement_labels(labels_model);
   });
 }
@@ -269,7 +270,8 @@ void Structure3DController::setRadialBrushDistance(std::optional<double> r_angst
     return;
   }
   safeInvokeOnWindow([this, brush_label] {
-    window_.global<Structure3DState>().set_structure_3d_radial_brush_text(slint::SharedString(brush_label));
+    window_.global<Structure3DState>().set_structure_3d_radial_brush_text(
+        slint::SharedString(brush_label));
   });
   requestRender(false);
 }

@@ -61,7 +61,8 @@ void blitPane(const std::vector<std::uint8_t> &src_rgba, const PaneRect &pane,
   if (layout == ViewportLayout::Single) {
     Camera3D cam = primary_camera;
     cam.setViewport(static_cast<float>(width), static_cast<float>(height));
-    panes.push_back({.offset_x = 0U, .offset_y = 0U, .width = width, .height = height, .camera = cam});
+    panes.push_back(
+        {.offset_x = 0U, .offset_y = 0U, .width = width, .height = height, .camera = cam});
     return panes;
   }
 
@@ -76,8 +77,8 @@ void blitPane(const std::vector<std::uint8_t> &src_rgba, const PaneRect &pane,
                      .offset_y = 0U,
                      .width = right_w,
                      .height = height,
-                     .camera = MultiViewportRenderer::makeSyncedOrthoCamera(primary_camera, 0.0F,
-                                                                            89.0F, right_w, height)});
+                     .camera = MultiViewportRenderer::makeSyncedOrthoCamera(
+                         primary_camera, 0.0F, 89.0F, right_w, height)});
     return panes;
   }
 
@@ -157,7 +158,8 @@ MultiViewportImage MultiViewportRenderer::render(const Scene3D &scene,
     return image;
   }
 
-  const std::size_t pixel_count = static_cast<std::size_t>(width) * static_cast<std::size_t>(height);
+  const std::size_t pixel_count =
+      static_cast<std::size_t>(width) * static_cast<std::size_t>(height);
   image.rgba_pixels.resize(pixel_count * 4U);
   for (std::size_t idx = 0U; idx < pixel_count; ++idx) {
     image.rgba_pixels[(idx * 4U) + 0U] = options.divider_color.r;

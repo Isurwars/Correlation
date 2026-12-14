@@ -34,9 +34,9 @@ enum class MLIPBackend : std::uint8_t {
  * @brief Runtime configuration for instantiating an MLIP inference engine.
  */
 struct MLIPModelConfig {
-  MLIPBackend backend{MLIPBackend::Auto}; /**< Target backend (or Auto for detection). */
-  std::string model_path;                 /**< Filesystem path to model weights (empty = auto). */
-  std::string device{"cpu"};              /**< Execution device ("cpu", "cuda", "cuda:0"). */
+  MLIPBackend backend{MLIPBackend::Auto};  /**< Target backend (or Auto for detection). */
+  std::string model_path;                  /**< Filesystem path to model weights (empty = auto). */
+  std::string device{"cpu"};               /**< Execution device ("cpu", "cuda", "cuda:0"). */
   real_t cutoff{static_cast<real_t>(0.0)}; /**< Neighbor cutoff in Å (<= 0 uses model default). */
 };
 

@@ -120,11 +120,12 @@ struct ReferenceSpatialGrid {
   for (int dz_bin = -1; dz_bin <= 1; ++dz_bin) {
     for (int dy_bin = -1; dy_bin <= 1; ++dy_bin) {
       for (int dx_bin = -1; dx_bin <= 1; ++dx_bin) {
-        const std::size_t flat = grid.binIndex(center_bin[0] + dx_bin, center_bin[1] + dy_bin,
-                                               center_bin[2] + dz_bin);
+        const std::size_t flat =
+            grid.binIndex(center_bin[0] + dx_bin, center_bin[1] + dy_bin, center_bin[2] + dz_bin);
         for (std::size_t site = grid.head[flat]; site != ReferenceSpatialGrid::K_INVALID;
              site = grid.next[site]) {
-          const math::Vector3<real_t> diff = ref_cell.minimumImage(pos - ref_atoms[site].position());
+          const math::Vector3<real_t> diff =
+              ref_cell.minimumImage(pos - ref_atoms[site].position());
           const auto diff_x = static_cast<double>(diff.x());
           const auto diff_y = static_cast<double>(diff.y());
           const auto diff_z = static_cast<double>(diff.z());
@@ -201,15 +202,16 @@ WignerSeitzResult WignerSeitzCalculator::calculatePerSite(const core::Cell &refe
 
   const bool ref_pbc = reference_cell.volume() > static_cast<real_t>(1e-9);
   const bool use_grid = ref_pbc && (n_sites > 512U);
-  const ReferenceSpatialGrid grid = use_grid ? buildReferenceGrid(reference_cell) : ReferenceSpatialGrid{};
+  const ReferenceSpatialGrid grid =
+      use_grid ? buildReferenceGrid(reference_cell) : ReferenceSpatialGrid{};
 
   tbb::parallel_for(
       tbb::blocked_range<std::size_t>(0U, n_atoms),
       [&](const tbb::blocked_range<std::size_t> &range) {
         for (std::size_t atom_idx = range.begin(); atom_idx < range.end(); ++atom_idx) {
-          const math::Vector3<real_t> mapped = mapToReferenceFrame(
-              current_cell.atoms()[atom_idx].position(), reference_cell, current_cell,
-              params.use_affine_mapping);
+          const math::Vector3<real_t> mapped =
+              mapToReferenceFrame(current_cell.atoms()[atom_idx].position(), reference_cell,
+                                  current_cell, params.use_affine_mapping);
           const std::size_t best = use_grid ? findNearestGrid(mapped, reference_cell, grid)
                                             : findNearestDirect(mapped, reference_cell, ref_pbc);
           result.atom_assigned_site[atom_idx] = static_cast<std::int32_t>(best);

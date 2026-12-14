@@ -11,7 +11,6 @@
 #include "mlip/OrbV3GNNModel.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <map>
 #include <string>
 #include <vector>

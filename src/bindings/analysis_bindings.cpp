@@ -348,7 +348,8 @@ void init_analysis(py::module_ &mod) {
             }
             return out;
           },
-          py::arg("key"), "Return a specific partial standard deviation (sqrt(var)) as a NumPy array.");
+          py::arg("key"),
+          "Return a specific partial standard deviation (sqrt(var)) as a NumPy array.");
 
   // ------------------------------------------------------------------
   // StructureAnalyzer

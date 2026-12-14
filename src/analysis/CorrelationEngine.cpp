@@ -221,7 +221,8 @@ private:
   template <typename CalcT>
   void bindIfNeeded(::correlation::calculators::BaseCalculator *calc,
                     const AnalysisSettings &settings, CalcT *&slot) {
-    if (auto *typed = dynamic_cast<CalcT *>(calc); typed != nullptr && typed->getModel() == nullptr) {
+    if (auto *typed = dynamic_cast<CalcT *>(calc);
+        typed != nullptr && typed->getModel() == nullptr) {
       ensureModelLoaded(settings);
       if (owned_model_) {
         slot = typed;
@@ -248,9 +249,8 @@ private:
       return;
     }
 
-    const bool explicit_request =
-        (settings.mlip_backend != correlation::mlip::MLIPBackend::Auto) ||
-        !settings.mlip_model_path.empty();
+    const bool explicit_request = (settings.mlip_backend != correlation::mlip::MLIPBackend::Auto) ||
+                                  !settings.mlip_model_path.empty();
     if (explicit_request) {
       throw std::runtime_error(created.error());
     }
@@ -278,9 +278,7 @@ struct DynamicChainFlags {
                           settings.isActive("vDoS");
   const bool wants_vacf = wants_vdos || settings.isActive("VACF") ||
                           settings.isActive("Velocity Autocorrelation Function");
-  return {.wants_vacf = wants_vacf,
-          .wants_vdos = wants_vdos,
-          .wants_eliashberg = wants_eliashberg};
+  return {.wants_vacf = wants_vacf, .wants_vdos = wants_vdos, .wants_eliashberg = wants_eliashberg};
 }
 
 } // namespace
@@ -529,8 +527,8 @@ CorrelationEngine::runAnalysis(correlation::core::Trajectory &trajectory,
       AnalysisSettings traj_settings = config.settings;
       if (progress_callback) {
         const float traj_span = 0.98F - frame_budget;
-        traj_settings.progress_callback = [&progress_callback, frame_budget, traj_span](
-                                              float progress, const std::string &msg) {
+        traj_settings.progress_callback = [&progress_callback, frame_budget,
+                                           traj_span](float progress, const std::string &msg) {
           progress_callback(frame_budget + std::clamp(progress, 0.0F, 1.0F) * traj_span, msg);
         };
       }

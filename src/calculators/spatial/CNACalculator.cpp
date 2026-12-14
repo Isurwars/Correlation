@@ -269,14 +269,14 @@ CNACalculator::calculate(const correlation::core::Cell &cell,
     return local;
   });
 
-  tbb::parallel_for(
-      tbb::blocked_range<size_t>(0, num_atoms), [&](const tbb::blocked_range<size_t> &range) {
-        auto &local = ets.local();
-        std::array<uint32_t, K_MAX_BITMASK_NODES> adj_mask{};
-        for (size_t atom_i = range.begin(); atom_i != range.end(); ++atom_i) {
-          processAtomCNAPairs(atom_i, num_atoms, neighbor_graph, local, adj_mask);
-        }
-      });
+  tbb::parallel_for(tbb::blocked_range<size_t>(0, num_atoms),
+                    [&](const tbb::blocked_range<size_t> &range) {
+                      auto &local = ets.local();
+                      std::array<uint32_t, K_MAX_BITMASK_NODES> adj_mask{};
+                      for (size_t atom_i = range.begin(); atom_i != range.end(); ++atom_i) {
+                        processAtomCNAPairs(atom_i, num_atoms, neighbor_graph, local, adj_mask);
+                      }
+                    });
 
   // Reduce thread-local results
   std::map<std::string, uint64_t> cna_counts;

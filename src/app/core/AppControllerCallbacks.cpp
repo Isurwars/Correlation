@@ -193,7 +193,7 @@ buildFilteredCommands(const AppWindow &window, std::string_view query) {
   return std::make_shared<slint::VectorModel<CommandItem>>(std::move(items));
 }
 
-[[nodiscard]] std::string resolveSampleRelativePath(std::string_view sample_name) {
+[[nodiscard]] std::string_view resolveSampleRelativePath(std::string_view sample_name) {
   if (sample_name == "a-PdSi") {
     return "examples/a-PdSi/a-PdSi.car";
   }
@@ -207,24 +207,24 @@ buildFilteredCommands(const AppWindow &window, std::string_view query) {
 }
 
 [[nodiscard]] std::string resolveSampleFilePath(std::string_view sample_name) {
-  const std::string rel = resolveSampleRelativePath(sample_name);
+  const std::string_view rel = resolveSampleRelativePath(sample_name);
   if (rel.empty()) {
     return {};
   }
-  std::error_code ec;
+  std::error_code error_code;
   for (const std::string_view prefix : {"", "../", "../../", "../../../"}) {
     const std::filesystem::path candidate = std::filesystem::path(prefix) / rel;
-    if (std::filesystem::exists(candidate, ec) && !ec) {
+    if (std::filesystem::exists(candidate, error_code) && !error_code) {
       return candidate.string();
     }
   }
 #ifndef _WIN32
-  const auto exe_path = std::filesystem::read_symlink("/proc/self/exe", ec);
-  if (!ec && !exe_path.empty()) {
+  const auto exe_path = std::filesystem::read_symlink("/proc/self/exe", error_code);
+  if (!error_code && !exe_path.empty()) {
     const auto exe_dir = exe_path.parent_path();
     for (const std::string_view prefix : {"", "../", "../../", "../share/correlation/"}) {
       const std::filesystem::path candidate = exe_dir / prefix / rel;
-      if (std::filesystem::exists(candidate, ec) && !ec) {
+      if (std::filesystem::exists(candidate, error_code) && !error_code) {
         return candidate.string();
       }
     }
@@ -258,8 +258,8 @@ void AppController::registerActionCallbacks() {
   });
   window_.on_load_recent_file([this](const slint::SharedString &recent_path) {
     const std::string path(recent_path.data());
-    std::error_code ec;
-    if (!path.empty() && std::filesystem::exists(path, ec) && !ec) {
+    std::error_code error_code;
+    if (!path.empty() && std::filesystem::exists(path, error_code) && !error_code) {
       loadTrajectory(path);
     } else {
       const std::string fname = std::filesystem::path(path).filename().string();
@@ -280,32 +280,33 @@ void AppController::registerActionCallbacks() {
         [this] { static_cast<void>(input_validator_->validateInputs()); });
   });
 
-  window_.global<AnalysisPanelState>().on_toggle_calculator([this](const slint::SharedString &calc_id, bool enabled) {
-    const std::string id_str(calc_id.data());
-    options_.active_calculators[id_str] = enabled;
-    const auto *calc =
-        ::correlation::calculators::CalculatorFactory::instance().getCalculator(id_str);
-    if (calc != nullptr) {
-      options_.active_calculators[std::string(calc->getName())] = enabled;
-      if (!calc->getShortName().empty()) {
-        options_.active_calculators[std::string(calc->getShortName())] = enabled;
-      }
-      const bool is_vdos =
-          (calc->getShortName() == "VDOS" || calc->getName() == "Vibrational Density of States");
-      const bool is_vacf = (calc->getShortName() == "VACF" ||
-                            calc->getName() == "Velocity Autocorrelation Function");
-      if (is_vdos && enabled) {
-        options_.active_calculators["Velocity Autocorrelation Function"] = true;
-        options_.active_calculators["VACF"] = true;
-      } else if (is_vacf && !enabled) {
-        options_.active_calculators["Vibrational Density of States"] = false;
-        options_.active_calculators["VDOS"] = false;
-      }
-    }
-    populateCalculatorGroups();
-    updateActiveGroupFlags();
-    markResultsStaleIfDone();
-  });
+  window_.global<AnalysisPanelState>().on_toggle_calculator(
+      [this](const slint::SharedString &calc_id, bool enabled) {
+        const std::string id_str(calc_id.data());
+        options_.active_calculators[id_str] = enabled;
+        const auto *calc =
+            ::correlation::calculators::CalculatorFactory::instance().getCalculator(id_str);
+        if (calc != nullptr) {
+          options_.active_calculators[std::string(calc->getName())] = enabled;
+          if (!calc->getShortName().empty()) {
+            options_.active_calculators[std::string(calc->getShortName())] = enabled;
+          }
+          const bool is_vdos = (calc->getShortName() == "VDOS" ||
+                                calc->getName() == "Vibrational Density of States");
+          const bool is_vacf = (calc->getShortName() == "VACF" ||
+                                calc->getName() == "Velocity Autocorrelation Function");
+          if (is_vdos && enabled) {
+            options_.active_calculators["Velocity Autocorrelation Function"] = true;
+            options_.active_calculators["VACF"] = true;
+          } else if (is_vacf && !enabled) {
+            options_.active_calculators["Vibrational Density of States"] = false;
+            options_.active_calculators["VDOS"] = false;
+          }
+        }
+        populateCalculatorGroups();
+        updateActiveGroupFlags();
+        markResultsStaleIfDone();
+      });
 
   registerAnalysesCallbacks();
 
@@ -325,10 +326,11 @@ void AppController::registerActionCallbacks() {
 }
 
 void AppController::registerAnalysesCallbacks() {
-  window_.global<AnalysisPanelState>().on_toggle_calculator_group([this](const slint::SharedString &group_name, bool enabled) {
-    setCalculatorsEnabled(enabled, std::string_view(group_name.data()));
-    markResultsStaleIfDone();
-  });
+  window_.global<AnalysisPanelState>().on_toggle_calculator_group(
+      [this](const slint::SharedString &group_name, bool enabled) {
+        setCalculatorsEnabled(enabled, std::string_view(group_name.data()));
+        markResultsStaleIfDone();
+      });
 
   window_.global<AnalysisPanelState>().on_toggle_all_calculators([this](bool enabled) {
     setCalculatorsEnabled(enabled);
@@ -345,7 +347,8 @@ void AppController::registerAnalysesCallbacks() {
 }
 
 void AppController::registerPlotCallbacks() {
-  window_.global<Plot2DState>().on_select_plot([this](int index) { plot_controller_->requestPlotUpdate(index, true); });
+  window_.global<Plot2DState>().on_select_plot(
+      [this](int index) { plot_controller_->requestPlotUpdate(index, true); });
 
   window_.global<Plot2DState>().on_toggle_curve_visibility([this](int curve_id, bool visible) {
     plot_controller_->handleToggleCurveVisibility(curve_id, visible);
@@ -357,11 +360,13 @@ void AppController::registerPlotCallbacks() {
   window_.global<Plot2DState>().on_filter_curves(
       [this](const slint::SharedString &filter) { plot_controller_->handleFilterCurves(filter); });
 
-  window_.global<Plot2DState>().on_invert_curves([this] { plot_controller_->handleInvertCurveVisibility(); });
+  window_.global<Plot2DState>().on_invert_curves(
+      [this] { plot_controller_->handleInvertCurveVisibility(); });
 
-  window_.global<Plot2DState>().on_set_curve_color([this](int curve_id, const slint::SharedString &color_hex) {
-    plot_controller_->handleSetCurveColor(curve_id, color_hex);
-  });
+  window_.global<Plot2DState>().on_set_curve_color(
+      [this](int curve_id, const slint::SharedString &color_hex) {
+        plot_controller_->handleSetCurveColor(curve_id, color_hex);
+      });
 
   window_.global<Plot2DState>().on_mouse_move(
       [this](float mouse_x, float mouse_y, bool hover, float width, float height) {
@@ -369,9 +374,11 @@ void AppController::registerPlotCallbacks() {
       });
 
   window_.global<Plot2DState>().on_save_plot([this] { plot_controller_->handleSavePlot(); });
-  window_.global<Plot2DState>().on_copy_plot_clipboard([this] { plot_controller_->handleCopyPlotToClipboard(); });
+  window_.global<Plot2DState>().on_copy_plot_clipboard(
+      [this] { plot_controller_->handleCopyPlotToClipboard(); });
   window_.global<Plot2DState>().on_pin_run([this] { plot_controller_->handlePinRun(); });
-  window_.global<Plot2DState>().on_clear_pinned_runs([this] { plot_controller_->handleClearPinnedRuns(); });
+  window_.global<Plot2DState>().on_clear_pinned_runs(
+      [this] { plot_controller_->handleClearPinnedRuns(); });
   window_.global<Plot2DState>().on_toggle_difference_plot(
       [this](bool show) { plot_controller_->handleToggleDifferencePlot(show); });
 
@@ -382,31 +389,41 @@ void AppController::registerPlotCallbacks() {
     });
   });
 
-  window_.global<Plot2DState>().on_zoom_to_rect([this](float start_x, float start_y, float end_x, float end_y) {
-    plot_controller_->handleZoomRect(start_x, start_y, end_x, end_y);
-  });
+  window_.global<Plot2DState>().on_zoom_to_rect(
+      [this](float start_x, float start_y, float end_x, float end_y) {
+        plot_controller_->handleZoomRect(start_x, start_y, end_x, end_y);
+      });
   window_.global<Plot2DState>().on_plot_pan(
       [this](float delta_x, float delta_y) { plot_controller_->handlePan(delta_x, delta_y); });
-  window_.global<Plot2DState>().on_plot_wheel_zoom([this](float mouse_x, float mouse_y, float delta) {
-    plot_controller_->handleWheelZoom(mouse_x, mouse_y, delta);
-  });
+  window_.global<Plot2DState>().on_plot_wheel_zoom(
+      [this](float mouse_x, float mouse_y, float delta) {
+        plot_controller_->handleWheelZoom(mouse_x, mouse_y, delta);
+      });
   window_.global<Plot2DState>().on_reset_zoom([this] { plot_controller_->handleResetZoom(); });
-  window_.global<Plot2DState>().on_add_marker_at([this](float click_x, float click_y, bool is_vert) {
-    plot_controller_->handleAddMarkerAt(click_x, click_y, is_vert);
-  });
-  window_.global<Plot2DState>().on_add_marker([this](bool is_vert) { plot_controller_->handleAddMarker(is_vert); });
-  window_.global<Plot2DState>().on_clear_markers([this] { plot_controller_->handleClearMarkers(); });
+  window_.global<Plot2DState>().on_add_marker_at(
+      [this](float click_x, float click_y, bool is_vert) {
+        plot_controller_->handleAddMarkerAt(click_x, click_y, is_vert);
+      });
+  window_.global<Plot2DState>().on_add_marker(
+      [this](bool is_vert) { plot_controller_->handleAddMarker(is_vert); });
+  window_.global<Plot2DState>().on_clear_markers(
+      [this] { plot_controller_->handleClearMarkers(); });
 
   window_.global<Plot2DState>().on_tag_peak_at(
       [this](float peak_x, float peak_y) { plot_controller_->handleTagPeakAt(peak_x, peak_y); });
   window_.global<Plot2DState>().on_tag_peak_range(
       [this](float x_start, float x_end) { plot_controller_->handleTagPeakRange(x_start, x_end); });
-  window_.global<Plot2DState>().on_remove_tagged_peak([this](int idx) { plot_controller_->handleRemoveTaggedPeak(idx); });
-  window_.global<Plot2DState>().on_clear_tagged_peaks([this] { plot_controller_->handleClearTaggedPeaks(); });
-  window_.global<Plot2DState>().on_export_tagged_peaks([this] { plot_controller_->handleExportTaggedPeaks(); });
+  window_.global<Plot2DState>().on_remove_tagged_peak(
+      [this](int idx) { plot_controller_->handleRemoveTaggedPeak(idx); });
+  window_.global<Plot2DState>().on_clear_tagged_peaks(
+      [this] { plot_controller_->handleClearTaggedPeaks(); });
+  window_.global<Plot2DState>().on_export_tagged_peaks(
+      [this] { plot_controller_->handleExportTaggedPeaks(); });
 
-  window_.global<Plot2DState>().on_apply_axis_settings([this] { plot_controller_->handleApplyAxisSettings(); });
-  window_.global<Plot2DState>().on_reset_axis_settings([this] { plot_controller_->handleResetAxisSettings(); });
+  window_.global<Plot2DState>().on_apply_axis_settings(
+      [this] { plot_controller_->handleApplyAxisSettings(); });
+  window_.global<Plot2DState>().on_reset_axis_settings(
+      [this] { plot_controller_->handleResetAxisSettings(); });
   window_.global<Plot2DState>().on_set_curve_width([this](const slint::SharedString &shared_str) {
     plot_controller_->handleSetCurveWidth(shared_str);
   });
@@ -565,7 +582,8 @@ void AppController::registerPresetAndOptionCallbacks() {
   window_.global<AnalysisPanelState>().on_reset_export_settings([this] {
     OptionsResetService::resetExportSettings(window_);
     if (plot_controller_) {
-      plot_controller_->requestPlotUpdate(window_.global<Plot2DState>().get_selected_plot_index(), true);
+      plot_controller_->requestPlotUpdate(window_.global<Plot2DState>().get_selected_plot_index(),
+                                          true);
     }
   });
   window_.global<AnalysisPanelState>().on_reset_material_type([this] {
@@ -581,7 +599,8 @@ void AppController::registerPresetAndOptionCallbacks() {
     updateActiveGroupFlags();
     markResultsStaleIfDone();
   });
-  window_.global<AnalysisPanelState>().on_reset_presets([this] { window_.global<AnalysisPanelState>().set_selected_preset(-1); });
+  window_.global<AnalysisPanelState>().on_reset_presets(
+      [this] { window_.global<AnalysisPanelState>().set_selected_preset(-1); });
   window_.global<Plot2DState>().on_clear_comparison_curves([this] {
     const auto empty_model = std::make_shared<slint::VectorModel<ComparisonCurveData>>();
     window_.global<Plot2DState>().set_comparison_curves(empty_model);
@@ -592,21 +611,22 @@ void AppController::registerPresetAndOptionCallbacks() {
 }
 
 void AppController::registerExportCallbacks() {
-  window_.global<AnalysisPanelState>().on_toggle_export_analysis([this](const slint::SharedString &analysis_id, bool enabled) {
-    const auto model = window_.global<AnalysisPanelState>().get_export_analysis_items();
-    if (!model) {
-      return;
-    }
-    for (size_t i = 0; i < model->row_count(); ++i) {
-      auto maybe_item = model->row_data(i);
-      if (maybe_item && maybe_item->id == analysis_id) {
-        auto item = *maybe_item;
-        item.enabled = enabled;
-        model->set_row_data(i, item);
-        break;
-      }
-    }
-  });
+  window_.global<AnalysisPanelState>().on_toggle_export_analysis(
+      [this](const slint::SharedString &analysis_id, bool enabled) {
+        const auto model = window_.global<AnalysisPanelState>().get_export_analysis_items();
+        if (!model) {
+          return;
+        }
+        for (size_t i = 0; i < model->row_count(); ++i) {
+          auto maybe_item = model->row_data(i);
+          if (maybe_item && maybe_item->id == analysis_id) {
+            auto item = *maybe_item;
+            item.enabled = enabled;
+            model->set_row_data(i, item);
+            break;
+          }
+        }
+      });
 
   window_.global<AnalysisPanelState>().on_toggle_all_export_analyses([this](bool enabled) {
     const auto model = window_.global<AnalysisPanelState>().get_export_analysis_items();

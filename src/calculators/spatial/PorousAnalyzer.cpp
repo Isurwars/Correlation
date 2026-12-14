@@ -92,30 +92,27 @@ void computeClearanceField(const core::Cell &cell, const PoreGrid &grid,
   const auto &atoms = cell.atoms();
   const std::size_t n_atoms = atoms.size();
 
-  tbb::parallel_for(tbb::blocked_range<std::size_t>(0U, grid.nz),
-                    [&](const tbb::blocked_range<std::size_t> &z_range) {
-                      for (std::size_t z_idx = z_range.begin(); z_idx < z_range.end(); ++z_idx) {
-                        for (std::size_t y_idx = 0U; y_idx < grid.ny; ++y_idx) {
-                          for (std::size_t x_idx = 0U; x_idx < grid.nx; ++x_idx) {
-                            const math::Vector3<float> world_pt =
-                                gridToWorld(cell, grid, x_idx, y_idx, z_idx);
-                            const math::Vector3<real_t> pos_r(world_pt.x(), world_pt.y(),
-                                                              world_pt.z());
-                            double min_clear = std::numeric_limits<double>::max();
-                            for (std::size_t atom_idx = 0U; atom_idx < n_atoms; ++atom_idx) {
-                              const math::Vector3<real_t> diff =
-                                  cell.minimumImage(pos_r - atoms[atom_idx].position());
-                              const double dist =
-                                  std::sqrt(static_cast<double>(math::dot(diff, diff)));
-                              const double clr = dist - static_cast<double>(radii[atom_idx]);
-                              min_clear = std::min(clr, min_clear);
-                            }
-                            clearance[grid.index(x_idx, y_idx, z_idx)] =
-                                static_cast<float>(min_clear);
-                          }
-                        }
-                      }
-                    });
+  tbb::parallel_for(
+      tbb::blocked_range<std::size_t>(0U, grid.nz),
+      [&](const tbb::blocked_range<std::size_t> &z_range) {
+        for (std::size_t z_idx = z_range.begin(); z_idx < z_range.end(); ++z_idx) {
+          for (std::size_t y_idx = 0U; y_idx < grid.ny; ++y_idx) {
+            for (std::size_t x_idx = 0U; x_idx < grid.nx; ++x_idx) {
+              const math::Vector3<float> world_pt = gridToWorld(cell, grid, x_idx, y_idx, z_idx);
+              const math::Vector3<real_t> pos_r(world_pt.x(), world_pt.y(), world_pt.z());
+              double min_clear = std::numeric_limits<double>::max();
+              for (std::size_t atom_idx = 0U; atom_idx < n_atoms; ++atom_idx) {
+                const math::Vector3<real_t> diff =
+                    cell.minimumImage(pos_r - atoms[atom_idx].position());
+                const double dist = std::sqrt(static_cast<double>(math::dot(diff, diff)));
+                const double clr = dist - static_cast<double>(radii[atom_idx]);
+                min_clear = std::min(clr, min_clear);
+              }
+              clearance[grid.index(x_idx, y_idx, z_idx)] = static_cast<float>(min_clear);
+            }
+          }
+        }
+      });
 }
 
 [[nodiscard]] int computeWindingRank(const std::vector<std::array<int, 3>> &windings) noexcept {
@@ -274,12 +271,10 @@ void emitPathSkeleton(const core::Cell &cell, const PoreGrid &grid,
     const std::size_t prev = parent[trace];
     const std::size_t f_cur = trace % total;
     const std::size_t f_prev = prev % total;
-    const math::Vector3<float> p_cur =
-        gridToWorld(cell, grid, f_cur % grid.nx, (f_cur / grid.nx) % grid.ny,
-                    f_cur / (grid.nx * grid.ny));
-    const math::Vector3<float> p_prev =
-        gridToWorld(cell, grid, f_prev % grid.nx, (f_prev / grid.nx) % grid.ny,
-                    f_prev / (grid.nx * grid.ny));
+    const math::Vector3<float> p_cur = gridToWorld(
+        cell, grid, f_cur % grid.nx, (f_cur / grid.nx) % grid.ny, f_cur / (grid.nx * grid.ny));
+    const math::Vector3<float> p_prev = gridToWorld(
+        cell, grid, f_prev % grid.nx, (f_prev / grid.nx) % grid.ny, f_prev / (grid.nx * grid.ny));
     const math::Vector3<float> delta = p_cur - p_prev;
     if (math::norm(delta) < static_cast<float>(max_seg_len)) {
       const float tube_r = std::clamp(clearance[f_cur] * 0.18F, 0.05F, 0.35F);
@@ -350,10 +345,9 @@ void relaxDijkstraNeighbors(const DijkstraContext &ctx, double cur_d, std::size_
     if (next_layer < 0 || next_layer > 1) {
       continue;
     }
-    const std::size_t nb_flat =
-        grid.index(wrapCoord(static_cast<int>(cur_c[0]) + dir[0], grid.nx),
-                   wrapCoord(static_cast<int>(cur_c[1]) + dir[1], grid.ny),
-                   wrapCoord(static_cast<int>(cur_c[2]) + dir[2], grid.nz));
+    const std::size_t nb_flat = grid.index(wrapCoord(static_cast<int>(cur_c[0]) + dir[0], grid.nx),
+                                           wrapCoord(static_cast<int>(cur_c[1]) + dir[1], grid.ny),
+                                           wrapCoord(static_cast<int>(cur_c[2]) + dir[2], grid.nz));
     if (clearance[nb_flat] < ctx.probe_r) {
       continue;
     }
@@ -367,9 +361,10 @@ void relaxDijkstraNeighbors(const DijkstraContext &ctx, double cur_d, std::size_
   }
 }
 
-[[nodiscard]] double computeAxisTortuosityAndSkeleton(
-    const core::Cell &cell, const PoreGrid &grid, const std::vector<float> &clearance,
-    float probe_r, std::size_t axis, std::vector<render3d::ArrowInstance> &skeleton) {
+[[nodiscard]] double
+computeAxisTortuosityAndSkeleton(const core::Cell &cell, const PoreGrid &grid,
+                                 const std::vector<float> &clearance, float probe_r,
+                                 std::size_t axis, std::vector<render3d::ArrowInstance> &skeleton) {
   std::array<std::size_t, 3> seed{0U, 0U, 0U};
   if (!findBestAxisSeed(grid, clearance, probe_r, axis, seed)) {
     return 0.0;
@@ -457,8 +452,8 @@ void paintEnclosingSphere(const PoreGrid &grid, const std::vector<float> &cleara
   }
 }
 
-void computeGelbGubbinsPsd(const PoreGrid &grid, const std::vector<float> &clearance, double lcd_ang,
-                           std::size_t num_bins, analysis::Histogram &diff_psd,
+void computeGelbGubbinsPsd(const PoreGrid &grid, const std::vector<float> &clearance,
+                           double lcd_ang, std::size_t num_bins, analysis::Histogram &diff_psd,
                            analysis::Histogram &cum_psd) {
   const std::size_t total = grid.total();
   const std::size_t bins = std::max<std::size_t>(num_bins, 4U);
@@ -554,8 +549,9 @@ PorousAnalysisResult PorousAnalyzer::analyze(const core::Cell &cell,
   for (std::size_t idx = 0U; idx < cell.atomCount(); ++idx) {
     const auto &sym = cell.atoms()[idx].element().symbol;
     const auto iter = params.custom_radii.find(sym);
-    const float base_r =
-        (iter != params.custom_radii.end()) ? iter->second : SurfaceMeshCalculator::getVdwRadius(sym);
+    const float base_r = (iter != params.custom_radii.end())
+                             ? iter->second
+                             : SurfaceMeshCalculator::getVdwRadius(sym);
     radii[idx] = std::max(base_r * params.radius_scale, 0.05F);
   }
 
@@ -597,7 +593,8 @@ PorousAnalysisResult PorousAnalyzer::analyze(const core::Cell &cell,
   }
 
   // 3. Percolation dimensionality & directional tortuosity at target probe radius
-  const float probe_r = SurfaceMeshCalculator::probeRadiusForGas(params.probe_gas, params.probe_radius);
+  const float probe_r =
+      SurfaceMeshCalculator::probeRadiusForGas(params.probe_gas, params.probe_radius);
   const auto probe_perc = analyzePercolationAtRadius(grid, clearance, probe_r);
   result.channel_dimensionality = probe_perc.max_dimensionality;
   result.percolates_axis = probe_perc.axis_percolates;

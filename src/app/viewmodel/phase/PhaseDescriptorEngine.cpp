@@ -15,7 +15,6 @@
 #include "calculators/order/TetrahedralCalculator.hpp"
 #include "calculators/scattering/TDOSCalculator.hpp"
 #include "core/Cell.hpp"
-#include "core/Trajectory.hpp"
 #include "mlip/OrbV3GNNModel.hpp"
 #include "physics/PhysicalData.hpp"
 

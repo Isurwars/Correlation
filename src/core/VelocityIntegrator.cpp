@@ -42,8 +42,8 @@ void computeBackwardBoundary(std::span<Cell> frames, real_t time_step) {
   for (size_t atom_idx = 0; atom_idx < num_atoms; ++atom_idx) {
     const auto &pos_n = frame_last.atoms()[atom_idx].position();
     const auto &pos_n_1 = frame_prev.atoms()[atom_idx].position();
-    frame_last.setAtomVelocity(atom_idx, computeDisplacement(frame_last, pos_n, pos_n_1) /
-                                             time_step);
+    frame_last.setAtomVelocity(atom_idx,
+                               computeDisplacement(frame_last, pos_n, pos_n_1) / time_step);
   }
 }
 

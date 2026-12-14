@@ -14,7 +14,7 @@
 namespace py = pybind11;
 using namespace correlation::math;
 
-void init_math(py::module_ &mod) {
+void init_math(const py::module_ &mod) {
   // ------------------------------------------------------------------
   // KernelType enum
   // ------------------------------------------------------------------

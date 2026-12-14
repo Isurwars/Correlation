@@ -132,15 +132,12 @@ struct EliashbergBroadeningConfig {
   double mode_norm{1.0};
 };
 
-void accumulateEliashbergGaussians(std::span<const PhononModeSet> q_modes,
-                                   std::span<const double> masses,
-                                   std::span<const double> fermi_grad,
-                                   std::span<const double> atom_fermi,
-                                   const std::vector<std::string> &atom_symbols,
-                                   const std::vector<real_t> &bins,
-                                   const EliashbergBroadeningConfig &cfg,
-                                   std::vector<double> &total_accum,
-                                   std::map<std::string, std::vector<double>> &partial_accum) {
+void accumulateEliashbergGaussians(
+    std::span<const PhononModeSet> q_modes, std::span<const double> masses,
+    std::span<const double> fermi_grad, std::span<const double> atom_fermi,
+    const std::vector<std::string> &atom_symbols, const std::vector<real_t> &bins,
+    const EliashbergBroadeningConfig &cfg, std::vector<double> &total_accum,
+    std::map<std::string, std::vector<double>> &partial_accum) {
   const double inv_two_sigma_sq = 0.5 / (cfg.sigma * cfg.sigma);
   const double norm_prefactor = 1.0 / (cfg.sigma * std::sqrt(K_TWO_PI));
   const size_t n_bins = bins.size();
@@ -341,11 +338,11 @@ buildQMesh(const std::array<int, 3> &q_mesh) {
   return q_points;
 }
 
-[[nodiscard]] PhononDispersion
-computeBandDispersion(const correlation::core::Cell &prim, const SupercellMapping &mapping,
-                      std::span<const double> force_constants,
-                      std::span<const QPointPathSegment> segments,
-                      const std::atomic<bool> *cancel_flag) {
+[[nodiscard]] PhononDispersion computeBandDispersion(const correlation::core::Cell &prim,
+                                                     const SupercellMapping &mapping,
+                                                     std::span<const double> force_constants,
+                                                     std::span<const QPointPathSegment> segments,
+                                                     const std::atomic<bool> *cancel_flag) {
   PhononDispersion disp;
   if (segments.empty()) {
     return disp;
@@ -420,8 +417,8 @@ void accumulateSpeciesModeWeights(const PhononModeSet &modes, size_t mode_idx,
 
   const auto *vec = modes.eigenvectors.data() + mode_idx * dim;
   for (size_t atom = 0; atom < n_prim; ++atom) {
-    const double weight = std::norm(vec[3 * atom + 0]) + std::norm(vec[3 * atom + 1]) +
-                          std::norm(vec[3 * atom + 2]);
+    const double weight =
+        std::norm(vec[3 * atom + 0]) + std::norm(vec[3 * atom + 1]) + std::norm(vec[3 * atom + 2]);
     weights_out[atom_symbols[atom]] += weight;
   }
 }
@@ -564,8 +561,7 @@ void applySquareSymmetricASR(std::vector<double> &force_constants, size_t n_atom
         for (size_t beta = 0; beta < 3; ++beta) {
           const size_t ab_idx = alpha * 3 + beta;
           force_constants[row * dim + (3 * atom_j + beta)] -=
-              row_mean[atom_i * 9 + ab_idx] + col_mean[atom_j * 9 + ab_idx] -
-              total_mean.at(ab_idx);
+              row_mean[atom_i * 9 + ab_idx] + col_mean[atom_j * 9 + ab_idx] - total_mean.at(ab_idx);
         }
       }
     }
@@ -655,10 +651,10 @@ void evaluateForceConstantRow(const correlation::core::Cell &supercell,
   }
 }
 
-[[nodiscard]] DisplacementCapture captureDisplacements(
-    const SupercellMapping &mapping, const correlation::mlip::MLIPInterface &model,
-    const FrozenPhononParams &params, const std::atomic<bool> *cancel_flag,
-    const std::function<void(float, const std::string &)> &progress_callback) {
+[[nodiscard]] DisplacementCapture
+captureDisplacements(const SupercellMapping &mapping, const correlation::mlip::MLIPInterface &model,
+                     const FrozenPhononParams &params, const std::atomic<bool> *cancel_flag,
+                     const std::function<void(float, const std::string &)> &progress_callback) {
   const size_t n_prim = mapping.num_prim_atoms;
   const size_t n_super = mapping.supercell.atomCount();
   if (n_prim == 0 || n_super == 0) {
@@ -700,7 +696,8 @@ void evaluateForceConstantRow(const correlation::core::Cell &supercell,
       return;
     }
     evaluateForceConstantRow(mapping.supercell, model, params.diff_scheme, delta, f_eq, fermi_eq,
-                             params.electronic_temp_k, dof, capture.force_constants.data() + dof * cols,
+                             params.electronic_temp_k, dof,
+                             capture.force_constants.data() + dof * cols,
                              capture.fermi_dos_gradients[dof], dof_fermi_mid[dof], has_ldos);
     const size_t done = completed_dofs.fetch_add(1, std::memory_order_relaxed) + 1;
     if (progress_callback) {
@@ -724,9 +721,9 @@ void evaluateForceConstantRow(const correlation::core::Cell &supercell,
   if (capture.has_ldos) {
     capture.atom_fermi_dos.assign(n_prim, 0.0);
     for (size_t atom = 0; atom < n_prim; ++atom) {
-      capture.atom_fermi_dos[atom] =
-          (dof_fermi_mid[3 * atom + 0] + dof_fermi_mid[3 * atom + 1] + dof_fermi_mid[3 * atom + 2]) /
-          3.0;
+      capture.atom_fermi_dos[atom] = (dof_fermi_mid[3 * atom + 0] + dof_fermi_mid[3 * atom + 1] +
+                                      dof_fermi_mid[3 * atom + 2]) /
+                                     3.0;
     }
   }
   return capture;
@@ -774,12 +771,10 @@ void evaluateForceConstantRow(const correlation::core::Cell &supercell,
   return result;
 }
 
-[[nodiscard]] PhononModeSet
-solveGeneralQDynamicalMatrix(const correlation::core::Cell &prim, const SupercellMapping &mapping,
-                             std::span<const double> force_constants,
-                             std::span<const double> inv_sqrt_mass,
-                             const correlation::math::Vector3<double> &q_frac,
-                             bool compute_vectors) {
+[[nodiscard]] PhononModeSet solveGeneralQDynamicalMatrix(
+    const correlation::core::Cell &prim, const SupercellMapping &mapping,
+    std::span<const double> force_constants, std::span<const double> inv_sqrt_mass,
+    const correlation::math::Vector3<double> &q_frac, bool compute_vectors) {
   const size_t n_prim = mapping.num_prim_atoms;
   const size_t n_super = mapping.supercell.atomCount();
   const size_t dim = 3 * n_prim;
@@ -858,9 +853,9 @@ SupercellMapping FrozenPhononCalculator::buildSupercell(const correlation::core:
   for (int cell_a = 0; cell_a < dims[0]; ++cell_a) {
     for (int cell_b = 0; cell_b < dims[1]; ++cell_b) {
       for (int cell_c = 0; cell_c < dims[2]; ++cell_c) {
-        const correlation::math::Vector3<real_t> shift =
-            lat[0] * static_cast<real_t>(cell_a) + lat[1] * static_cast<real_t>(cell_b) +
-            lat[2] * static_cast<real_t>(cell_c);
+        const correlation::math::Vector3<real_t> shift = lat[0] * static_cast<real_t>(cell_a) +
+                                                         lat[1] * static_cast<real_t>(cell_b) +
+                                                         lat[2] * static_cast<real_t>(cell_c);
         for (size_t prim_idx = 0; prim_idx < mapping.num_prim_atoms; ++prim_idx) {
           const auto &atom = prim.atoms()[prim_idx];
           mapping.supercell.addAtom(atom.element().symbol, atom.position() + shift);
@@ -892,8 +887,8 @@ void FrozenPhononCalculator::enforceSymmetryAndASR(std::vector<double> &force_co
     if (symmetrize) {
       for (size_t row = 0; row < rows; ++row) {
         for (size_t col = row + 1; col < cols; ++col) {
-          const double avg = 0.5 * (force_constants[row * cols + col] +
-                                    force_constants[col * cols + row]);
+          const double avg =
+              0.5 * (force_constants[row * cols + col] + force_constants[col * cols + row]);
           force_constants[row * cols + col] = avg;
           force_constants[col * cols + row] = avg;
         }
@@ -1073,7 +1068,8 @@ FrozenPhononResult FrozenPhononCalculator::calculate(
   }
 
   const auto mapping = buildSupercell(cell, params.supercell_dims);
-  auto capture = captureDisplacements(mapping, *active_model, params, cancel_flag, progress_callback);
+  auto capture =
+      captureDisplacements(mapping, *active_model, params, cancel_flag, progress_callback);
   if (isCancelled(cancel_flag)) {
     return {};
   }

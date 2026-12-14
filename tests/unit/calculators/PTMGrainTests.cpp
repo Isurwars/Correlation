@@ -52,9 +52,9 @@ namespace {
   const Vector3<real_t> vec_c = vec3r(0.0, 0.0, lattice_c);
   Cell unit(vec_a, vec_b, vec_c);
   unit.addAtom("Mg", vec3r(0.0, 0.0, 0.0));
-  const Vector3<real_t> second =
-      (vec_a * static_cast<real_t>(1.0 / 3.0)) + (vec_b * static_cast<real_t>(1.0 / 3.0)) +
-      (vec_c * static_cast<real_t>(0.5));
+  const Vector3<real_t> second = (vec_a * static_cast<real_t>(1.0 / 3.0)) +
+                                 (vec_b * static_cast<real_t>(1.0 / 3.0)) +
+                                 (vec_c * static_cast<real_t>(0.5));
   unit.addAtom("Mg", second);
   return unit.replicate(reps, reps, reps);
 }

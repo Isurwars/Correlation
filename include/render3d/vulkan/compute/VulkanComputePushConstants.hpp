@@ -43,8 +43,8 @@ struct PushConstantsNeighborGrid {
 static_assert(sizeof(PushConstantsNeighborGrid) == 64);
 
 [[nodiscard]] inline std::array<int32_t, 4> computeGridDims(const std::array<float, 4> &box_min,
-                                                     const std::array<float, 4> &box_max,
-                                                     float cutoff) noexcept {
+                                                            const std::array<float, 4> &box_max,
+                                                            float cutoff) noexcept {
   const float len_x = box_max[0] - box_min[0];
   const float len_y = box_max[1] - box_min[1];
   const float len_z = box_max[2] - box_min[2];

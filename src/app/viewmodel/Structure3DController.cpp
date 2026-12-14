@@ -103,7 +103,10 @@ namespace {
 Structure3DController::Structure3DController(::AppWindow &window, const ProgramOptions &options)
     : window_(window), options_(options), alive_(std::make_shared<std::atomic<bool>>(true)),
       render_pipeline_(std::make_unique<Structure3DRenderPipeline>(
-          [this](const slint::Image &img) { window_.global<Structure3DState>().set_structure_3d_image(img); }, alive_)) {
+          [this](const slint::Image &img) {
+            window_.global<Structure3DState>().set_structure_3d_image(img);
+          },
+          alive_)) {
   camera_.setViewport(static_cast<float>(viewport_dims_.width),
                       static_cast<float>(viewport_dims_.height));
   camera_.fitToBox(math::Vector3<float>{-10.0F, -10.0F, -10.0F},

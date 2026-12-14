@@ -439,6 +439,29 @@ TEST_F(CellTests, AutoSupercellSatisfiesMinimumImageConvention) {
                std::invalid_argument);
 }
 
+namespace {
+
+void verifyMergedSingleSpeciesCell(const Cell &cell, std::string_view expected_symbol) {
+  ASSERT_EQ(cell.elements().size(), 1U);
+  EXPECT_EQ(cell.elements()[0].symbol, expected_symbol);
+  EXPECT_EQ(cell.elements()[0].id.value, 0);
+  for (const auto &atom : cell.atoms()) {
+    EXPECT_EQ(atom.element().symbol, expected_symbol);
+    EXPECT_EQ(atom.elementId(), 0);
+  }
+}
+
+void verifyRenamedFirstSpecies(const Cell &cell) {
+  EXPECT_EQ(cell.elements()[0].symbol, "Cu");
+  EXPECT_EQ(cell.atoms()[0].element().symbol, "Cu");
+  EXPECT_EQ(cell.atoms()[1].element().symbol, "2");
+  EXPECT_EQ(cell.atoms()[2].element().symbol, "Cu");
+  EXPECT_EQ(cell.atoms()[0].elementId(), 0);
+  EXPECT_EQ(cell.atoms()[1].elementId(), 1);
+}
+
+} // namespace
+
 TEST_F(CellTests, RenameElementNormalizesSymbolAndUpdatesAtomsInPlace) {
   const std::array<real_t, 6> params = {
       static_cast<real_t>(10.0), static_cast<real_t>(10.0), static_cast<real_t>(10.0),
@@ -451,12 +474,7 @@ TEST_F(CellTests, RenameElementNormalizesSymbolAndUpdatesAtomsInPlace) {
 
   // Rename numeric LAMMPS type "1" to lowercase "cu" -> normalized to "Cu"
   EXPECT_TRUE(cell.renameElement("1", "cu"));
-  EXPECT_EQ(cell.elements()[0].symbol, "Cu");
-  EXPECT_EQ(cell.atoms()[0].element().symbol, "Cu");
-  EXPECT_EQ(cell.atoms()[1].element().symbol, "2");
-  EXPECT_EQ(cell.atoms()[2].element().symbol, "Cu");
-  EXPECT_EQ(cell.atoms()[0].elementId(), 0);
-  EXPECT_EQ(cell.atoms()[1].elementId(), 1);
+  verifyRenamedFirstSpecies(cell);
 
   // Reject empty target or non-existent source
   EXPECT_FALSE(cell.renameElement("Cu", "   "));
@@ -464,13 +482,7 @@ TEST_F(CellTests, RenameElementNormalizesSymbolAndUpdatesAtomsInPlace) {
 
   // Merge LAMMPS type "2" into existing "Cu" species and compact ElementIDs
   EXPECT_TRUE(cell.renameElement("2", "Cu"));
-  ASSERT_EQ(cell.elements().size(), 1u);
-  EXPECT_EQ(cell.elements()[0].symbol, "Cu");
-  EXPECT_EQ(cell.elements()[0].id.value, 0);
-  for (const auto &atom : cell.atoms()) {
-    EXPECT_EQ(atom.element().symbol, "Cu");
-    EXPECT_EQ(atom.elementId(), 0);
-  }
+  verifyMergedSingleSpeciesCell(cell, "Cu");
 }
 
 } // namespace correlation::testing

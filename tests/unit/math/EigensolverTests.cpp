@@ -12,7 +12,6 @@
 #include <complex>
 #include <gtest/gtest.h>
 #include <numbers>
-#include <random>
 #include <vector>
 
 namespace {
@@ -45,156 +44,181 @@ TEST(EigensolverTests, ThrowsOnMismatchedDimension) {
   EXPECT_THROW((void)solveComplexHermitian(bad_c, 2), std::invalid_argument);
 }
 
+double nextDeterministicDouble(uint64_t &state, double min_val, double max_val) noexcept {
+  state += 0x9E3779B97F4A7C15ULL;
+  uint64_t z_val = state;
+  z_val = (z_val ^ (z_val >> 30U)) * 0xBF58476D1CE4E5B9ULL;
+  z_val = (z_val ^ (z_val >> 27U)) * 0x94D049BB133111EBULL;
+  z_val ^= (z_val >> 31U);
+  const double unit = static_cast<double>(z_val >> 11U) * (1.0 / 9007199254740992.0);
+  return min_val + unit * (max_val - min_val);
+}
+
+void verifyRealEigenpairs(const std::vector<double> &mat, size_t dim,
+                          const correlation::math::SymmetricEigenResult &res, double tol) {
+  for (size_t mode = 0; mode < dim; ++mode) {
+    const auto vec_m = res.modeVector(mode);
+    for (size_t row = 0; row < dim; ++row) {
+      double mat_vec = 0.0;
+      for (size_t col = 0; col < dim; ++col) {
+        mat_vec += mat[row * dim + col] * vec_m[col];
+      }
+      EXPECT_NEAR(mat_vec, res.eigenvalues[mode] * vec_m[row], tol);
+    }
+  }
+}
+
+void verifyRealOrthonormality(size_t dim, const correlation::math::SymmetricEigenResult &res) {
+  for (size_t mode = 0; mode < dim; ++mode) {
+    const auto vec_m = res.modeVector(mode);
+    for (size_t k = mode; k < dim; ++k) {
+      const auto vec_k = res.modeVector(k);
+      double dot = 0.0;
+      for (size_t row = 0; row < dim; ++row) {
+        dot += vec_m[row] * vec_k[row];
+      }
+      EXPECT_NEAR(dot, (mode == k) ? 1.0 : 0.0, 1e-11);
+    }
+  }
+}
+
+void verifyComplexUnitarity(size_t dim, const correlation::math::HermitianEigenResult &res) {
+  using Cplx = std::complex<double>;
+  for (size_t mode = 0; mode < dim; ++mode) {
+    const auto vec_m = res.modeVector(mode);
+    for (size_t k = mode; k < dim; ++k) {
+      const auto vec_k = res.modeVector(k);
+      Cplx inner{0.0, 0.0};
+      for (size_t row = 0; row < dim; ++row) {
+        inner += std::conj(vec_m[row]) * vec_k[row];
+      }
+      const Cplx expected = (mode == k) ? Cplx{1.0, 0.0} : Cplx{0.0, 0.0};
+      EXPECT_NEAR(std::abs(inner - expected), 0.0, 1e-11);
+    }
+  }
+}
+
+void verifyComplexEigenpairsAndUnitarity(const std::vector<std::complex<double>> &mat, size_t dim,
+                                         const correlation::math::HermitianEigenResult &res) {
+  using Cplx = std::complex<double>;
+  for (size_t mode = 0; mode < dim; ++mode) {
+    const auto vec_m = res.modeVector(mode);
+    for (size_t row = 0; row < dim; ++row) {
+      Cplx h_vec{0.0, 0.0};
+      for (size_t col = 0; col < dim; ++col) {
+        h_vec += mat[row * dim + col] * vec_m[col];
+      }
+      EXPECT_NEAR(std::abs(h_vec - res.eigenvalues[mode] * vec_m[row]), 0.0, 1e-10);
+    }
+  }
+  verifyComplexUnitarity(dim, res);
+}
+
+void verifySortedEigenvaluesAndTrace(const std::vector<double> &full_vals,
+                                     const std::vector<double> &vals_only, double trace) {
+  double eig_sum = 0.0;
+  for (size_t mode = 0; mode < full_vals.size(); ++mode) {
+    eig_sum += full_vals[mode];
+    EXPECT_NEAR(full_vals[mode], vals_only[mode], 1e-12);
+    if (mode + 1 < full_vals.size()) {
+      EXPECT_LE(full_vals[mode], full_vals[mode + 1] + 1e-14);
+    }
+  }
+  EXPECT_NEAR(eig_sum, trace, 1e-10);
+}
+
 TEST(EigensolverTests, AnalyticHarmonicRingMatchesExactEigenvalues) {
   // Periodic 1D monatomic chain of N = 16 atoms: D_ii = 2, D_{i, i+-1} = -1
-  constexpr size_t N = 16;
-  std::vector<double> mat(N * N, 0.0);
-  for (size_t i = 0; i < N; ++i) {
-    mat[i * N + i] = 2.0;
-    mat[i * N + ((i + 1) % N)] = -1.0;
-    mat[i * N + ((i + N - 1) % N)] = -1.0;
+  constexpr size_t DIM = 16;
+  std::vector<double> mat(DIM * DIM, 0.0);
+  for (size_t i = 0; i < DIM; ++i) {
+    mat[i * DIM + i] = 2.0;
+    mat[i * DIM + ((i + 1) % DIM)] = -1.0;
+    mat[i * DIM + ((i + DIM - 1) % DIM)] = -1.0;
   }
 
-  const auto res = solveRealSymmetric(mat, N, true);
-  ASSERT_EQ(res.eigenvalues.size(), N);
+  const auto res = solveRealSymmetric(mat, DIM, true);
+  ASSERT_EQ(res.eigenvalues.size(), DIM);
 
-  std::vector<double> expected(N);
-  for (size_t k = 0; k < N; ++k) {
-    const double q = 2.0 * std::numbers::pi * static_cast<double>(k) / static_cast<double>(N);
+  std::vector<double> expected(DIM);
+  for (size_t k = 0; k < DIM; ++k) {
+    const double q = 2.0 * std::numbers::pi * static_cast<double>(k) / static_cast<double>(DIM);
     expected[k] = 2.0 * (1.0 - std::cos(q));
   }
   std::ranges::sort(expected);
 
-  for (size_t m = 0; m < N; ++m) {
-    EXPECT_NEAR(res.eigenvalues[m], expected[m], 1e-12);
-    const auto vec = res.modeVector(m);
-    for (size_t row = 0; row < N; ++row) {
-      double av = 0.0;
-      for (size_t col = 0; col < N; ++col) {
-        av += mat[row * N + col] * vec[col];
-      }
-      EXPECT_NEAR(av, res.eigenvalues[m] * vec[row], 1e-11);
-    }
+  for (size_t mode = 0; mode < DIM; ++mode) {
+    EXPECT_NEAR(res.eigenvalues[mode], expected[mode], 1e-12);
   }
+  verifyRealEigenpairs(mat, DIM, res, 1e-11);
 }
 
 TEST(EigensolverTests, DenseRandomRealSymmetricResidualsAndOrthonormality) {
-  constexpr size_t N = 48;
-  std::mt19937_64 rng(123456789ULL);
-  std::uniform_real_distribution<double> dist(-2.0, 2.0);
+  constexpr size_t DIM = 48;
+  uint64_t rng_state = 123456789ULL;
 
-  std::vector<double> mat(N * N, 0.0);
+  std::vector<double> mat(DIM * DIM, 0.0);
   double trace = 0.0;
-  for (size_t i = 0; i < N; ++i) {
-    mat[i * N + i] = dist(rng);
-    trace += mat[i * N + i];
-    for (size_t j = i + 1; j < N; ++j) {
-      const double v = dist(rng);
-      mat[i * N + j] = v;
-      mat[j * N + i] = v;
+  for (size_t i = 0; i < DIM; ++i) {
+    mat[i * DIM + i] = nextDeterministicDouble(rng_state, -2.0, 2.0);
+    trace += mat[i * DIM + i];
+    for (size_t j = i + 1; j < DIM; ++j) {
+      const double val = nextDeterministicDouble(rng_state, -2.0, 2.0);
+      mat[i * DIM + j] = val;
+      mat[j * DIM + i] = val;
     }
   }
 
-  const auto res = solveRealSymmetric(mat, N, true);
-  const auto vals_only = solveRealSymmetric(mat, N, false);
-  ASSERT_EQ(res.eigenvalues.size(), N);
+  const auto res = solveRealSymmetric(mat, DIM, true);
+  const auto vals_only = solveRealSymmetric(mat, DIM, false);
+  ASSERT_EQ(res.eigenvalues.size(), DIM);
   EXPECT_TRUE(vals_only.eigenvectors.empty());
 
-  double eig_sum = 0.0;
-  for (size_t m = 0; m < N; ++m) {
-    eig_sum += res.eigenvalues[m];
-    EXPECT_NEAR(res.eigenvalues[m], vals_only.eigenvalues[m], 1e-12);
-    if (m + 1 < N) {
-      EXPECT_LE(res.eigenvalues[m], res.eigenvalues[m + 1] + 1e-14);
-    }
-
-    const auto vm = res.modeVector(m);
-    for (size_t row = 0; row < N; ++row) {
-      double av = 0.0;
-      for (size_t col = 0; col < N; ++col) {
-        av += mat[row * N + col] * vm[col];
-      }
-      EXPECT_NEAR(av, res.eigenvalues[m] * vm[row], 1e-10);
-    }
-
-    for (size_t k = m; k < N; ++k) {
-      const auto vk = res.modeVector(k);
-      double dot = 0.0;
-      for (size_t row = 0; row < N; ++row) {
-        dot += vm[row] * vk[row];
-      }
-      EXPECT_NEAR(dot, (m == k) ? 1.0 : 0.0, 1e-11);
-    }
-  }
-  EXPECT_NEAR(eig_sum, trace, 1e-10);
+  verifySortedEigenvaluesAndTrace(res.eigenvalues, vals_only.eigenvalues, trace);
+  verifyRealEigenpairs(mat, DIM, res, 1e-10);
+  verifyRealOrthonormality(DIM, res);
 }
 
 TEST(EigensolverTests, DenseComplexHermitianResidualsAndUnitarity) {
   using Cplx = std::complex<double>;
-  constexpr size_t N = 24;
-  std::mt19937_64 rng(987654321ULL);
-  std::uniform_real_distribution<double> dist(-1.5, 1.5);
+  constexpr size_t DIM = 24;
+  uint64_t rng_state = 987654321ULL;
 
-  std::vector<Cplx> mat(N * N, {0.0, 0.0});
+  std::vector<Cplx> mat(DIM * DIM, {0.0, 0.0});
   double trace = 0.0;
-  for (size_t i = 0; i < N; ++i) {
-    const double d = dist(rng);
-    mat[i * N + i] = Cplx{d, 0.0};
-    trace += d;
-    for (size_t j = i + 1; j < N; ++j) {
-      const Cplx v{dist(rng), dist(rng)};
-      mat[i * N + j] = v;
-      mat[j * N + i] = std::conj(v);
+  for (size_t i = 0; i < DIM; ++i) {
+    const double diag_val = nextDeterministicDouble(rng_state, -1.5, 1.5);
+    mat[i * DIM + i] = Cplx{diag_val, 0.0};
+    trace += diag_val;
+    for (size_t j = i + 1; j < DIM; ++j) {
+      const Cplx val{nextDeterministicDouble(rng_state, -1.5, 1.5),
+                     nextDeterministicDouble(rng_state, -1.5, 1.5)};
+      mat[i * DIM + j] = val;
+      mat[j * DIM + i] = std::conj(val);
     }
   }
 
-  const auto res = solveComplexHermitian(mat, N, true);
-  const auto vals_only = solveComplexHermitian(mat, N, false);
-  ASSERT_EQ(res.eigenvalues.size(), N);
+  const auto res = solveComplexHermitian(mat, DIM, true);
+  const auto vals_only = solveComplexHermitian(mat, DIM, false);
+  ASSERT_EQ(res.eigenvalues.size(), DIM);
   EXPECT_TRUE(vals_only.eigenvectors.empty());
 
-  double eig_sum = 0.0;
-  for (size_t m = 0; m < N; ++m) {
-    eig_sum += res.eigenvalues[m];
-    EXPECT_NEAR(res.eigenvalues[m], vals_only.eigenvalues[m], 1e-12);
-    if (m + 1 < N) {
-      EXPECT_LE(res.eigenvalues[m], res.eigenvalues[m + 1] + 1e-14);
-    }
-
-    const auto vm = res.modeVector(m);
-    for (size_t row = 0; row < N; ++row) {
-      Cplx hv{0.0, 0.0};
-      for (size_t col = 0; col < N; ++col) {
-        hv += mat[row * N + col] * vm[col];
-      }
-      EXPECT_NEAR(std::abs(hv - res.eigenvalues[m] * vm[row]), 0.0, 1e-10);
-    }
-
-    for (size_t k = m; k < N; ++k) {
-      const auto vk = res.modeVector(k);
-      Cplx inner{0.0, 0.0};
-      for (size_t row = 0; row < N; ++row) {
-        inner += std::conj(vm[row]) * vk[row];
-      }
-      const Cplx expected = (m == k) ? Cplx{1.0, 0.0} : Cplx{0.0, 0.0};
-      EXPECT_NEAR(std::abs(inner - expected), 0.0, 1e-11);
-    }
-  }
-  EXPECT_NEAR(eig_sum, trace, 1e-10);
+  verifySortedEigenvaluesAndTrace(res.eigenvalues, vals_only.eigenvalues, trace);
+  verifyComplexEigenpairsAndUnitarity(mat, DIM, res);
 }
 
 TEST(EigensolverTests, DegenerateAndNegativeEigenvalues) {
-  constexpr size_t N = 6;
-  std::vector<double> mat(N * N, 0.0);
+  constexpr size_t DIM = 6;
+  std::vector<double> mat(DIM * DIM, 0.0);
   // 3 zero modes + 2 degenerate positive modes + 1 negative (imaginary phonon) mode
-  mat[0 * N + 0] = -3.0;
-  mat[1 * N + 1] = 0.0;
-  mat[2 * N + 2] = 0.0;
-  mat[3 * N + 3] = 0.0;
-  mat[4 * N + 4] = 5.0;
-  mat[5 * N + 5] = 5.0;
+  mat[0 * DIM + 0] = -3.0;
+  mat[1 * DIM + 1] = 0.0;
+  mat[2 * DIM + 2] = 0.0;
+  mat[3 * DIM + 3] = 0.0;
+  mat[4 * DIM + 4] = 5.0;
+  mat[5 * DIM + 5] = 5.0;
 
-  const auto res = solveRealSymmetric(mat, N, true);
+  const auto res = solveRealSymmetric(mat, DIM, true);
   EXPECT_NEAR(res.eigenvalues[0], -3.0, 1e-14);
   EXPECT_NEAR(res.eigenvalues[1], 0.0, 1e-14);
   EXPECT_NEAR(res.eigenvalues[2], 0.0, 1e-14);

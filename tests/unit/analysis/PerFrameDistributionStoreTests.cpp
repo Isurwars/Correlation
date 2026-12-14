@@ -142,12 +142,12 @@ correlation::core::Trajectory makeSyntheticTrajectory(size_t frame_count) {
     const auto shift = static_cast<real_t>(frame_idx) * static_cast<real_t>(0.1);
     cell.addAtom("Ar", {static_cast<real_t>(1.0) + shift, static_cast<real_t>(1.0),
                         static_cast<real_t>(1.0)});
-    cell.addAtom("Ar", {static_cast<real_t>(4.0), static_cast<real_t>(1.0),
-                        static_cast<real_t>(1.0)});
-    cell.addAtom("Ar", {static_cast<real_t>(1.0), static_cast<real_t>(4.5),
-                        static_cast<real_t>(1.0)});
-    cell.addAtom("Ar", {static_cast<real_t>(4.5), static_cast<real_t>(4.5),
-                        static_cast<real_t>(4.5)});
+    cell.addAtom("Ar",
+                 {static_cast<real_t>(4.0), static_cast<real_t>(1.0), static_cast<real_t>(1.0)});
+    cell.addAtom("Ar",
+                 {static_cast<real_t>(1.0), static_cast<real_t>(4.5), static_cast<real_t>(1.0)});
+    cell.addAtom("Ar",
+                 {static_cast<real_t>(4.5), static_cast<real_t>(4.5), static_cast<real_t>(4.5)});
     traj.addFrame(cell);
   }
   return traj;
@@ -161,6 +161,38 @@ size_t countPopulatedFrames(const PerFrameDistributionStore &store, Distribution
     populated_frames += static_cast<size_t>(has_curve);
   }
   return populated_frames;
+}
+
+void verifyStridedFrameMask(const PerFrameDistributionStore &per_frame) {
+  for (size_t idx = 0; idx < 5; ++idx) {
+    const bool expected_in_mean = (idx == 1 || idx == 3);
+    EXPECT_EQ(per_frame.hasFrame(DistributionMetric::RDF, idx), expected_in_mean);
+    EXPECT_EQ(per_frame.isFrameInMean(idx), expected_in_mean);
+  }
+}
+
+void verifyStridedFramePresence(const PerFrameDistributionStore &per_frame) {
+  EXPECT_EQ(per_frame.getTotalFrames(), 5U);
+  EXPECT_TRUE(per_frame.hasData(DistributionMetric::RDF));
+  EXPECT_FALSE(per_frame.hasData(DistributionMetric::SQ));
+  EXPECT_EQ(countPopulatedFrames(per_frame, DistributionMetric::RDF), 2U);
+  verifyStridedFrameMask(per_frame);
+}
+
+void verifyLazyFrameGeneration(DistributionFunctions &dists,
+                               const PerFrameDistributionStore &per_frame,
+                               const correlation::core::Trajectory &traj,
+                               const AnalysisSettings &settings) {
+  const auto mut_store = dists.mutablePerFrameStore();
+  ASSERT_NE(mut_store, nullptr);
+  mut_store->setFrameGenerator([&traj, &settings](std::size_t frame_idx) {
+    return DistributionFunctions::computeLightweightFrameCurves(
+        traj.getFrame(frame_idx), settings, BondCutoffMatrix{}, {true, false, false, false});
+  });
+  per_frame.ensureFrame(0);
+  EXPECT_TRUE(per_frame.hasFrame(DistributionMetric::RDF, 0));
+  EXPECT_FALSE(per_frame.getFrameCurve(DistributionMetric::RDF, 0).empty());
+  EXPECT_FALSE(per_frame.isFrameInMean(0));
 }
 
 TEST_F(PerFrameDistributionStoreTests, ComputeMeanRespectsStrideAndRange) {
@@ -186,34 +218,8 @@ TEST_F(PerFrameDistributionStoreTests, ComputeMeanRespectsStrideAndRange) {
   ASSERT_NE(dists, nullptr);
   const auto per_frame = dists->getPerFrameStore();
   ASSERT_NE(per_frame, nullptr);
-  EXPECT_EQ(per_frame->getTotalFrames(), 5U);
-  EXPECT_TRUE(per_frame->hasData(DistributionMetric::RDF));
-  EXPECT_FALSE(per_frame->hasData(DistributionMetric::SQ));
-  EXPECT_EQ(countPopulatedFrames(*per_frame, DistributionMetric::RDF), 2U);
-  EXPECT_TRUE(per_frame->hasFrame(DistributionMetric::RDF, 1));
-  EXPECT_TRUE(per_frame->hasFrame(DistributionMetric::RDF, 3));
-  EXPECT_FALSE(per_frame->hasFrame(DistributionMetric::RDF, 0));
-  EXPECT_FALSE(per_frame->hasFrame(DistributionMetric::RDF, 2));
-  EXPECT_FALSE(per_frame->hasFrame(DistributionMetric::RDF, 4));
-
-  // Verify mean-window frame mask distinguishes included vs skipped/out-of-range frames
-  EXPECT_TRUE(per_frame->isFrameInMean(1));
-  EXPECT_TRUE(per_frame->isFrameInMean(3));
-  EXPECT_FALSE(per_frame->isFrameInMean(0));
-  EXPECT_FALSE(per_frame->isFrameInMean(2));
-  EXPECT_FALSE(per_frame->isFrameInMean(4));
-
-  // Verify lazy on-demand generator populates out-of-range frames while preserving mean mask
-  auto mut_store = dists->mutablePerFrameStore();
-  ASSERT_NE(mut_store, nullptr);
-  mut_store->setFrameGenerator([&traj, &settings](std::size_t frame_idx) {
-    return DistributionFunctions::computeLightweightFrameCurves(
-        traj.getFrame(frame_idx), settings, BondCutoffMatrix{}, {true, false, false, false});
-  });
-  per_frame->ensureFrame(0);
-  EXPECT_TRUE(per_frame->hasFrame(DistributionMetric::RDF, 0));
-  EXPECT_FALSE(per_frame->getFrameCurve(DistributionMetric::RDF, 0).empty());
-  EXPECT_FALSE(per_frame->isFrameInMean(0));
+  verifyStridedFramePresence(*per_frame);
+  verifyLazyFrameGeneration(*dists, *per_frame, traj, settings);
 
   // Verify populate_per_frame_store = false skips store creation entirely
   settings.populate_per_frame_store = false;

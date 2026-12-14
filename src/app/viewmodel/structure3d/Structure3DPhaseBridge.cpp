@@ -14,7 +14,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <format>
 #include <memory>
 #include <string>
 #include <vector>
@@ -268,19 +267,27 @@ void Structure3DController::syncPhaseSearchToWindow() {
     window_.global<Structure3DState>().set_structure_3d_phase_enabled(settings.enabled);
     window_.global<Structure3DState>().set_structure_3d_phase_computing(prebake.is_computing);
     window_.global<Structure3DState>().set_structure_3d_phase_prebake_progress(prebake.progress);
-    window_.global<Structure3DState>().set_structure_3d_phase_cached_frames(static_cast<int>(prebake.cached_frames));
-    window_.global<Structure3DState>().set_structure_3d_phase_preset(static_cast<int>(settings.preset));
-    window_.global<Structure3DState>().set_structure_3d_phase_descriptor(static_cast<int>(settings.descriptor));
-    window_.global<Structure3DState>().set_structure_3d_phase_colormap(static_cast<int>(settings.colormap));
+    window_.global<Structure3DState>().set_structure_3d_phase_cached_frames(
+        static_cast<int>(prebake.cached_frames));
+    window_.global<Structure3DState>().set_structure_3d_phase_preset(
+        static_cast<int>(settings.preset));
+    window_.global<Structure3DState>().set_structure_3d_phase_descriptor(
+        static_cast<int>(settings.descriptor));
+    window_.global<Structure3DState>().set_structure_3d_phase_colormap(
+        static_cast<int>(settings.colormap));
     window_.global<Structure3DState>().set_structure_3d_phase_min_threshold(settings.min_threshold);
     window_.global<Structure3DState>().set_structure_3d_phase_max_threshold(settings.max_threshold);
     window_.global<Structure3DState>().set_structure_3d_phase_domain_min(hist.min_val);
     window_.global<Structure3DState>().set_structure_3d_phase_domain_max(hist.max_val);
-    window_.global<Structure3DState>().set_structure_3d_phase_halo_intensity(settings.halo_intensity);
-    window_.global<Structure3DState>().set_structure_3d_phase_halo_radius_ratio(settings.halo_radius_ratio);
+    window_.global<Structure3DState>().set_structure_3d_phase_halo_intensity(
+        settings.halo_intensity);
+    window_.global<Structure3DState>().set_structure_3d_phase_halo_radius_ratio(
+        settings.halo_radius_ratio);
     window_.global<Structure3DState>().set_structure_3d_atom_scale(settings.atom_scale);
-    window_.global<Structure3DState>().set_structure_3d_phase_dim_non_matching(settings.dim_non_matching);
-    window_.global<Structure3DState>().set_structure_3d_phase_hide_non_matching(settings.hide_non_matching);
+    window_.global<Structure3DState>().set_structure_3d_phase_dim_non_matching(
+        settings.dim_non_matching);
+    window_.global<Structure3DState>().set_structure_3d_phase_hide_non_matching(
+        settings.hide_non_matching);
     window_.global<Structure3DState>().set_structure_3d_phase_matching_atoms(static_cast<int>(
         settings.is_2d_mode ? heatmap.matching_atom_count : hist.matching_atom_count));
     window_.global<Structure3DState>().set_structure_3d_phase_total_atoms(
@@ -291,9 +298,12 @@ void Structure3DController::syncPhaseSearchToWindow() {
     window_.global<Structure3DState>().set_structure_3d_phase_histogram_counts(counts_model);
 
     window_.global<Structure3DState>().set_structure_3d_phase_is_2d_mode(settings.is_2d_mode);
-    window_.global<Structure3DState>().set_structure_3d_phase_descriptor_y(static_cast<int>(settings.descriptor_y));
-    window_.global<Structure3DState>().set_structure_3d_phase_min_threshold_y(settings.min_threshold_y);
-    window_.global<Structure3DState>().set_structure_3d_phase_max_threshold_y(settings.max_threshold_y);
+    window_.global<Structure3DState>().set_structure_3d_phase_descriptor_y(
+        static_cast<int>(settings.descriptor_y));
+    window_.global<Structure3DState>().set_structure_3d_phase_min_threshold_y(
+        settings.min_threshold_y);
+    window_.global<Structure3DState>().set_structure_3d_phase_max_threshold_y(
+        settings.max_threshold_y);
     window_.global<Structure3DState>().set_structure_3d_phase_domain_min_y(heatmap.min_y);
     window_.global<Structure3DState>().set_structure_3d_phase_domain_max_y(heatmap.max_y);
     window_.global<Structure3DState>().set_structure_3d_phase_descriptor_name_y(

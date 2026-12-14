@@ -22,8 +22,8 @@ namespace correlation::calculators {
  * @brief Configuration parameters for Centrosymmetry Parameter (CSP) calculation.
  */
 struct CSPParams {
-  std::size_t num_neighbors{12U}; ///< Even neighbor count (12 for FCC, 8 for BCC).
-  std::size_t num_bins{100U};     ///< Histogram bin count for distribution output.
+  std::size_t num_neighbors{12U};               ///< Even neighbor count (12 for FCC, 8 for BCC).
+  std::size_t num_bins{100U};                   ///< Histogram bin count for distribution output.
   real_t max_domain{static_cast<real_t>(25.0)}; ///< Upper domain bound for CSP histogram (A^2).
 };
 

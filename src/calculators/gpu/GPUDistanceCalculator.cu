@@ -251,9 +251,8 @@ distanceKernel(GPUAtomData<T> atoms, GPUBinData bins, GPULattice<T> lattice, GPU
 
         // Enforce half-space for self-image pairs (i == j) to prevent double-counting +shift/-shift
         // in small cells (K == 1).
-        bool const is_neg_or_zero_shift =
-            (shift_x < 0) || (shift_x == 0 && shift_y < 0) ||
-            (shift_x == 0 && shift_y == 0 && shift_z <= 0);
+        bool const is_neg_or_zero_shift = (shift_x < 0) || (shift_x == 0 && shift_y < 0) ||
+                                          (shift_x == 0 && shift_y == 0 && shift_z <= 0);
         bool const zero_disp = is_neg_or_zero_shift;
 
         processBin<WriteBonds, T>(i_val,
@@ -496,7 +495,7 @@ void executeTwoPassBonds(const TwoPassExecutionContext<T> &ctx,
   unsigned long long h_bond_count = 0;
   d_bond_counter.copyToHost(&h_bond_count, 1);
 
-  std::size_t const bond_count_sz = static_cast<std::size_t>(h_bond_count);
+  auto const bond_count_sz = static_cast<std::size_t>(h_bond_count);
   correlation::core::gpu::DeviceBuffer<GPUBond<T>> d_bonds(bond_count_sz);
   d_bond_counter.setScalar(zero_val);
 

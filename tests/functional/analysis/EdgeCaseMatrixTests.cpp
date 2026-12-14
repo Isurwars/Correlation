@@ -22,7 +22,6 @@
 #include <cstddef>
 #include <exception>
 #include <gtest/gtest.h>
-#include <limits>
 #include <ranges>
 #include <stdexcept>
 #include <string>

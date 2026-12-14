@@ -17,6 +17,7 @@
 
 namespace {
 
+using correlation::real_t;
 using correlation::calculators::FiniteDifferenceScheme;
 using correlation::calculators::FrozenPhononCalculator;
 using correlation::calculators::FrozenPhononParams;
@@ -34,43 +35,43 @@ constexpr double K_KB_EV_PER_K = 8.617333262e-5;
  */
 class HarmonicChainMockMLIP final : public MLIPInterface {
 public:
-  HarmonicChainMockMLIP(double kx, double ky, double kz, double eq_spacing)
-      : kx_(kx), ky_(ky), kz_(kz), eq_spacing_(eq_spacing) {}
+  HarmonicChainMockMLIP(double k_x, double k_y, double k_z, double eq_spacing)
+      : kx_(k_x), ky_(k_y), kz_(k_z), eq_spacing_(eq_spacing) {}
 
   [[nodiscard]] std::string getModelName() const override { return "HarmonicChainMock"; }
 
   [[nodiscard]] MLIPOutput evaluate(const Cell &cell) const override {
     MLIPOutput out;
     const auto &atoms = cell.atoms();
-    const size_t n = atoms.size();
-    out.forces.assign(n, Vector3<real_t>{0.0, 0.0, 0.0});
-    if (n < 2) {
+    const size_t num_atoms = atoms.size();
+    out.forces.assign(num_atoms, Vector3<real_t>{0.0, 0.0, 0.0});
+    if (num_atoms < 2) {
       return out;
     }
 
-    const double lx = static_cast<double>(cell.latticeVectors()[0].x());
-    for (size_t i = 0; i < n; ++i) {
-      const size_t next = (i + 1) % n;
-      double dx =
-          static_cast<double>(atoms[next].position().x()) - static_cast<double>(atoms[i].position().x());
-      dx -= lx * std::round(dx / lx);
-      const double stretch_x = dx - eq_spacing_;
+    const auto len_x = static_cast<double>(cell.latticeVectors()[0].x());
+    for (size_t i = 0; i < num_atoms; ++i) {
+      const size_t next = (i + 1) % num_atoms;
+      double delta_x = static_cast<double>(atoms[next].position().x()) -
+                       static_cast<double>(atoms[i].position().x());
+      delta_x -= len_x * std::round(delta_x / len_x);
+      const double stretch_x = delta_x - eq_spacing_;
 
-      const double dy =
-          static_cast<double>(atoms[next].position().y()) - static_cast<double>(atoms[i].position().y());
-      const double dz =
-          static_cast<double>(atoms[next].position().z()) - static_cast<double>(atoms[i].position().z());
+      const double delta_y = static_cast<double>(atoms[next].position().y()) -
+                             static_cast<double>(atoms[i].position().y());
+      const double delta_z = static_cast<double>(atoms[next].position().z()) -
+                             static_cast<double>(atoms[i].position().z());
 
-      const double fx = kx_ * stretch_x;
-      const double fy = ky_ * dy;
-      const double fz = kz_ * dz;
+      const double force_x = kx_ * stretch_x;
+      const double force_y = ky_ * delta_y;
+      const double force_z = kz_ * delta_z;
 
-      out.forces[i][0] += static_cast<real_t>(fx);
-      out.forces[i][1] += static_cast<real_t>(fy);
-      out.forces[i][2] += static_cast<real_t>(fz);
-      out.forces[next][0] -= static_cast<real_t>(fx);
-      out.forces[next][1] -= static_cast<real_t>(fy);
-      out.forces[next][2] -= static_cast<real_t>(fz);
+      out.forces[i][0] += static_cast<real_t>(force_x);
+      out.forces[i][1] += static_cast<real_t>(force_y);
+      out.forces[i][2] += static_cast<real_t>(force_z);
+      out.forces[next][0] -= static_cast<real_t>(force_x);
+      out.forces[next][1] -= static_cast<real_t>(force_y);
+      out.forces[next][2] -= static_cast<real_t>(force_z);
     }
     return out;
   }
@@ -87,34 +88,33 @@ private:
  */
 class SimpleCubicHarmonicMLIP final : public MLIPInterface {
 public:
-  SimpleCubicHarmonicMLIP(double k_spring, double lattice_a)
-      : k_(k_spring), a_(lattice_a) {}
+  SimpleCubicHarmonicMLIP(double k_spring, double lattice_a) : k_(k_spring), a_(lattice_a) {}
 
   [[nodiscard]] std::string getModelName() const override { return "SimpleCubicHarmonic"; }
 
   [[nodiscard]] MLIPOutput evaluate(const Cell &cell) const override {
     MLIPOutput out;
     const auto &atoms = cell.atoms();
-    const size_t n = atoms.size();
-    out.forces.assign(n, Vector3<real_t>{0.0, 0.0, 0.0});
+    const size_t num_atoms = atoms.size();
+    out.forces.assign(num_atoms, Vector3<real_t>{0.0, 0.0, 0.0});
 
     const double r_cut = a_ * 1.15;
-    for (size_t i = 0; i < n; ++i) {
-      for (size_t j = i + 1; j < n; ++j) {
+    for (size_t i = 0; i < num_atoms; ++i) {
+      for (size_t j = i + 1; j < num_atoms; ++j) {
         const auto d_vec = cell.minimumImage(atoms[j].position() - atoms[i].position());
-        const double dist = static_cast<double>(correlation::math::norm(d_vec));
+        const auto dist = static_cast<double>(correlation::math::norm(d_vec));
         if (dist > 1e-6 && dist < r_cut) {
           // Isotropic harmonic bond spring anchored to ideal neighbor vector
-          const double dx = static_cast<double>(d_vec.x());
-          const double dy = static_cast<double>(d_vec.y());
-          const double dz = static_cast<double>(d_vec.z());
-          const double ux = std::round(dx / a_) * a_;
-          const double uy = std::round(dy / a_) * a_;
-          const double uz = std::round(dz / a_) * a_;
+          const auto delta_x = static_cast<double>(d_vec.x());
+          const auto delta_y = static_cast<double>(d_vec.y());
+          const auto delta_z = static_cast<double>(d_vec.z());
+          const double ideal_x = std::round(delta_x / a_) * a_;
+          const double ideal_y = std::round(delta_y / a_) * a_;
+          const double ideal_z = std::round(delta_z / a_) * a_;
 
-          const Vector3<real_t> force{static_cast<real_t>(k_ * (dx - ux)),
-                                      static_cast<real_t>(k_ * (dy - uy)),
-                                      static_cast<real_t>(k_ * (dz - uz))};
+          const Vector3<real_t> force{static_cast<real_t>(k_ * (delta_x - ideal_x)),
+                                      static_cast<real_t>(k_ * (delta_y - ideal_y)),
+                                      static_cast<real_t>(k_ * (delta_z - ideal_z))};
           out.forces[i] += force;
           out.forces[j] -= force;
         }
@@ -129,7 +129,8 @@ private:
 };
 
 TEST(FrozenPhononCalculatorTests, RegisteredInCalculatorFactory) {
-  const auto *by_short = correlation::calculators::CalculatorFactory::instance().getCalculator("Phonon");
+  const auto *by_short =
+      correlation::calculators::CalculatorFactory::instance().getCalculator("Phonon");
   const auto *by_name = correlation::calculators::CalculatorFactory::instance().getCalculator(
       "Frozen Phonon (Harmonic)");
   ASSERT_NE(by_short, nullptr);
@@ -138,16 +139,79 @@ TEST(FrozenPhononCalculatorTests, RegisteredInCalculatorFactory) {
   EXPECT_FALSE(by_short->isTrajectoryCalculator());
 }
 
+void verifyGammaFrequenciesZero(const std::vector<double> &frequencies_thz) {
+  for (const double freq : frequencies_thz) {
+    EXPECT_NEAR(freq, 0.0, 1e-3);
+  }
+}
+
+void verifyMonatomicDispersion(const correlation::calculators::FrozenPhononResult &res,
+                               double spring_x, double spring_y, double spring_z, double m_si) {
+  verifyGammaFrequenciesZero(res.gamma_modes.frequencies_thz);
+  for (size_t idx = 0; idx < res.dispersion.q_points.size(); ++idx) {
+    const double q_x = res.dispersion.q_points[idx].x();
+    const double sin_pi_q = std::abs(std::sin(std::numbers::pi * q_x));
+    const double exp_z = 2.0 * std::sqrt(spring_z / m_si) * sin_pi_q * K_TO_THZ;
+    const double exp_y = 2.0 * std::sqrt(spring_y / m_si) * sin_pi_q * K_TO_THZ;
+    const double exp_x = 2.0 * std::sqrt(spring_x / m_si) * sin_pi_q * K_TO_THZ;
+    EXPECT_NEAR(res.dispersion.bands_thz[idx][0], exp_z, 1e-2);
+    EXPECT_NEAR(res.dispersion.bands_thz[idx][1], exp_y, 1e-2);
+    EXPECT_NEAR(res.dispersion.bands_thz[idx][2], exp_x, 1e-2);
+  }
+}
+
+void verifyDiatomicDosSumRule(const correlation::analysis::Histogram &phonon_dos) {
+  ASSERT_TRUE(phonon_dos.partials.contains("Total"));
+  ASSERT_TRUE(phonon_dos.partials.contains("Si"));
+  ASSERT_TRUE(phonon_dos.partials.contains("O"));
+  const auto &tot = phonon_dos.partials.at("Total");
+  const auto &si_p = phonon_dos.partials.at("Si");
+  const auto &o_p = phonon_dos.partials.at("O");
+  double area = 0.0;
+  const double delta_e =
+      static_cast<double>(phonon_dos.bins[1]) - static_cast<double>(phonon_dos.bins[0]);
+  for (size_t bin_idx = 0; bin_idx < tot.size(); ++bin_idx) {
+    EXPECT_NEAR(static_cast<double>(si_p[bin_idx] + o_p[bin_idx]),
+                static_cast<double>(tot[bin_idx]), 1e-4);
+    area += static_cast<double>(tot[bin_idx]) * delta_e;
+  }
+  EXPECT_NEAR(area, 1.0, 1e-3);
+}
+
+void verifyMatrixSymmetry(const std::vector<double> &force_const, size_t dim) {
+  for (size_t i = 0; i < dim; ++i) {
+    for (size_t j = i + 1; j < dim; ++j) {
+      EXPECT_NEAR(force_const[i * dim + j], force_const[j * dim + i], 1e-13);
+    }
+  }
+}
+
+void verifySymmetryAndRowSums(const std::vector<double> &force_const, size_t num_atoms,
+                              size_t dim) {
+  verifyMatrixSymmetry(force_const, dim);
+  for (size_t i = 0; i < num_atoms; ++i) {
+    for (size_t alpha = 0; alpha < 3; ++alpha) {
+      for (size_t beta = 0; beta < 3; ++beta) {
+        double sum = 0.0;
+        for (size_t j = 0; j < num_atoms; ++j) {
+          sum += force_const[(3 * i + alpha) * dim + (3 * j + beta)];
+        }
+        EXPECT_NEAR(sum, 0.0, 1e-12);
+      }
+    }
+  }
+}
+
 TEST(FrozenPhononCalculatorTests, AnalyticMonatomicChainDispersionMatchesExactFormula) {
   // 1 Si atom in a = 3.0 A primitive cell, replicated 4x1x1
   Cell prim(Vector3<real_t>{3.0, 0.0, 0.0}, Vector3<real_t>{0.0, 12.0, 0.0},
             Vector3<real_t>{0.0, 0.0, 12.0});
   prim.addAtom("Si", Vector3<real_t>{0.0, 0.0, 0.0});
 
-  constexpr double KX = 10.0;
-  constexpr double KY = 4.0;
-  constexpr double KZ = 2.0;
-  HarmonicChainMockMLIP model(KX, KY, KZ, 3.0);
+  constexpr double SPRING_X = 10.0;
+  constexpr double SPRING_Y = 4.0;
+  constexpr double SPRING_Z = 2.0;
+  HarmonicChainMockMLIP model(SPRING_X, SPRING_Y, SPRING_Z, 3.0);
 
   FrozenPhononParams params;
   params.model = &model;
@@ -155,29 +219,20 @@ TEST(FrozenPhononCalculatorTests, AnalyticMonatomicChainDispersionMatchesExactFo
   params.supercell_dims = {4, 1, 1};
   params.q_mesh = {8, 1, 1};
   params.band_path = {
-      QPointPathSegment{{0.0, 0.0, 0.0}, {0.5, 0.0, 0.0}, "G", "X", 11},
+      QPointPathSegment{.start = {0.0, 0.0, 0.0},
+                        .end = {0.5, 0.0, 0.0},
+                        .start_label = "G",
+                        .end_label = "X",
+                        .num_points = 11},
   };
 
   const auto res = FrozenPhononCalculator::calculate(prim, params);
   ASSERT_EQ(res.gamma_modes.frequencies_thz.size(), 3U);
-  for (const double f : res.gamma_modes.frequencies_thz) {
-    EXPECT_NEAR(f, 0.0, 1e-3);
-  }
   EXPECT_EQ(res.imaginary_mode_count, 0U);
 
-  const double m_si = static_cast<double>(correlation::physics::getAtomicMass("Si"));
+  const auto m_si = static_cast<double>(correlation::physics::getAtomicMass("Si"));
   ASSERT_EQ(res.dispersion.q_points.size(), 11U);
-  for (size_t idx = 0; idx < res.dispersion.q_points.size(); ++idx) {
-    const double qx = res.dispersion.q_points[idx].x();
-    const double sin_pi_q = std::abs(std::sin(std::numbers::pi * qx));
-    const double exp_z = 2.0 * std::sqrt(KZ / m_si) * sin_pi_q * K_TO_THZ;
-    const double exp_y = 2.0 * std::sqrt(KY / m_si) * sin_pi_q * K_TO_THZ;
-    const double exp_x = 2.0 * std::sqrt(KX / m_si) * sin_pi_q * K_TO_THZ;
-
-    EXPECT_NEAR(res.dispersion.bands_thz[idx][0], exp_z, 1e-2);
-    EXPECT_NEAR(res.dispersion.bands_thz[idx][1], exp_y, 1e-2);
-    EXPECT_NEAR(res.dispersion.bands_thz[idx][2], exp_x, 1e-2);
-  }
+  verifyMonatomicDispersion(res, SPRING_X, SPRING_Y, SPRING_Z, m_si);
 
   // Forward difference matches central difference on purely harmonic potential
   params.diff_scheme = FiniteDifferenceScheme::Forward;
@@ -192,8 +247,8 @@ TEST(FrozenPhononCalculatorTests, AnalyticDiatomicChainOpticalBranchAndPartialDo
   prim.addAtom("Si", Vector3<real_t>{0.0, 0.0, 0.0});
   prim.addAtom("O", Vector3<real_t>{2.0, 0.0, 0.0});
 
-  constexpr double KX = 12.0;
-  HarmonicChainMockMLIP model(KX, 3.0, 3.0, 2.0);
+  constexpr double SPRING_X = 12.0;
+  HarmonicChainMockMLIP model(SPRING_X, 3.0, 3.0, 2.0);
 
   FrozenPhononParams params;
   params.model = &model;
@@ -201,75 +256,47 @@ TEST(FrozenPhononCalculatorTests, AnalyticDiatomicChainOpticalBranchAndPartialDo
   params.supercell_dims = {4, 1, 1};
   params.q_mesh = {12, 1, 1};
   params.band_path = {
-      QPointPathSegment{{0.0, 0.0, 0.0}, {0.5, 0.0, 0.0}, "G", "X", 5},
+      QPointPathSegment{.start = {0.0, 0.0, 0.0},
+                        .end = {0.5, 0.0, 0.0},
+                        .start_label = "G",
+                        .end_label = "X",
+                        .num_points = 5},
   };
 
   const auto res = FrozenPhononCalculator::calculate(prim, params);
-  const double m_si = static_cast<double>(correlation::physics::getAtomicMass("Si"));
-  const double m_o = static_cast<double>(correlation::physics::getAtomicMass("O"));
+  const auto m_si = static_cast<double>(correlation::physics::getAtomicMass("Si"));
+  const auto m_o = static_cast<double>(correlation::physics::getAtomicMass("O"));
 
-  // Highest Gamma optical mode = sqrt(2 * KX * (1/m_Si + 1/m_O)) * K_TO_THZ
-  const double expected_opt_gamma = std::sqrt(2.0 * KX * (1.0 / m_si + 1.0 / m_o)) * K_TO_THZ;
+  // Highest Gamma optical mode = sqrt(2 * SPRING_X * (1/m_Si + 1/m_O)) * K_TO_THZ
+  const double expected_opt_gamma = std::sqrt(2.0 * SPRING_X * (1.0 / m_si + 1.0 / m_o)) * K_TO_THZ;
   EXPECT_NEAR(res.gamma_modes.frequencies_thz[5], expected_opt_gamma, 2e-2);
 
-  // Zone-boundary (q=0.5) longitudinal modes: sqrt(2*KX/m_Si) and sqrt(2*KX/m_O)
-  const double expected_zb_ac = std::sqrt(2.0 * KX / m_si) * K_TO_THZ;
-  const double expected_zb_opt = std::sqrt(2.0 * KX / m_o) * K_TO_THZ;
-  const auto &zb = res.dispersion.bands_thz.back();
-  EXPECT_NEAR(zb[4], expected_zb_ac, 2e-2);
-  EXPECT_NEAR(zb[5], expected_zb_opt, 2e-2);
+  // Zone-boundary (q=0.5) longitudinal modes: sqrt(2*SPRING_X/m_Si) and sqrt(2*SPRING_X/m_O)
+  const double expected_zb_ac = std::sqrt(2.0 * SPRING_X / m_si) * K_TO_THZ;
+  const double expected_zb_opt = std::sqrt(2.0 * SPRING_X / m_o) * K_TO_THZ;
+  const auto &zone_bound = res.dispersion.bands_thz.back();
+  EXPECT_NEAR(zone_bound[4], expected_zb_ac, 2e-2);
+  EXPECT_NEAR(zone_bound[5], expected_zb_opt, 2e-2);
 
-  // Partial DOS sum rule & area normalization
-  ASSERT_TRUE(res.phonon_dos.partials.contains("Total"));
-  ASSERT_TRUE(res.phonon_dos.partials.contains("Si"));
-  ASSERT_TRUE(res.phonon_dos.partials.contains("O"));
-  const auto &tot = res.phonon_dos.partials.at("Total");
-  const auto &si_p = res.phonon_dos.partials.at("Si");
-  const auto &o_p = res.phonon_dos.partials.at("O");
-  double area = 0.0;
-  const double de =
-      static_cast<double>(res.phonon_dos.bins[1]) - static_cast<double>(res.phonon_dos.bins[0]);
-  for (size_t b = 0; b < tot.size(); ++b) {
-    EXPECT_NEAR(static_cast<double>(si_p[b] + o_p[b]), static_cast<double>(tot[b]), 1e-4);
-    area += static_cast<double>(tot[b]) * de;
-  }
-  EXPECT_NEAR(area, 1.0, 1e-3);
+  verifyDiatomicDosSumRule(res.phonon_dos);
 }
 
 TEST(FrozenPhononCalculatorTests, EnforceSymmetryAndASRRestoresZeroAcousticModes) {
-  constexpr size_t N = 4;
-  constexpr size_t DIM = 3 * N;
-  std::vector<double> fc(DIM * DIM, 0.0);
+  constexpr size_t NUM_ATOMS = 4;
+  constexpr size_t DIM = 3 * NUM_ATOMS;
+  std::vector<double> force_const(DIM * DIM, 0.0);
   // Construct noisy, asymmetric matrix with non-zero row sums
   for (size_t i = 0; i < DIM; ++i) {
-    fc[i * DIM + i] = 10.0;
+    force_const[i * DIM + i] = 10.0;
     for (size_t j = 0; j < DIM; ++j) {
       if (i != j) {
-        fc[i * DIM + j] = -0.3 + 0.05 * static_cast<double>((i * 7 + j * 3) % 5);
+        force_const[i * DIM + j] = -0.3 + 0.05 * static_cast<double>((i * 7 + j * 3) % 5);
       }
     }
   }
 
-  FrozenPhononCalculator::enforceSymmetryAndASR(fc, N, N, true, true);
-
-  // Check exact symmetry
-  for (size_t i = 0; i < DIM; ++i) {
-    for (size_t j = i + 1; j < DIM; ++j) {
-      EXPECT_NEAR(fc[i * DIM + j], fc[j * DIM + i], 1e-13);
-    }
-  }
-  // Check exact translational row sum = 0 for every (i, a, b)
-  for (size_t i = 0; i < N; ++i) {
-    for (size_t a = 0; a < 3; ++a) {
-      for (size_t b = 0; b < 3; ++b) {
-        double sum = 0.0;
-        for (size_t j = 0; j < N; ++j) {
-          sum += fc[(3 * i + a) * DIM + (3 * j + b)];
-        }
-        EXPECT_NEAR(sum, 0.0, 1e-12);
-      }
-    }
-  }
+  FrozenPhononCalculator::enforceSymmetryAndASR(force_const, NUM_ATOMS, NUM_ATOMS, true, true);
+  verifySymmetryAndRowSums(force_const, NUM_ATOMS, DIM);
 }
 
 TEST(FrozenPhononCalculatorTests, ImaginaryModesAndDulongPetitThermodynamics) {
@@ -291,12 +318,12 @@ TEST(FrozenPhononCalculatorTests, ImaginaryModesAndDulongPetitThermodynamics) {
   ASSERT_EQ(res.thermodynamics.size(), 3U);
 
   // T = 0 K: F = U = ZPE > 0, S = 0, C_v = 0
-  const auto &t0 = res.thermodynamics[0];
-  EXPECT_GT(t0.zpe_ev_per_atom, 0.0);
-  EXPECT_NEAR(t0.free_energy_ev_per_atom, t0.zpe_ev_per_atom, 1e-12);
-  EXPECT_NEAR(t0.internal_energy_ev_per_atom, t0.zpe_ev_per_atom, 1e-12);
-  EXPECT_DOUBLE_EQ(t0.entropy_kb_per_atom, 0.0);
-  EXPECT_DOUBLE_EQ(t0.heat_capacity_kb_per_atom, 0.0);
+  const auto &temp_0 = res.thermodynamics[0];
+  EXPECT_GT(temp_0.zpe_ev_per_atom, 0.0);
+  EXPECT_NEAR(temp_0.free_energy_ev_per_atom, temp_0.zpe_ev_per_atom, 1e-12);
+  EXPECT_NEAR(temp_0.internal_energy_ev_per_atom, temp_0.zpe_ev_per_atom, 1e-12);
+  EXPECT_DOUBLE_EQ(temp_0.entropy_kb_per_atom, 0.0);
+  EXPECT_DOUBLE_EQ(temp_0.heat_capacity_kb_per_atom, 0.0);
 
   // T = 300 K: F = U - T * k_B * S
   const auto &t300 = res.thermodynamics[1];
@@ -313,9 +340,7 @@ TEST(FrozenPhononCalculatorTests, ImaginaryModesAndDulongPetitThermodynamics) {
   // Pre-computed force-constant matrix with negative curvature -> imaginary mode count
   const auto mapping = FrozenPhononCalculator::buildSupercell(prim, {1, 1, 1});
   std::vector<double> saddle_fc = {
-      -5.0, 0.0, 0.0,
-      0.0,  4.0, 0.0,
-      0.0,  0.0, 4.0,
+      -5.0, 0.0, 0.0, 0.0, 4.0, 0.0, 0.0, 0.0, 4.0,
   };
   FrozenPhononParams saddle_params;
   saddle_params.temperatures_k = {static_cast<real_t>(300.0)};
@@ -331,8 +356,8 @@ TEST(FrozenPhononCalculatorTests, ImaginaryModesAndDulongPetitThermodynamics) {
  */
 class HarmonicLdosMockMLIP final : public MLIPInterface {
 public:
-  HarmonicLdosMockMLIP(double kx, double eq_spacing, double ldos_slope_x)
-      : force_model_(kx, 4.0, 2.0, eq_spacing), ldos_slope_x_(ldos_slope_x) {}
+  HarmonicLdosMockMLIP(double k_x, double eq_spacing, double ldos_slope_x)
+      : force_model_(k_x, 4.0, 2.0, eq_spacing), ldos_slope_x_(ldos_slope_x) {}
 
   [[nodiscard]] std::string getModelName() const override { return "HarmonicLdosMock"; }
 
@@ -340,16 +365,16 @@ public:
     eval_count_.fetch_add(1, std::memory_order_relaxed);
     MLIPOutput out = force_model_.evaluate(cell);
     constexpr size_t BINS = 16;
-    const size_t n = cell.atomCount();
+    const size_t num_atoms = cell.atomCount();
     out.ldos_bins = BINS;
     out.ldos_e_min = static_cast<real_t>(-4.0);
     out.ldos_e_max = static_cast<real_t>(4.0);
-    out.ldos.resize(n * BINS, static_cast<real_t>(0.0));
-    for (size_t i = 0; i < n; ++i) {
-      const double pos_x = static_cast<double>(cell.atoms()[i].position().x());
+    out.ldos.resize(num_atoms * BINS, static_cast<real_t>(0.0));
+    for (size_t i = 0; i < num_atoms; ++i) {
+      const auto pos_x = static_cast<double>(cell.atoms()[i].position().x());
       const double n_ef = std::max(0.1, 1.5 + ldos_slope_x_ * pos_x);
-      for (size_t b = 0; b < BINS; ++b) {
-        out.ldos[i * BINS + b] = static_cast<real_t>(n_ef);
+      for (size_t bin_idx = 0; bin_idx < BINS; ++bin_idx) {
+        out.ldos[i * BINS + bin_idx] = static_cast<real_t>(n_ef);
       }
     }
     return out;
@@ -364,6 +389,21 @@ private:
   double ldos_slope_x_;
   mutable std::atomic<size_t> eval_count_{0};
 };
+
+void verifyFermiDosGradients(const std::vector<double> &grads) {
+  EXPECT_NEAR(grads[0], 2.5, 1e-2);
+  EXPECT_NEAR(grads[1], 0.0, 1e-2);
+  EXPECT_NEAR(grads[2], 0.0, 1e-2);
+}
+
+void verifyJointEliashbergDiagnostics(const correlation::calculators::FrozenPhononResult &res) {
+  ASSERT_EQ(res.eliashberg_a2f.bins.size(), res.phonon_dos.bins.size());
+  ASSERT_TRUE(res.eliashberg_a2f.partials.contains("Total"));
+  ASSERT_TRUE(res.superconducting.has_eliashberg);
+  EXPECT_GT(res.superconducting.lambda, static_cast<real_t>(0.0));
+  EXPECT_GT(res.superconducting.omega_log_mev, static_cast<real_t>(0.0));
+  verifyFermiDosGradients(res.fermi_dos_gradients);
+}
 
 TEST(FrozenPhononCalculatorTests, JointEliashbergAndProgressCallbackZeroExtraEvaluations) {
   Cell prim(Vector3<real_t>{3.0, 0.0, 0.0}, Vector3<real_t>{0.0, 12.0, 0.0},
@@ -380,8 +420,9 @@ TEST(FrozenPhononCalculatorTests, JointEliashbergAndProgressCallbackZeroExtraEva
 
   std::vector<float> progress_vals;
   const auto res = FrozenPhononCalculator::calculate(
-      prim, params, nullptr,
-      [&progress_vals](float p, const std::string & /*msg*/) { progress_vals.push_back(p); });
+      prim, params, nullptr, [&progress_vals](float progress, const std::string & /*msg*/) {
+        progress_vals.push_back(progress);
+      });
 
   // Central differences on 1 primitive atom = exactly 6 MLIP evaluations (zero extra for a2F!)
   EXPECT_EQ(model.evalCount(), 6U);
@@ -391,15 +432,7 @@ TEST(FrozenPhononCalculatorTests, JointEliashbergAndProgressCallbackZeroExtraEva
   EXPECT_GT(progress_vals.front(), 0.0F);
   EXPECT_FLOAT_EQ(progress_vals.back(), 1.0F);
 
-  // Joint a2F(w) and superconducting diagnostics populated on same energy grid as F(w)
-  ASSERT_EQ(res.eliashberg_a2f.bins.size(), res.phonon_dos.bins.size());
-  ASSERT_TRUE(res.eliashberg_a2f.partials.contains("Total"));
-  ASSERT_TRUE(res.superconducting.has_eliashberg);
-  EXPECT_GT(res.superconducting.lambda, static_cast<real_t>(0.0));
-  EXPECT_GT(res.superconducting.omega_log_mev, static_cast<real_t>(0.0));
-  EXPECT_NEAR(res.fermi_dos_gradients[0], 2.5, 1e-2);
-  EXPECT_NEAR(res.fermi_dos_gradients[1], 0.0, 1e-2);
-  EXPECT_NEAR(res.fermi_dos_gradients[2], 0.0, 1e-2);
+  verifyJointEliashbergDiagnostics(res);
 }
 
 } // namespace

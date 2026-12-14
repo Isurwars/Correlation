@@ -74,9 +74,9 @@ public:
    * @param[in] params Affine mapping configuration.
    * @return WignerSeitzResult with per-site occupancy, antisite flags, and defect totals.
    */
-  [[nodiscard]] static WignerSeitzResult calculatePerSite(const correlation::core::Cell &reference_cell,
-                                                          const correlation::core::Cell &current_cell,
-                                                          WignerSeitzParams params = {});
+  [[nodiscard]] static WignerSeitzResult
+  calculatePerSite(const correlation::core::Cell &reference_cell,
+                   const correlation::core::Cell &current_cell, WignerSeitzParams params = {});
 
   /**
    * @brief Computes Wigner-Seitz analysis and populates PropertyTable columns on current_cell:

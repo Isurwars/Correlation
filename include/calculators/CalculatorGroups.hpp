@@ -47,26 +47,16 @@ inline constexpr std::array<GroupDescriptor, 7> kCanonicalGroups = {{
 
 /// @brief Legacy and convenience CLI group slugs mapped to canonical group display names.
 inline constexpr std::array<std::pair<std::string_view, std::string_view>, 20> kCliGroupAliases = {{
-    {"radial", kDistributions},
-    {"angular", kDistributions},
-    {"spatial", kDistributions},
-    {"advanced", kDistributions},
-    {"diffraction", kScattering},
-    {"local_order", kLocalOrder},
-    {"local order", kLocalOrder},
-    {"order", kLocalOrder},
-    {"structural", kLocalOrder},
-    {"structural", kCrystalsDefects},
-    {"defects", kCrystalsDefects},
-    {"crystals-defects", kCrystalsDefects},
-    {"rings", kTopologyPorosity},
-    {"porosity", kTopologyPorosity},
-    {"dynamic", kDynamicsVibrations},
-    {"dynamical", kDynamicsVibrations},
-    {"vibrations", kDynamicsVibrations},
-    {"ml", kElectronicML},
-    {"machine-learning", kElectronicML},
-    {"machine learning", kElectronicML},
+    {"radial", kDistributions},          {"angular", kDistributions},
+    {"spatial", kDistributions},         {"advanced", kDistributions},
+    {"diffraction", kScattering},        {"local_order", kLocalOrder},
+    {"local order", kLocalOrder},        {"order", kLocalOrder},
+    {"structural", kLocalOrder},         {"structural", kCrystalsDefects},
+    {"defects", kCrystalsDefects},       {"crystals-defects", kCrystalsDefects},
+    {"rings", kTopologyPorosity},        {"porosity", kTopologyPorosity},
+    {"dynamic", kDynamicsVibrations},    {"dynamical", kDynamicsVibrations},
+    {"vibrations", kDynamicsVibrations}, {"ml", kElectronicML},
+    {"machine-learning", kElectronicML}, {"machine learning", kElectronicML},
 }};
 
 /**

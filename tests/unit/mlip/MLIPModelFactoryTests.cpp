@@ -55,8 +55,8 @@ TEST(MLIPModelFactoryTests, DetectBackendInspectsMagicHeaderAndExtensions) {
     out.write(magic.data(), static_cast<std::streamsize>(magic.size()));
   }
   EXPECT_EQ(MLIPModelFactory::detectBackend(temp_path.string()), MLIPBackend::OrbV3);
-  std::error_code ec;
-  std::filesystem::remove(temp_path, ec);
+  std::error_code error_code;
+  std::filesystem::remove(temp_path, error_code);
 }
 
 TEST(MLIPModelFactoryTests, BackendAvailabilityMatchesCompileFlags) {

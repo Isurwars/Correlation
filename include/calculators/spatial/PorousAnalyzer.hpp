@@ -38,7 +38,8 @@ struct PorousAnalysisParams {
   std::size_t psd_bins{80U};     ///< Number of bins for Gelb-Gubbins PSD histogram.
   bool compute_psd{true};        ///< Enable Gelb-Gubbins geometric PSD calculation.
   bool compute_tortuosity{true}; ///< Enable directional Dijkstra tortuosity & skeleton extraction.
-  std::unordered_map<std::string, float> custom_radii; ///< Optional per-element vdW radius overrides.
+  std::unordered_map<std::string, float>
+      custom_radii; ///< Optional per-element vdW radius overrides.
 };
 
 /**

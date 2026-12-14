@@ -8,12 +8,10 @@
 
 #include "app/viewmodel/PhaseSearchService.hpp"
 #include "app/viewmodel/phase/PhaseInternalHelpers.hpp"
-#include "core/Trajectory.hpp"
 
 #include <cstddef>
 #include <memory>
 #include <mutex>
-#include <optional>
 
 namespace correlation::app {
 

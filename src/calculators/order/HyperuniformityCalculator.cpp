@@ -33,9 +33,9 @@ struct alignas(64) PairMomentAccum {
 };
 
 [[nodiscard]] std::map<std::string, correlation::analysis::Histogram>
-buildExactPairHyperuniformityHistograms(std::span<const real_t> radii, double volume,
-                                        size_t num_atoms,
-                                        const tbb::enumerable_thread_specific<PairMomentAccum> &ets) {
+buildExactPairHyperuniformityHistograms(
+    std::span<const real_t> radii, double volume, size_t num_atoms,
+    const tbb::enumerable_thread_specific<PairMomentAccum> &ets) {
   const size_t num_bins = radii.size();
   std::vector<double> total_c0(num_bins, 0.0);
   std::vector<double> total_r1(num_bins, 0.0);
@@ -184,29 +184,29 @@ HyperuniformityCalculator::calculate(const correlation::core::Cell &cell,
   });
 
   // Exact Torquato-Stillinger O(N_pairs + N_R) prefix-sum pair accumulation via cell list.
-  DistanceCalculator::forEachPairWithin(
-      cell, pair_cutoff, false,
-      [&](size_t /*atom_a*/, size_t /*atom_b*/, real_t d_sq,
-          const math::Vector3<real_t> & /*r_ij*/) {
-        if (d_sq <= static_cast<real_t>(0.0)) {
-          return;
-        }
-        const double dist = std::sqrt(static_cast<double>(d_sq));
-        const double half_r = 0.5 * dist;
-        if (half_r >= static_cast<double>(max_radius)) {
-          return;
-        }
-        size_t bin_idx = 0U;
-        if (half_r > r_min_d) {
-          bin_idx = static_cast<size_t>(std::floor((half_r - r_min_d) * inv_dr_d));
-        }
-        if (bin_idx < num_bins) {
-          auto &local = ets.local();
-          local.sum_c0[bin_idx] += 1.0;
-          local.sum_r1[bin_idx] += dist;
-          local.sum_r3[bin_idx] += dist * dist * dist;
-        }
-      });
+  DistanceCalculator::forEachPairWithin(cell, pair_cutoff, false,
+                                        [&](size_t /*atom_a*/, size_t /*atom_b*/, real_t d_sq,
+                                            const math::Vector3<real_t> & /*r_ij*/) {
+                                          if (d_sq <= static_cast<real_t>(0.0)) {
+                                            return;
+                                          }
+                                          const double dist = std::sqrt(static_cast<double>(d_sq));
+                                          const double half_r = 0.5 * dist;
+                                          if (half_r >= static_cast<double>(max_radius)) {
+                                            return;
+                                          }
+                                          size_t bin_idx = 0U;
+                                          if (half_r > r_min_d) {
+                                            bin_idx = static_cast<size_t>(
+                                                std::floor((half_r - r_min_d) * inv_dr_d));
+                                          }
+                                          if (bin_idx < num_bins) {
+                                            auto &local = ets.local();
+                                            local.sum_c0[bin_idx] += 1.0;
+                                            local.sum_r1[bin_idx] += dist;
+                                            local.sum_r3[bin_idx] += dist * dist * dist;
+                                          }
+                                        });
 
   return buildExactPairHyperuniformityHistograms(radii, volume, atoms.size(), ets);
 }

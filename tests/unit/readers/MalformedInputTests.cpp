@@ -188,7 +188,7 @@ TEST(MalformedInputTests, CrlfBomAndEmbeddedNulBytesHandledByAllReaders) {
 
 TEST(MalformedInputTests, HugeSingleLineHandledByAllReaders) {
   const ScopedTempDir temp_dir("huge_line");
-  std::string payload(65536U, 'A');
+  const std::string payload(65536U, 'A');
   const auto file_path = writeBytesFile(temp_dir.path(), "longline.dat", payload);
   runAllReadersOnFile(file_path.string());
 }

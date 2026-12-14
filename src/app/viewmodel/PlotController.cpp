@@ -11,7 +11,6 @@
 #include "app/formatters/PlotSeriesManager.hpp"
 #include "app/formatters/PlotTableFormatter.hpp"
 #include "app/services/TrajectoryLoader.hpp"
-#include "app/viewmodel/PlotExportManager.hpp"
 #include "app/viewmodel/PlotMarkerManager.hpp"
 #include "app/viewmodel/PlotRenderPipeline.hpp"
 #include "app/viewmodel/PlotViewportNavigator.hpp"

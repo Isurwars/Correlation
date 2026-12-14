@@ -7,9 +7,9 @@
  */
 
 #include "core/Cell.hpp"
+#include "render3d/Camera3D.hpp"
 #include "render3d/ElementColors.hpp"
 #include "render3d/PolyhedraBuilder.hpp"
-#include "render3d/Camera3D.hpp"
 #include "render3d/Scene3D.hpp"
 #include "render3d/cpu/SoftwareFramebuffer.hpp"
 #include "render3d/cpu/SoftwareRasterizer.hpp"
@@ -204,6 +204,19 @@ TEST(Scene3DTests, SetAtomScaleUpdatesRadiiAndClamps) {
   EXPECT_FLOAT_EQ(scene->atomScale(), 0.05F);
 }
 
+namespace {
+
+void verifyLicoricePresetRadii(Scene3D &scene) {
+  scene.applyRepresentationPreset(RepresentationPreset::Licorice);
+  EXPECT_FLOAT_EQ(scene.atoms()[0].radius, 0.16F);
+  EXPECT_FLOAT_EQ(scene.bondRadius(), 0.16F);
+  if (!scene.bonds().empty()) {
+    EXPECT_FLOAT_EQ(scene.bonds()[0].radius, 0.16F);
+  }
+}
+
+} // namespace
+
 TEST(Scene3DTests, RepresentationPresetsUpdateRadii) {
   core::Cell cell;
   cell.addAtom("Si", math::Vector3<real_t>(0.0F, 0.0F, 0.0F));
@@ -214,12 +227,7 @@ TEST(Scene3DTests, RepresentationPresetsUpdateRadii) {
   scene->applyRepresentationPreset(RepresentationPreset::SpaceFilling);
   EXPECT_FLOAT_EQ(scene->atomScale(), 1.0F);
 
-  scene->applyRepresentationPreset(RepresentationPreset::Licorice);
-  EXPECT_FLOAT_EQ(scene->atoms()[0].radius, 0.16F);
-  EXPECT_FLOAT_EQ(scene->bondRadius(), 0.16F);
-  if (!scene->bonds().empty()) {
-    EXPECT_FLOAT_EQ(scene->bonds()[0].radius, 0.16F);
-  }
+  verifyLicoricePresetRadii(*scene);
 
   scene->applyRepresentationPreset(RepresentationPreset::Polyhedra);
   EXPECT_FLOAT_EQ(scene->bondRadius(), 0.10F);

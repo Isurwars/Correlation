@@ -217,8 +217,7 @@ struct MetricNeighborGrid {
 
 real_t computeSingleAtomEntropy(const std::vector<real_t> &atom_distances,
                                 const correlation::core::Cell &cell,
-                                const LocalEntropyParams &params,
-                                std::vector<real_t> &g_accum) {
+                                const LocalEntropyParams &params, std::vector<real_t> &g_accum) {
   real_t const cutoff = params.cutoff;
   real_t const sigma = params.sigma;
 
@@ -230,8 +229,7 @@ real_t computeSingleAtomEntropy(const std::vector<real_t> &atom_distances,
 
   // Choose grid step <= min(0.02, sigma/5) dividing cutoff evenly so trapezoidal endpoint is exact.
   const real_t target_dr = std::min(static_cast<real_t>(0.02), sigma / static_cast<real_t>(5.0));
-  const auto num_steps =
-      std::max<size_t>(100U, static_cast<size_t>(std::ceil(cutoff / target_dr)));
+  const auto num_steps = std::max<size_t>(100U, static_cast<size_t>(std::ceil(cutoff / target_dr)));
   const real_t dr_val = cutoff / static_cast<real_t>(num_steps);
 
   real_t integral = 0.0;

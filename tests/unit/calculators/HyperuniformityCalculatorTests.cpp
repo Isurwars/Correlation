@@ -365,6 +365,30 @@ TEST_F(HyperuniformityCalculatorTests, CalculatorInterfaceIsCorrect) {
 // Scalar Hyperuniformity Diagnostics & Classification Tests
 // =============================================================================
 
+namespace {
+
+void verifyRealSpaceVerdict(const std::vector<real_t> &radii, const std::vector<real_t> &sigma2,
+                            const std::vector<real_t> &chi, double expected_beta,
+                            int expected_severity, std::string_view expected_label) {
+  const auto diag = HyperuniformityCalculator::computeRealSpaceDiagnostics(radii, sigma2, chi);
+  ASSERT_TRUE(diag.has_real_space);
+  EXPECT_NEAR(diag.variance_exponent_beta, expected_beta, 1e-2);
+  const auto verdict = HyperuniformityCalculator::classifyHyperuniformity(diag);
+  EXPECT_EQ(verdict.severity_level, expected_severity);
+  EXPECT_EQ(verdict.label, expected_label);
+}
+
+void verifyReciprocalVerdict(const std::vector<real_t> &q_bins, const std::vector<real_t> &sq_vals,
+                             int expected_severity, std::string_view expected_label) {
+  const auto diag = HyperuniformityCalculator::computeReciprocalDiagnostics(q_bins, sq_vals);
+  ASSERT_TRUE(diag.has_reciprocal_space);
+  const auto verdict = HyperuniformityCalculator::classifyHyperuniformity(diag);
+  EXPECT_EQ(verdict.severity_level, expected_severity);
+  EXPECT_EQ(verdict.label, expected_label);
+}
+
+} // namespace
+
 TEST_F(HyperuniformityCalculatorTests, RealSpaceDiagnosticsDistinguishHyperuniformVsLiquid) {
   std::vector<real_t> radii;
   std::vector<real_t> sigma2_hu;
@@ -381,23 +405,15 @@ TEST_F(HyperuniformityCalculatorTests, RealSpaceDiagnosticsDistinguishHyperunifo
     chi_liq.push_back(static_cast<real_t>(0.85));
   }
 
+  verifyRealSpaceVerdict(radii, sigma2_hu, chi_hu, 2.0, 1, "Effectively Hyperuniform");
   const auto hu_diag =
       HyperuniformityCalculator::computeRealSpaceDiagnostics(radii, sigma2_hu, chi_hu);
-  ASSERT_TRUE(hu_diag.has_real_space);
-  EXPECT_NEAR(hu_diag.variance_exponent_beta, 2.0, 1e-2);
   EXPECT_LT(hu_diag.asymptotic_chi_h, 0.02);
-  const auto hu_verdict = HyperuniformityCalculator::classifyHyperuniformity(hu_diag);
-  EXPECT_EQ(hu_verdict.severity_level, 1);
-  EXPECT_EQ(hu_verdict.label, "Effectively Hyperuniform");
 
+  verifyRealSpaceVerdict(radii, sigma2_liq, chi_liq, 3.0, 0, "Non-Hyperuniform Liquid");
   const auto liq_diag =
       HyperuniformityCalculator::computeRealSpaceDiagnostics(radii, sigma2_liq, chi_liq);
-  ASSERT_TRUE(liq_diag.has_real_space);
-  EXPECT_NEAR(liq_diag.variance_exponent_beta, 3.0, 1e-2);
   EXPECT_NEAR(liq_diag.asymptotic_chi_h, 0.85, 1e-3);
-  const auto liq_verdict = HyperuniformityCalculator::classifyHyperuniformity(liq_diag);
-  EXPECT_EQ(liq_verdict.severity_level, 0);
-  EXPECT_EQ(liq_verdict.label, "Non-Hyperuniform Liquid");
 }
 
 TEST_F(HyperuniformityCalculatorTests, ReciprocalDiagnosticsComputeTorquatoHAndAlpha) {
@@ -417,20 +433,14 @@ TEST_F(HyperuniformityCalculatorTests, ReciprocalDiagnosticsComputeTorquatoHAndA
     sq_liquid.push_back(static_cast<real_t>(low_q_liq + peak));
   }
 
+  verifyReciprocalVerdict(q_bins, sq_hu, 1, "Strongly Hyperuniform");
   const auto hu_diag = HyperuniformityCalculator::computeReciprocalDiagnostics(q_bins, sq_hu);
-  ASSERT_TRUE(hu_diag.has_reciprocal_space);
   EXPECT_LE(hu_diag.torquato_h_index, static_cast<real_t>(1e-4));
   EXPECT_NEAR(hu_diag.low_q_exponent_alpha, 2.0, 0.2);
-  const auto hu_verdict = HyperuniformityCalculator::classifyHyperuniformity(hu_diag);
-  EXPECT_EQ(hu_verdict.severity_level, 1);
-  EXPECT_EQ(hu_verdict.label, "Strongly Hyperuniform");
 
+  verifyReciprocalVerdict(q_bins, sq_liquid, 0, "Non-Hyperuniform Liquid");
   const auto liq_diag = HyperuniformityCalculator::computeReciprocalDiagnostics(q_bins, sq_liquid);
-  ASSERT_TRUE(liq_diag.has_reciprocal_space);
   EXPECT_GT(liq_diag.torquato_h_index, static_cast<real_t>(0.04));
-  const auto liq_verdict = HyperuniformityCalculator::classifyHyperuniformity(liq_diag);
-  EXPECT_EQ(liq_verdict.severity_level, 0);
-  EXPECT_EQ(liq_verdict.label, "Non-Hyperuniform Liquid");
 }
 
 } // namespace correlation::calculators

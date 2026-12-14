@@ -10,7 +10,6 @@
 #include "analysis/DistributionFunctions.hpp"
 #include "calculators/CalculatorFactory.hpp"
 #include "calculators/spatial/AngleCalculator.hpp"
-#include "math/Constants.hpp"
 #include "math/Precision.hpp"
 
 #include <stdexcept>

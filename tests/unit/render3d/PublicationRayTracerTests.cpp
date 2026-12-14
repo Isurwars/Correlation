@@ -47,16 +47,16 @@ TEST(PublicationRayTracerTests, AmbientOcclusionDarkensOccludedSphereAndPreserve
 
   // Add a surrounding ring of occluder atoms around the central atom (not blocking camera ray)
   core::Cell occluded_cell;
-  occluded_cell.addAtom("Cu", {static_cast<real_t>(0.0), static_cast<real_t>(0.0),
-                               static_cast<real_t>(0.0)});
-  occluded_cell.addAtom("Cu", {static_cast<real_t>(2.1), static_cast<real_t>(0.0),
-                               static_cast<real_t>(1.2)});
-  occluded_cell.addAtom("Cu", {static_cast<real_t>(-2.1), static_cast<real_t>(0.0),
-                               static_cast<real_t>(1.2)});
-  occluded_cell.addAtom("Cu", {static_cast<real_t>(0.0), static_cast<real_t>(2.1),
-                               static_cast<real_t>(1.2)});
-  occluded_cell.addAtom("Cu", {static_cast<real_t>(0.0), static_cast<real_t>(-2.1),
-                               static_cast<real_t>(1.2)});
+  occluded_cell.addAtom(
+      "Cu", {static_cast<real_t>(0.0), static_cast<real_t>(0.0), static_cast<real_t>(0.0)});
+  occluded_cell.addAtom(
+      "Cu", {static_cast<real_t>(2.1), static_cast<real_t>(0.0), static_cast<real_t>(1.2)});
+  occluded_cell.addAtom(
+      "Cu", {static_cast<real_t>(-2.1), static_cast<real_t>(0.0), static_cast<real_t>(1.2)});
+  occluded_cell.addAtom(
+      "Cu", {static_cast<real_t>(0.0), static_cast<real_t>(2.1), static_cast<real_t>(1.2)});
+  occluded_cell.addAtom(
+      "Cu", {static_cast<real_t>(0.0), static_cast<real_t>(-2.1), static_cast<real_t>(1.2)});
   const auto occluded_scene = Scene3D::fromCell(occluded_cell, 1.05, false, false);
   occluded_scene->setAtomScale(1.0F);
 

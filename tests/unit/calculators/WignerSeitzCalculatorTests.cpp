@@ -106,10 +106,10 @@ TEST(WignerSeitzCalculatorTests, BinaryAlloyAntisiteSwapDetected) {
 TEST(WignerSeitzCalculatorTests, NptAffineExpansionProducesZeroFalseDefectsAndGridMatchesDirect) {
   // 6x6x6 FCC = 864 atoms (> 512 threshold -> exercises periodic spatial hash grid!)
   const Cell ref = makeFccCu(6, 3.615);
-  Cell expanded = makeFccCu(6, 3.615 * 1.10);
+  const Cell expanded = makeFccCu(6, 3.615 * 1.10);
 
-  const auto res = WignerSeitzCalculator::calculatePerSite(ref, expanded,
-                                                           {.use_affine_mapping = true});
+  const auto res =
+      WignerSeitzCalculator::calculatePerSite(ref, expanded, {.use_affine_mapping = true});
   EXPECT_EQ(res.vacancy_count, 0U);
   EXPECT_EQ(res.interstitial_count, 0U);
   EXPECT_EQ(res.antisite_count, 0U);

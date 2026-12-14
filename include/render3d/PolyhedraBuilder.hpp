@@ -31,7 +31,7 @@ struct PolyhedraConfig {
  * @param[in] config Coordination count bounds and opacity configuration.
  * @return Vector of outward-oriented triangular polyhedron faces.
  */
-[[nodiscard]] std::vector<PolyhedronFace> buildCoordinationPolyhedra(
-    const Scene3D &scene, const PolyhedraConfig &config = {});
+[[nodiscard]] std::vector<PolyhedronFace>
+buildCoordinationPolyhedra(const Scene3D &scene, const PolyhedraConfig &config = {});
 
 } // namespace correlation::render3d

@@ -11,18 +11,13 @@
 #include "app/viewmodel/PlotRenderPipeline.hpp"
 #include "app/viewmodel/plot/PlotInternalHelpers.hpp"
 #include "calculators/order/HyperuniformityCalculator.hpp"
-#include "plotters/PlotTypes.hpp"
 
 #include <algorithm>
-#include <array>
-#include <cmath>
-#include <cstddef>
 #include <format>
 #include <memory>
 #include <span>
 #include <string>
 #include <string_view>
-#include <unordered_map>
 #include <vector>
 
 namespace correlation::app {

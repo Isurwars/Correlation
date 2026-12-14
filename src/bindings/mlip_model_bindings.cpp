@@ -11,7 +11,6 @@
 #include "calculators/ml/MLIPCalculator.hpp"
 #include "calculators/ml/SpinCorrelationCalculator.hpp"
 #include "core/Cell.hpp"
-#include "core/Trajectory.hpp"
 #include "mlip/MLIPInterface.hpp"
 #include "mlip/MLIPModelFactory.hpp"
 #include "mlip/MaceGNNModel.hpp"
@@ -318,8 +317,7 @@ void bindMlipInterface(const py::module_ &mod) {
       .def_property("cutoff", &TorchGNNModel::cutoff, &TorchGNNModel::setCutoff,
                     "Neighbor cutoff radius in Angstroms.");
 
-  py::class_<MLIPModelConfig>(mod, "MLIPModelConfig",
-                              "Runtime configuration for MLIPModelFactory.")
+  py::class_<MLIPModelConfig>(mod, "MLIPModelConfig", "Runtime configuration for MLIPModelFactory.")
       .def(py::init<>())
       .def_readwrite("backend", &MLIPModelConfig::backend,
                      "Target MLIPBackend (default MLIPBackend.Auto).")

@@ -60,11 +60,11 @@ void appendAjImages(const math::Vector3<real_t> &base, const math::Matrix3<real_
         const auto diff_x = static_cast<double>(diff.x());
         const auto diff_y = static_cast<double>(diff.y());
         const auto diff_z = static_cast<double>(diff.z());
-        out.push_back(AjNeighbor{.dx = diff_x,
-                                 .dy = diff_y,
-                                 .dz = diff_z,
-                                 .dist_sq = (diff_x * diff_x) + (diff_y * diff_y) +
-                                            (diff_z * diff_z)});
+        out.push_back(
+            AjNeighbor{.dx = diff_x,
+                       .dy = diff_y,
+                       .dz = diff_z,
+                       .dist_sq = (diff_x * diff_x) + (diff_y * diff_y) + (diff_z * diff_z)});
       }
     }
   }
@@ -77,7 +77,8 @@ void findNearest14(const core::Cell &cell, std::size_t atom_idx,
   const auto &pos_i = atoms[atom_idx].position();
   const auto &lat = cell.latticeVectors();
   const bool has_pbc = cell.volume() > static_cast<real_t>(1e-9);
-  const bool use_images = has_pbc && (image_range[0] > 0 || image_range[1] > 0 || image_range[2] > 0);
+  const bool use_images =
+      has_pbc && (image_range[0] > 0 || image_range[1] > 0 || image_range[2] > 0);
 
   for (std::size_t idx_j = 0U; idx_j < atoms.size(); ++idx_j) {
     const math::Vector3<real_t> raw = atoms[idx_j].position() - pos_i;
@@ -95,8 +96,7 @@ void findNearest14(const core::Cell &cell, std::size_t atom_idx,
     out.push_back(AjNeighbor{.dx = diff_x,
                              .dy = diff_y,
                              .dz = diff_z,
-                             .dist_sq = (diff_x * diff_x) + (diff_y * diff_y) +
-                                        (diff_z * diff_z)});
+                             .dist_sq = (diff_x * diff_x) + (diff_y * diff_y) + (diff_z * diff_z)});
   }
 
   constexpr std::size_t K_MAX_NEIGH = 14U;
@@ -145,19 +145,20 @@ void accumulateAngleBins(const std::vector<AjNeighbor> &neighbors, std::size_t n
   }
 }
 
-[[nodiscard]] AcklandJonesType classifyFromChi(const std::array<int, 8> &chi,
-                                               std::size_t n_shell, std::size_t n_total,
+[[nodiscard]] AcklandJonesType classifyFromChi(const std::array<int, 8> &chi, std::size_t n_shell,
+                                               std::size_t n_total,
                                                const std::vector<AjNeighbor> &neighbors,
                                                double r0_sq) noexcept {
   const double delta_bcc = 0.35 * static_cast<double>(chi[4]) /
                            static_cast<double>(std::max(chi[5] + chi[6] - chi[4], 1));
   const double delta_cp = std::abs(1.0 - (static_cast<double>(chi[6]) / 24.0));
-  const double delta_fcc = 0.61 * (std::abs(static_cast<double>(chi[0] + chi[1] - 6)) +
-                                   static_cast<double>(chi[2])) /
-                           6.0;
-  const double delta_hcp = (std::abs(static_cast<double>(chi[0]) - 3.0) +
-                            std::abs(static_cast<double>(chi[0] + chi[1] + chi[2] + chi[3]) - 9.0)) /
-                           12.0;
+  const double delta_fcc =
+      0.61 * (std::abs(static_cast<double>(chi[0] + chi[1] - 6)) + static_cast<double>(chi[2])) /
+      6.0;
+  const double delta_hcp =
+      (std::abs(static_cast<double>(chi[0]) - 3.0) +
+       std::abs(static_cast<double>(chi[0] + chi[1] + chi[2] + chi[3]) - 9.0)) /
+      12.0;
 
   if (chi[0] == 7) {
     return AcklandJonesType::BCC;
@@ -242,8 +243,8 @@ std::vector<AcklandJonesType> AcklandJonesCalculator::calculatePerAtom(const cor
 
 void AcklandJonesCalculator::writeToPropertyTable(core::Cell &cell) {
   const auto labels = calculatePerAtom(cell);
-  auto &col = cell.properties().addColumn("aj.structure_type", core::PropertyType::UInt8,
-                                          labels.size());
+  auto &col =
+      cell.properties().addColumn("aj.structure_type", core::PropertyType::UInt8, labels.size());
   const auto dst = col.asUInt8();
   for (std::size_t idx = 0U; idx < labels.size(); ++idx) {
     dst[idx] = static_cast<std::uint8_t>(labels[idx]);

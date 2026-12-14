@@ -86,12 +86,12 @@ struct GridSpec {
                                                 std::size_t x_idx, std::size_t y_idx,
                                                 std::size_t z_idx) noexcept {
   const auto &lat = cell.latticeVectors();
-  const auto frac_a = static_cast<real_t>((static_cast<double>(x_idx) + 0.5) /
-                                          static_cast<double>(spec.nx));
-  const auto frac_b = static_cast<real_t>((static_cast<double>(y_idx) + 0.5) /
-                                          static_cast<double>(spec.ny));
-  const auto frac_c = static_cast<real_t>((static_cast<double>(z_idx) + 0.5) /
-                                          static_cast<double>(spec.nz));
+  const auto frac_a =
+      static_cast<real_t>((static_cast<double>(x_idx) + 0.5) / static_cast<double>(spec.nx));
+  const auto frac_b =
+      static_cast<real_t>((static_cast<double>(y_idx) + 0.5) / static_cast<double>(spec.ny));
+  const auto frac_c =
+      static_cast<real_t>((static_cast<double>(z_idx) + 0.5) / static_cast<double>(spec.nz));
   return math::Vector3<float>((lat[0] * frac_a) + (lat[1] * frac_b) + (lat[2] * frac_c));
 }
 
@@ -238,8 +238,8 @@ void computePeriodicEdt3D(const GridSpec &spec, const std::vector<std::uint8_t> 
 void splatSingleAtom(const core::Cell &cell, const GridSpec &spec,
                      const math::Vector3<real_t> &atom_pos, float atom_radius, float probe_radius,
                      bool gaussian_mode, std::vector<float> &field) {
-  const double eff_r = static_cast<double>(atom_radius) +
-                       (gaussian_mode ? 0.0 : static_cast<double>(probe_radius));
+  const double eff_r =
+      static_cast<double>(atom_radius) + (gaussian_mode ? 0.0 : static_cast<double>(probe_radius));
   const double max_step = std::max({spec.step_a, spec.step_b, spec.step_c});
   const double cutoff = gaussian_mode ? (3.0 * eff_r) : (eff_r + (max_step * 2.0));
   const auto span_x = static_cast<int>(std::ceil(cutoff / spec.step_a));
@@ -254,8 +254,7 @@ void splatSingleAtom(const core::Cell &cell, const GridSpec &spec,
   const int center_x = wrap_center(static_cast<double>(frac.x()), spec.nx);
   const int center_y = wrap_center(static_cast<double>(frac.y()), spec.ny);
   const int center_z = wrap_center(static_cast<double>(frac.z()), spec.nz);
-  const double inv_two_sig2 =
-      gaussian_mode ? (1.0 / std::max(0.5 * eff_r * eff_r, 1e-6)) : 0.0;
+  const double inv_two_sig2 = gaussian_mode ? (1.0 / std::max(0.5 * eff_r * eff_r, 1e-6)) : 0.0;
 
   for (int dz_off = -span_z; dz_off <= span_z; ++dz_off) {
     const std::size_t iz_idx = wrapIndex(center_z + dz_off, spec.nz);
@@ -467,9 +466,9 @@ void extractPeriodicIsosurface(const core::Cell &cell, const GridSpec &spec,
       for (std::size_t ix = 0U; ix < spec.nx; ++ix) {
         const std::size_t ix1 = (ix + 1U) % spec.nx;
         const std::array<float, 8> c_vals{
-            scalar_field[spec.index(ix, iy, iz)],   scalar_field[spec.index(ix1, iy, iz)],
-            scalar_field[spec.index(ix1, iy1, iz)], scalar_field[spec.index(ix, iy1, iz)],
-            scalar_field[spec.index(ix, iy, iz1)],  scalar_field[spec.index(ix1, iy, iz1)],
+            scalar_field[spec.index(ix, iy, iz)],    scalar_field[spec.index(ix1, iy, iz)],
+            scalar_field[spec.index(ix1, iy1, iz)],  scalar_field[spec.index(ix, iy1, iz)],
+            scalar_field[spec.index(ix, iy, iz1)],   scalar_field[spec.index(ix1, iy, iz1)],
             scalar_field[spec.index(ix1, iy1, iz1)], scalar_field[spec.index(ix, iy1, iz1)],
         };
 
@@ -557,7 +556,8 @@ void evaluateConnollyOrSas(const core::Cell &cell, const GridSpec &spec,
     std::size_t pov_open_vox = 0U;
     scalar_field.resize(total_voxels);
     for (std::size_t idx = 0U; idx < total_voxels; ++idx) {
-      scalar_field[idx] = static_cast<float>(static_cast<double>(probe_r) - std::sqrt(dist_sq_all[idx]));
+      scalar_field[idx] =
+          static_cast<float>(static_cast<double>(probe_r) - std::sqrt(dist_sq_all[idx]));
       if (dist_sq_all[idx] <= probe_r_sq) {
         ++pov_all_vox;
       }

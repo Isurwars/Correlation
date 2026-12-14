@@ -10,10 +10,8 @@
 #include "app/viewmodel/PhaseSearchService.hpp"
 #include "app/viewmodel/phase/PhaseInternalHelpers.hpp"
 #include "core/Cell.hpp"
-#include "core/Trajectory.hpp"
 #include "math/LinearAlgebra.hpp"
 
-#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>

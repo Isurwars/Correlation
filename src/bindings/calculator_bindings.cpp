@@ -433,8 +433,7 @@ void init_calculators(py::module_ &mod) {
         }
         return current_cell.properties().columnNames();
       },
-      py::arg("reference_cell"), py::arg("current_cell"),
-      py::arg("params") = AtomicStrainParams(),
+      py::arg("reference_cell"), py::arg("current_cell"), py::arg("params") = AtomicStrainParams(),
       "Computes local Green-Lagrangian strain, von Mises shear strain, D^2_min, and displacements "
       "into current_cell.properties.");
 
@@ -589,9 +588,9 @@ void init_calculators(py::module_ &mod) {
       .def_readonly("closed_pore_cavities", &SurfaceMeshResult::closed_pore_cavities)
       .def_property_readonly("vertex_count",
                              [](const SurfaceMeshResult &res) { return res.mesh.vertices.size(); })
-      .def_property_readonly(
-          "triangle_count",
-          [](const SurfaceMeshResult &res) { return res.mesh.indices.size() / 3U; });
+      .def_property_readonly("triangle_count", [](const SurfaceMeshResult &res) {
+        return res.mesh.indices.size() / 3U;
+      });
 
   mod.def(
       "compute_surface_mesh",
@@ -700,8 +699,8 @@ void init_calculators(py::module_ &mod) {
       .def_readonly("length_by_type_ang", &DXAResult::length_by_type_ang)
       .def_readonly("atom_defect_mask", &DXAResult::atom_defect_mask)
       .def_readonly("defect_atom_count", &DXAResult::defect_atom_count)
-      .def_property_readonly(
-          "tube_count", [](const DXAResult &res) { return res.dislocation_tubes.size(); });
+      .def_property_readonly("tube_count",
+                             [](const DXAResult &res) { return res.dislocation_tubes.size(); });
 
   mod.def(
       "compute_dxa",

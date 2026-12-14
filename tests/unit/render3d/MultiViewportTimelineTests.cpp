@@ -42,8 +42,10 @@ TEST(CameraTimelineTests, CatmullRomInterpolatesSmoothOrbitAndEndpoints) {
 
 TEST(MultiViewportTests, Quad2x2CompositesFourSyncedViewsWithDividers) {
   core::Cell cell;
-  cell.addAtom("Cu", {static_cast<real_t>(0.0), static_cast<real_t>(0.0), static_cast<real_t>(0.0)});
-  cell.addAtom("Fe", {static_cast<real_t>(2.2), static_cast<real_t>(0.0), static_cast<real_t>(0.0)});
+  cell.addAtom("Cu",
+               {static_cast<real_t>(0.0), static_cast<real_t>(0.0), static_cast<real_t>(0.0)});
+  cell.addAtom("Fe",
+               {static_cast<real_t>(2.2), static_cast<real_t>(0.0), static_cast<real_t>(0.0)});
   const auto scene = Scene3D::fromCell(cell, 1.05, true, false);
 
   Camera3D primary;

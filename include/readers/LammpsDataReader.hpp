@@ -30,8 +30,7 @@ public:
   [[nodiscard]] bool isTrajectory() const override { return false; }
 
   [[nodiscard]] correlation::core::Cell
-  readStructure(const std::string &filename,
-                ProgressCallback progress_callback = nullptr) override;
+  readStructure(const std::string &filename, ProgressCallback progress_callback = nullptr) override;
 
   [[nodiscard]] correlation::core::Trajectory
   readTrajectory(const std::string &filename,

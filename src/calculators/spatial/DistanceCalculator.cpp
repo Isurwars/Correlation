@@ -21,8 +21,6 @@
 #include <atomic>
 #include <cmath>
 #include <cstdint>
-#include <memory>
-#include <mutex>
 #include <span>
 #include <tbb/blocked_range.h>
 #include <tbb/enumerable_thread_specific.h>

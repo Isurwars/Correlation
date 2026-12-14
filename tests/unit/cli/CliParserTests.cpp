@@ -726,9 +726,8 @@ TEST_F(CliParserTests, ConvertSubcommandExecutionFailsOnMissingFile) {
 
 TEST_F(CliParserTests, MlipBackendDeviceAndCutoffOptions) {
   ArgBuilder args{
-      "correlation-cli", "input.poscar", "--mlip-backend", "mace",
-      "--mlip-model",    "mace.model",   "--mlip-device",  "cuda:0",
-      "--mlip-cutoff",   "6.5",
+      "correlation-cli", "input.poscar",  "--mlip-backend", "mace",          "--mlip-model",
+      "mace.model",      "--mlip-device", "cuda:0",         "--mlip-cutoff", "6.5",
   };
   correlation::cli::CliOptions opts;
   ASSERT_TRUE(correlation::cli::parseArgs(args.argc(), args.data(), opts));

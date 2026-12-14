@@ -11,7 +11,6 @@
 #include <miniz.h>
 
 #include <format>
-#include <utility>
 
 namespace correlation::utils {
 

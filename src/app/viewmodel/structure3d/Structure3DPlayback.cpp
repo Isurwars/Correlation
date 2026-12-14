@@ -14,7 +14,6 @@
 #include <cstddef>
 #include <format>
 #include <memory>
-#include <string>
 #include <utility>
 #include <vector>
 
@@ -57,8 +56,9 @@ void Structure3DController::handleSeekFrame(int frame_index) {
       has_measured = !measured_atom_indices_.empty();
     }
   }
-  safeInvokeOnWindow(
-      [this, actual_frame] { window_.global<Structure3DState>().set_structure_3d_current_frame(actual_frame); });
+  safeInvokeOnWindow([this, actual_frame] {
+    window_.global<Structure3DState>().set_structure_3d_current_frame(actual_frame);
+  });
   if (has_picked) {
     syncInspectedAtomToWindow();
   }
@@ -94,8 +94,8 @@ namespace {
 } // namespace
 
 void Structure3DController::handleStepFrame(bool forward) {
-  const bool is_playing =
-      (std::this_thread::get_id() == main_thread_id_) && window_.global<Structure3DState>().get_structure_3d_is_playing();
+  const bool is_playing = (std::this_thread::get_id() == main_thread_id_) &&
+                          window_.global<Structure3DState>().get_structure_3d_is_playing();
   int current_idx = 0;
   bool has_picked = false;
   bool has_measured = false;
@@ -127,7 +127,9 @@ void Structure3DController::handleStepFrame(bool forward) {
     }
     return;
   }
-  safeInvokeOnWindow([this, current_idx] { window_.global<Structure3DState>().set_structure_3d_current_frame(current_idx); });
+  safeInvokeOnWindow([this, current_idx] {
+    window_.global<Structure3DState>().set_structure_3d_current_frame(current_idx);
+  });
   if (has_picked) {
     syncInspectedAtomToWindow();
   }
@@ -224,7 +226,8 @@ void Structure3DController::setTrajectory(std::shared_ptr<const core::Trajectory
   }
   safeInvokeOnWindow([this, total_frames] {
     window_.global<Structure3DState>().set_structure_3d_current_frame(0);
-    window_.global<Structure3DState>().set_structure_3d_total_frames(static_cast<int>(total_frames));
+    window_.global<Structure3DState>().set_structure_3d_total_frames(
+        static_cast<int>(total_frames));
   });
   syncElementLegendToWindow();
   requestRender();

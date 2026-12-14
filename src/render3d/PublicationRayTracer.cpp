@@ -259,8 +259,9 @@ void buildIterativeBvh(RtScene &rt_scene) {
     return;
   }
   rt_scene.nodes.reserve(rt_scene.prims.size() * 2U);
-  rt_scene.nodes.push_back(
-      BvhNode{.bounds = {}, .left_or_first = 0U, .count = static_cast<std::uint32_t>(rt_scene.prims.size())});
+  rt_scene.nodes.push_back(BvhNode{.bounds = {},
+                                   .left_or_first = 0U,
+                                   .count = static_cast<std::uint32_t>(rt_scene.prims.size())});
 
   struct BuildTask {
     std::uint32_t node_idx{0U};
@@ -268,9 +269,8 @@ void buildIterativeBvh(RtScene &rt_scene) {
     std::uint32_t count{0U};
   };
   std::vector<BuildTask> stack;
-  stack.push_back({.node_idx = 0U,
-                   .start = 0U,
-                   .count = static_cast<std::uint32_t>(rt_scene.prims.size())});
+  stack.push_back(
+      {.node_idx = 0U, .start = 0U, .count = static_cast<std::uint32_t>(rt_scene.prims.size())});
 
   while (!stack.empty()) {
     const BuildTask task = stack.back();
@@ -422,8 +422,9 @@ void intersectTriangle(const RtTriangle &tri, const Ray &ray, HitRecord &rec) no
   rec.hit = true;
 }
 
-[[nodiscard]] HitRecord traceClosestHit(const RtScene &rt_scene, const Ray &ray,
-                                        float max_dist = std::numeric_limits<float>::max()) noexcept {
+[[nodiscard]] HitRecord
+traceClosestHit(const RtScene &rt_scene, const Ray &ray,
+                float max_dist = std::numeric_limits<float>::max()) noexcept {
   HitRecord rec;
   rec.dist = max_dist;
   if (rt_scene.nodes.empty()) {
@@ -485,7 +486,8 @@ void intersectTriangle(const RtTriangle &tri, const Ray &ray, HitRecord &rec) no
   const float loc_y = rad * std::sin(phi);
   const float loc_z = std::sqrt(std::max(0.0F, 1.0F - rand1));
 
-  const Vec3f ref = (std::abs(normal.x()) < 0.8F) ? Vec3f{1.0F, 0.0F, 0.0F} : Vec3f{0.0F, 1.0F, 0.0F};
+  const Vec3f ref =
+      (std::abs(normal.x()) < 0.8F) ? Vec3f{1.0F, 0.0F, 0.0F} : Vec3f{0.0F, 1.0F, 0.0F};
   const Vec3f tan_u = math::normalize(math::cross(normal, ref));
   const Vec3f tan_v = math::cross(normal, tan_u);
   return math::normalize((tan_u * loc_x) + (tan_v * loc_y) + (normal * loc_z));
@@ -511,25 +513,28 @@ void intersectTriangle(const RtTriangle &tri, const Ray &ray, HitRecord &rec) no
   }
 
   // 2. Soft area-light shadow ray toward key light
-  const float cone_rad = std::tan(params.soft_shadow_angle_deg * (std::numbers::pi_v<float> / 180.0F));
+  const float cone_rad =
+      std::tan(params.soft_shadow_angle_deg * (std::numbers::pi_v<float> / 180.0F));
   const Vec3f jitter = sampleCosineHemisphere(key_dir, rng) * cone_rad;
   const Vec3f shadow_dir = math::normalize(key_dir + jitter);
   const float ndotl = std::max(0.0F, math::dot(hit.normal, shadow_dir));
-  const bool in_shadow = (ndotl > 1e-4F) &&
-                         traceAnyHit(rt_scene, makeRay(bias_origin, shadow_dir), 1e4F);
+  const bool in_shadow =
+      (ndotl > 1e-4F) && traceAnyHit(rt_scene, makeRay(bias_origin, shadow_dir), 1e4F);
 
   // 3. Direct PBR (Lambertian diffuse + GGX-like Blinn specular) + sky ambient
   const Vec3f half_v = math::normalize(shadow_dir + view_dir);
   const float ndoth = std::max(0.0F, math::dot(hit.normal, half_v));
-  const float spec_exp = std::max(4.0F, 2.0F / std::max(params.roughness * params.roughness, 0.01F));
+  const float spec_exp =
+      std::max(4.0F, 2.0F / std::max(params.roughness * params.roughness, 0.01F));
   const float spec_val = std::pow(ndoth, spec_exp) * (0.25F + (0.75F * params.metallic));
   const float direct_vis = in_shadow ? 0.0F : 1.0F;
 
-  const Vec3f diffuse = hit.albedo * ((params.ambient_intensity * ao_vis) +
-                                      (params.key_light_intensity * ndotl * direct_vis *
-                                       (1.0F - (0.5F * params.metallic))));
-  const Vec3f spec_tint = (hit.albedo * params.metallic) +
-                          (Vec3f{1.0F, 1.0F, 1.0F} * (1.0F - params.metallic));
+  const Vec3f diffuse =
+      hit.albedo *
+      ((params.ambient_intensity * ao_vis) +
+       (params.key_light_intensity * ndotl * direct_vis * (1.0F - (0.5F * params.metallic))));
+  const Vec3f spec_tint =
+      (hit.albedo * params.metallic) + (Vec3f{1.0F, 1.0F, 1.0F} * (1.0F - params.metallic));
   const Vec3f specular = spec_tint * (spec_val * params.key_light_intensity * direct_vis);
   return diffuse + specular;
 }
@@ -557,9 +562,8 @@ struct CameraBasis {
   const float fov_rad = camera.fov() * (std::numbers::pi_v<float> / 180.0F);
   const float focus_dist =
       (params.dof_focus_distance > 1e-4F) ? params.dof_focus_distance : camera.distance();
-  const float half_h =
-      camera.isOrthographic() ? (camera.distance() * std::tan(0.5F * fov_rad))
-                              : (focus_dist * std::tan(0.5F * fov_rad));
+  const float half_h = camera.isOrthographic() ? (camera.distance() * std::tan(0.5F * fov_rad))
+                                               : (focus_dist * std::tan(0.5F * fov_rad));
   return CameraBasis{
       .eye = eye,
       .right = right,

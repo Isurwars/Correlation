@@ -10,10 +10,8 @@
 #include "render3d/detail/Scene3DBondBuilders.hpp"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <cstddef>
-#include <limits>
 #include <memory>
 #include <utility>
 #include <vector>

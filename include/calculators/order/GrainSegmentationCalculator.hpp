@@ -25,10 +25,10 @@ namespace correlation::calculators {
  * @brief Configuration for orientation-based polycrystalline grain segmentation.
  */
 struct GrainSegmentationParams {
-  float neighbor_cutoff{3.5F};        ///< Neighbor bonding cutoff radius (Angstroms).
-  float misorientation_deg{5.0F};     ///< Maximum crystal misorientation angle within a grain (deg).
-  std::size_t min_grain_size{10U};    ///< Minimum atom count for a valid grain (smaller -> ID 0).
-  PTMParams ptm_params{};             ///< PTM settings used when precomputed PTM is not provided.
+  float neighbor_cutoff{3.5F};     ///< Neighbor bonding cutoff radius (Angstroms).
+  float misorientation_deg{5.0F};  ///< Maximum crystal misorientation angle within a grain (deg).
+  std::size_t min_grain_size{10U}; ///< Minimum atom count for a valid grain (smaller -> ID 0).
+  PTMParams ptm_params{};          ///< PTM settings used when precomputed PTM is not provided.
 };
 
 /**
@@ -36,9 +36,9 @@ struct GrainSegmentationParams {
  * @brief Summary metadata for a single identified crystalline grain.
  */
 struct GrainInfo {
-  std::int32_t grain_id{0};                      ///< 1-based grain identifier (sorted largest-first).
-  std::size_t atom_count{0U};                    ///< Number of atoms in the grain.
-  PTMStructureType structure_type{PTMStructureType::Other}; ///< Dominant crystal phase.
+  std::int32_t grain_id{0};   ///< 1-based grain identifier (sorted largest-first).
+  std::size_t atom_count{0U}; ///< Number of atoms in the grain.
+  PTMStructureType structure_type{PTMStructureType::Other};      ///< Dominant crystal phase.
   std::array<float, 4> mean_orientation{1.0F, 0.0F, 0.0F, 0.0F}; ///< Representative quaternion.
 };
 

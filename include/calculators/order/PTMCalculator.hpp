@@ -56,11 +56,11 @@ struct PTMParams {
  * colors.
  */
 struct PTMResult {
-  std::vector<PTMStructureType> structure_types;     ///< Classified crystal structure per atom.
-  std::vector<float> rmsd;                           ///< Best-fit scale-invariant RMSD per atom.
-  std::vector<std::array<float, 4>> orientations;    ///< Unit quaternion (w, x, y, z) per atom.
-  std::vector<float> scales;                         ///< Optimal local scale factor per atom.
-  std::vector<std::array<float, 3>> ipf_colors;      ///< Normalized RGB [0, 1] IPF color per atom.
+  std::vector<PTMStructureType> structure_types;  ///< Classified crystal structure per atom.
+  std::vector<float> rmsd;                        ///< Best-fit scale-invariant RMSD per atom.
+  std::vector<std::array<float, 4>> orientations; ///< Unit quaternion (w, x, y, z) per atom.
+  std::vector<float> scales;                      ///< Optimal local scale factor per atom.
+  std::vector<std::array<float, 3>> ipf_colors;   ///< Normalized RGB [0, 1] IPF color per atom.
 };
 
 /**

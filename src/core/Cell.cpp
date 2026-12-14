@@ -93,10 +93,9 @@ void Cell::setLatticeParameters(const std::array<real_t, 6> &params) {
   math::Vector3<real_t> const v_a = {len_a, 0.0, 0.0};
   math::Vector3<real_t> const v_b = {len_b * cos_g, len_b * sin_g, 0.0};
   math::Vector3<real_t> v_c = {len_c * cos_b, len_c * (cos_a - cos_b * cos_g) / sin_g, 0.0};
-  const auto volume = static_cast<real_t>(
-      len_a * len_b * len_c *
-      std::sqrt(1.0 - (cos_a * cos_a) - (cos_b * cos_b) - (cos_g * cos_g) +
-                2.0 * cos_a * cos_b * cos_g));
+  const auto volume = static_cast<real_t>(len_a * len_b * len_c *
+                                          std::sqrt(1.0 - (cos_a * cos_a) - (cos_b * cos_b) -
+                                                    (cos_g * cos_g) + 2.0 * cos_a * cos_b * cos_g));
   v_c.z() = volume / (len_a * len_b * sin_g);
   updateLattice(math::Matrix3<real_t>(v_a, v_b, v_c));
 }

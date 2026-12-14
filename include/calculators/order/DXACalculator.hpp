@@ -40,16 +40,16 @@ enum class DXACrystalStructure : std::uint8_t {
  * @brief Crystallographic Burgers-vector family classification.
  */
 enum class DislocationType : std::uint8_t {
-  Other = 0,           ///< Unclassified / non-standard Burgers vector.
-  FCC_Perfect_110 = 1, ///< FCC 1/2<110> perfect dislocation.
-  FCC_Shockley_112 = 2,///< FCC 1/6<112> Shockley partial dislocation.
-  FCC_StairRod_110 = 3,///< FCC 1/6<110> Stair-rod dislocation.
-  FCC_Hirth_100 = 4,   ///< FCC 1/3<100> Hirth lock dislocation.
-  FCC_Frank_111 = 5,   ///< FCC 1/3<111> Frank partial dislocation.
-  BCC_Half111 = 6,     ///< BCC 1/2<111> perfect dislocation.
-  BCC_100 = 7,         ///< BCC <100> junction dislocation.
-  BCC_110 = 8,         ///< BCC <110> dislocation.
-  HCP_Basal_a = 9,     ///< HCP 1/3<11-20> basal <a> dislocation.
+  Other = 0,             ///< Unclassified / non-standard Burgers vector.
+  FCC_Perfect_110 = 1,   ///< FCC 1/2<110> perfect dislocation.
+  FCC_Shockley_112 = 2,  ///< FCC 1/6<112> Shockley partial dislocation.
+  FCC_StairRod_110 = 3,  ///< FCC 1/6<110> Stair-rod dislocation.
+  FCC_Hirth_100 = 4,     ///< FCC 1/3<100> Hirth lock dislocation.
+  FCC_Frank_111 = 5,     ///< FCC 1/3<111> Frank partial dislocation.
+  BCC_Half111 = 6,       ///< BCC 1/2<111> perfect dislocation.
+  BCC_100 = 7,           ///< BCC <100> junction dislocation.
+  BCC_110 = 8,           ///< BCC <110> dislocation.
+  HCP_Basal_a = 9,       ///< HCP 1/3<11-20> basal <a> dislocation.
   HCP_Pyramidal_ca = 10, ///< HCP 1/3<11-23> <c+a> dislocation.
   HCP_Prismatic_c = 11,  ///< HCP <0001> <c> dislocation.
 };
@@ -60,11 +60,11 @@ enum class DislocationType : std::uint8_t {
  */
 struct DXAParams {
   DXACrystalStructure crystal_structure{DXACrystalStructure::Auto};
-  float ptm_rmsd_cutoff{0.14F};        ///< PTM RMSD threshold separating good crystal from core.
+  float ptm_rmsd_cutoff{0.14F}; ///< PTM RMSD threshold separating good crystal from core.
   std::size_t max_trial_circuit_size{20U}; ///< Maximum Burgers circuit hop length.
-  float line_smoothing_factor{0.25F};  ///< Laplacian smoothing weight in [0, 0.5].
-  std::size_t smoothing_iterations{3U};///< Number of periodic Laplacian smoothing passes.
-  float tube_radius{0.35F};            ///< Dislocation tube radius in Angstroms for 3D rendering.
+  float line_smoothing_factor{0.25F};      ///< Laplacian smoothing weight in [0, 0.5].
+  std::size_t smoothing_iterations{3U};    ///< Number of periodic Laplacian smoothing passes.
+  float tube_radius{0.35F}; ///< Dislocation tube radius in Angstroms for 3D rendering.
 };
 
 /**

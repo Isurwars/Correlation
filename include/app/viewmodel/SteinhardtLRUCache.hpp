@@ -51,8 +51,7 @@ estimateEntryBytes(const calculators::SteinhardtCalculator::SteinhardtParams &pa
   return bytes;
 }
 
-[[nodiscard]] inline std::size_t
-estimateEntryBytes(const FramePhaseDescriptors &desc) noexcept {
+[[nodiscard]] inline std::size_t estimateEntryBytes(const FramePhaseDescriptors &desc) noexcept {
   std::size_t bytes = sizeof(desc);
   if (desc.steinhardt != nullptr) {
     bytes += estimateEntryBytes(*desc.steinhardt);
@@ -143,8 +142,8 @@ public:
     const std::unique_lock lock(mutex_);
     const auto iter = map_.find(frame_index);
     if (iter != map_.end()) {
-      current_bytes_ = (current_bytes_ >= iter->second.bytes) ? (current_bytes_ - iter->second.bytes)
-                                                              : 0;
+      current_bytes_ =
+          (current_bytes_ >= iter->second.bytes) ? (current_bytes_ - iter->second.bytes) : 0;
       lru_order_.erase(iter->second.order_it);
       lru_order_.push_front(frame_index);
       iter->second.order_it = lru_order_.begin();
@@ -272,9 +271,8 @@ private:
       const auto oldest_idx = lru_order_.back();
       lru_order_.pop_back();
       if (const auto iter = map_.find(oldest_idx); iter != map_.end()) {
-        current_bytes_ = (current_bytes_ >= iter->second.bytes)
-                             ? (current_bytes_ - iter->second.bytes)
-                             : 0;
+        current_bytes_ =
+            (current_bytes_ >= iter->second.bytes) ? (current_bytes_ - iter->second.bytes) : 0;
         map_.erase(iter);
       }
     }
@@ -282,9 +280,8 @@ private:
       const auto oldest_idx = lru_order_.back();
       lru_order_.pop_back();
       if (const auto iter = map_.find(oldest_idx); iter != map_.end()) {
-        current_bytes_ = (current_bytes_ >= iter->second.bytes)
-                             ? (current_bytes_ - iter->second.bytes)
-                             : 0;
+        current_bytes_ =
+            (current_bytes_ >= iter->second.bytes) ? (current_bytes_ - iter->second.bytes) : 0;
         map_.erase(iter);
       }
     }

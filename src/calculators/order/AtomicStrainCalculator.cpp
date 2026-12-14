@@ -53,8 +53,8 @@ using Vec3d = std::array<double, 3>;
   Mat3d out{};
   for (std::size_t row = 0U; row < 3U; ++row) {
     for (std::size_t col = 0U; col < 3U; ++col) {
-      out.at(row).at(col) = (lhs.at(row)[0] * rhs[0].at(col)) +
-                            (lhs.at(row)[1] * rhs[1].at(col)) + (lhs.at(row)[2] * rhs[2].at(col));
+      out.at(row).at(col) = (lhs.at(row)[0] * rhs[0].at(col)) + (lhs.at(row)[1] * rhs[1].at(col)) +
+                            (lhs.at(row)[2] * rhs[2].at(col));
     }
   }
   return out;
@@ -176,8 +176,8 @@ void AtomicStrainCalculator::calculateTrajectory(
     return;
   }
   const AtomicStrainParams params{};
-  dists.addHistogram("AtomicStrain",
-                     calculate(traj.getFrame(0U), traj.getFrame(traj.getFrameCount() - 1U), params));
+  dists.addHistogram("AtomicStrain", calculate(traj.getFrame(0U),
+                                               traj.getFrame(traj.getFrameCount() - 1U), params));
 }
 
 AtomicStrainResult AtomicStrainCalculator::calculatePerAtom(const core::Cell &reference_cell,
@@ -203,8 +203,7 @@ AtomicStrainResult AtomicStrainCalculator::calculatePerAtom(const core::Cell &re
     return result;
   }
 
-  const double cutoff_sq =
-      static_cast<double>(params.cutoff) * static_cast<double>(params.cutoff);
+  const double cutoff_sq = static_cast<double>(params.cutoff) * static_cast<double>(params.cutoff);
   const bool cur_pbc = current_cell.volume() > static_cast<real_t>(1e-9);
 
   tbb::parallel_for(tbb::blocked_range<std::size_t>(0U, n_atoms),

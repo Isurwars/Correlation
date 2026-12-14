@@ -6,12 +6,9 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-#include "render3d/vulkan/VulkanCommon.hpp"
 #include "render3d/vulkan/compute/VulkanComputePushConstants.hpp"
 #include "render3d/vulkan/compute/VulkanComputeService.hpp"
 
-#include <algorithm>
-#include <cmath>
 #include <cstring>
 
 namespace correlation::render3d::vulkan {

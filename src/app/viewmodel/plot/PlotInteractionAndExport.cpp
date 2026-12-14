@@ -18,9 +18,7 @@
 #include "app/viewmodel/plot/PlotInternalHelpers.hpp"
 #include "plotters/SvgPlotter.hpp"
 
-#include <algorithm>
 #include <cmath>
-#include <cstddef>
 #include <format>
 #include <optional>
 #include <string>

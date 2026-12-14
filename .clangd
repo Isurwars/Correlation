@@ -31,6 +31,15 @@ CompileFlags:
     - "--expt-extended-lambda"
     - "-expt-extended-lambda"
 Diagnostics:
+  UnusedIncludes: Strict
+  Includes:
+    IgnoreHeader:
+      - "pybind11/stl\\.h"
+      - "pybind11/functional\\.h"
+      - "pybind11/complex\\.h"
+      - "vulkan/vulkan\\.h"
+      - "miniz\\.h"
+      - "slint\\.h"
   Suppress:
     - "build/.*"
     - ".*pdfgen.*"

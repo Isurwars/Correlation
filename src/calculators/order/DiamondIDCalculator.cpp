@@ -63,12 +63,12 @@ void appendDiamondImages(std::size_t idx_j, const math::Vector3<real_t> &base,
         const auto diff_x = static_cast<double>(diff.x());
         const auto diff_y = static_cast<double>(diff.y());
         const auto diff_z = static_cast<double>(diff.z());
-        out.push_back(BondedNeighbor{.atom_idx = idx_j,
-                                     .dx = diff_x,
-                                     .dy = diff_y,
-                                     .dz = diff_z,
-                                     .dist_sq = (diff_x * diff_x) + (diff_y * diff_y) +
-                                                (diff_z * diff_z)});
+        out.push_back(
+            BondedNeighbor{.atom_idx = idx_j,
+                           .dx = diff_x,
+                           .dy = diff_y,
+                           .dz = diff_z,
+                           .dist_sq = (diff_x * diff_x) + (diff_y * diff_y) + (diff_z * diff_z)});
       }
     }
   }
@@ -82,7 +82,8 @@ void findFourNearest(const core::Cell &cell, std::size_t atom_idx,
   const auto &pos_i = atoms[atom_idx].position();
   const auto &lat = cell.latticeVectors();
   const bool has_pbc = cell.volume() > static_cast<real_t>(1e-9);
-  const bool use_images = has_pbc && (image_range[0] > 0 || image_range[1] > 0 || image_range[2] > 0);
+  const bool use_images =
+      has_pbc && (image_range[0] > 0 || image_range[1] > 0 || image_range[2] > 0);
 
   for (std::size_t idx_j = 0U; idx_j < atoms.size(); ++idx_j) {
     const math::Vector3<real_t> raw = atoms[idx_j].position() - pos_i;
@@ -98,12 +99,12 @@ void findFourNearest(const core::Cell &cell, std::size_t atom_idx,
     const auto diff_x = static_cast<double>(diff.x());
     const auto diff_y = static_cast<double>(diff.y());
     const auto diff_z = static_cast<double>(diff.z());
-    scratch.push_back(BondedNeighbor{.atom_idx = idx_j,
-                                     .dx = diff_x,
-                                     .dy = diff_y,
-                                     .dz = diff_z,
-                                     .dist_sq = (diff_x * diff_x) + (diff_y * diff_y) +
-                                                (diff_z * diff_z)});
+    scratch.push_back(
+        BondedNeighbor{.atom_idx = idx_j,
+                       .dx = diff_x,
+                       .dy = diff_y,
+                       .dz = diff_z,
+                       .dist_sq = (diff_x * diff_x) + (diff_y * diff_y) + (diff_z * diff_z)});
   }
 
   out_count = std::min<std::size_t>(scratch.size(), 4U);
@@ -303,20 +304,18 @@ std::vector<DiamondStructureType> DiamondIDCalculator::calculatePerAtom(const co
                       }
                     });
 
-  propagateShellLabels(
-      first_shells, first_counts,
-      ShellLabelRule{.src_cubic = DiamondStructureType::CubicDiamond,
-                     .dst_cubic = DiamondStructureType::CubicDiamondFirstNeighbor,
-                     .src_hex = DiamondStructureType::HexDiamond,
-                     .dst_hex = DiamondStructureType::HexDiamondFirstNeighbor},
-      labels);
-  propagateShellLabels(
-      first_shells, first_counts,
-      ShellLabelRule{.src_cubic = DiamondStructureType::CubicDiamondFirstNeighbor,
-                     .dst_cubic = DiamondStructureType::CubicDiamondSecondNeighbor,
-                     .src_hex = DiamondStructureType::HexDiamondFirstNeighbor,
-                     .dst_hex = DiamondStructureType::HexDiamondSecondNeighbor},
-      labels);
+  propagateShellLabels(first_shells, first_counts,
+                       ShellLabelRule{.src_cubic = DiamondStructureType::CubicDiamond,
+                                      .dst_cubic = DiamondStructureType::CubicDiamondFirstNeighbor,
+                                      .src_hex = DiamondStructureType::HexDiamond,
+                                      .dst_hex = DiamondStructureType::HexDiamondFirstNeighbor},
+                       labels);
+  propagateShellLabels(first_shells, first_counts,
+                       ShellLabelRule{.src_cubic = DiamondStructureType::CubicDiamondFirstNeighbor,
+                                      .dst_cubic = DiamondStructureType::CubicDiamondSecondNeighbor,
+                                      .src_hex = DiamondStructureType::HexDiamondFirstNeighbor,
+                                      .dst_hex = DiamondStructureType::HexDiamondSecondNeighbor},
+                       labels);
 
   return labels;
 }

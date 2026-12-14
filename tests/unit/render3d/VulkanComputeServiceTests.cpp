@@ -43,7 +43,7 @@ TEST_F(VulkanComputeServiceTests, InitializeAndExecuteSteinhardtOnFCC) {
   };
 
   VulkanBuffer pos_buffer;
-  BufferAllocationDesc pos_desc{
+  const BufferAllocationDesc pos_desc{
       .size = atom_positions.size() * sizeof(float),
       .usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
       .properties = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
@@ -53,15 +53,15 @@ TEST_F(VulkanComputeServiceTests, InitializeAndExecuteSteinhardtOnFCC) {
   pos_buffer.upload(std::as_bytes(std::span{atom_positions}));
 
   VulkanBuffer inst_buffer;
-  BufferAllocationDesc inst_desc{
-      .size = 4 * 14 * sizeof(float),
+  const BufferAllocationDesc inst_desc{
+      .size = static_cast<size_t>(4) * 14 * sizeof(float),
       .usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
       .properties = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
   };
   inst_buffer.create(device.device(), device.physicalDevice(), inst_desc);
   ASSERT_TRUE(inst_buffer.isValid());
 
-  GpuHaloSettings settings{
+  const GpuHaloSettings settings{
       .descriptor = app::PhaseDescriptor::Q6,
       .min_threshold = 0.2F,
       .max_threshold = 0.8F,
@@ -76,7 +76,7 @@ TEST_F(VulkanComputeServiceTests, InitializeAndExecuteSteinhardtOnFCC) {
   const std::array<float, 4> box_min{-10.0F, -10.0F, -10.0F, 0.0F};
   const std::array<float, 4> box_max{10.0F, 10.0F, 10.0F, 0.0F};
 
-  bool success = service.evaluateOrderParametersAndApplyHalos(
+  const bool success = service.evaluateOrderParametersAndApplyHalos(
       pos_buffer.buffer(), inst_buffer.buffer(), 4, box_min, box_max, 3.2F, settings, hist_out);
   EXPECT_TRUE(success);
 
@@ -88,6 +88,32 @@ TEST_F(VulkanComputeServiceTests, InitializeAndExecuteSteinhardtOnFCC) {
   device.destroy();
 }
 
+std::vector<float> buildFccSupercellPositions(int grid_x, int grid_y, int grid_z, float lattice_a) {
+  const std::array<std::array<float, 3>, 4> basis = {{
+      {0.0F, 0.0F, 0.0F},
+      {0.5F * lattice_a, 0.5F * lattice_a, 0.0F},
+      {0.5F * lattice_a, 0.0F, 0.5F * lattice_a},
+      {0.0F, 0.5F * lattice_a, 0.5F * lattice_a},
+  }};
+  const auto num_atoms =
+      static_cast<size_t>(grid_x) * static_cast<size_t>(grid_y) * static_cast<size_t>(grid_z) * 4U;
+  std::vector<float> atom_positions;
+  atom_positions.reserve(num_atoms * 4U);
+  for (int ix = 0; ix < grid_x; ++ix) {
+    for (int iy = 0; iy < grid_y; ++iy) {
+      for (int iz = 0; iz < grid_z; ++iz) {
+        for (const auto &b : basis) {
+          atom_positions.push_back(static_cast<float>(ix) * lattice_a + b[0]);
+          atom_positions.push_back(static_cast<float>(iy) * lattice_a + b[1]);
+          atom_positions.push_back(static_cast<float>(iz) * lattice_a + b[2]);
+          atom_positions.push_back(0.0F);
+        }
+      }
+    }
+  }
+  return atom_positions;
+}
+
 TEST_F(VulkanComputeServiceTests, PeriodicBoundaryCellListAndLargeSystemThroughput) {
   VulkanDevice device;
   ASSERT_TRUE(device.initialize());
@@ -97,32 +123,13 @@ TEST_F(VulkanComputeServiceTests, PeriodicBoundaryCellListAndLargeSystemThroughp
                                  device.queueFamilyIndex()));
 
   // Build a 20x20x10 FCC supercell = 16,000 atoms (same scale as examples/Plastic)
-  constexpr int NX = 20;
-  constexpr int NY = 20;
-  constexpr int NZ = 10;
-  constexpr float A = 4.0F;
-  constexpr std::array<std::array<float, 3>, 4> BASIS = {{
-      {0.0F, 0.0F, 0.0F},
-      {0.5F * A, 0.5F * A, 0.0F},
-      {0.5F * A, 0.0F, 0.5F * A},
-      {0.0F, 0.5F * A, 0.5F * A},
-  }};
-
-  const uint32_t num_atoms = static_cast<uint32_t>(NX * NY * NZ * 4);
-  std::vector<float> atom_positions;
-  atom_positions.reserve(static_cast<size_t>(num_atoms) * 4U);
-  for (int ix = 0; ix < NX; ++ix) {
-    for (int iy = 0; iy < NY; ++iy) {
-      for (int iz = 0; iz < NZ; ++iz) {
-        for (const auto &b : BASIS) {
-          atom_positions.push_back(static_cast<float>(ix) * A + b[0]);
-          atom_positions.push_back(static_cast<float>(iy) * A + b[1]);
-          atom_positions.push_back(static_cast<float>(iz) * A + b[2]);
-          atom_positions.push_back(0.0F);
-        }
-      }
-    }
-  }
+  constexpr int GRID_X = 20;
+  constexpr int GRID_Y = 20;
+  constexpr int GRID_Z = 10;
+  constexpr float LATTICE_A = 4.0F;
+  const auto num_atoms = static_cast<uint32_t>(GRID_X * GRID_Y * GRID_Z * 4);
+  const std::vector<float> atom_positions =
+      buildFccSupercellPositions(GRID_X, GRID_Y, GRID_Z, LATTICE_A);
 
   VulkanBuffer pos_buffer;
   const BufferAllocationDesc pos_desc{
@@ -156,8 +163,9 @@ TEST_F(VulkanComputeServiceTests, PeriodicBoundaryCellListAndLargeSystemThroughp
 
   GpuHistogramOutput hist_out;
   const std::array<float, 4> box_min{0.0F, 0.0F, 0.0F, 0.0F};
-  const std::array<float, 4> box_max{static_cast<float>(NX) * A, static_cast<float>(NY) * A,
-                                     static_cast<float>(NZ) * A, 0.0F};
+  const std::array<float, 4> box_max{static_cast<float>(GRID_X) * LATTICE_A,
+                                     static_cast<float>(GRID_Y) * LATTICE_A,
+                                     static_cast<float>(GRID_Z) * LATTICE_A, 0.0F};
 
   // FCC nearest-neighbor distance is A / sqrt(2) ~= 2.828 A; cutoff 3.3 A captures all 12 NNs
   // including across periodic boundaries (ideal FCC Q6 ~= 0.5745).

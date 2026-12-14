@@ -18,7 +18,6 @@
 #ifdef _WIN32
 #include <windows.h>
 #else
-#include <fcntl.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -96,8 +95,8 @@ exportViaPosixFfmpeg(const std::filesystem::path &output_path, std::size_t frame
       "-",
   };
   if (options.codec == VideoCodec::WebmVp9) {
-    args.insert(args.end(), {"-c:v", "libvpx-vp9", "-b:v", "0", "-crf",
-                             std::to_string(options.crf), "-pix_fmt", "yuv420p"});
+    args.insert(args.end(), {"-c:v", "libvpx-vp9", "-b:v", "0", "-crf", std::to_string(options.crf),
+                             "-pix_fmt", "yuv420p"});
   } else {
     args.insert(args.end(), {"-c:v", "libx264", "-crf", std::to_string(options.crf), "-pix_fmt",
                              "yuv420p", "-movflags", "+faststart"});

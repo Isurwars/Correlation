@@ -26,8 +26,7 @@ namespace {
 }
 
 [[nodiscard]] std::uint64_t
-hashCustomRadii(std::uint64_t seed,
-                const std::unordered_map<std::string, float> &radii) noexcept {
+hashCustomRadii(std::uint64_t seed, const std::unordered_map<std::string, float> &radii) noexcept {
   std::uint64_t acc = 0ULL;
   for (const auto &[sym, rad] : radii) {
     acc ^= hashFloat(fnv1a64(sym), rad);
@@ -64,8 +63,8 @@ hashCustomRadii(std::uint64_t seed,
 } // namespace
 
 GenericCalculatorModifier::GenericCalculatorModifier(std::string calculator_name)
-    : calculator_name_(std::move(calculator_name)), display_name_("Calculator: " + calculator_name_) {
-}
+    : calculator_name_(std::move(calculator_name)),
+      display_name_("Calculator: " + calculator_name_) {}
 
 std::uint64_t GenericCalculatorModifier::paramHash() const noexcept {
   return hashCombine64(fnv1a64(typeId()), fnv1a64(calculator_name_));

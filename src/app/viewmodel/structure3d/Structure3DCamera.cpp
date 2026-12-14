@@ -15,7 +15,6 @@
 #include <cmath>
 #include <format>
 #include <memory>
-#include <string>
 #include <vector>
 
 namespace correlation::app {
@@ -77,7 +76,8 @@ void Structure3DController::startCameraAnimationLocked(const math::Vector3<float
   camera_anim_.end_azimuth = azimuth_deg;
   camera_anim_.start_elevation = camera_.elevation();
   camera_anim_.end_elevation = elevation_deg;
-  safeInvokeOnWindow([this] { window_.global<Structure3DState>().set_structure_3d_camera_animating(true); });
+  safeInvokeOnWindow(
+      [this] { window_.global<Structure3DState>().set_structure_3d_camera_animating(true); });
 }
 
 void Structure3DController::cancelCameraAnimationLocked() {
@@ -85,7 +85,8 @@ void Structure3DController::cancelCameraAnimationLocked() {
     return;
   }
   camera_anim_.active = false;
-  safeInvokeOnWindow([this] { window_.global<Structure3DState>().set_structure_3d_camera_animating(false); });
+  safeInvokeOnWindow(
+      [this] { window_.global<Structure3DState>().set_structure_3d_camera_animating(false); });
 }
 
 void Structure3DController::tickCameraAnimation() {
@@ -124,7 +125,8 @@ void Structure3DController::tickCameraAnimation() {
     still_active = camera_anim_.active;
   }
   if (!still_active) {
-    safeInvokeOnWindow([this] { window_.global<Structure3DState>().set_structure_3d_camera_animating(false); });
+    safeInvokeOnWindow(
+        [this] { window_.global<Structure3DState>().set_structure_3d_camera_animating(false); });
   }
   syncCameraHudToWindow();
   requestRender();
@@ -266,7 +268,9 @@ void Structure3DController::handleRecallCameraBookmark(int bookmark_id) {
     }
   }
   if (found) {
-    safeInvokeOnWindow([this, target_iso] { window_.global<Structure3DState>().set_structure_3d_isometric(target_iso); });
+    safeInvokeOnWindow([this, target_iso] {
+      window_.global<Structure3DState>().set_structure_3d_isometric(target_iso);
+    });
     syncCameraHudToWindow();
     requestRender(true);
   }
@@ -298,8 +302,9 @@ void Structure3DController::syncCameraBookmarksToWindow() {
       });
     }
   }
-  safeInvokeOnWindow(
-      [this, model = std::move(model)] { window_.global<Structure3DState>().set_structure_3d_camera_bookmarks(model); });
+  safeInvokeOnWindow([this, model = std::move(model)] {
+    window_.global<Structure3DState>().set_structure_3d_camera_bookmarks(model);
+  });
 }
 
 void Structure3DController::handleMiniHudClick(float norm_x) {

@@ -6,7 +6,6 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-#include "core/Cell.hpp"
 #include "mlip/GraphDescriptors.hpp"
 #include "mlip/PeriodicGraphBuilder.hpp"
 #include "mlip_bindings_internal.hpp"

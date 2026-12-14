@@ -210,7 +210,8 @@ struct AnalysisSettings {
   std::function<void(float, const std::string &)> progress_callback;
   XRDParams xrd_params{}; ///< Parameters for XRD calculation.
   correlation::mlip::MLIPBackend mlip_backend =
-      correlation::mlip::MLIPBackend::Auto; ///< MLIP inference backend (Auto, OrbV3, Mace, TorchGNN).
+      correlation::mlip::MLIPBackend::Auto; ///< MLIP inference backend (Auto, OrbV3, Mace,
+                                            ///< TorchGNN).
   std::string mlip_model_path;              ///< Optional path to MLIP/LDOS model weight file.
   std::string mlip_device = "cpu";          ///< Target device for MLIP inference ("cpu", "cuda").
   real_t mlip_cutoff =

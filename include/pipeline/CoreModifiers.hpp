@@ -251,7 +251,8 @@ struct AffineTransformParams {
 
 /**
  * @class AffineTransformModifier
- * @brief Applies a 3x3 affine transformation and translation to atom positions and/or simulation box.
+ * @brief Applies a 3x3 affine transformation and translation to atom positions and/or simulation
+ * box.
  */
 class AffineTransformModifier final : public IModifier {
 public:

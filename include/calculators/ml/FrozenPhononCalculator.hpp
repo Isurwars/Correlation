@@ -53,25 +53,25 @@ struct QPointPathSegment {
  * @brief Configuration parameters for frozen-phonon harmonic lattice dynamics calculations.
  */
 struct FrozenPhononParams {
-  const correlation::mlip::MLIPInterface *model{nullptr};  ///< MLIP force evaluator (optional).
-  real_t displacement_step{static_cast<real_t>(0.01)};     ///< Finite displacement δ in Angstroms.
+  const correlation::mlip::MLIPInterface *model{nullptr}; ///< MLIP force evaluator (optional).
+  real_t displacement_step{static_cast<real_t>(0.01)};    ///< Finite displacement δ in Angstroms.
   FiniteDifferenceScheme diff_scheme{FiniteDifferenceScheme::Central}; ///< Differentiation scheme.
   std::array<int, 3> supercell_dims{1, 1, 1}; ///< Supercell replication (n_a, n_b, n_c).
   std::array<int, 3> q_mesh{1, 1, 1};         ///< Monkhorst-Pack q-grid for DOS & thermodynamics.
   std::vector<QPointPathSegment> band_path;   ///< Optional reciprocal-space dispersion path.
-  real_t dos_sigma_mev{static_cast<real_t>(0.5)};          ///< Gaussian DOS broadening (meV).
-  size_t dos_num_bins{400};                                ///< Number of Phonon DOS energy bins.
-  real_t dos_e_min_mev{static_cast<real_t>(0.0)};          ///< Lower DOS energy bound (meV).
-  real_t dos_e_max_mev{static_cast<real_t>(0.0)};          ///< Upper DOS bound (<=0: auto-fit).
-  bool enforce_asr{true};                                  ///< Enforce translational acoustic sum.
-  bool symmetrize_fc{true};                                ///< Symmetrize force constants.
-  bool compute_eigenvectors{true};                         ///< Compute eigenvectors & PR / PDOS.
+  real_t dos_sigma_mev{static_cast<real_t>(0.5)}; ///< Gaussian DOS broadening (meV).
+  size_t dos_num_bins{400};                       ///< Number of Phonon DOS energy bins.
+  real_t dos_e_min_mev{static_cast<real_t>(0.0)}; ///< Lower DOS energy bound (meV).
+  real_t dos_e_max_mev{static_cast<real_t>(0.0)}; ///< Upper DOS bound (<=0: auto-fit).
+  bool enforce_asr{true};                         ///< Enforce translational acoustic sum.
+  bool symmetrize_fc{true};                       ///< Symmetrize force constants.
+  bool compute_eigenvectors{true};                ///< Compute eigenvectors & PR / PDOS.
   std::vector<real_t> temperatures_k{static_cast<real_t>(300.0)}; ///< Temperatures (K) for thermo.
   real_t frequency_cutoff_thz{static_cast<real_t>(1e-2)}; ///< Lower cutoff (THz) for thermo sums.
   bool compute_eliashberg{true}; ///< Compute joint α²F(ω) & T_c when MLIP provides LDOS.
   real_t mu_star{static_cast<real_t>(0.10)}; ///< Coulomb pseudopotential μ* for Allen-Dynes T_c.
   real_t electronic_temp_k{static_cast<real_t>(300.0)}; ///< Electronic temp (K) for N_i(E_F).
-  real_t omega_min_mev{static_cast<real_t>(0.5)}; ///< Low-frequency cutoff (meV) for α²F(ω).
+  real_t omega_min_mev{static_cast<real_t>(0.5)};       ///< Low-frequency cutoff (meV) for α²F(ω).
 };
 
 /**
@@ -79,11 +79,11 @@ struct FrozenPhononParams {
  * @brief Replicated supercell and its primitive-cell atom/translation index maps.
  */
 struct SupercellMapping {
-  correlation::core::Cell supercell;               ///< Replicated supercell structure.
-  std::array<int, 3> dims{1, 1, 1};                ///< Replication multipliers (n_a, n_b, n_c).
-  size_t num_prim_atoms{0};                        ///< Atom count in primitive cell.
-  std::vector<size_t> super_to_prim_atom;          ///< Maps supercell atom index -> prim index.
-  std::vector<std::array<int, 3>> super_cell_idx;  ///< Lattice cell index (l_a, l_b, l_c).
+  correlation::core::Cell supercell;              ///< Replicated supercell structure.
+  std::array<int, 3> dims{1, 1, 1};               ///< Replication multipliers (n_a, n_b, n_c).
+  size_t num_prim_atoms{0};                       ///< Atom count in primitive cell.
+  std::vector<size_t> super_to_prim_atom;         ///< Maps supercell atom index -> prim index.
+  std::vector<std::array<int, 3>> super_cell_idx; ///< Lattice cell index (l_a, l_b, l_c).
 };
 
 /**
@@ -92,9 +92,9 @@ struct SupercellMapping {
  */
 struct PhononModeSet {
   correlation::math::Vector3<double> q_fractional{0.0, 0.0, 0.0}; ///< Fractional wavevector q.
-  std::vector<double> frequencies_thz;      ///< Frequencies in THz (imaginary as negative).
-  std::vector<double> frequencies_mev;      ///< Energies ħω in meV (imaginary as negative).
-  std::vector<double> participation_ratios; ///< Mode participation ratios P_ν ∈ [1/N, 1].
+  std::vector<double> frequencies_thz;            ///< Frequencies in THz (imaginary as negative).
+  std::vector<double> frequencies_mev;            ///< Energies ħω in meV (imaginary as negative).
+  std::vector<double> participation_ratios;       ///< Mode participation ratios P_ν ∈ [1/N, 1].
   std::vector<std::complex<double>> eigenvectors; ///< Column-major (3*N_prim x 3*N_prim).
 };
 
@@ -103,10 +103,10 @@ struct PhononModeSet {
  * @brief Phonon band structure ω(q) sampled along a sequence of reciprocal-space path segments.
  */
 struct PhononDispersion {
-  std::vector<double> q_distances;                           ///< Cumulative path length (Å⁻¹).
-  std::vector<correlation::math::Vector3<double>> q_points;  ///< Sampled fractional q-points.
-  std::vector<std::vector<double>> bands_thz;                ///< Frequencies [q_idx][branch] (THz).
-  std::vector<std::vector<double>> bands_mev;                ///< Energies [q_idx][branch] (meV).
+  std::vector<double> q_distances;                          ///< Cumulative path length (Å⁻¹).
+  std::vector<correlation::math::Vector3<double>> q_points; ///< Sampled fractional q-points.
+  std::vector<std::vector<double>> bands_thz;               ///< Frequencies [q_idx][branch] (THz).
+  std::vector<std::vector<double>> bands_mev;               ///< Energies [q_idx][branch] (meV).
   std::vector<std::pair<size_t, std::string>> high_sym_ticks; ///< (q_idx, label) tick positions.
 };
 
@@ -115,12 +115,12 @@ struct PhononDispersion {
  * @brief Harmonic vibrational thermodynamic quantities at a single temperature T.
  */
 struct HarmonicThermodynamics {
-  double temperature_k{0.0};              ///< Temperature T (K).
-  double zpe_ev_per_atom{0.0};            ///< Zero-point energy E_ZPE (eV/atom).
-  double free_energy_ev_per_atom{0.0};    ///< Vibrational Helmholtz free energy F_vib (eV/atom).
+  double temperature_k{0.0};               ///< Temperature T (K).
+  double zpe_ev_per_atom{0.0};             ///< Zero-point energy E_ZPE (eV/atom).
+  double free_energy_ev_per_atom{0.0};     ///< Vibrational Helmholtz free energy F_vib (eV/atom).
   double internal_energy_ev_per_atom{0.0}; ///< Vibrational internal energy U_vib (eV/atom).
-  double entropy_kb_per_atom{0.0};        ///< Vibrational entropy S_vib (k_B/atom).
-  double heat_capacity_kb_per_atom{0.0};  ///< Isochoric heat capacity C_v (k_B/atom).
+  double entropy_kb_per_atom{0.0};         ///< Vibrational entropy S_vib (k_B/atom).
+  double heat_capacity_kb_per_atom{0.0};   ///< Isochoric heat capacity C_v (k_B/atom).
 };
 
 /**
@@ -128,18 +128,18 @@ struct HarmonicThermodynamics {
  * @brief Complete output bundle from a frozen-phonon harmonic lattice dynamics calculation.
  */
 struct FrozenPhononResult {
-  correlation::analysis::Histogram phonon_dos;          ///< Total & species-projected DOS (meV).
-  correlation::analysis::Histogram eliashberg_a2f;      ///< Joint α²F(ω) spectrum (empty if no LDOS).
+  correlation::analysis::Histogram phonon_dos;     ///< Total & species-projected DOS (meV).
+  correlation::analysis::Histogram eliashberg_a2f; ///< Joint α²F(ω) spectrum (empty if no LDOS).
   correlation::analysis::SuperconductingDiagnostics superconducting; ///< λ, ω_log, ω_2, T_c.
-  PhononModeSet gamma_modes;                            ///< Vibrational modes at Γ = (0,0,0).
-  PhononDispersion dispersion;                          ///< Band dispersion along band_path.
-  std::vector<HarmonicThermodynamics> thermodynamics;   ///< Thermodynamic table vs T.
-  std::vector<double> force_constants;                  ///< Row-major (3*N_p x 3*N_s) in eV/Å².
-  std::vector<double> fermi_dos_gradients;              ///< ∂N_i(E_F)/∂r_{iα} (size 3*N_p, eV⁻¹Å⁻¹).
-  std::vector<double> atom_fermi_dos;                   ///< Equilibrium N_i(E_F) (size N_p, eV⁻¹).
-  size_t num_prim_atoms{0};                             ///< Number of atoms in primitive cell.
-  size_t num_super_atoms{0};                            ///< Number of atoms in supercell.
-  size_t imaginary_mode_count{0};                       ///< Count of modes with ω < -cutoff at Γ.
+  PhononModeSet gamma_modes;                          ///< Vibrational modes at Γ = (0,0,0).
+  PhononDispersion dispersion;                        ///< Band dispersion along band_path.
+  std::vector<HarmonicThermodynamics> thermodynamics; ///< Thermodynamic table vs T.
+  std::vector<double> force_constants;                ///< Row-major (3*N_p x 3*N_s) in eV/Å².
+  std::vector<double> fermi_dos_gradients;            ///< ∂N_i(E_F)/∂r_{iα} (size 3*N_p, eV⁻¹Å⁻¹).
+  std::vector<double> atom_fermi_dos;                 ///< Equilibrium N_i(E_F) (size N_p, eV⁻¹).
+  size_t num_prim_atoms{0};                           ///< Number of atoms in primitive cell.
+  size_t num_super_atoms{0};                          ///< Number of atoms in supercell.
+  size_t imaginary_mode_count{0};                     ///< Count of modes with ω < -cutoff at Γ.
 };
 
 /**
@@ -204,11 +204,9 @@ public:
    * @param[in] cancel_flag Optional atomic cancellation flag.
    * @return Row-major force-constant matrix in eV/Å².
    */
-  [[nodiscard]] static std::vector<double>
-  computeForceConstants(const SupercellMapping &mapping,
-                        const correlation::mlip::MLIPInterface &model,
-                        const FrozenPhononParams &params = {},
-                        const std::atomic<bool> *cancel_flag = nullptr);
+  [[nodiscard]] static std::vector<double> computeForceConstants(
+      const SupercellMapping &mapping, const correlation::mlip::MLIPInterface &model,
+      const FrozenPhononParams &params = {}, const std::atomic<bool> *cancel_flag = nullptr);
 
   /**
    * @brief Applies symmetrization and/or translational Acoustic Sum Rule (ASR) projection to Φ.
@@ -231,10 +229,11 @@ public:
    * @param[in] compute_vectors Whether to compute eigenvectors and participation ratios.
    * @return PhononModeSet with frequencies (THz & meV), PR, and optional eigenvectors.
    */
-  [[nodiscard]] static PhononModeSet
-  solveAtQPoint(const correlation::core::Cell &prim, const SupercellMapping &mapping,
-                std::span<const double> force_constants,
-                const correlation::math::Vector3<double> &q_frac, bool compute_vectors = true);
+  [[nodiscard]] static PhononModeSet solveAtQPoint(const correlation::core::Cell &prim,
+                                                   const SupercellMapping &mapping,
+                                                   std::span<const double> force_constants,
+                                                   const correlation::math::Vector3<double> &q_frac,
+                                                   bool compute_vectors = true);
 
   /**
    * @brief Computes harmonic thermodynamic quantities (ZPE, F_vib, U_vib, S_vib, C_v) vs T.

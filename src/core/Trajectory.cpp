@@ -12,10 +12,8 @@
 #include "core/TrajectoryFilter.hpp"
 #include "core/VelocityIntegrator.hpp"
 #include "math/LinearAlgebra.hpp"
-#include "physics/PhysicalData.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <stdexcept>
 
 namespace correlation::core {

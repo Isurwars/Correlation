@@ -18,11 +18,9 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <format>
 #include <map>
 #include <ranges>
 #include <string>
-#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -255,8 +253,7 @@ struct PdfHistogramRenderer {
       y_coords.reserve(num_points * 2);
 
       for (std::size_t i = 0; i < num_points; ++i) {
-        const real_t screen_x =
-            detail::mapValue(hist->bins[i], xScale.min, xScale.max, px0, px1);
+        const real_t screen_x = detail::mapValue(hist->bins[i], xScale.min, xScale.max, px0, px1);
         const real_t upper_y = std::clamp(
             detail::mapValue(vals[i] + sigma_it->second[i], yScale.min, yScale.max, py1, py0), py0,
             py1);
@@ -267,10 +264,9 @@ struct PdfHistogramRenderer {
         const std::size_t pt_idx = idx - 1;
         const real_t screen_x =
             detail::mapValue(hist->bins[pt_idx], xScale.min, xScale.max, px0, px1);
-        const real_t lower_y =
-            std::clamp(detail::mapValue(vals[pt_idx] - sigma_it->second[pt_idx], yScale.min,
-                                        yScale.max, py1, py0),
-                       py0, py1);
+        const real_t lower_y = std::clamp(detail::mapValue(vals[pt_idx] - sigma_it->second[pt_idx],
+                                                           yScale.min, yScale.max, py1, py0),
+                                          py0, py1);
         x_coords.push_back(static_cast<float>(screen_x));
         y_coords.push_back(static_cast<float>(toPdfY(lower_y)));
       }

@@ -72,9 +72,7 @@ struct BlockingError {
        .message = &errs.hyper_samples_error,
        .panel = PANEL_ANALYSES},
       {.label = "VACF max lag", .message = &errs.vacf_max_lag_error, .panel = PANEL_ANALYSES},
-      {.label = "VDOS zero padding",
-       .message = &errs.vdos_zero_pad_error,
-       .panel = PANEL_ANALYSES},
+      {.label = "VDOS zero padding", .message = &errs.vdos_zero_pad_error, .panel = PANEL_ANALYSES},
       {.label = "XRD wavelength", .message = &errs.xrd_lambda_error, .panel = PANEL_ANALYSES},
       {.label = "XRD θ min", .message = &errs.xrd_theta_min_error, .panel = PANEL_ANALYSES},
       {.label = "XRD θ max", .message = &errs.xrd_theta_max_error, .panel = PANEL_ANALYSES},
@@ -175,10 +173,12 @@ void resetAppErrors(AppErrors &errs) {
     return std::format("→ {} PAD bins · {} DAD bins", pad_bins, dad_bins);
   }
   if (pad_ok) {
-    return std::format("→ {} PAD bins", std::max(1, static_cast<int>(std::ceil(180.0F / *pad_res))));
+    return std::format("→ {} PAD bins",
+                       std::max(1, static_cast<int>(std::ceil(180.0F / *pad_res))));
   }
   if (dad_ok) {
-    return std::format("→ {} DAD bins", std::max(1, static_cast<int>(std::ceil(360.0F / *dad_res))));
+    return std::format("→ {} DAD bins",
+                       std::max(1, static_cast<int>(std::ceil(360.0F / *dad_res))));
   }
   return {};
 }

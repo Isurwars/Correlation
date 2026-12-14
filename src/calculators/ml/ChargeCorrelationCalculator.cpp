@@ -125,11 +125,11 @@ void finalizeChargeNormalization(const correlation::core::Cell &cell,
     const double shell_vol = FOUR_THIRDS_PI * (r_hi * r_hi * r_hi - r_lo * r_lo * r_lo);
 
     if (shell_vol > 0.0 && inv_n_sum_q2 > 0.0) {
-      // 2.0 factor because pair sum runs over i < j; Stillinger-Lovett normalization divides by N * sum(q_i^2)
+      // 2.0 factor because pair sum runs over i < j; Stillinger-Lovett normalization divides by N *
+      // sum(q_i^2)
       const double raw_prod_sum = 2.0 * static_cast<double>(result.g_qq[bin_idx]);
-      result.g_qq[bin_idx] =
-          static_cast<real_t>((static_cast<double>(volume) * raw_prod_sum * inv_n_sum_q2) /
-                              shell_vol);
+      result.g_qq[bin_idx] = static_cast<real_t>(
+          (static_cast<double>(volume) * raw_prod_sum * inv_n_sum_q2) / shell_vol);
       running_integral += raw_prod_sum;
       result.charge_integral[bin_idx] =
           static_cast<real_t>(running_integral / static_cast<double>(sum_q2));

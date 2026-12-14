@@ -201,8 +201,8 @@ bool Structure3DRenderPipeline::waitForNextSnapshot(RenderPipelineSnapshot &out_
   return true;
 }
 
-void Structure3DRenderPipeline::renderSingleFrame(
-    const RenderPipelineSnapshot &snapshot, const render3d::ViewportDimensions &target_dims) {
+void Structure3DRenderPipeline::renderSingleFrame(const RenderPipelineSnapshot &snapshot,
+                                                  const render3d::ViewportDimensions &target_dims) {
   constexpr std::size_t K_INTERACTIVE_BOND_BUDGET = 12000;
   const auto frame_start = std::chrono::steady_clock::now();
   const auto lod_policy =
