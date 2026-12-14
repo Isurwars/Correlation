@@ -90,26 +90,26 @@ private:
   [[nodiscard]] std::optional<core::Cell> resolveInitialCell();
   [[nodiscard]] inverse::RMCConfig buildConfigFromUi(std::size_t num_species) const;
 
+  std::optional<core::Cell> initial_cell_;
   ::AppWindow &window_;
   TrajectoryLoader &loader_;
   AnalysisDispatcher &dispatcher_;
   Structure3DController *structure_3d_controller_{nullptr};
+  std::uint64_t last_hud_update_moves_{0};
+  double last_hud_best_chi2_{std::numeric_limits<double>::infinity()};
 
   std::shared_ptr<std::atomic<bool>> alive_{std::make_shared<std::atomic<bool>>(true)};
-  std::atomic<bool> ui_update_pending_{false};
-  std::atomic<bool> running_{false};
-
-  std::mutex state_mutex_;
-  std::vector<inverse::TargetCurve> pdf_targets_;
-  std::vector<inverse::TargetCurve> pad_targets_;
-  std::map<std::string, double> pair_weights_;
-  std::optional<core::Cell> initial_cell_;
   std::shared_ptr<const inverse::RMCSnapshot> latest_snapshot_;
   std::shared_ptr<inverse::ParallelTemperingRunner> active_runner_;
   std::shared_ptr<analysis::PerFrameDistributionStore> hud_store_;
-  std::uint64_t last_hud_update_moves_{0};
-  double last_hud_best_chi2_{std::numeric_limits<double>::infinity()};
+  std::vector<inverse::TargetCurve> pdf_targets_;
+  std::vector<inverse::TargetCurve> pad_targets_;
+  std::vector<inverse::TargetCurve> sq_targets_;
+  std::mutex state_mutex_;
+  std::map<std::string, double> pair_weights_;
   std::jthread worker_;
+  std::atomic<bool> ui_update_pending_{false};
+  std::atomic<bool> running_{false};
 };
 
 } // namespace correlation::app

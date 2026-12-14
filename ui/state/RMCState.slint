@@ -22,11 +22,11 @@ export global RMCState {
         target_summary: "No targets loaded",
     };
 
-    // Live-adjustable weights (g(r) + PAD on by default; S(Q) opt-in OFF)
+    // Live-adjustable weights (g(r) + PAD + S(Q) on by default)
     in-out property <float> pdf_weight: 1.0;
     in-out property <float> pad_weight: 1.0;
     in-out property <float> cn_weight: 0.0;
-    in-out property <bool> sq_enabled: false;
+    in-out property <bool> sq_enabled: true;
 
     // Grid & Parallel Tempering parameters
     in-out property <int> num_replicas: 4;

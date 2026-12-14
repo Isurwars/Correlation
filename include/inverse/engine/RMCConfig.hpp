@@ -82,6 +82,8 @@ struct RMCSnapshot {
   std::vector<double> pdf_total;
   std::vector<double> pad_bins;
   std::vector<double> pad_total;
+  std::vector<double> sq_bins;
+  std::vector<double> sq_total;
   core::Cell best_cell;
 };
 

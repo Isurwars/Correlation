@@ -220,6 +220,10 @@ ParallelTemperingRunner::captureSnapshot(double moves_per_sec) const {
   snap->pdf_total = coldest.pdfTotal();
   snap->pad_bins = coldest.padBins();
   snap->pad_total = coldest.padTotal();
+  if (coldest.hasSqTargets()) {
+    snap->sq_bins = coldest.sqBins();
+    snap->sq_total = coldest.sqTotal();
+  }
   return snap;
 }
 

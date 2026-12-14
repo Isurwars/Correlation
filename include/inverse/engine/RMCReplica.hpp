@@ -75,6 +75,9 @@ public:
   [[nodiscard]] std::vector<double> pdfTotal() const { return pdf_.totalG(); }
   [[nodiscard]] const std::vector<double> &padBins() const noexcept { return pad_.bins(); }
   [[nodiscard]] std::vector<double> padTotal() const { return pad_.totalPAD(); }
+  [[nodiscard]] bool hasSqTargets() const noexcept { return sq_.hasActiveTargets(); }
+  [[nodiscard]] const std::vector<double> &sqBins() const noexcept { return sq_.qBins(); }
+  [[nodiscard]] std::vector<double> sqTotal() const { return sq_.computeSQ(pdf_); }
   [[nodiscard]] core::Cell exportCell() const { return cell_.toCell(); }
 
 private:
