@@ -120,6 +120,13 @@ namespace {
 
 void parseXAxisSettings(const ::PlotAxisSettings &ui_settings,
                         correlation::plotters::MetricPlotSettings &settings) {
+  settings.auto_x = ui_settings.auto_x;
+  if (settings.auto_x) {
+    settings.manual_x_min = std::nullopt;
+    settings.manual_x_max = std::nullopt;
+    return;
+  }
+
   const std::string_view x_min_sv(ui_settings.x_min.data(),
                                   ui_settings.x_min.data() != nullptr
                                       ? std::char_traits<char>::length(ui_settings.x_min.data())
@@ -128,30 +135,29 @@ void parseXAxisSettings(const ::PlotAxisSettings &ui_settings,
                                   ui_settings.x_max.data() != nullptr
                                       ? std::char_traits<char>::length(ui_settings.x_max.data())
                                       : 0);
-  const bool has_manual_x = !x_min_sv.empty() || !x_max_sv.empty();
-  settings.auto_x = has_manual_x ? false : ui_settings.auto_x;
-
-  if (!settings.auto_x) {
-    settings.manual_x_min =
-        !x_min_sv.empty()
-            ? std::optional<real_t>(safeParse<real_t>(ui_settings.x_min, static_cast<real_t>(0.0)))
-            : std::nullopt;
-    settings.manual_x_max =
-        !x_max_sv.empty()
-            ? std::optional<real_t>(safeParse<real_t>(ui_settings.x_max, static_cast<real_t>(10.0)))
-            : std::nullopt;
-    if (settings.manual_x_min.has_value() && settings.manual_x_max.has_value() &&
-        *settings.manual_x_min >= *settings.manual_x_max) {
-      std::swap(settings.manual_x_min, settings.manual_x_max);
-    }
-  } else {
-    settings.manual_x_min = std::nullopt;
-    settings.manual_x_max = std::nullopt;
+  settings.manual_x_min =
+      !x_min_sv.empty()
+          ? std::optional<real_t>(safeParse<real_t>(ui_settings.x_min, static_cast<real_t>(0.0)))
+          : std::nullopt;
+  settings.manual_x_max =
+      !x_max_sv.empty()
+          ? std::optional<real_t>(safeParse<real_t>(ui_settings.x_max, static_cast<real_t>(10.0)))
+          : std::nullopt;
+  if (settings.manual_x_min.has_value() && settings.manual_x_max.has_value() &&
+      *settings.manual_x_min >= *settings.manual_x_max) {
+    std::swap(settings.manual_x_min, settings.manual_x_max);
   }
 }
 
 void parseYAxisSettings(const ::PlotAxisSettings &ui_settings,
                         correlation::plotters::MetricPlotSettings &settings) {
+  settings.auto_y = ui_settings.auto_y;
+  if (settings.auto_y) {
+    settings.manual_y_min = std::nullopt;
+    settings.manual_y_max = std::nullopt;
+    return;
+  }
+
   const std::string_view y_min_sv(ui_settings.y_min.data(),
                                   ui_settings.y_min.data() != nullptr
                                       ? std::char_traits<char>::length(ui_settings.y_min.data())
@@ -160,49 +166,29 @@ void parseYAxisSettings(const ::PlotAxisSettings &ui_settings,
                                   ui_settings.y_max.data() != nullptr
                                       ? std::char_traits<char>::length(ui_settings.y_max.data())
                                       : 0);
-  const bool has_manual_y = !y_min_sv.empty() || !y_max_sv.empty();
-  settings.auto_y = has_manual_y ? false : ui_settings.auto_y;
-
-  if (!settings.auto_y) {
-    settings.manual_y_min =
-        !y_min_sv.empty()
-            ? std::optional<real_t>(safeParse<real_t>(ui_settings.y_min, static_cast<real_t>(0.0)))
-            : std::nullopt;
-    settings.manual_y_max =
-        !y_max_sv.empty()
-            ? std::optional<real_t>(safeParse<real_t>(ui_settings.y_max, static_cast<real_t>(1.0)))
-            : std::nullopt;
-    if (settings.manual_y_min.has_value() && settings.manual_y_max.has_value() &&
-        *settings.manual_y_min >= *settings.manual_y_max) {
-      std::swap(settings.manual_y_min, settings.manual_y_max);
-    }
-  } else {
-    settings.manual_y_min = std::nullopt;
-    settings.manual_y_max = std::nullopt;
+  settings.manual_y_min =
+      !y_min_sv.empty()
+          ? std::optional<real_t>(safeParse<real_t>(ui_settings.y_min, static_cast<real_t>(0.0)))
+          : std::nullopt;
+  settings.manual_y_max =
+      !y_max_sv.empty()
+          ? std::optional<real_t>(safeParse<real_t>(ui_settings.y_max, static_cast<real_t>(1.0)))
+          : std::nullopt;
+  if (settings.manual_y_min.has_value() && settings.manual_y_max.has_value() &&
+      *settings.manual_y_min >= *settings.manual_y_max) {
+    std::swap(settings.manual_y_min, settings.manual_y_max);
   }
 }
 
 void parseTickAndGridSettings(const ::PlotAxisSettings &ui_settings,
                               correlation::plotters::MetricPlotSettings &settings) {
-  const std::string_view x_step_sv(
-      ui_settings.x_major_step.data(),
-      ui_settings.x_major_step.data() != nullptr
-          ? std::char_traits<char>::length(ui_settings.x_major_step.data())
-          : 0);
-  const std::string_view y_step_sv(
-      ui_settings.y_major_step.data(),
-      ui_settings.y_major_step.data() != nullptr
-          ? std::char_traits<char>::length(ui_settings.y_major_step.data())
-          : 0);
-  const bool has_manual_steps = !x_step_sv.empty() || !y_step_sv.empty();
-  settings.auto_ticks = has_manual_steps ? false : ui_settings.auto_ticks;
-
-  if (!settings.auto_ticks) {
-    settings.x_major_step = safeParse<real_t>(ui_settings.x_major_step, static_cast<real_t>(0.0));
-    settings.y_major_step = safeParse<real_t>(ui_settings.y_major_step, static_cast<real_t>(0.0));
-  } else {
+  settings.auto_ticks = ui_settings.auto_ticks;
+  if (settings.auto_ticks) {
     settings.x_major_step = static_cast<real_t>(0.0);
     settings.y_major_step = static_cast<real_t>(0.0);
+  } else {
+    settings.x_major_step = safeParse<real_t>(ui_settings.x_major_step, static_cast<real_t>(0.0));
+    settings.y_major_step = safeParse<real_t>(ui_settings.y_major_step, static_cast<real_t>(0.0));
   }
 
   settings.minor_subdivisions = std::clamp(ui_settings.minor_subdivisions, 0, 5);

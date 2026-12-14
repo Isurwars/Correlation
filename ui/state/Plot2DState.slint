@@ -39,7 +39,13 @@ export global Plot2DState {
 
     // Axis & curve styling settings
     in-out property <bool> plot_settings_open: false;
-    in-out property <PlotAxisSettings> axis_settings;
+    in-out property <PlotAxisSettings> axis_settings: {
+        auto_x: true,
+        auto_y: true,
+        auto_ticks: true,
+        show_major_grid: true,
+        line_width: "1.5",
+    };
     in-out property <int> selected_curve_id: 0;
     in-out property <int> active_color_picker_id: -1;
 

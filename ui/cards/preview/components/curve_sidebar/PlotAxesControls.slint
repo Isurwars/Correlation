@@ -42,8 +42,10 @@ component AxisPairRow inherits VerticalLayout {
             checked_state_changed(checked) => {
                 root.auto_checked = checked;
                 if (checked) {
-                    root.apply_axis_settings();
+                    root.min_value = "";
+                    root.max_value = "";
                 }
+                root.apply_axis_settings();
             }
         }
     }
@@ -56,9 +58,11 @@ component AxisPairRow inherits VerticalLayout {
             placeholder_text: root.min_placeholder;
             text <=> root.min_value;
             enabled: !root.auto_checked;
+            read_only: root.auto_checked;
             accepted(_) => {
-                root.auto_checked = false;
-                root.apply_axis_settings();
+                if (!root.auto_checked) {
+                    root.apply_axis_settings();
+                }
             }
         }
         TextField {
@@ -67,9 +71,11 @@ component AxisPairRow inherits VerticalLayout {
             placeholder_text: root.max_placeholder;
             text <=> root.max_value;
             enabled: !root.auto_checked;
+            read_only: root.auto_checked;
             accepted(_) => {
-                root.auto_checked = false;
-                root.apply_axis_settings();
+                if (!root.auto_checked) {
+                    root.apply_axis_settings();
+                }
             }
         }
     }

@@ -603,9 +603,17 @@ void RMCController::applySnapshotOnUiThread(const std::shared_ptr<const inverse:
   status.has_best_cell = !snap->best_cell.isEmpty();
   status.total_moves = static_cast<int>(std::min<std::uint64_t>(snap->total_moves, 2'000'000'000U));
   status.completed_rounds = static_cast<int>(snap->completed_rounds);
-  status.best_chi2 = slint::SharedString(std::format("{:.4g}", snap->best_chi2));
-  status.pdf_chi2 = slint::SharedString(std::format("{:.4g}", snap->pdf_chi2));
-  status.pad_chi2 = slint::SharedString(std::format("{:.4g}", snap->pad_chi2));
+  const auto format_chi2 = [](double val, bool active) -> slint::SharedString {
+    if (!active || !std::isfinite(val)) {
+      return {"—"};
+    }
+    return {std::format("{:.3e}", val)};
+  };
+  status.best_chi2 = format_chi2(snap->best_chi2, true);
+  status.pdf_chi2 = format_chi2(snap->pdf_chi2, !snap->pdf_bins.empty());
+  status.pad_chi2 = format_chi2(snap->pad_chi2, !snap->pad_bins.empty());
+  status.sq_chi2 = format_chi2(snap->sq_chi2, !snap->sq_bins.empty());
+  status.xrd_chi2 = slint::SharedString("—");
   status.acceptance_rate =
       slint::SharedString(std::format("{:.1f}%", snap->acceptance_rate * 100.0));
   status.moves_per_sec =
@@ -751,6 +759,8 @@ void RMCController::handleReset() {
   status.best_chi2 = "—";
   status.pdf_chi2 = "—";
   status.pad_chi2 = "—";
+  status.sq_chi2 = "—";
+  status.xrd_chi2 = "—";
   status.acceptance_rate = "—";
   status.moves_per_sec = "—";
   status.status_message = "RMC state reset.";

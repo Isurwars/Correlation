@@ -193,7 +193,10 @@ export component RMCPanel inherits Rectangle {
                     }
 
                     MetricRow { label: "Best χ²"; value: root.status.best_chi2; }
-                    MetricRow { label: "PDF χ² / PAD χ²"; value: root.status.pdf_chi2 + " / " + root.status.pad_chi2; }
+                    MetricRow { label: "PDF χ²"; value: root.status.pdf_chi2; }
+                    MetricRow { label: "PAD χ²"; value: root.status.pad_chi2; }
+                    MetricRow { label: "S(Q) χ²"; value: root.status.sq_chi2; }
+                    MetricRow { label: "XRD χ²"; value: root.status.xrd_chi2; }
                     MetricRow { label: "Acceptance"; value: root.status.acceptance_rate; }
                     MetricRow { label: "Throughput"; value: root.status.moves_per_sec; }
                     MetricRow { label: "PT Rounds"; value: root.status.completed_rounds + ""; }
