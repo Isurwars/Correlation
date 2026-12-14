@@ -53,6 +53,9 @@ public:
   /// @brief Imports g(r) and PAD histograms from the most recent forward analysis as RMC targets.
   void handleUseActiveAnalysis();
 
+  /// @brief Populates RMC composition, density, r_min, and cutoffs from the currently loaded cell.
+  void handleSuggestFromLoaded();
+
   /// @brief Loads an experimental PDF/g(r) CSV/XY curve via native file dialog.
   void handleLoadPdfTarget();
 

@@ -94,6 +94,7 @@ export component RMCPanel inherits Rectangle {
     in-out property <string> pack_density: "0.050";
 
     callback use_active_analysis();
+    callback suggest_from_loaded();
     callback load_pdf_target();
     callback load_pad_target();
     callback pack_random_box();
@@ -292,10 +293,22 @@ export component RMCPanel inherits Rectangle {
                     CompactTextParam { label: "Δr (Å)"; value <=> root.r_bin_width; enabled: !root.status.running; }
                     CompactTextParam { label: "Δθ (deg)"; value <=> root.angle_bin_width; enabled: !root.status.running; }
 
-                    FilledButton {
-                        text: "Generate Random Packed Box";
-                        enabled: !root.status.running;
-                        clicked => { root.pack_random_box(); }
+                    HorizontalLayout {
+                        spacing: MaterialStyleMetrics.spacing_6;
+
+                        FilledButton {
+                            text: "Suggest from Loaded";
+                            enabled: !root.status.running;
+                            horizontal-stretch: 1;
+                            clicked => { root.suggest_from_loaded(); }
+                        }
+
+                        FilledButton {
+                            text: "Pack Random Box";
+                            enabled: !root.status.running;
+                            horizontal-stretch: 1;
+                            clicked => { root.pack_random_box(); }
+                        }
                     }
                 }
             }

@@ -445,6 +445,7 @@ export component SidePanelHost inherits Vertical {
             pack_density <=> RMCState.pack_density;
 
             use_active_analysis => { RMCState.rmc_use_active_analysis(); }
+            suggest_from_loaded => { RMCState.rmc_suggest_from_loaded(); }
             load_pdf_target => { RMCState.rmc_load_pdf_target(); }
             load_pad_target => { RMCState.rmc_load_pad_target(); }
             pack_random_box => { RMCState.rmc_pack_random_box(); }

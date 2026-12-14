@@ -11,6 +11,7 @@
 #include "app/viewmodel/Structure3DController.hpp"
 #include "inverse/io/TargetCurveLoader.hpp"
 #include "inverse/state/RandomBoxPacker.hpp"
+#include "physics/PhysicalData.hpp"
 
 #include <nfd.h>
 #include <slint.h>
@@ -83,6 +84,69 @@ parseCompositionString(std::string_view text) {
   return out.good();
 }
 
+[[nodiscard]] std::string formatCompositionFromCell(const core::Cell &cell) {
+  const auto &elements = cell.elements();
+  std::vector<std::size_t> counts(elements.size(), 0);
+  for (const auto &atom : cell.atomSpan()) {
+    const int elem_id = atom.elementId();
+    if (elem_id >= 0 && static_cast<std::size_t>(elem_id) < counts.size()) {
+      ++counts[static_cast<std::size_t>(elem_id)];
+    }
+  }
+  std::string out;
+  for (std::size_t idx = 0; idx < elements.size(); ++idx) {
+    if (counts[idx] == 0) {
+      continue;
+    }
+    if (!out.empty()) {
+      out += ',';
+    }
+    out += std::format("{}:{}", elements[idx].symbol, counts[idx]);
+  }
+  return out;
+}
+
+[[nodiscard]] double estimateRMinFromHistogram(const analysis::Histogram *gr_hist,
+                                               const core::Cell &cell) {
+  if (gr_hist != nullptr) {
+    const auto iter = gr_hist->partials.find("Total");
+    if (iter != gr_hist->partials.end() && iter->second.size() == gr_hist->bins.size()) {
+      for (std::size_t idx = 0; idx < gr_hist->bins.size(); ++idx) {
+        if (static_cast<double>(iter->second[idx]) > 0.05) {
+          return std::max(0.8, 0.95 * static_cast<double>(gr_hist->bins[idx]));
+        }
+      }
+    }
+  }
+  double min_cov = 1.2;
+  bool found = false;
+  for (const auto &elem : cell.elements()) {
+    try {
+      const auto rad = static_cast<double>(physics::getCovalentRadius(elem.symbol));
+      min_cov = found ? std::min(min_cov, rad) : rad;
+      found = true;
+    } catch (...) {
+      continue;
+    }
+  }
+  return std::max(0.8, 1.5 * min_cov);
+}
+
+[[nodiscard]] double estimateBondCutoffFromCell(const core::Cell &cell) {
+  double max_cov = 1.2;
+  bool found = false;
+  for (const auto &elem : cell.elements()) {
+    try {
+      const auto rad = static_cast<double>(physics::getCovalentRadius(elem.symbol));
+      max_cov = found ? std::max(max_cov, rad) : rad;
+      found = true;
+    } catch (...) {
+      continue;
+    }
+  }
+  return std::max(2.0, 2.5 * max_cov);
+}
+
 [[nodiscard]] std::vector<real_t> toRealVector(const std::vector<double> &src) {
   std::vector<real_t> out(src.size(), static_cast<real_t>(0.0));
   for (std::size_t idx = 0; idx < src.size(); ++idx) {
@@ -116,6 +180,7 @@ RMCController::~RMCController() {
 void RMCController::registerCallbacks() {
   const auto &rmc = window_.global<RMCState>();
   rmc.on_rmc_use_active_analysis([this] { handleUseActiveAnalysis(); });
+  rmc.on_rmc_suggest_from_loaded([this] { handleSuggestFromLoaded(); });
   rmc.on_rmc_load_pdf_target([this] { handleLoadPdfTarget(); });
   rmc.on_rmc_load_pad_target([this] { handleLoadPadTarget(); });
   rmc.on_rmc_pack_random_box([this] { handlePackRandomBox(); });
@@ -184,7 +249,58 @@ void RMCController::handleUseActiveAnalysis() {
   }
 
   syncTargetSummaryToUi();
-  publishStatusMessage("Loaded active analysis g(r) + PAD as RMC targets.");
+  handleSuggestFromLoaded();
+  publishStatusMessage(
+      "Loaded active g(r) + PAD targets and suggested loaded structure parameters.");
+}
+
+void RMCController::handleSuggestFromLoaded() {
+  const auto *traj = loader_.trajectory();
+  if (traj == nullptr || traj->getFrameCount() == 0) {
+    publishStatusMessage("No structure loaded in Correlation to suggest from.");
+    return;
+  }
+
+  const core::Cell &cell = traj->firstFrame();
+  if (cell.isEmpty() || static_cast<double>(cell.volume()) <= 1e-9) {
+    publishStatusMessage("Loaded structure is empty or has non-positive volume.");
+    return;
+  }
+
+  const std::string comp = formatCompositionFromCell(cell);
+  const double density = static_cast<double>(cell.atomCount()) / static_cast<double>(cell.volume());
+  const auto *gr_hist = dispatcher_.getHistogram("g_r");
+  const auto *pad_hist = dispatcher_.getHistogram("PAD");
+  const double r_min = estimateRMinFromHistogram(gr_hist, cell);
+  const double bond_cut = estimateBondCutoffFromCell(cell);
+
+  const auto &rmc = window_.global<RMCState>();
+  if (!comp.empty()) {
+    rmc.set_pack_composition(slint::SharedString(comp));
+  }
+  rmc.set_pack_density(slint::SharedString(std::format("{:.5f}", density)));
+  rmc.set_r_min(slint::SharedString(std::format("{:.2f}", r_min)));
+  rmc.set_bond_cutoff(slint::SharedString(std::format("{:.2f}", bond_cut)));
+
+  if (gr_hist != nullptr && gr_hist->bins.size() >= 2) {
+    const double dr_bin =
+        static_cast<double>(gr_hist->bins[1]) - static_cast<double>(gr_hist->bins[0]);
+    const double r_max = static_cast<double>(gr_hist->bins.back()) + (0.5 * dr_bin);
+    if (dr_bin > 0.0 && r_max > 0.0) {
+      rmc.set_r_bin_width(slint::SharedString(std::format("{:.3g}", dr_bin)));
+      rmc.set_r_max(slint::SharedString(std::format("{:.3g}", r_max)));
+    }
+  }
+  if (pad_hist != nullptr && pad_hist->bins.size() >= 2) {
+    const double d_theta =
+        static_cast<double>(pad_hist->bins[1]) - static_cast<double>(pad_hist->bins[0]);
+    if (d_theta > 0.0) {
+      rmc.set_angle_bin_width(slint::SharedString(std::format("{:.3g}", d_theta)));
+    }
+  }
+
+  publishStatusMessage(
+      std::format("Suggested {} (ρ = {:.5f} at/Å³) — edit count & Pack, or Start.", comp, density));
 }
 
 void RMCController::handleLoadPdfTarget() {
