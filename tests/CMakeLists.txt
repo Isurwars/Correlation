@@ -157,10 +157,12 @@ add_executable(correlation_unit_tests
     unit/app/UpdateCheckerTests.cpp
     unit/app/ValidationRuleServiceTests.cpp
     unit/cli/CliParserTests.cpp
+    unit/inverse/InverseP1Tests.cpp
 )
 
 target_link_libraries(correlation_unit_tests PRIVATE
     "$<LINK_LIBRARY:WHOLE_ARCHIVE,correlation_lib>"
+    correlation_inverse
     cli_parser_obj
     app_services_obj
     miniz

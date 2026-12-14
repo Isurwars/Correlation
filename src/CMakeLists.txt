@@ -392,6 +392,25 @@ if(BUILD_WITH_CUDA)
     target_link_libraries(correlation_lib PUBLIC CUDA::cudart)
     set_target_properties(correlation_lib PROPERTIES CUDA_STANDARD 20)
 endif()
+
+# Inverse modeling / incremental RMC library (decoupled from Slint UI)
+add_library(correlation_inverse STATIC
+    inverse/state/MutableCell.cpp
+    inverse/state/CellList.cpp
+    inverse/state/RandomBoxPacker.cpp
+    inverse/constraints/MinDistanceConstraint.cpp
+    inverse/observables/IncrementalPDF.cpp
+)
+target_include_directories(correlation_inverse PUBLIC
+    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
+    $<INSTALL_INTERFACE:include>
+)
+target_link_libraries(correlation_inverse PUBLIC
+    correlation_lib
+    correlation_config
+    correlation_simd_options
+    correlation_linker_options
+)
 if(BUILD_WITH_HIP)
     set_target_properties(correlation_lib PROPERTIES HIP_STANDARD 20)
 endif()
