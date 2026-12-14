@@ -397,9 +397,13 @@ endif()
 add_library(correlation_inverse STATIC
     inverse/state/MutableCell.cpp
     inverse/state/CellList.cpp
+    inverse/state/BondedNeighborList.cpp
     inverse/state/RandomBoxPacker.cpp
     inverse/constraints/MinDistanceConstraint.cpp
+    inverse/constraints/CoordinationConstraint.cpp
     inverse/observables/IncrementalPDF.cpp
+    inverse/observables/IncrementalPAD.cpp
+    inverse/io/TargetCurveLoader.cpp
 )
 target_include_directories(correlation_inverse PUBLIC
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>

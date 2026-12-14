@@ -158,6 +158,7 @@ add_executable(correlation_unit_tests
     unit/app/ValidationRuleServiceTests.cpp
     unit/cli/CliParserTests.cpp
     unit/inverse/InverseP1Tests.cpp
+    unit/inverse/InverseP2Tests.cpp
 )
 
 target_link_libraries(correlation_unit_tests PRIVATE
