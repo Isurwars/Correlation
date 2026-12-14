@@ -126,7 +126,6 @@ export component OverlaysSlicePlaneCard inherits OutlinedCard {
                 step: 0.5;
                 minimum: -500.0;
                 maximum: 500.0;
-                decimals: 1;
                 text: "" + (Math.round(root.overlays.slice_offset * 10) / 10);
                 value_changed(val) => {
                     if (val.is-float()) {
@@ -154,9 +153,7 @@ export component OverlaysSlicePlaneCard inherits OutlinedCard {
                 width: 112px;
                 dense: true;
                 step: 0.5;
-                minimum: 0.0;
                 maximum: 500.0;
-                decimals: 1;
                 text: "" + (Math.round(root.overlays.slice_slab_width * 10) / 10);
                 value_changed(val) => {
                     if (val.is-float()) {

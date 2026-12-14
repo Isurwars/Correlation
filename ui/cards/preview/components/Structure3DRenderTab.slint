@@ -150,8 +150,6 @@ export component Structure3DRenderTab inherits ScrollView {
 
                 MaterialSlider {
                     label: "AO Strength";
-                    minimum: 0.0;
-                    maximum: 1.0;
                     value: root.local_ao_strength;
                     display_text: "" + Math.round(root.local_ao_strength * 100) + "%";
                     changed(val) => { root.local_ao_strength = val; }
@@ -160,7 +158,6 @@ export component Structure3DRenderTab inherits ScrollView {
                 MaterialSlider {
                     label: "PBR Roughness";
                     minimum: 0.05;
-                    maximum: 1.0;
                     value: root.local_roughness;
                     display_text: "" + (Math.round(root.local_roughness * 100) / 100);
                     changed(val) => { root.local_roughness = val; }
@@ -168,8 +165,6 @@ export component Structure3DRenderTab inherits ScrollView {
 
                 MaterialSlider {
                     label: "Depth of Field";
-                    minimum: 0.0;
-                    maximum: 1.0;
                     value: root.local_dof;
                     display_text: "" + (Math.round(root.local_dof * 100) / 100);
                     changed(val) => { root.local_dof = val; }
@@ -266,7 +261,6 @@ export component Structure3DRenderTab inherits ScrollView {
                         step: 0.5;
                         minimum: 1.0;
                         maximum: 30.0;
-                        decimals: 1;
                         text: "" + (Math.round(root.local_duration * 10) / 10);
                         value_changed(val) => {
                             if (val.is-float()) {
@@ -286,6 +280,7 @@ export component Structure3DRenderTab inherits ScrollView {
                         text_color: root.local_codec == 0 ? MaterialPalette.on_primary : MaterialPalette.on_surface;
                         clicked => { root.local_codec = 0; }
                     }
+
                     FilledButton {
                         text: "WebM";
                         horizontal-stretch: 1;
@@ -293,6 +288,7 @@ export component Structure3DRenderTab inherits ScrollView {
                         text_color: root.local_codec == 1 ? MaterialPalette.on_primary : MaterialPalette.on_surface;
                         clicked => { root.local_codec = 1; }
                     }
+
                     FilledButton {
                         text: "Raw";
                         horizontal-stretch: 1;
@@ -332,6 +328,7 @@ export component Structure3DRenderTab inherits ScrollView {
                         text_color: root.snapshot_scale == 1 ? MaterialPalette.on_primary : MaterialPalette.on_surface;
                         clicked => { root.snapshot_scale = 1; }
                     }
+
                     FilledButton {
                         text: "2×";
                         horizontal-stretch: 1;
@@ -339,6 +336,7 @@ export component Structure3DRenderTab inherits ScrollView {
                         text_color: root.snapshot_scale == 2 ? MaterialPalette.on_primary : MaterialPalette.on_surface;
                         clicked => { root.snapshot_scale = 2; }
                     }
+
                     FilledButton {
                         text: "4× (4K)";
                         horizontal-stretch: 1;

@@ -60,9 +60,7 @@ export component MLIPOptionsCard inherits OptionSection {
         error: root.mlip_cutoff_error;
         stepper: true;
         step: 0.5;
-        minimum: 0.0;
         maximum: 20.0;
-        decimals: 1;
         tooltip_text: "Radial neighbor cutoff override in Angstroms for TorchScript MLIP graphs.\n\n📏 Set to 0.0 to use the model's default cutoff (5.0 Å for MACE/TorchGNN, header r_max for ORB-v3).";
     }
 }

@@ -24,8 +24,7 @@ export component OverlaysGeometryAnnotationsCard inherits Vertical {
     callback update_overlays(SceneOverlaysState);
     callback reset_overlays();
 
-    function emit_layers(meshes_visible: bool, meshes_wireframe: bool, meshes_opacity: float,
-                         arrows_visible: bool, show_scale_bar: bool, caption_text: string) {
+    function emit_layers(meshes_visible: bool, meshes_wireframe: bool, meshes_opacity: float, arrows_visible: bool, show_scale_bar: bool, caption_text: string) {
         let next = root.overlays;
         root.update_overlays({
             slice_enabled: next.slice_enabled,
@@ -104,7 +103,6 @@ export component OverlaysGeometryAnnotationsCard inherits Vertical {
             MaterialSlider {
                 label: "Mesh Opacity";
                 minimum: 0.05;
-                maximum: 1.0;
                 value: root.overlays.meshes_opacity;
                 display_text: "" + Math.round(root.overlays.meshes_opacity * 100) + "%";
                 changed(val) => {

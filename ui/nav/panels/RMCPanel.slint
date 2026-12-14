@@ -195,14 +195,45 @@ export component RMCPanel inherits Rectangle {
                         secondary_clicked => { root.reset_rmc(); }
                     }
 
-                    MetricRow { label: "Best χ²"; value: root.status.best_chi2; }
-                    MetricRow { label: "PDF χ²"; value: root.status.pdf_chi2; }
-                    MetricRow { label: "PAD χ²"; value: root.status.pad_chi2; }
-                    MetricRow { label: "S(Q) χ²"; value: root.status.sq_chi2; }
-                    MetricRow { label: "XRD χ²"; value: root.status.xrd_chi2; }
-                    MetricRow { label: "Acceptance"; value: root.status.acceptance_rate; }
-                    MetricRow { label: "Throughput"; value: root.status.moves_per_sec; }
-                    MetricRow { label: "PT Rounds"; value: root.status.completed_rounds + ""; }
+                    MetricRow {
+                        label: "Best χ²";
+                        value: root.status.best_chi2;
+                    }
+
+                    MetricRow {
+                        label: "PDF χ²";
+                        value: root.status.pdf_chi2;
+                    }
+
+                    MetricRow {
+                        label: "PAD χ²";
+                        value: root.status.pad_chi2;
+                    }
+
+                    MetricRow {
+                        label: "S(Q) χ²";
+                        value: root.status.sq_chi2;
+                    }
+
+                    MetricRow {
+                        label: "XRD χ²";
+                        value: root.status.xrd_chi2;
+                    }
+
+                    MetricRow {
+                        label: "Acceptance";
+                        value: root.status.acceptance_rate;
+                    }
+
+                    MetricRow {
+                        label: "Throughput";
+                        value: root.status.moves_per_sec;
+                    }
+
+                    MetricRow {
+                        label: "PT Rounds";
+                        value: root.status.completed_rounds + "";
+                    }
 
                     FilledButton {
                         text: "Export Best Structure";
@@ -264,7 +295,6 @@ export component RMCPanel inherits Rectangle {
                     MaterialSlider {
                         label: "g(r) / PDF Weight";
                         display_text: Math.round(root.pdf_weight * 100) / 100 + "";
-                        minimum: 0.0;
                         maximum: 5.0;
                         value: root.pdf_weight;
                         changed(val) => {
@@ -276,7 +306,6 @@ export component RMCPanel inherits Rectangle {
                     MaterialSlider {
                         label: "PAD(θ) Weight";
                         display_text: Math.round(root.pad_weight * 100) / 100 + "";
-                        minimum: 0.0;
                         maximum: 5.0;
                         value: root.pad_weight;
                         changed(val) => {
@@ -288,7 +317,6 @@ export component RMCPanel inherits Rectangle {
                     MaterialSlider {
                         label: "CN Penalty Weight";
                         display_text: Math.round(root.cn_weight * 100) / 100 + "";
-                        minimum: 0.0;
                         maximum: 5.0;
                         value: root.cn_weight;
                         changed(val) => {
@@ -309,7 +337,6 @@ export component RMCPanel inherits Rectangle {
                     if root.sq_enabled: MaterialSlider {
                         label: "S(Q) Weight";
                         display_text: Math.round(root.sq_weight * 100) / 100 + "";
-                        minimum: 0.0;
                         maximum: 5.0;
                         value: root.sq_weight;
                         changed(val) => {
@@ -330,7 +357,6 @@ export component RMCPanel inherits Rectangle {
                     if root.xrd_enabled: MaterialSlider {
                         label: "XRD Weight";
                         display_text: Math.round(root.xrd_weight * 100) / 100 + "";
-                        minimum: 0.0;
                         maximum: 5.0;
                         value: root.xrd_weight;
                         changed(val) => {
@@ -353,13 +379,47 @@ export component RMCPanel inherits Rectangle {
                         color: MaterialPalette.on_surface;
                     }
 
-                    CompactTextParam { label: "Composition"; value <=> root.pack_composition; enabled: !root.status.running; }
-                    CompactTextParam { label: "Density (at/Å³)"; value <=> root.pack_density; enabled: !root.status.running; }
-                    CompactTextParam { label: "r_min (Å)"; value <=> root.r_min; enabled: !root.status.running; }
-                    CompactTextParam { label: "Bond Cutoff (Å)"; value <=> root.bond_cutoff; enabled: !root.status.running; }
-                    CompactTextParam { label: "r_max (Å)"; value <=> root.r_max; enabled: !root.status.running; }
-                    CompactTextParam { label: "Δr (Å)"; value <=> root.r_bin_width; enabled: !root.status.running; }
-                    CompactTextParam { label: "Δθ (deg)"; value <=> root.angle_bin_width; enabled: !root.status.running; }
+                    CompactTextParam {
+                        label: "Composition";
+                        value <=> root.pack_composition;
+                        enabled: !root.status.running;
+                    }
+
+                    CompactTextParam {
+                        label: "Density (at/Å³)";
+                        value <=> root.pack_density;
+                        enabled: !root.status.running;
+                    }
+
+                    CompactTextParam {
+                        label: "r_min (Å)";
+                        value <=> root.r_min;
+                        enabled: !root.status.running;
+                    }
+
+                    CompactTextParam {
+                        label: "Bond Cutoff (Å)";
+                        value <=> root.bond_cutoff;
+                        enabled: !root.status.running;
+                    }
+
+                    CompactTextParam {
+                        label: "r_max (Å)";
+                        value <=> root.r_max;
+                        enabled: !root.status.running;
+                    }
+
+                    CompactTextParam {
+                        label: "Δr (Å)";
+                        value <=> root.r_bin_width;
+                        enabled: !root.status.running;
+                    }
+
+                    CompactTextParam {
+                        label: "Δθ (deg)";
+                        value <=> root.angle_bin_width;
+                        enabled: !root.status.running;
+                    }
 
                     ResponsiveTwoButtons {
                         stacked: root.stack_buttons;

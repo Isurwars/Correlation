@@ -200,7 +200,6 @@ export component SetupPanel inherits Rectangle {
 
                 // 3. Material Type & Core Sampling Parameters (above the fold)
                 MaterialTypeCard {
-                    expanded: true;
                     file_loaded: root.file_loaded;
                     material_type <=> root.material_type;
                     reset => { root.reset_material_type(); }
