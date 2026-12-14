@@ -113,7 +113,7 @@ parseCompositionString(std::string_view text) {
     if (iter != gr_hist->partials.end() && iter->second.size() == gr_hist->bins.size()) {
       for (std::size_t idx = 0; idx < gr_hist->bins.size(); ++idx) {
         if (static_cast<double>(iter->second[idx]) > 0.05) {
-          return std::max(0.8, 0.95 * static_cast<double>(gr_hist->bins[idx]));
+          return std::max(0.8, 0.99 * static_cast<double>(gr_hist->bins[idx]));
         }
       }
     }
@@ -145,6 +145,47 @@ parseCompositionString(std::string_view text) {
     }
   }
   return std::max(2.0, 2.5 * max_cov);
+}
+
+void emphasizeSmallRForbiddenTail(inverse::TargetCurve &curve) {
+  if (curve.y.empty()) {
+    return;
+  }
+  const auto peak_it = std::ranges::max_element(curve.y);
+  const auto peak_idx = static_cast<std::size_t>(std::distance(curve.y.begin(), peak_it));
+  if (curve.sigma.size() != curve.y.size()) {
+    curve.sigma.assign(curve.y.size(), 1.0);
+  }
+  for (std::size_t idx = 0; idx < peak_idx; ++idx) {
+    if (curve.y[idx] < 0.05) {
+      curve.sigma[idx] = std::min(curve.sigma[idx], 0.25);
+    }
+  }
+}
+
+void normalizeCurveToR2Scale(inverse::TargetCurve &curve) noexcept {
+  double sum_sq = 0.0;
+  for (const double val : curve.y) {
+    sum_sq += val * val;
+  }
+  if (sum_sq > 1e-12) {
+    curve.weight = 1.0 / sum_sq;
+  } else {
+    curve.weight = 1.0;
+  }
+}
+
+[[nodiscard]] double computeScaleInvariantTempMin(const core::Cell &cell, double r_min,
+                                                  double dr_bin,
+                                                  const inverse::RMCConfig &cfg) noexcept {
+  const auto n_atoms = static_cast<double>(std::max<std::size_t>(1, cell.atomCount()));
+  const double vol = std::max(1.0, static_cast<double>(cell.volume()));
+  const double r_ref = std::max(1.0, r_min + 0.5);
+  constexpr double FOUR_PI = 4.0 * 3.14159265358979323846;
+  const double delta_g = (2.0 * vol) / (FOUR_PI * r_ref * r_ref * dr_bin * n_atoms * n_atoms);
+  const double pdf_scale =
+      cfg.pdf_config.targets.empty() ? 1.0 : cfg.pdf_config.targets.front().weight;
+  return std::clamp(0.25 * delta_g * delta_g * pdf_scale, 1e-9, 0.01);
 }
 
 [[nodiscard]] std::vector<real_t> toRealVector(const std::vector<double> &src) {
@@ -241,7 +282,7 @@ void RMCController::handleUseActiveAnalysis() {
       }
     }
     if (pad_hist != nullptr) {
-      if (const auto loaded = inverse::loadTargetsFromHistogram(*pad_hist, total_only, 500.0);
+      if (const auto loaded = inverse::loadTargetsFromHistogram(*pad_hist, total_only, 1.0);
           loaded.has_value()) {
         pad_targets_ = *loaded;
       }
@@ -336,7 +377,7 @@ void RMCController::handleLoadPadTarget() {
   const std::string path_str(out_path);
   NFD_FreePath(out_path);
 
-  const auto loaded = inverse::loadTargetFromFile(path_str, "Total", 500.0);
+  const auto loaded = inverse::loadTargetFromFile(path_str, "Total", 1.0);
   if (!loaded.has_value()) {
     publishStatusMessage("PAD load failed: " + loaded.error().message);
     return;
@@ -429,15 +470,16 @@ inverse::RMCConfig RMCController::buildConfigFromUi(std::size_t num_species) con
   };
 
   for (const auto &raw_pdf : pdf_targets_) {
-    if (const auto resampled = inverse::resampleTargetCurve(raw_pdf, pdf_bins);
-        resampled.has_value()) {
-      cfg.pdf_config.targets.push_back(*resampled);
+    if (auto resampled = inverse::resampleTargetCurve(raw_pdf, pdf_bins); resampled.has_value()) {
+      emphasizeSmallRForbiddenTail(*resampled);
+      normalizeCurveToR2Scale(*resampled);
+      cfg.pdf_config.targets.push_back(std::move(*resampled));
     }
   }
   for (const auto &raw_pad : pad_targets_) {
-    if (const auto resampled = inverse::resampleTargetCurve(raw_pad, pad_bins);
-        resampled.has_value()) {
-      cfg.pad_config.targets.push_back(*resampled);
+    if (auto resampled = inverse::resampleTargetCurve(raw_pad, pad_bins); resampled.has_value()) {
+      normalizeCurveToR2Scale(*resampled);
+      cfg.pad_config.targets.push_back(std::move(*resampled));
     }
   }
   cfg.pdf_config.pair_weights = pair_weights_;
@@ -543,6 +585,10 @@ void RMCController::handleStart() {
     }
     cfg = buildConfigFromUi(init_cell->elements().size());
   }
+  const double r_min_ref = cfg.min_distances.empty() ? 1.8 : cfg.min_distances.front();
+  cfg.temp_min =
+      computeScaleInvariantTempMin(*init_cell, r_min_ref, cfg.pdf_config.r_bin_width, cfg);
+  cfg.temp_max = cfg.temp_min * 50.0;
 
   auto runner_exp = inverse::ParallelTemperingRunner::create(*init_cell, cfg);
   if (!runner_exp.has_value()) {
@@ -551,6 +597,9 @@ void RMCController::handleStart() {
   }
 
   std::shared_ptr<inverse::ParallelTemperingRunner> shared_runner = std::move(*runner_exp);
+  if (structure_3d_controller_ != nullptr) {
+    structure_3d_controller_->setCell(*init_cell);
+  }
   if (const auto init_snap = shared_runner->captureSnapshot(0.0); init_snap != nullptr) {
     initDistributionHud(cfg, *init_snap);
   }
