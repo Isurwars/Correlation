@@ -162,6 +162,7 @@ struct PdfHistogramRenderer {
       yScale.min = static_cast<real_t>(0.0);
       yScale.ticks = {yScale.min, yScale.max};
     }
+    detail::collapseWideYTicksToMinMax(yScale, config->manual_ticks, config->y_log_scale);
     return true;
   }
 

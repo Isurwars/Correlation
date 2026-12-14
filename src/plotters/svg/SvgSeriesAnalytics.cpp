@@ -325,6 +325,7 @@ public:
     if (is_vdos) {
       applyVdosYScale(y_scale, config);
     }
+    detail::collapseWideYTicksToMinMax(y_scale, config.manual_ticks, config.y_log_scale);
 
     return {
         detail::NiceScale(detail::DataRange{.min = raw_x_min, .max = raw_x_max}, 11, strict_x,

@@ -601,6 +601,36 @@ inline std::string fmtScientific(real_t value) {
   return str;
 }
 
+/**
+ * @brief Counts visible UTF-8 codepoints in a formatted tick label string.
+ */
+[[nodiscard]] inline std::size_t utf8CodepointCount(std::string_view text) noexcept {
+  std::size_t count = 0;
+  for (const unsigned char byte : text) {
+    if ((byte & 0xC0U) != 0x80U) {
+      ++count;
+    }
+  }
+  return count;
+}
+
+/**
+ * @brief Collapses automatic linear Y-axis ticks to {min, max} when any tick label exceeds
+ *        @p max_chars visible characters, preventing overlap with the centered Y-axis title.
+ */
+inline void collapseWideYTicksToMinMax(NiceScale &y_scale, bool manual_ticks, bool y_log_scale,
+                                       std::size_t max_chars = 4) {
+  if (manual_ticks || y_log_scale || y_scale.ticks.size() <= 2) {
+    return;
+  }
+  const bool has_wide_label = std::ranges::any_of(y_scale.ticks, [max_chars](real_t tick_val) {
+    return utf8CodepointCount(fmtScientific(tick_val)) > max_chars;
+  });
+  if (has_wide_label) {
+    y_scale.ticks = {y_scale.min, y_scale.max};
+  }
+}
+
 struct PlotViewportGeometry {
   real_t kw{1200.0};
   real_t kh{900.0};

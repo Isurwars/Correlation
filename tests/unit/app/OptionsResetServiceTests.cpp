@@ -7,9 +7,11 @@
  */
 
 #include "AppWindow.h"
+#include "app/core/AppOptions.hpp"
 #include "app/services/OptionsResetService.hpp"
 #include "app/services/TrajectoryLoader.hpp"
 
+#include <format>
 #include <gtest/gtest.h>
 #include <optional>
 
@@ -132,18 +134,19 @@ TEST_F(OptionsResetServiceTests, ResetRingsAndSmoothingAndAdvanced) {
 
   OptionsResetService::resetRings(win);
   auto opts = win.get_analysis_options();
-  EXPECT_EQ(opts.max_ring_size, "12");
+  EXPECT_EQ(opts.max_ring_size, slint::SharedString(std::to_string(AppDefaults::MAX_RING_SIZE)));
 
   OptionsResetService::resetSmoothing(win);
   opts = win.get_analysis_options();
   EXPECT_TRUE(opts.smoothing_enabled);
   EXPECT_EQ(opts.smoothing_kernel, 0);
-  EXPECT_EQ(opts.smoothing_sigma, "0.10");
+  EXPECT_EQ(opts.smoothing_sigma,
+            slint::SharedString(std::format("{:.2f}", AppDefaults::SMOOTHING_SIGMA)));
 
   OptionsResetService::resetAdvanced(win);
   opts = win.get_analysis_options();
-  EXPECT_EQ(opts.lef_cutoff, "5.00");
-  EXPECT_EQ(opts.lef_sigma, "0.20");
+  EXPECT_EQ(opts.lef_cutoff, slint::SharedString(std::format("{:.2f}", AppDefaults::LEF_CUTOFF)));
+  EXPECT_EQ(opts.lef_sigma, slint::SharedString(std::format("{:.2f}", AppDefaults::LEF_SIGMA)));
   EXPECT_EQ(opts.hyper_samples, "10000");
 }
 

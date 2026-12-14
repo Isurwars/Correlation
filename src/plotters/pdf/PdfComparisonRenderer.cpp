@@ -108,6 +108,7 @@ struct PdfComparisonRenderer {
             .max = raw_y_max,
         },
         8);
+    detail::collapseWideYTicksToMinMax(yScale, config->manual_ticks, config->y_log_scale);
     return true;
   }
 

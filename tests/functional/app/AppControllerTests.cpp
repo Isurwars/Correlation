@@ -16,6 +16,7 @@
 #include <chrono>
 #include <csignal>
 #include <filesystem>
+#include <format>
 #include <optional>
 #include <stdexcept>
 #include <string_view>
@@ -409,45 +410,58 @@ TEST_F(AppControllerTests, ResetsOptionBlocksToDefaultsWhenInvoked) {
   // 1. Reset RDF options
   window->global<AnalysisPanelState>().invoke_reset_rdf_options();
   opts = window->get_analysis_options();
-  EXPECT_EQ(opts.r_max, "20.00");
-  EXPECT_EQ(opts.r_bin_width, "0.02");
+  EXPECT_EQ(opts.r_max,
+            slint::SharedString(std::format("{:.2f}", correlation::app::AppDefaults::R_MAX)));
+  EXPECT_EQ(opts.r_bin_width,
+            slint::SharedString(std::format("{:.2f}", correlation::app::AppDefaults::R_BIN_WIDTH)));
 
   // 2. Reset Angle options
   window->global<AnalysisPanelState>().invoke_reset_angle_options();
   opts = window->get_analysis_options();
-  EXPECT_EQ(opts.angle_bin_width, "0.25");
-  EXPECT_EQ(opts.dihedral_bin_width, "0.25");
+  EXPECT_EQ(opts.angle_bin_width, slint::SharedString(std::format(
+                                      "{:.2f}", correlation::app::AppDefaults::ANGLE_BIN_WIDTH)));
+  EXPECT_EQ(
+      opts.dihedral_bin_width,
+      slint::SharedString(std::format("{:.2f}", correlation::app::AppDefaults::ANGLE_BIN_WIDTH)));
 
   // 3. Reset SQ options
   window->global<AnalysisPanelState>().invoke_reset_sq_options();
   opts = window->get_analysis_options();
-  EXPECT_EQ(opts.q_max, "20.00");
-  EXPECT_EQ(opts.q_bin_width, "0.02");
-  EXPECT_EQ(opts.r_int_max, "10.00");
+  EXPECT_EQ(opts.q_max,
+            slint::SharedString(std::format("{:.2f}", correlation::app::AppDefaults::Q_MAX)));
+  EXPECT_EQ(opts.q_bin_width,
+            slint::SharedString(std::format("{:.2f}", correlation::app::AppDefaults::Q_BIN_WIDTH)));
+  EXPECT_EQ(opts.r_int_max,
+            slint::SharedString(std::format("{:.2f}", correlation::app::AppDefaults::R_INT_MAX)));
 
   // 4. Reset Rings options
   window->global<AnalysisPanelState>().invoke_reset_rings_options();
   opts = window->get_analysis_options();
-  EXPECT_EQ(opts.max_ring_size, "12");
+  EXPECT_EQ(opts.max_ring_size,
+            slint::SharedString(std::to_string(correlation::app::AppDefaults::MAX_RING_SIZE)));
 
   // 5. Reset Smoothing options
   window->global<AnalysisPanelState>().invoke_reset_smoothing_options();
   opts = window->get_analysis_options();
   EXPECT_TRUE(opts.smoothing_enabled);
-  EXPECT_EQ(opts.smoothing_sigma, "0.10");
+  EXPECT_EQ(opts.smoothing_sigma, slint::SharedString(std::format(
+                                      "{:.2f}", correlation::app::AppDefaults::SMOOTHING_SIGMA)));
   EXPECT_EQ(opts.smoothing_kernel, 0);
 
   // 6. Reset Advanced options
   window->global<AnalysisPanelState>().invoke_reset_advanced_options();
   opts = window->get_analysis_options();
-  EXPECT_EQ(opts.lef_cutoff, "5.00");
-  EXPECT_EQ(opts.lef_sigma, "0.20");
+  EXPECT_EQ(opts.lef_cutoff,
+            slint::SharedString(std::format("{:.2f}", correlation::app::AppDefaults::LEF_CUTOFF)));
+  EXPECT_EQ(opts.lef_sigma,
+            slint::SharedString(std::format("{:.2f}", correlation::app::AppDefaults::LEF_SIGMA)));
   EXPECT_EQ(opts.hyper_samples, "10000");
 
   // 7. Reset Trajectory options
   window->global<AnalysisPanelState>().invoke_reset_trajectory_options();
   opts = window->get_analysis_options();
-  EXPECT_EQ(opts.time_step, "1.00");
+  EXPECT_EQ(opts.time_step,
+            slint::SharedString(std::format("{:.2f}", correlation::app::AppDefaults::TIME_STEP)));
   EXPECT_EQ(opts.min_frame, "1");
   EXPECT_EQ(opts.max_frame, "End");
 
@@ -749,7 +763,9 @@ TEST_F(AppControllerTests, ResetSqRingsAndSmoothingCallbacksIntegration) {
   EXPECT_EQ(window->get_analysis_options().material_type, 0);
 
   window->global<AnalysisPanelState>().invoke_reset_smoothing_options();
-  EXPECT_EQ(window->get_analysis_options().smoothing_sigma, "0.10");
+  EXPECT_EQ(
+      window->get_analysis_options().smoothing_sigma,
+      slint::SharedString(std::format("{:.2f}", correlation::app::AppDefaults::SMOOTHING_SIGMA)));
 }
 
 TEST_F(AppControllerTests, XRDRadiationPresetCallbackIntegration) {

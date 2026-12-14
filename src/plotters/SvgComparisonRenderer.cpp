@@ -206,6 +206,7 @@ struct SvgComparisonRenderer {
         yScale.ticks.push_back(static_cast<real_t>(std::pow(10.0, exp)));
       }
     }
+    detail::collapseWideYTicksToMinMax(yScale, config->manual_ticks, config->y_log_scale);
   }
 
   [[nodiscard]] real_t mapY(real_t val) const noexcept {
