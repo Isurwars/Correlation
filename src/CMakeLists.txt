@@ -403,6 +403,7 @@ add_library(correlation_inverse STATIC
     inverse/constraints/CoordinationConstraint.cpp
     inverse/observables/IncrementalPDF.cpp
     inverse/observables/IncrementalPAD.cpp
+    inverse/observables/IncrementalSQ.cpp
     inverse/io/TargetCurveLoader.cpp
     inverse/engine/RMCReplica.cpp
     inverse/engine/ParallelTemperingRunner.cpp

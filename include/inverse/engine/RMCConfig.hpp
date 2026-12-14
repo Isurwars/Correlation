@@ -12,6 +12,7 @@
 #include "inverse/constraints/CoordinationConstraint.hpp"
 #include "inverse/observables/IncrementalPAD.hpp"
 #include "inverse/observables/IncrementalPDF.hpp"
+#include "inverse/observables/IncrementalSQ.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -35,8 +36,9 @@ struct RMCWeights {
 struct RMCConfig {
   IncrementalPDFConfig pdf_config;
   IncrementalPADConfig pad_config;
-  std::vector<double> min_distances;                ///< S x S hard r_min matrix (Angstroms).
-  std::vector<double> bond_cutoffs;                 ///< S x S bond cutoff matrix for PAD/CN (A).
+  IncrementalSQConfig sq_config;     ///< Opt-in S(Q) config (zero overhead when sq_weight == 0).
+  std::vector<double> min_distances; ///< S x S hard r_min matrix (Angstroms).
+  std::vector<double> bond_cutoffs;  ///< S x S bond cutoff matrix for PAD/CN (A).
   std::vector<CoordinationRule> coordination_rules; ///< Optional soft CN window rules.
   RMCWeights weights;                               ///< Initial objective weights.
 
@@ -65,6 +67,7 @@ struct RMCSnapshot {
   double pdf_chi2{0.0};
   double pad_chi2{0.0};
   double cn_penalty{0.0};
+  double sq_chi2{0.0};
   double acceptance_rate{0.0};
   double moves_per_second{0.0};
   std::vector<double> replica_chi2;

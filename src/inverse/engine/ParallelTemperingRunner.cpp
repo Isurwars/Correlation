@@ -145,6 +145,7 @@ ParallelTemperingRunner::captureSnapshot(double moves_per_sec) const {
   snap->pdf_chi2 = coldest.pdfChi2();
   snap->pad_chi2 = coldest.padChi2();
   snap->cn_penalty = coldest.cnPenalty();
+  snap->sq_chi2 = coldest.sqChi2();
   snap->moves_per_second = moves_per_sec;
   snap->best_cell = best_cell_;
 

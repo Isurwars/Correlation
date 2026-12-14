@@ -14,6 +14,7 @@
 #include "inverse/engine/RMCConfig.hpp"
 #include "inverse/observables/IncrementalPAD.hpp"
 #include "inverse/observables/IncrementalPDF.hpp"
+#include "inverse/observables/IncrementalSQ.hpp"
 #include "inverse/state/BondedNeighborList.hpp"
 #include "inverse/state/CellList.hpp"
 #include "inverse/state/MutableCell.hpp"
@@ -36,8 +37,8 @@ class alignas(64) RMCReplica {
 public:
   RMCReplica(PassKey /*key*/, MutableCell cell, CellList grid, BondedNeighborList bonds,
              MinDistanceConstraint min_dist, CoordinationConstraint cn_constraint,
-             IncrementalPDF pdf, IncrementalPAD pad, const RMCConfig &config, double temperature,
-             std::uint64_t seed);
+             IncrementalPDF pdf, IncrementalPAD pad, IncrementalSQ sq_obs, const RMCConfig &config,
+             double temperature, std::uint64_t seed);
 
   /**
    * @brief Creates and initializes a replica from an initial cell, config, temperature, and seed.
@@ -58,6 +59,7 @@ public:
   [[nodiscard]] double pdfChi2() const noexcept { return pdf_.currentChi2(); }
   [[nodiscard]] double padChi2() const noexcept { return pad_.currentChi2(); }
   [[nodiscard]] double cnPenalty() const noexcept { return cn_constraint_.currentPenalty(); }
+  [[nodiscard]] double sqChi2() const noexcept { return sq_.currentChi2(); }
 
   [[nodiscard]] std::uint64_t totalMoves() const noexcept { return total_moves_; }
   [[nodiscard]] std::uint64_t acceptedMoves() const noexcept { return accepted_moves_; }
@@ -71,6 +73,8 @@ public:
 
 private:
   [[nodiscard]] MoveProposal sampleProposal();
+  void commitProposal(const MoveProposal &move, bool use_bonds, bool use_sq) noexcept;
+  void rejectProposal(bool use_bonds, bool use_sq) noexcept;
   void adaptStepSize() noexcept;
 
   MutableCell cell_;
@@ -80,6 +84,7 @@ private:
   CoordinationConstraint cn_constraint_;
   IncrementalPDF pdf_;
   IncrementalPAD pad_;
+  IncrementalSQ sq_;
 
   std::mt19937_64 rng_;
   double temperature_{1.0};
