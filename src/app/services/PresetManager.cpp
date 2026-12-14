@@ -281,6 +281,10 @@ std::map<std::string, bool> parseActiveCalculators(const std::string &json) {
 } // namespace
 
 std::filesystem::path PresetManager::presetsDirectory() {
+  if (const char *override_dir = std::getenv("CORRELATION_PRESETS_DIR");
+      override_dir != nullptr && *override_dir != '\0') {
+    return {override_dir};
+  }
   std::filesystem::path home;
 #ifdef _WIN32
   const char *userprofile = std::getenv("USERPROFILE");

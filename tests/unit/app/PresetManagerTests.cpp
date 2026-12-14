@@ -4,28 +4,42 @@
 // Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
 
 #include "app/services/PresetManager.hpp"
+#include <chrono>
+#include <cstdlib>
 #include <filesystem>
 #include <gtest/gtest.h>
+#include <string>
 
 namespace {
 
 class PresetManagerTests : public ::testing::Test {
 protected:
   void SetUp() override {
-    // Ensure presets folder is clean or exists
-    std::filesystem::create_directories(correlation::app::PresetManager::presetsDirectory());
+    const auto *test_info = ::testing::UnitTest::GetInstance()->current_test_info();
+    const std::string suffix =
+        (test_info != nullptr ? std::string(test_info->name()) : std::string("test")) + "_" +
+        std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
+    temp_dir_ = std::filesystem::temp_directory_path() / ("corr_test_presets_" + suffix);
+    std::filesystem::create_directories(temp_dir_);
+#ifdef _WIN32
+    _putenv_s("CORRELATION_PRESETS_DIR", temp_dir_.string().c_str());
+#else
+    setenv("CORRELATION_PRESETS_DIR", temp_dir_.c_str(), 1);
+#endif
   }
 
   void TearDown() override {
-    // Clean up test presets
-    correlation::app::PresetManager::remove("TestUnitPreset");
-    correlation::app::PresetManager::remove("TestUnitPreset2");
-    correlation::app::PresetManager::remove("TestUnitPreset_Special");
-    correlation::app::PresetManager::remove("TestUnitPreset_Sanitize!@#");
-    correlation::app::PresetManager::remove("TestUnitPreset_A");
-    correlation::app::PresetManager::remove("TestUnitPreset_B");
-    correlation::app::PresetManager::remove("TestUnitPreset_C");
+#ifdef _WIN32
+    _putenv_s("CORRELATION_PRESETS_DIR", "");
+#else
+    unsetenv("CORRELATION_PRESETS_DIR");
+#endif
+    std::error_code error_code;
+    std::filesystem::remove_all(temp_dir_, error_code);
   }
+
+private:
+  std::filesystem::path temp_dir_;
 };
 
 TEST_F(PresetManagerTests, RoundTripSerialization) {
