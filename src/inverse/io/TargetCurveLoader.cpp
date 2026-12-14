@@ -69,8 +69,12 @@ namespace {
 
 std::expected<std::vector<TargetCurve>, InverseError>
 loadTargetsFromHistogram(const analysis::Histogram &histogram,
-                         std::span<const std::string> selected_labels, double weight) {
-  if (histogram.bins.empty() || histogram.partials.empty()) {
+                         std::span<const std::string> selected_labels, double weight,
+                         bool prefer_smoothed) {
+  const auto &source_map = (prefer_smoothed && !histogram.smoothed_partials.empty())
+                               ? histogram.smoothed_partials
+                               : histogram.partials;
+  if (histogram.bins.empty() || source_map.empty()) {
     return std::unexpected(InverseError{
         .code = InverseErrorCode::InvalidConfiguration,
         .message = "Histogram has no bins or partial curves.",
@@ -97,8 +101,8 @@ loadTargetsFromHistogram(const analysis::Histogram &histogram,
 
   std::vector<TargetCurve> out;
   if (selected_labels.empty()) {
-    out.reserve(histogram.partials.size());
-    for (const auto &[key, vals] : histogram.partials) {
+    out.reserve(source_map.size());
+    for (const auto &[key, vals] : source_map) {
       out.push_back(make_curve(key, vals));
     }
     return out;
@@ -106,8 +110,19 @@ loadTargetsFromHistogram(const analysis::Histogram &histogram,
 
   out.reserve(selected_labels.size());
   for (const auto &label : selected_labels) {
-    const auto iter = histogram.partials.find(label);
-    if (iter == histogram.partials.end()) {
+    auto iter = source_map.find(label);
+    if (iter == source_map.end() && prefer_smoothed) {
+      iter = histogram.partials.find(label);
+      if (iter == histogram.partials.end()) {
+        return std::unexpected(InverseError{
+            .code = InverseErrorCode::InvalidConfiguration,
+            .message = "Requested partial '" + label + "' not found in Histogram.",
+        });
+      }
+      out.push_back(make_curve(label, iter->second));
+      continue;
+    }
+    if (iter == source_map.end()) {
       return std::unexpected(InverseError{
           .code = InverseErrorCode::InvalidConfiguration,
           .message = "Requested partial '" + label + "' not found in Histogram.",

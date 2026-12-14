@@ -26,11 +26,14 @@ namespace correlation::inverse {
  * @param histogram Source Histogram (e.g. from RDFCalculator or PADCalculator).
  * @param selected_labels Optional list of partial keys to extract (empty => all partials in map).
  * @param weight Uniform chi^2 weight assigned to each extracted curve.
+ * @param prefer_smoothed When true, uses histogram.smoothed_partials if available (falls back to
+ *        raw partials otherwise).
  * @return Vector of TargetCurve on success, or InverseError if histogram is empty or key missing.
  */
 [[nodiscard]] std::expected<std::vector<TargetCurve>, InverseError>
 loadTargetsFromHistogram(const analysis::Histogram &histogram,
-                         std::span<const std::string> selected_labels = {}, double weight = 1.0);
+                         std::span<const std::string> selected_labels = {}, double weight = 1.0,
+                         bool prefer_smoothed = false);
 
 /**
  * @brief Loads a 2-column (x, y) or 3-column (x, y, sigma) CSV or whitespace-delimited curve.

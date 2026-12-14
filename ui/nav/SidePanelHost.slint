@@ -432,6 +432,7 @@ export component SidePanelHost inherits Vertical {
             visible: root.active_panel == 7;
             analysis_done: root.workflow_state.analysis_done;
             status: RMCState.status;
+            use_smoothed_targets <=> RMCState.use_smoothed_targets;
             pdf_weight <=> RMCState.pdf_weight;
             pad_weight <=> RMCState.pad_weight;
             cn_weight <=> RMCState.cn_weight;

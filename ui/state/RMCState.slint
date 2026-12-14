@@ -25,6 +25,7 @@ export global RMCState {
     };
 
     // Live-adjustable weights (g(r) + PAD + S(Q) on by default; XRD opt-in OFF by default)
+    in-out property <bool> use_smoothed_targets: true;
     in-out property <float> pdf_weight: 1.0;
     in-out property <float> pad_weight: 1.0;
     in-out property <float> cn_weight: 0.0;

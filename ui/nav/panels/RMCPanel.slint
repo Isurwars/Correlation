@@ -121,6 +121,7 @@ export component RMCPanel inherits Rectangle {
     in property <bool> analysis_done: false;
     in property <RMCStatusState> status;
 
+    in-out property <bool> use_smoothed_targets: true;
     in-out property <float> pdf_weight: 1.0;
     in-out property <float> pad_weight: 1.0;
     in-out property <float> cn_weight: 0.0;
@@ -260,6 +261,18 @@ export component RMCPanel inherits Rectangle {
                         style: MaterialTypography.body_small;
                         color: MaterialPalette.on_surface_variant;
                         wrap: word-wrap;
+                    }
+
+                    CheckBoxRow {
+                        text: "Use Smoothed Targets";
+                        enabled: !root.status.running;
+                        check_state_bool: root.use_smoothed_targets;
+                        checked_state_changed(checked) => {
+                            root.use_smoothed_targets = checked;
+                            if (root.analysis_done && root.status.has_targets) {
+                                root.use_active_analysis();
+                            }
+                        }
                     }
 
                     FilledButton {

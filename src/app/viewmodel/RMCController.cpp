@@ -335,6 +335,7 @@ void RMCController::handleUseActiveAnalysis() {
     return;
   }
 
+  const bool prefer_smoothed = window_.global<RMCState>().get_use_smoothed_targets();
   const std::vector<std::string> total_only = {"Total"};
   {
     const std::scoped_lock lock(state_mutex_);
@@ -345,7 +346,8 @@ void RMCController::handleUseActiveAnalysis() {
     pair_weights_.clear();
 
     if (gr_hist != nullptr) {
-      if (const auto loaded = inverse::loadTargetsFromHistogram(*gr_hist, total_only, 1.0);
+      if (const auto loaded =
+              inverse::loadTargetsFromHistogram(*gr_hist, total_only, 1.0, prefer_smoothed);
           loaded.has_value()) {
         pdf_targets_ = *loaded;
       }
@@ -354,19 +356,22 @@ void RMCController::handleUseActiveAnalysis() {
       }
     }
     if (pad_hist != nullptr) {
-      if (const auto loaded = inverse::loadTargetsFromHistogram(*pad_hist, total_only, 1.0);
+      if (const auto loaded =
+              inverse::loadTargetsFromHistogram(*pad_hist, total_only, 1.0, prefer_smoothed);
           loaded.has_value()) {
         pad_targets_ = *loaded;
       }
     }
     if (sq_hist != nullptr) {
-      if (const auto loaded = inverse::loadTargetsFromHistogram(*sq_hist, total_only, 1.0);
+      if (const auto loaded =
+              inverse::loadTargetsFromHistogram(*sq_hist, total_only, 1.0, prefer_smoothed);
           loaded.has_value()) {
         sq_targets_ = *loaded;
       }
     }
     if (xrd_hist != nullptr) {
-      if (const auto loaded = inverse::loadTargetsFromHistogram(*xrd_hist, total_only, 1.0);
+      if (const auto loaded =
+              inverse::loadTargetsFromHistogram(*xrd_hist, total_only, 1.0, prefer_smoothed);
           loaded.has_value()) {
         xrd_targets_ = *loaded;
       }
@@ -375,8 +380,8 @@ void RMCController::handleUseActiveAnalysis() {
 
   syncTargetSummaryToUi();
   handleSuggestFromLoaded();
-  publishStatusMessage(
-      "Loaded active g(r), PAD, S(Q), and XRD targets and suggested loaded structure parameters.");
+  publishStatusMessage(prefer_smoothed ? "Loaded smoothed active g(r), PAD, S(Q), and XRD targets."
+                                       : "Loaded raw active g(r), PAD, S(Q), and XRD targets.");
 }
 
 void RMCController::handleSuggestFromLoaded() {
