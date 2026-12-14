@@ -15,6 +15,7 @@
 #include "inverse/observables/IncrementalPAD.hpp"
 #include "inverse/observables/IncrementalPDF.hpp"
 #include "inverse/observables/IncrementalSQ.hpp"
+#include "inverse/observables/IncrementalXRD.hpp"
 #include "inverse/state/BondedNeighborList.hpp"
 #include "inverse/state/CellList.hpp"
 #include "inverse/state/MutableCell.hpp"
@@ -37,8 +38,8 @@ class alignas(64) RMCReplica {
 public:
   RMCReplica(PassKey /*key*/, MutableCell cell, CellList grid, BondedNeighborList bonds,
              MinDistanceConstraint min_dist, CoordinationConstraint cn_constraint,
-             IncrementalPDF pdf, IncrementalPAD pad, IncrementalSQ sq_obs, const RMCConfig &config,
-             double temperature, std::uint64_t seed);
+             IncrementalPDF pdf, IncrementalPAD pad, IncrementalSQ sq_obs, IncrementalXRD xrd_obs,
+             const RMCConfig &config, double temperature, std::uint64_t seed);
 
   /**
    * @brief Creates and initializes a replica from an initial cell, config, temperature, and seed.
@@ -66,6 +67,7 @@ public:
   [[nodiscard]] double padChi2() const noexcept { return pad_.currentChi2(); }
   [[nodiscard]] double cnPenalty() const noexcept { return cn_constraint_.currentPenalty(); }
   [[nodiscard]] double sqChi2() const noexcept { return sq_.currentChi2(); }
+  [[nodiscard]] double xrdChi2() const noexcept { return xrd_.currentChi2(); }
 
   [[nodiscard]] std::uint64_t totalMoves() const noexcept { return total_moves_; }
   [[nodiscard]] std::uint64_t acceptedMoves() const noexcept { return accepted_moves_; }
@@ -78,14 +80,23 @@ public:
   [[nodiscard]] bool hasSqTargets() const noexcept { return sq_.hasActiveTargets(); }
   [[nodiscard]] const std::vector<double> &sqBins() const noexcept { return sq_.qBins(); }
   [[nodiscard]] std::vector<double> sqTotal() const { return sq_.computeSQ(pdf_); }
+  [[nodiscard]] bool hasXrdTargets() const noexcept { return xrd_.hasActiveTargets(); }
+  [[nodiscard]] const std::vector<double> &xrdBins() const noexcept { return xrd_.thetaBins(); }
+  [[nodiscard]] std::vector<double> xrdTotal() const { return xrd_.computeXRD(pdf_); }
   [[nodiscard]] core::Cell exportCell() const { return cell_.toCell(); }
 
 private:
+  struct ActiveFlags {
+    bool use_bonds{false};
+    bool use_sq{false};
+    bool use_xrd{false};
+  };
+
   [[nodiscard]] MoveProposal sampleProposal();
   [[nodiscard]] MoveProposal sampleArcProposal(std::size_t atom_idx);
   [[nodiscard]] MoveProposal sampleMultiScaleDisplacement(std::size_t atom_idx);
-  void commitProposal(const MoveProposal &move, bool use_bonds, bool use_sq) noexcept;
-  void rejectProposal(bool use_bonds, bool use_sq) noexcept;
+  void commitProposal(const MoveProposal &move, ActiveFlags flags) noexcept;
+  void rejectProposal(ActiveFlags flags) noexcept;
   void adaptStepSize() noexcept;
 
   MutableCell cell_;
@@ -96,6 +107,7 @@ private:
   IncrementalPDF pdf_;
   IncrementalPAD pad_;
   IncrementalSQ sq_;
+  IncrementalXRD xrd_;
 
   std::mt19937_64 rng_;
   double temperature_{1.0};

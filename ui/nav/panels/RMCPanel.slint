@@ -125,6 +125,9 @@ export component RMCPanel inherits Rectangle {
     in-out property <float> pad_weight: 1.0;
     in-out property <float> cn_weight: 0.0;
     in-out property <bool> sq_enabled: true;
+    in-out property <float> sq_weight: 1.0;
+    in-out property <bool> xrd_enabled: false;
+    in-out property <float> xrd_weight: 1.0;
 
     in-out property <int> num_replicas: 4;
     in-out property <string> r_max: "8.0";
@@ -143,7 +146,7 @@ export component RMCPanel inherits Rectangle {
     callback start_rmc();
     callback stop_rmc();
     callback reset_rmc();
-    callback update_weights(float, float, float, bool);
+    callback update_weights();
     callback export_best_cell();
 
     property <bool> stack_buttons: root.width < 300px;
@@ -266,7 +269,7 @@ export component RMCPanel inherits Rectangle {
                         value: root.pdf_weight;
                         changed(val) => {
                             root.pdf_weight = val;
-                            root.update_weights(val, root.pad_weight, root.cn_weight, root.sq_enabled);
+                            root.update_weights();
                         }
                     }
 
@@ -278,7 +281,7 @@ export component RMCPanel inherits Rectangle {
                         value: root.pad_weight;
                         changed(val) => {
                             root.pad_weight = val;
-                            root.update_weights(root.pdf_weight, val, root.cn_weight, root.sq_enabled);
+                            root.update_weights();
                         }
                     }
 
@@ -290,16 +293,49 @@ export component RMCPanel inherits Rectangle {
                         value: root.cn_weight;
                         changed(val) => {
                             root.cn_weight = val;
-                            root.update_weights(root.pdf_weight, root.pad_weight, val, root.sq_enabled);
+                            root.update_weights();
                         }
                     }
 
                     CheckBoxRow {
-                        text: "Opt-in S(Q) / XRD (High Cost)";
+                        text: "Use S(Q)";
                         check_state_bool: root.sq_enabled;
                         checked_state_changed(checked) => {
                             root.sq_enabled = checked;
-                            root.update_weights(root.pdf_weight, root.pad_weight, root.cn_weight, checked);
+                            root.update_weights();
+                        }
+                    }
+
+                    if root.sq_enabled: MaterialSlider {
+                        label: "S(Q) Weight";
+                        display_text: Math.round(root.sq_weight * 100) / 100 + "";
+                        minimum: 0.0;
+                        maximum: 5.0;
+                        value: root.sq_weight;
+                        changed(val) => {
+                            root.sq_weight = val;
+                            root.update_weights();
+                        }
+                    }
+
+                    CheckBoxRow {
+                        text: "Use XRD";
+                        check_state_bool: root.xrd_enabled;
+                        checked_state_changed(checked) => {
+                            root.xrd_enabled = checked;
+                            root.update_weights();
+                        }
+                    }
+
+                    if root.xrd_enabled: MaterialSlider {
+                        label: "XRD Weight";
+                        display_text: Math.round(root.xrd_weight * 100) / 100 + "";
+                        minimum: 0.0;
+                        maximum: 5.0;
+                        value: root.xrd_weight;
+                        changed(val) => {
+                            root.xrd_weight = val;
+                            root.update_weights();
                         }
                     }
                 }

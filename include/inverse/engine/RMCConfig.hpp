@@ -13,6 +13,7 @@
 #include "inverse/observables/IncrementalPAD.hpp"
 #include "inverse/observables/IncrementalPDF.hpp"
 #include "inverse/observables/IncrementalSQ.hpp"
+#include "inverse/observables/IncrementalXRD.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -27,7 +28,8 @@ struct RMCWeights {
   double pdf_weight{1.0}; ///< Weight for g(r) / G(r) chi^2 (default ON).
   double pad_weight{1.0}; ///< Weight for PAD(theta) chi^2 (default ON).
   double cn_weight{1.0};  ///< Weight for coordination-window penalty.
-  double sq_weight{0.0};  ///< Opt-in S(Q)/XRD weight (default OFF = 0.0).
+  double sq_weight{0.0};  ///< Opt-in S(Q) weight (0.0 disables S(Q) evaluation).
+  double xrd_weight{0.0}; ///< Opt-in XRD I(2theta) weight (0.0 disables XRD evaluation).
 };
 
 /**
@@ -37,6 +39,7 @@ struct RMCConfig {
   IncrementalPDFConfig pdf_config;
   IncrementalPADConfig pad_config;
   IncrementalSQConfig sq_config;     ///< Opt-in S(Q) config (zero overhead when sq_weight == 0).
+  IncrementalXRDConfig xrd_config;   ///< Opt-in XRD config (zero overhead when xrd_weight == 0).
   std::vector<double> min_distances; ///< S x S hard r_min matrix (Angstroms).
   std::vector<double> bond_cutoffs;  ///< S x S bond cutoff matrix for PAD/CN (A).
   std::vector<CoordinationRule> coordination_rules; ///< Optional soft CN window rules.
@@ -74,6 +77,7 @@ struct RMCSnapshot {
   double pad_chi2{0.0};
   double cn_penalty{0.0};
   double sq_chi2{0.0};
+  double xrd_chi2{0.0};
   double acceptance_rate{0.0};
   double moves_per_second{0.0};
   std::vector<double> replica_chi2;
@@ -84,6 +88,8 @@ struct RMCSnapshot {
   std::vector<double> pad_total;
   std::vector<double> sq_bins;
   std::vector<double> sq_total;
+  std::vector<double> xrd_bins;
+  std::vector<double> xrd_total;
   core::Cell best_cell;
 };
 

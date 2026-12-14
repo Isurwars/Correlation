@@ -243,6 +243,34 @@ void populateSqConfig(inverse::IncrementalSQConfig &sq_cfg,
   }
 }
 
+void populateXrdConfig(inverse::IncrementalXRDConfig &xrd_cfg,
+                       const std::vector<inverse::TargetCurve> &xrd_targets, double lambda) {
+  if (xrd_targets.empty() || xrd_targets.front().x.size() < 2) {
+    return;
+  }
+  const auto &t_axis = xrd_targets.front().x;
+  const double raw_dt = std::abs(t_axis[1] - t_axis[0]);
+  const double bin_w = std::max(0.25, raw_dt);
+  const double t_min = std::clamp(t_axis.front() - (0.5 * raw_dt), 0.0, 179.0);
+  const double t_max =
+      std::clamp(std::max(t_min + bin_w, t_axis.back() + (0.5 * raw_dt)), t_min + bin_w, 180.0);
+  const auto num_t =
+      std::max<std::size_t>(1, static_cast<std::size_t>(std::floor((t_max - t_min) / bin_w)));
+  const auto xrd_bins = makeUniformGrid(t_min + (0.5 * bin_w), bin_w, num_t);
+
+  xrd_cfg.lambda = (lambda > 0.0) ? lambda : 1.5406;
+  xrd_cfg.theta_min = t_min;
+  xrd_cfg.theta_max = t_max;
+  xrd_cfg.bin_width = bin_w;
+  xrd_cfg.use_lorch = true;
+  for (const auto &raw_xrd : xrd_targets) {
+    if (auto resampled = inverse::resampleTargetCurve(raw_xrd, xrd_bins); resampled.has_value()) {
+      normalizeCurveToR2Scale(*resampled);
+      xrd_cfg.targets.push_back(std::move(*resampled));
+    }
+  }
+}
+
 } // namespace
 
 RMCController::RMCController(::AppWindow &window, TrajectoryLoader &loader,
@@ -266,9 +294,7 @@ void RMCController::registerCallbacks() {
   rmc.on_rmc_start([this] { handleStart(); });
   rmc.on_rmc_stop([this] { handleStop(); });
   rmc.on_rmc_reset([this] { handleReset(); });
-  rmc.on_rmc_update_weights([this](float pdf_w, float pad_w, float cn_w, bool sq_on) {
-    handleUpdateWeights(pdf_w, pad_w, cn_w, sq_on);
-  });
+  rmc.on_rmc_update_weights([this] { handleUpdateWeights(); });
   rmc.on_rmc_export_best_cell([this] { handleExportBestCell(); });
 }
 
@@ -283,17 +309,19 @@ void RMCController::syncTargetSummaryToUi() {
   std::size_t pdf_count = 0;
   std::size_t pad_count = 0;
   std::size_t sq_count = 0;
+  std::size_t xrd_count = 0;
   {
     const std::scoped_lock lock(state_mutex_);
     pdf_count = pdf_targets_.size();
     pad_count = pad_targets_.size();
     sq_count = sq_targets_.size();
+    xrd_count = xrd_targets_.size();
   }
   const auto &rmc = window_.global<RMCState>();
   auto status = rmc.get_status();
-  status.has_targets = (pdf_count > 0 || pad_count > 0 || sq_count > 0);
-  status.target_summary = slint::SharedString(
-      std::format("Targets: {} PDF, {} PAD, {} S(Q)", pdf_count, pad_count, sq_count));
+  status.has_targets = (pdf_count > 0 || pad_count > 0 || sq_count > 0 || xrd_count > 0);
+  status.target_summary = slint::SharedString(std::format(
+      "Targets: {} PDF, {} PAD, {} S(Q), {} XRD", pdf_count, pad_count, sq_count, xrd_count));
   rmc.set_status(status);
 }
 
@@ -301,8 +329,9 @@ void RMCController::handleUseActiveAnalysis() {
   const auto *gr_hist = dispatcher_.getHistogram("g_r");
   const auto *pad_hist = dispatcher_.getHistogram("PAD");
   const auto *sq_hist = dispatcher_.getHistogram("S_q");
-  if (gr_hist == nullptr && pad_hist == nullptr && sq_hist == nullptr) {
-    publishStatusMessage("No g(r), PAD, or S(Q) results available. Run an analysis first.");
+  const auto *xrd_hist = dispatcher_.getHistogram("XRD");
+  if (gr_hist == nullptr && pad_hist == nullptr && sq_hist == nullptr && xrd_hist == nullptr) {
+    publishStatusMessage("No g(r), PAD, S(Q), or XRD results available. Run an analysis first.");
     return;
   }
 
@@ -312,6 +341,7 @@ void RMCController::handleUseActiveAnalysis() {
     pdf_targets_.clear();
     pad_targets_.clear();
     sq_targets_.clear();
+    xrd_targets_.clear();
     pair_weights_.clear();
 
     if (gr_hist != nullptr) {
@@ -335,12 +365,18 @@ void RMCController::handleUseActiveAnalysis() {
         sq_targets_ = *loaded;
       }
     }
+    if (xrd_hist != nullptr) {
+      if (const auto loaded = inverse::loadTargetsFromHistogram(*xrd_hist, total_only, 1.0);
+          loaded.has_value()) {
+        xrd_targets_ = *loaded;
+      }
+    }
   }
 
   syncTargetSummaryToUi();
   handleSuggestFromLoaded();
   publishStatusMessage(
-      "Loaded active g(r), PAD, and S(Q) targets and suggested loaded structure parameters.");
+      "Loaded active g(r), PAD, S(Q), and XRD targets and suggested loaded structure parameters.");
 }
 
 void RMCController::handleSuggestFromLoaded() {
@@ -514,7 +550,8 @@ inverse::RMCConfig RMCController::buildConfigFromUi(std::size_t num_species) con
       .pdf_weight = static_cast<double>(rmc.get_pdf_weight()),
       .pad_weight = static_cast<double>(rmc.get_pad_weight()),
       .cn_weight = static_cast<double>(rmc.get_cn_weight()),
-      .sq_weight = rmc.get_sq_enabled() ? 1.0 : 0.0,
+      .sq_weight = rmc.get_sq_enabled() ? static_cast<double>(rmc.get_sq_weight()) : 0.0,
+      .xrd_weight = rmc.get_xrd_enabled() ? static_cast<double>(rmc.get_xrd_weight()) : 0.0,
   };
 
   for (const auto &raw_pdf : pdf_targets_) {
@@ -531,6 +568,9 @@ inverse::RMCConfig RMCController::buildConfigFromUi(std::size_t num_species) con
     }
   }
   populateSqConfig(cfg.sq_config, sq_targets_);
+  const double xrd_lambda =
+      parseDoubleOr(std::string_view(window_.get_analysis_options().xrd_lambda), 1.5406);
+  populateXrdConfig(cfg.xrd_config, xrd_targets_, xrd_lambda);
   cfg.pdf_config.pair_weights = pair_weights_;
   return cfg;
 }
@@ -565,6 +605,15 @@ void RMCController::initDistributionHud(const inverse::RMCConfig &cfg,
     hud_store_->setFrameCurve(analysis::DistributionMetric::SQ, 0,
                               toRealVector(initial_snap.sq_total));
   }
+  if (!initial_snap.xrd_bins.empty()) {
+    hud_store_->setBins(analysis::DistributionMetric::XRD, toRealVector(initial_snap.xrd_bins));
+    if (!cfg.xrd_config.targets.empty()) {
+      hud_store_->setMeanCurve(analysis::DistributionMetric::XRD,
+                               toRealVector(cfg.xrd_config.targets.front().y));
+    }
+    hud_store_->setFrameCurve(analysis::DistributionMetric::XRD, 0,
+                              toRealVector(initial_snap.xrd_total));
+  }
   last_hud_update_moves_ = 0;
   last_hud_best_chi2_ = initial_snap.best_chi2;
 
@@ -586,6 +635,9 @@ void RMCController::updateDistributionHudFrame(const inverse::RMCSnapshot &snap)
   }
   if (!snap.sq_total.empty()) {
     hud_store_->setFrameCurve(analysis::DistributionMetric::SQ, 0, toRealVector(snap.sq_total));
+  }
+  if (!snap.xrd_total.empty()) {
+    hud_store_->setFrameCurve(analysis::DistributionMetric::XRD, 0, toRealVector(snap.xrd_total));
   }
   if (structure_3d_controller_ != nullptr) {
     structure_3d_controller_->syncDistributionHUDToWindow();
@@ -613,7 +665,7 @@ void RMCController::applySnapshotOnUiThread(const std::shared_ptr<const inverse:
   status.pdf_chi2 = format_chi2(snap->pdf_chi2, !snap->pdf_bins.empty());
   status.pad_chi2 = format_chi2(snap->pad_chi2, !snap->pad_bins.empty());
   status.sq_chi2 = format_chi2(snap->sq_chi2, !snap->sq_bins.empty());
-  status.xrd_chi2 = slint::SharedString("—");
+  status.xrd_chi2 = format_chi2(snap->xrd_chi2, !snap->xrd_bins.empty());
   status.acceptance_rate =
       slint::SharedString(std::format("{:.1f}%", snap->acceptance_rate * 100.0));
   status.moves_per_sec =
@@ -648,8 +700,9 @@ void RMCController::handleStart() {
   inverse::RMCConfig cfg;
   {
     const std::scoped_lock lock(state_mutex_);
-    if (pdf_targets_.empty() && pad_targets_.empty() && sq_targets_.empty()) {
-      publishStatusMessage("Load at least one PDF, PAD, or S(Q) target curve first.");
+    if (pdf_targets_.empty() && pad_targets_.empty() && sq_targets_.empty() &&
+        xrd_targets_.empty()) {
+      publishStatusMessage("Load at least one PDF, PAD, S(Q), or XRD target curve first.");
       return;
     }
     cfg = buildConfigFromUi(init_cell->elements().size());
@@ -767,15 +820,18 @@ void RMCController::handleReset() {
   rmc.set_status(status);
 }
 
-void RMCController::handleUpdateWeights(float pdf_w, float pad_w, float cn_w, bool sq_on) {
+void RMCController::handleUpdateWeights() {
+  const auto &rmc = window_.global<RMCState>();
+  const inverse::RMCWeights updated{
+      .pdf_weight = static_cast<double>(rmc.get_pdf_weight()),
+      .pad_weight = static_cast<double>(rmc.get_pad_weight()),
+      .cn_weight = static_cast<double>(rmc.get_cn_weight()),
+      .sq_weight = rmc.get_sq_enabled() ? static_cast<double>(rmc.get_sq_weight()) : 0.0,
+      .xrd_weight = rmc.get_xrd_enabled() ? static_cast<double>(rmc.get_xrd_weight()) : 0.0,
+  };
   const std::scoped_lock lock(state_mutex_);
   if (active_runner_ != nullptr) {
-    active_runner_->updateWeights({
-        .pdf_weight = static_cast<double>(pdf_w),
-        .pad_weight = static_cast<double>(pad_w),
-        .cn_weight = static_cast<double>(cn_w),
-        .sq_weight = sq_on ? 1.0 : 0.0,
-    });
+    active_runner_->updateWeights(updated);
   }
 }
 

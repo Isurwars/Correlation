@@ -75,7 +75,7 @@ public:
   void handleReset();
 
   /// @brief Applies updated objective weights live to a running ParallelTemperingRunner.
-  void handleUpdateWeights(float pdf_w, float pad_w, float cn_w, bool sq_on);
+  void handleUpdateWeights();
 
   /// @brief Exports the best reconstructed Cell as an Extended XYZ file via native save dialog.
   void handleExportBestCell();
@@ -105,6 +105,7 @@ private:
   std::vector<inverse::TargetCurve> pdf_targets_;
   std::vector<inverse::TargetCurve> pad_targets_;
   std::vector<inverse::TargetCurve> sq_targets_;
+  std::vector<inverse::TargetCurve> xrd_targets_;
   std::mutex state_mutex_;
   std::map<std::string, double> pair_weights_;
   std::jthread worker_;

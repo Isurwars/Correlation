@@ -199,6 +199,7 @@ ParallelTemperingRunner::captureSnapshot(double moves_per_sec) const {
   snap->pad_chi2 = coldest.padChi2();
   snap->cn_penalty = coldest.cnPenalty();
   snap->sq_chi2 = coldest.sqChi2();
+  snap->xrd_chi2 = coldest.xrdChi2();
   snap->moves_per_second = moves_per_sec;
   snap->best_cell = best_cell_;
 
@@ -223,6 +224,10 @@ ParallelTemperingRunner::captureSnapshot(double moves_per_sec) const {
   if (coldest.hasSqTargets()) {
     snap->sq_bins = coldest.sqBins();
     snap->sq_total = coldest.sqTotal();
+  }
+  if (coldest.hasXrdTargets()) {
+    snap->xrd_bins = coldest.xrdBins();
+    snap->xrd_total = coldest.xrdTotal();
   }
   return snap;
 }

@@ -30,11 +30,12 @@ constexpr double ADAPT_SHRINK_FACTOR = 0.9;
 RMCReplica::RMCReplica(PassKey /*key*/, MutableCell cell, CellList grid, BondedNeighborList bonds,
                        MinDistanceConstraint min_dist, CoordinationConstraint cn_constraint,
                        IncrementalPDF pdf, IncrementalPAD pad, IncrementalSQ sq_obs,
-                       const RMCConfig &config, double temperature, std::uint64_t seed)
+                       IncrementalXRD xrd_obs, const RMCConfig &config, double temperature,
+                       std::uint64_t seed)
     : cell_(std::move(cell)), grid_(std::move(grid)), bonds_(std::move(bonds)),
       min_dist_(std::move(min_dist)), cn_constraint_(std::move(cn_constraint)),
-      pdf_(std::move(pdf)), pad_(std::move(pad)), sq_(std::move(sq_obs)), rng_(seed),
-      temperature_(temperature), step_size_(config.initial_step_size),
+      pdf_(std::move(pdf)), pad_(std::move(pad)), sq_(std::move(sq_obs)), xrd_(std::move(xrd_obs)),
+      rng_(seed), temperature_(temperature), step_size_(config.initial_step_size),
       min_step_size_(config.min_step_size), max_step_size_(config.max_step_size),
       swap_probability_((cell_.speciesCount() >= 2) ? config.swap_probability : 0.0),
       arc_move_probability_(std::clamp(config.arc_move_probability, 0.0, 1.0)),
@@ -44,6 +45,7 @@ RMCReplica::RMCReplica(PassKey /*key*/, MutableCell cell, CellList grid, BondedN
   pdf_.initialize(cell_, grid_);
   pad_.initialize(cell_, bonds_);
   sq_.initialize(cell_, pdf_);
+  xrd_.initialize(cell_, pdf_);
 }
 
 std::expected<std::unique_ptr<RMCReplica>, InverseError>
@@ -96,22 +98,30 @@ RMCReplica::create(const core::Cell &initial_cell, const RMCConfig &config, doub
     return std::unexpected(sq_exp.error());
   }
 
+  auto xrd_exp = IncrementalXRD::create(config.xrd_config);
+  if (!xrd_exp) {
+    return std::unexpected(xrd_exp.error());
+  }
+
   const double grid_cutoff =
       std::max({config.pdf_config.r_max, bonds_exp->maxCutoff(), min_dist_exp->maxCutoff()});
   CellList grid(*cell_exp, grid_cutoff);
 
-  return std::make_unique<RMCReplica>(PassKey{}, std::move(*cell_exp), std::move(grid),
-                                      std::move(*bonds_exp), std::move(*min_dist_exp),
-                                      std::move(*cn_exp), std::move(*pdf_exp), std::move(*pad_exp),
-                                      std::move(*sq_exp), config, temperature, seed);
+  return std::make_unique<RMCReplica>(
+      PassKey{}, std::move(*cell_exp), std::move(grid), std::move(*bonds_exp),
+      std::move(*min_dist_exp), std::move(*cn_exp), std::move(*pdf_exp), std::move(*pad_exp),
+      std::move(*sq_exp), std::move(*xrd_exp), config, temperature, seed);
 }
 
 double RMCReplica::currentEnergy(const RMCWeights &weights) const noexcept {
   const double sq_term = (weights.sq_weight > 0.0 && sq_.hasActiveTargets())
                              ? (weights.sq_weight * sq_.currentChi2())
                              : 0.0;
+  const double xrd_term = (weights.xrd_weight > 0.0 && xrd_.hasActiveTargets())
+                              ? (weights.xrd_weight * xrd_.currentChi2())
+                              : 0.0;
   return (weights.pdf_weight * pdf_.currentChi2()) + (weights.pad_weight * pad_.currentChi2()) +
-         (weights.cn_weight * cn_constraint_.currentPenalty()) + sq_term;
+         (weights.cn_weight * cn_constraint_.currentPenalty()) + sq_term + xrd_term;
 }
 
 MoveProposal RMCReplica::sampleMultiScaleDisplacement(std::size_t atom_idx) {
@@ -240,12 +250,15 @@ void RMCReplica::adaptStepSize() noexcept {
   window_accepts_ = 0;
 }
 
-void RMCReplica::commitProposal(const MoveProposal &move, bool use_bonds, bool use_sq) noexcept {
+void RMCReplica::commitProposal(const MoveProposal &move, ActiveFlags flags) noexcept {
   pdf_.commitMove();
-  if (use_sq) {
+  if (flags.use_sq) {
     sq_.commitMove();
   }
-  if (use_bonds) {
+  if (flags.use_xrd) {
+    xrd_.commitMove();
+  }
+  if (flags.use_bonds) {
     pad_.commitMove();
     cn_constraint_.commitMove();
     bonds_.commitMove();
@@ -258,12 +271,15 @@ void RMCReplica::commitProposal(const MoveProposal &move, bool use_bonds, bool u
   ++window_accepts_;
 }
 
-void RMCReplica::rejectProposal(bool use_bonds, bool use_sq) noexcept {
+void RMCReplica::rejectProposal(ActiveFlags flags) noexcept {
   pdf_.rejectMove();
-  if (use_sq) {
+  if (flags.use_sq) {
     sq_.rejectMove();
   }
-  if (use_bonds) {
+  if (flags.use_xrd) {
+    xrd_.rejectMove();
+  }
+  if (flags.use_bonds) {
     pad_.rejectMove();
     cn_constraint_.rejectMove();
     bonds_.rejectMove();
@@ -271,8 +287,11 @@ void RMCReplica::rejectProposal(bool use_bonds, bool use_sq) noexcept {
 }
 
 double RMCReplica::estimateMedianDeltaE(const RMCWeights &weights, std::size_t num_samples) {
-  const bool use_bonds = (bonds_.maxCutoff() > 0.0);
-  const bool use_sq = (weights.sq_weight > 0.0 && sq_.hasActiveTargets());
+  const ActiveFlags flags{
+      .use_bonds = (bonds_.maxCutoff() > 0.0),
+      .use_sq = (weights.sq_weight > 0.0 && sq_.hasActiveTargets()),
+      .use_xrd = (weights.xrd_weight > 0.0 && xrd_.hasActiveTargets()),
+  };
   std::vector<double> abs_deltas;
   abs_deltas.reserve(num_samples);
 
@@ -283,17 +302,19 @@ double RMCReplica::estimateMedianDeltaE(const RMCWeights &weights, std::size_t n
       continue;
     }
     const double d_pdf = pdf_.proposeMove(cell_, grid_, move);
-    const double d_sq = use_sq ? sq_.evaluateProposal(pdf_) : 0.0;
+    const double d_sq = flags.use_sq ? sq_.evaluateProposal(pdf_) : 0.0;
+    const double d_xrd = flags.use_xrd ? xrd_.evaluateProposal(pdf_) : 0.0;
     double d_pad = 0.0;
     double d_cn = 0.0;
-    if (use_bonds) {
+    if (flags.use_bonds) {
       bonds_.proposeMove(cell_, grid_, move);
       d_cn = cn_constraint_.proposeMove(cell_, bonds_);
       d_pad = pad_.proposeMove(cell_, bonds_);
     }
     const double delta_e = (weights.pdf_weight * d_pdf) + (weights.pad_weight * d_pad) +
-                           (weights.cn_weight * d_cn) + (weights.sq_weight * d_sq);
-    rejectProposal(use_bonds, use_sq);
+                           (weights.cn_weight * d_cn) + (weights.sq_weight * d_sq) +
+                           (weights.xrd_weight * d_xrd);
+    rejectProposal(flags);
     const double abs_de = std::abs(delta_e);
     if (std::isfinite(abs_de) && abs_de > 1e-15) {
       abs_deltas.push_back(abs_de);
@@ -310,8 +331,11 @@ double RMCReplica::estimateMedianDeltaE(const RMCWeights &weights, std::size_t n
 
 void RMCReplica::runSteps(std::size_t num_steps, const RMCWeights &weights) {
   std::uniform_real_distribution<double> unit(0.0, 1.0);
-  const bool use_bonds = (bonds_.maxCutoff() > 0.0);
-  const bool use_sq = (weights.sq_weight > 0.0 && sq_.hasActiveTargets());
+  const ActiveFlags flags{
+      .use_bonds = (bonds_.maxCutoff() > 0.0),
+      .use_sq = (weights.sq_weight > 0.0 && sq_.hasActiveTargets()),
+      .use_xrd = (weights.xrd_weight > 0.0 && xrd_.hasActiveTargets()),
+  };
 
   for (std::size_t step = 0; step < num_steps; ++step) {
     const MoveProposal move = sampleProposal();
@@ -326,23 +350,25 @@ void RMCReplica::runSteps(std::size_t num_steps, const RMCWeights &weights) {
     }
 
     const double d_pdf = pdf_.proposeMove(cell_, grid_, move);
-    const double d_sq = use_sq ? sq_.evaluateProposal(pdf_) : 0.0;
+    const double d_sq = flags.use_sq ? sq_.evaluateProposal(pdf_) : 0.0;
+    const double d_xrd = flags.use_xrd ? xrd_.evaluateProposal(pdf_) : 0.0;
     double d_pad = 0.0;
     double d_cn = 0.0;
-    if (use_bonds) {
+    if (flags.use_bonds) {
       bonds_.proposeMove(cell_, grid_, move);
       d_cn = cn_constraint_.proposeMove(cell_, bonds_);
       d_pad = pad_.proposeMove(cell_, bonds_);
     }
 
     const double delta_e = (weights.pdf_weight * d_pdf) + (weights.pad_weight * d_pad) +
-                           (weights.cn_weight * d_cn) + (weights.sq_weight * d_sq);
+                           (weights.cn_weight * d_cn) + (weights.sq_weight * d_sq) +
+                           (weights.xrd_weight * d_xrd);
     const bool accept =
         (delta_e <= 0.0) || (temperature_ > 0.0 && unit(rng_) < std::exp(-delta_e / temperature_));
     if (accept) {
-      commitProposal(move, use_bonds, use_sq);
+      commitProposal(move, flags);
     } else {
-      rejectProposal(use_bonds, use_sq);
+      rejectProposal(flags);
     }
 
     if (window_moves_ >= adapt_interval_) {

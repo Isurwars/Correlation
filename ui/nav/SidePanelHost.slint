@@ -436,6 +436,9 @@ export component SidePanelHost inherits Vertical {
             pad_weight <=> RMCState.pad_weight;
             cn_weight <=> RMCState.cn_weight;
             sq_enabled <=> RMCState.sq_enabled;
+            sq_weight <=> RMCState.sq_weight;
+            xrd_enabled <=> RMCState.xrd_enabled;
+            xrd_weight <=> RMCState.xrd_weight;
             num_replicas <=> RMCState.num_replicas;
             r_max <=> RMCState.r_max;
             r_bin_width <=> RMCState.r_bin_width;
@@ -453,9 +456,7 @@ export component SidePanelHost inherits Vertical {
             start_rmc => { RMCState.rmc_start(); }
             stop_rmc => { RMCState.rmc_stop(); }
             reset_rmc => { RMCState.rmc_reset(); }
-            update_weights(pdf_w, pad_w, cn_w, sq_on) => {
-                RMCState.rmc_update_weights(pdf_w, pad_w, cn_w, sq_on);
-            }
+            update_weights => { RMCState.rmc_update_weights(); }
             export_best_cell => { RMCState.rmc_export_best_cell(); }
         }
     }
