@@ -104,9 +104,12 @@ export component RMCPanel inherits Rectangle {
     callback export_best_cell();
 
     ScrollView {
+        width: 100%;
+        height: 100%;
         content_height: rmc_content.preferred-height;
 
         rmc_content := Vertical {
+            padding: 0;
             spacing: MaterialStyleMetrics.spacing_8;
 
             // 1. Live Telemetry & Controls Card

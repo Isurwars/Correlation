@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include "analysis/PerFrameDistributionStore.hpp"
 #include "app/services/AnalysisDispatcher.hpp"
 #include "app/services/TrajectoryLoader.hpp"
 #include "core/Cell.hpp"
@@ -15,6 +16,8 @@
 #include "inverse/engine/RMCConfig.hpp"
 
 #include <atomic>
+#include <cstdint>
+#include <limits>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -77,6 +80,8 @@ public:
 private:
   void publishStatusMessage(const std::string &message);
   void syncTargetSummaryToUi();
+  void initDistributionHud(const inverse::RMCConfig &cfg, const inverse::RMCSnapshot &initial_snap);
+  void updateDistributionHudFrame(const inverse::RMCSnapshot &snap);
   void applySnapshotOnUiThread(const std::shared_ptr<const inverse::RMCSnapshot> &snap,
                                bool finished);
   [[nodiscard]] std::optional<core::Cell> resolveInitialCell();
@@ -98,6 +103,9 @@ private:
   std::optional<core::Cell> initial_cell_;
   std::shared_ptr<const inverse::RMCSnapshot> latest_snapshot_;
   std::shared_ptr<inverse::ParallelTemperingRunner> active_runner_;
+  std::shared_ptr<analysis::PerFrameDistributionStore> hud_store_;
+  std::uint64_t last_hud_update_moves_{0};
+  double last_hud_best_chi2_{std::numeric_limits<double>::infinity()};
   std::jthread worker_;
 };
 

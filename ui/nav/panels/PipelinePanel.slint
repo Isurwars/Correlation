@@ -47,9 +47,12 @@ export component PipelinePanel inherits Rectangle {
     callback load_session();
 
     ScrollView {
+        width: 100%;
+        height: 100%;
         content_height: pipeline_content.preferred-height;
 
         pipeline_content := Vertical {
+            padding: 0;
             spacing: MaterialStyleMetrics.spacing_8;
 
             PipelineTelemetryCard {

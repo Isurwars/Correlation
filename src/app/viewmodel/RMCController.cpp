@@ -83,6 +83,14 @@ parseCompositionString(std::string_view text) {
   return out.good();
 }
 
+[[nodiscard]] std::vector<real_t> toRealVector(const std::vector<double> &src) {
+  std::vector<real_t> out(src.size(), static_cast<real_t>(0.0));
+  for (std::size_t idx = 0; idx < src.size(); ++idx) {
+    out[idx] = static_cast<real_t>(src[idx]);
+  }
+  return out;
+}
+
 [[nodiscard]] std::vector<double> makeUniformGrid(double start_half_step, double step,
                                                   std::size_t count) {
   std::vector<double> bins(count, 0.0);
@@ -296,6 +304,7 @@ inverse::RMCConfig RMCController::buildConfigFromUi(std::size_t num_species) con
   cfg.min_distances.assign(num_species * num_species, r_min);
   cfg.bond_cutoffs.assign(num_species * num_species, bond_cut);
   cfg.num_replicas = static_cast<std::size_t>(std::max(1, rmc.get_num_replicas()));
+  cfg.exchange_interval = 250;
   cfg.weights = {
       .pdf_weight = static_cast<double>(rmc.get_pdf_weight()),
       .pad_weight = static_cast<double>(rmc.get_pad_weight()),
@@ -319,6 +328,51 @@ inverse::RMCConfig RMCController::buildConfigFromUi(std::size_t num_species) con
   return cfg;
 }
 
+void RMCController::initDistributionHud(const inverse::RMCConfig &cfg,
+                                        const inverse::RMCSnapshot &initial_snap) {
+  hud_store_ = std::make_shared<analysis::PerFrameDistributionStore>(1);
+  if (!initial_snap.pdf_bins.empty()) {
+    hud_store_->setBins(analysis::DistributionMetric::RDF, toRealVector(initial_snap.pdf_bins));
+    if (!cfg.pdf_config.targets.empty()) {
+      hud_store_->setMeanCurve(analysis::DistributionMetric::RDF,
+                               toRealVector(cfg.pdf_config.targets.front().y));
+    }
+    hud_store_->setFrameCurve(analysis::DistributionMetric::RDF, 0,
+                              toRealVector(initial_snap.pdf_total));
+  }
+  if (!initial_snap.pad_bins.empty()) {
+    hud_store_->setBins(analysis::DistributionMetric::PAD, toRealVector(initial_snap.pad_bins));
+    if (!cfg.pad_config.targets.empty()) {
+      hud_store_->setMeanCurve(analysis::DistributionMetric::PAD,
+                               toRealVector(cfg.pad_config.targets.front().y));
+    }
+    hud_store_->setFrameCurve(analysis::DistributionMetric::PAD, 0,
+                              toRealVector(initial_snap.pad_total));
+  }
+  last_hud_update_moves_ = 0;
+  last_hud_best_chi2_ = initial_snap.best_chi2;
+
+  if (structure_3d_controller_ != nullptr) {
+    structure_3d_controller_->setDistributionStore(hud_store_);
+    structure_3d_controller_->handleToggleDistributionHUD(true);
+  }
+}
+
+void RMCController::updateDistributionHudFrame(const inverse::RMCSnapshot &snap) {
+  if (hud_store_ == nullptr) {
+    return;
+  }
+  if (!snap.pdf_total.empty()) {
+    hud_store_->setFrameCurve(analysis::DistributionMetric::RDF, 0, toRealVector(snap.pdf_total));
+  }
+  if (!snap.pad_total.empty()) {
+    hud_store_->setFrameCurve(analysis::DistributionMetric::PAD, 0, toRealVector(snap.pad_total));
+  }
+  if (structure_3d_controller_ != nullptr) {
+    structure_3d_controller_->syncDistributionHUDToWindow();
+  }
+}
+
 void RMCController::applySnapshotOnUiThread(const std::shared_ptr<const inverse::RMCSnapshot> &snap,
                                             bool finished) {
   if (snap == nullptr) {
@@ -340,8 +394,17 @@ void RMCController::applySnapshotOnUiThread(const std::shared_ptr<const inverse:
   status.status_message = slint::SharedString(finished ? "RMC stopped." : "RMC running...");
   rmc.set_status(status);
 
-  if (structure_3d_controller_ != nullptr && !snap->best_cell.isEmpty()) {
-    structure_3d_controller_->setCell(snap->best_cell);
+  constexpr std::uint64_t HUD_STEP_INTERVAL = 1000;
+  const bool periodic_due = (snap->total_moves >= last_hud_update_moves_ + HUD_STEP_INTERVAL);
+  const bool improved_after_warmup =
+      (snap->total_moves >= HUD_STEP_INTERVAL) && (snap->best_chi2 < last_hud_best_chi2_);
+  if (finished || periodic_due || improved_after_warmup) {
+    last_hud_update_moves_ = snap->total_moves;
+    last_hud_best_chi2_ = std::min(last_hud_best_chi2_, snap->best_chi2);
+    updateDistributionHudFrame(*snap);
+    if (structure_3d_controller_ != nullptr && !snap->best_cell.isEmpty()) {
+      structure_3d_controller_->setCell(snap->best_cell);
+    }
   }
 }
 
@@ -365,13 +428,16 @@ void RMCController::handleStart() {
     cfg = buildConfigFromUi(init_cell->elements().size());
   }
 
-  auto runner_exp = inverse::ParallelTemperingRunner::create(*init_cell, std::move(cfg));
+  auto runner_exp = inverse::ParallelTemperingRunner::create(*init_cell, cfg);
   if (!runner_exp.has_value()) {
     publishStatusMessage("RMC init failed: " + runner_exp.error().message);
     return;
   }
 
   std::shared_ptr<inverse::ParallelTemperingRunner> shared_runner = std::move(*runner_exp);
+  if (const auto init_snap = shared_runner->captureSnapshot(0.0); init_snap != nullptr) {
+    initDistributionHud(cfg, *init_snap);
+  }
   {
     const std::scoped_lock lock(state_mutex_);
     active_runner_ = shared_runner;
@@ -411,7 +477,7 @@ void RMCController::handleStart() {
       }
     };
 
-    auto final_snap = shared_runner->run(0, stop_tok, on_snapshot, 2);
+    auto final_snap = shared_runner->run(0, stop_tok, on_snapshot, 1);
     {
       const std::scoped_lock lock(state_mutex_);
       latest_snapshot_ = std::move(final_snap);
@@ -448,6 +514,9 @@ void RMCController::handleReset() {
     latest_snapshot_.reset();
     initial_cell_.reset();
   }
+  hud_store_.reset();
+  last_hud_update_moves_ = 0;
+  last_hud_best_chi2_ = std::numeric_limits<double>::infinity();
   const auto &rmc = window_.global<RMCState>();
   auto status = rmc.get_status();
   status.running = false;
