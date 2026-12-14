@@ -23,6 +23,7 @@ export component DistributionHUDCard inherits Rectangle {
     in property <string> peak_text: "";
     in property <int> current_frame: 0;
     in property <bool> frame_in_mean: true;
+    in property <string> frame_label: "";
 
     callback set_metric(int);
     callback close_hud();
@@ -159,9 +160,10 @@ export component DistributionHUDCard inherits Rectangle {
                         background: MaterialPalette.hud_accent;
                     }
                     MaterialText {
-                        text: root.frame_in_mean ?
-                            "Frame " + (root.current_frame + 1) :
-                            "Frame " + (root.current_frame + 1) + " (outside mean)";
+                        text: root.frame_label != "" ? root.frame_label :
+                            (root.frame_in_mean ?
+                                "Frame " + (root.current_frame + 1) :
+                                "Frame " + (root.current_frame + 1) + " (outside mean)");
                         style: MaterialTypography.label_small;
                         font_weight: 600;
                         color: root.frame_in_mean ? MaterialPalette.on_surface : MaterialPalette.tertiary;

@@ -36,7 +36,7 @@ public:
     if (found_it != visibility->end()) {
       return found_it->second;
     }
-    if (key.starts_with("Frame ") || key == "Frame") {
+    if (key.starts_with("Frame ") || key == "Frame" || key == "RMC") {
       const auto frame_it = visibility->find("Frame");
       if (frame_it != visibility->end()) {
         return frame_it->second;
@@ -69,7 +69,7 @@ public:
       if (itx != custom_colors->end() && !itx->second.empty()) {
         return itx->second;
       }
-      if (key.starts_with("Frame ") || key == "Frame") {
+      if (key.starts_with("Frame ") || key == "Frame" || key == "RMC") {
         const auto it_frame = custom_colors->find("Frame");
         if (it_frame != custom_colors->end() && !it_frame->second.empty()) {
           return it_frame->second;
@@ -82,7 +82,7 @@ public:
     if (key == "Ensemble Mean") {
       return color(0, 2, config.palette);
     }
-    if (key.starts_with("Frame ") || key == "Frame") {
+    if (key.starts_with("Frame ") || key == "Frame" || key == "RMC") {
       return color(1, 2, config.palette);
     }
     return color(partial_idx, num_partials, config.palette);
@@ -96,7 +96,7 @@ public:
       candidates.emplace_back("Ensemble Mean", static_cast<real_t>(1.0));
     }
     for (const auto &[key, value] : raw_partials) {
-      if (key != "Ensemble Mean" && (key.starts_with("Frame ") || key == "Frame") &&
+      if (key != "Ensemble Mean" && (key.starts_with("Frame ") || key == "Frame" || key == "RMC") &&
           isCurveVisible(key, visibility)) {
         candidates.emplace_back(key, static_cast<real_t>(0.5));
       }
@@ -200,7 +200,7 @@ private:
       if (key == "Ensemble Mean") {
         is_accented = true;
         stroke_w = ctx.config->line_width * static_cast<real_t>(1.35);
-      } else if (key.starts_with("Frame ") || key == "Frame") {
+      } else if (key.starts_with("Frame ") || key == "Frame" || key == "RMC") {
         is_faded = true;
         stroke_w =
             std::max(static_cast<real_t>(1.5), ctx.config->line_width * static_cast<real_t>(0.75));
@@ -247,8 +247,8 @@ public:
         series, [](const auto &series_entry) { return series_entry.key == "Ensemble Mean"; });
 
     for (const auto &series_item : series) {
-      if (has_ensemble_mean &&
-          (series_item.key.starts_with("Frame ") || series_item.key == "Frame")) {
+      if (has_ensemble_mean && (series_item.key.starts_with("Frame ") ||
+                                series_item.key == "Frame" || series_item.key == "RMC")) {
         continue;
       }
       const bool use_band =

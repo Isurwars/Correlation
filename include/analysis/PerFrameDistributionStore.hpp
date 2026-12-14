@@ -189,6 +189,22 @@ public:
    */
   void ensureFrame(std::size_t frame_idx) const;
 
+  /**
+   * @brief Sets an optional display label override for the active frame curve (e.g. "RMC").
+   */
+  void setFrameLabelOverride(std::string label) {
+    const std::unique_lock lock(mutex_);
+    frame_label_override_ = std::move(label);
+  }
+
+  /**
+   * @brief Returns the active frame display label override, or empty string for default "Frame N".
+   */
+  [[nodiscard]] std::string frameLabelOverride() const {
+    const std::shared_lock lock(mutex_);
+    return frame_label_override_;
+  }
+
 private:
   [[nodiscard]] static std::size_t toIndex(DistributionMetric metric) noexcept;
   [[nodiscard]] bool needsFrameGenerationUnlocked(std::size_t frame_idx) const noexcept;
@@ -199,6 +215,7 @@ private:
   mutable std::array<MetricCurveData, METRIC_COUNT> metrics_;
   bool has_explicit_mean_mask_{false};
   std::vector<uint8_t> in_mean_mask_;
+  std::string frame_label_override_;
   FrameCurveGenerator frame_generator_;
   static const std::vector<real_t> EMPTY_CURVE;
 };

@@ -42,7 +42,7 @@ PlotViewportNavigator::computeYScale(const correlation::analysis::Histogram &his
   const auto &partials = hist.smoothed_partials.empty() ? hist.partials : hist.smoothed_partials;
   const bool has_ensemble_mean = partials.contains("Ensemble Mean");
   for (const auto &[key, value] : partials) {
-    if (has_ensemble_mean && (key.starts_with("Frame ") || key == "Frame")) {
+    if (has_ensemble_mean && (key.starts_with("Frame ") || key == "Frame" || key == "RMC")) {
       continue;
     }
     for (const real_t val : value) {

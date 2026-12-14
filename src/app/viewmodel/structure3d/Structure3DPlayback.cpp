@@ -411,6 +411,8 @@ void Structure3DController::syncDistributionHUDToWindow() {
     window_.global<Structure3DState>().set_structure_3d_dist_image(chart_img);
     window_.global<Structure3DState>().set_structure_3d_dist_metric(static_cast<int>(metric));
     window_.global<Structure3DState>().set_structure_3d_dist_in_mean(in_mean);
+    window_.global<Structure3DState>().set_structure_3d_dist_frame_label(
+        slint::SharedString(store->frameLabelOverride()));
     window_.global<Structure3DState>().set_structure_3d_dist_hud_visible(visible);
     window_.global<Structure3DState>().set_structure_3d_dist_has_data(true);
 

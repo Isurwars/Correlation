@@ -90,7 +90,7 @@ struct PdfHistogramRenderer {
   void computeYBounds() {
     const bool has_ensemble_mean = partials.contains("Ensemble Mean");
     for (const auto &[key, vals] : partials) {
-      if (has_ensemble_mean && (key.starts_with("Frame ") || key == "Frame")) {
+      if (has_ensemble_mean && (key.starts_with("Frame ") || key == "Frame" || key == "RMC")) {
         continue;
       }
       const auto sigma_it = config->show_variance_band ? std_devs.find(key) : std_devs.end();

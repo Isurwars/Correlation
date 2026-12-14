@@ -583,6 +583,7 @@ inverse::RMCConfig RMCController::buildConfigFromUi(std::size_t num_species) con
 void RMCController::initDistributionHud(const inverse::RMCConfig &cfg,
                                         const inverse::RMCSnapshot &initial_snap) {
   hud_store_ = std::make_shared<analysis::PerFrameDistributionStore>(1);
+  hud_store_->setFrameLabelOverride("RMC");
   if (!initial_snap.pdf_bins.empty()) {
     hud_store_->setBins(analysis::DistributionMetric::RDF, toRealVector(initial_snap.pdf_bins));
     if (!cfg.pdf_config.targets.empty()) {

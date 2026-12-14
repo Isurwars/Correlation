@@ -328,9 +328,12 @@ void PlotController::applyDualViewOverlay(RenderTask &task, const std::string &n
   task.active_hist.smoothed_partials.clear();
 
   const std::string mean_label = "Ensemble Mean";
-  const std::string frame_label = store->isFrameInMean(current_frame)
-                                      ? std::format("Frame {}", current_frame + 1)
-                                      : std::format("Frame {} (outside mean)", current_frame + 1);
+  std::string frame_label = store->frameLabelOverride();
+  if (frame_label.empty()) {
+    frame_label = store->isFrameInMean(current_frame)
+                      ? std::format("Frame {}", current_frame + 1)
+                      : std::format("Frame {} (outside mean)", current_frame + 1);
+  }
 
   task.active_hist.partials[mean_label] = mean_curve;
   task.active_hist.partials[frame_label] = frame_curve;

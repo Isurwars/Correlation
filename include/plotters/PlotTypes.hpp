@@ -619,7 +619,7 @@ inline std::string fmtScientific(real_t value) {
  *        @p max_chars visible characters, preventing overlap with the centered Y-axis title.
  */
 inline void collapseWideYTicksToMinMax(NiceScale &y_scale, bool manual_ticks, bool y_log_scale,
-                                       std::size_t max_chars = 4) {
+                                       std::size_t max_chars = 3) {
   if (manual_ticks || y_log_scale || y_scale.ticks.size() <= 2) {
     return;
   }

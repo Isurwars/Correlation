@@ -531,4 +531,43 @@ TEST(SvgPlotterTests, RendersVarianceBandWhenEnabledAndOmitsWhenDisabled) {
   EXPECT_EQ(svg_no_var.find("fill-opacity=\"0.22\""), std::string::npos);
 }
 
+TEST(SvgPlotterTests, CollapsesWideYLabelsToTwoTicksAndKeepsCompactTicks) {
+  const auto count_y_ticks = [](const std::string &svg) -> std::size_t {
+    std::size_t count = 0;
+    std::size_t pos = 0;
+    const std::string prefix = "<line x1=\"92.0\"";
+    while ((pos = svg.find(prefix, pos)) != std::string::npos) {
+      ++count;
+      pos += prefix.size();
+    }
+    return count;
+  };
+
+  PlotConfig config;
+  config.use_native_text = true;
+
+  // 4-char Y labels (e.g. PAD 0.01..0.04 or XRD 1000..4000) collapse to 2 ticks {min, max}
+  Histogram pad_hist;
+  pad_hist.title = "PAD";
+  pad_hist.bins = {30.0, 60.0, 90.0, 120.0};
+  pad_hist.partials["Total"] = {static_cast<real_t>(0.0), static_cast<real_t>(0.02),
+                                static_cast<real_t>(0.04), static_cast<real_t>(0.01)};
+  EXPECT_EQ(count_y_ticks(renderHistogramAsSvg(pad_hist, config)), 2U);
+
+  Histogram xrd_hist;
+  xrd_hist.title = "XRD Pattern";
+  xrd_hist.bins = {20.0, 40.0, 60.0, 80.0};
+  xrd_hist.partials["Total"] = {static_cast<real_t>(0.0), static_cast<real_t>(4000.0),
+                                static_cast<real_t>(1500.0), static_cast<real_t>(500.0)};
+  EXPECT_EQ(count_y_ticks(renderHistogramAsSvg(xrd_hist, config)), 2U);
+
+  // Compact <=3-char Y labels (e.g. g(r) 0..2.5) keep full multi-tick axis
+  Histogram gr_hist;
+  gr_hist.title = "g(r)";
+  gr_hist.bins = {1.0, 2.0, 3.0, 4.0};
+  gr_hist.partials["Total"] = {static_cast<real_t>(0.0), static_cast<real_t>(2.5),
+                               static_cast<real_t>(1.0), static_cast<real_t>(1.0)};
+  EXPECT_GT(count_y_ticks(renderHistogramAsSvg(gr_hist, config)), 2U);
+}
+
 } // namespace correlation::testing
