@@ -1,0 +1,211 @@
+/**
+ * @file RMCReplica.cpp
+ * @brief Implementation of lock-free single incremental RMC replica.
+ * @copyright Copyright © 2013-2026 Isaías Rodríguez (isurwars@gmail.com)
+ * @par License
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+#include "inverse/engine/RMCReplica.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <utility>
+
+namespace correlation::inverse {
+
+namespace {
+
+constexpr double ADAPT_LOW_RATE = 0.25;
+constexpr double ADAPT_HIGH_RATE = 0.45;
+constexpr double ADAPT_GROW_FACTOR = 1.1;
+constexpr double ADAPT_SHRINK_FACTOR = 0.9;
+
+[[nodiscard]] std::vector<double> defaultZeroMatrix(std::size_t num_species) {
+  return std::vector<double>(num_species * num_species, 0.0);
+}
+
+} // namespace
+
+RMCReplica::RMCReplica(PassKey /*key*/, MutableCell cell, CellList grid, BondedNeighborList bonds,
+                       MinDistanceConstraint min_dist, CoordinationConstraint cn_constraint,
+                       IncrementalPDF pdf, IncrementalPAD pad, const RMCConfig &config,
+                       double temperature, std::uint64_t seed)
+    : cell_(std::move(cell)), grid_(std::move(grid)), bonds_(std::move(bonds)),
+      min_dist_(std::move(min_dist)), cn_constraint_(std::move(cn_constraint)),
+      pdf_(std::move(pdf)), pad_(std::move(pad)), rng_(seed), temperature_(temperature),
+      step_size_(config.initial_step_size), min_step_size_(config.min_step_size),
+      max_step_size_(config.max_step_size),
+      swap_probability_((cell_.speciesCount() >= 2) ? config.swap_probability : 0.0),
+      adapt_interval_(std::max<std::size_t>(1, config.adapt_interval)) {
+  bonds_.initialize(cell_, grid_);
+  cn_constraint_.initialize(cell_, bonds_);
+  pdf_.initialize(cell_, grid_);
+  pad_.initialize(cell_, bonds_);
+}
+
+std::expected<std::unique_ptr<RMCReplica>, InverseError>
+RMCReplica::create(const core::Cell &initial_cell, const RMCConfig &config, double temperature,
+                   std::uint64_t seed) {
+  if (!std::isfinite(temperature) || temperature <= 0.0) {
+    return std::unexpected(InverseError{
+        .code = InverseErrorCode::InvalidConfiguration,
+        .message = "Replica temperature must be positive and finite.",
+    });
+  }
+
+  auto cell_exp = MutableCell::fromCell(initial_cell);
+  if (!cell_exp) {
+    return std::unexpected(cell_exp.error());
+  }
+  const std::size_t num_sp = cell_exp->speciesCount();
+
+  const auto min_dist_vec =
+      config.min_distances.empty() ? defaultZeroMatrix(num_sp) : config.min_distances;
+  auto min_dist_exp = MinDistanceConstraint::create(num_sp, min_dist_vec);
+  if (!min_dist_exp) {
+    return std::unexpected(min_dist_exp.error());
+  }
+
+  const auto bond_cut_vec =
+      config.bond_cutoffs.empty() ? defaultZeroMatrix(num_sp) : config.bond_cutoffs;
+  auto bonds_exp = BondedNeighborList::create(num_sp, bond_cut_vec);
+  if (!bonds_exp) {
+    return std::unexpected(bonds_exp.error());
+  }
+
+  auto cn_exp = CoordinationConstraint::create(num_sp, config.coordination_rules);
+  if (!cn_exp) {
+    return std::unexpected(cn_exp.error());
+  }
+
+  auto pdf_exp = IncrementalPDF::create(config.pdf_config);
+  if (!pdf_exp) {
+    return std::unexpected(pdf_exp.error());
+  }
+
+  auto pad_exp = IncrementalPAD::create(config.pad_config);
+  if (!pad_exp) {
+    return std::unexpected(pad_exp.error());
+  }
+
+  const double grid_cutoff =
+      std::max({config.pdf_config.r_max, bonds_exp->maxCutoff(), min_dist_exp->maxCutoff()});
+  CellList grid(*cell_exp, grid_cutoff);
+
+  return std::make_unique<RMCReplica>(PassKey{}, std::move(*cell_exp), std::move(grid),
+                                      std::move(*bonds_exp), std::move(*min_dist_exp),
+                                      std::move(*cn_exp), std::move(*pdf_exp), std::move(*pad_exp),
+                                      config, temperature, seed);
+}
+
+double RMCReplica::currentEnergy(const RMCWeights &weights) const noexcept {
+  return (weights.pdf_weight * pdf_.currentChi2()) + (weights.pad_weight * pad_.currentChi2()) +
+         (weights.cn_weight * cn_constraint_.currentPenalty());
+}
+
+MoveProposal RMCReplica::sampleProposal() {
+  std::uniform_real_distribution<double> unit(0.0, 1.0);
+  std::uniform_int_distribution<std::size_t> atom_dist(0, cell_.atomCount() - 1);
+
+  MoveProposal move;
+  if (swap_probability_ > 0.0 && unit(rng_) < swap_probability_) {
+    const std::size_t idx_a = atom_dist(rng_);
+    std::size_t idx_b = atom_dist(rng_);
+    const auto sp_span = cell_.species();
+    for (int retry = 0; retry < 8 && (idx_b == idx_a || sp_span[idx_b] == sp_span[idx_a]);
+         ++retry) {
+      idx_b = atom_dist(rng_);
+    }
+    if (idx_b != idx_a && sp_span[idx_b] != sp_span[idx_a]) {
+      move.is_swap = true;
+      move.atom_index = idx_a;
+      move.swap_partner = idx_b;
+      move.old_species = sp_span[idx_a];
+      move.new_species = sp_span[idx_b];
+      return move;
+    }
+  }
+
+  std::uniform_real_distribution<double> disp(-step_size_, step_size_);
+  const std::size_t idx = atom_dist(rng_);
+  const auto old_pos = cell_.position(idx);
+  move.atom_index = idx;
+  move.old_pos = old_pos;
+  move.new_pos = cell_.wrapPosition(
+      {old_pos[0] + disp(rng_), old_pos[1] + disp(rng_), old_pos[2] + disp(rng_)});
+  move.old_species = cell_.species()[idx];
+  move.new_species = move.old_species;
+  return move;
+}
+
+void RMCReplica::adaptStepSize() noexcept {
+  const double rate = static_cast<double>(window_accepts_) /
+                      static_cast<double>(std::max<std::size_t>(1, window_moves_));
+  if (rate > ADAPT_HIGH_RATE) {
+    step_size_ = std::min(max_step_size_, step_size_ * ADAPT_GROW_FACTOR);
+  } else if (rate < ADAPT_LOW_RATE) {
+    step_size_ = std::max(min_step_size_, step_size_ * ADAPT_SHRINK_FACTOR);
+  }
+  window_moves_ = 0;
+  window_accepts_ = 0;
+}
+
+void RMCReplica::runSteps(std::size_t num_steps, const RMCWeights &weights) {
+  std::uniform_real_distribution<double> unit(0.0, 1.0);
+  const bool use_bonds = (bonds_.maxCutoff() > 0.0);
+
+  for (std::size_t step = 0; step < num_steps; ++step) {
+    const MoveProposal move = sampleProposal();
+    ++total_moves_;
+    ++window_moves_;
+
+    if (!min_dist_.isMoveValid(cell_, grid_, move)) {
+      if (window_moves_ >= adapt_interval_) {
+        adaptStepSize();
+      }
+      continue;
+    }
+
+    const double d_pdf = pdf_.proposeMove(cell_, grid_, move);
+    double d_pad = 0.0;
+    double d_cn = 0.0;
+    if (use_bonds) {
+      bonds_.proposeMove(cell_, grid_, move);
+      d_cn = cn_constraint_.proposeMove(cell_, bonds_);
+      d_pad = pad_.proposeMove(cell_, bonds_);
+    }
+
+    const double delta_e =
+        (weights.pdf_weight * d_pdf) + (weights.pad_weight * d_pad) + (weights.cn_weight * d_cn);
+    const bool accept = (delta_e <= 0.0) || (unit(rng_) < std::exp(-delta_e / temperature_));
+
+    if (accept) {
+      pdf_.commitMove();
+      if (use_bonds) {
+        pad_.commitMove();
+        cn_constraint_.commitMove();
+        bonds_.commitMove();
+      }
+      cell_.applyMove(move);
+      if (!move.is_swap) {
+        grid_.updateAtom(move.atom_index, cell_, move.new_pos);
+      }
+      ++accepted_moves_;
+      ++window_accepts_;
+    } else {
+      pdf_.rejectMove();
+      if (use_bonds) {
+        pad_.rejectMove();
+        cn_constraint_.rejectMove();
+        bonds_.rejectMove();
+      }
+    }
+
+    if (window_moves_ >= adapt_interval_) {
+      adaptStepSize();
+    }
+  }
+}
+
+} // namespace correlation::inverse

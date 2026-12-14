@@ -1,0 +1,98 @@
+/**
+ * @file RMCReplica.hpp
+ * @brief Cache-aligned, lock-free single replica for incremental RMC + Parallel Tempering.
+ * @copyright Copyright © 2013-2026 Isaías Rodríguez (isurwars@gmail.com)
+ * @par License
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+#pragma once
+
+#include "inverse/InverseError.hpp"
+#include "inverse/constraints/CoordinationConstraint.hpp"
+#include "inverse/constraints/MinDistanceConstraint.hpp"
+#include "inverse/engine/RMCConfig.hpp"
+#include "inverse/observables/IncrementalPAD.hpp"
+#include "inverse/observables/IncrementalPDF.hpp"
+#include "inverse/state/BondedNeighborList.hpp"
+#include "inverse/state/CellList.hpp"
+#include "inverse/state/MutableCell.hpp"
+
+#include <cstddef>
+#include <cstdint>
+#include <expected>
+#include <memory>
+#include <random>
+#include <vector>
+
+namespace correlation::inverse {
+
+/**
+ * @brief Self-contained, cache-line-aligned RMC replica with zero shared mutable state.
+ */
+class alignas(64) RMCReplica {
+  struct PassKey {};
+
+public:
+  RMCReplica(PassKey /*key*/, MutableCell cell, CellList grid, BondedNeighborList bonds,
+             MinDistanceConstraint min_dist, CoordinationConstraint cn_constraint,
+             IncrementalPDF pdf, IncrementalPAD pad, const RMCConfig &config, double temperature,
+             std::uint64_t seed);
+
+  /**
+   * @brief Creates and initializes a replica from an initial cell, config, temperature, and seed.
+   */
+  [[nodiscard]] static std::expected<std::unique_ptr<RMCReplica>, InverseError>
+  create(const core::Cell &initial_cell, const RMCConfig &config, double temperature,
+         std::uint64_t seed);
+
+  /**
+   * @brief Executes @p num_steps Metropolis trial moves using the supplied live weights.
+   */
+  void runSteps(std::size_t num_steps, const RMCWeights &weights);
+
+  [[nodiscard]] double temperature() const noexcept { return temperature_; }
+  void setTemperature(double temp) noexcept { temperature_ = temp; }
+
+  [[nodiscard]] double currentEnergy(const RMCWeights &weights) const noexcept;
+  [[nodiscard]] double pdfChi2() const noexcept { return pdf_.currentChi2(); }
+  [[nodiscard]] double padChi2() const noexcept { return pad_.currentChi2(); }
+  [[nodiscard]] double cnPenalty() const noexcept { return cn_constraint_.currentPenalty(); }
+
+  [[nodiscard]] std::uint64_t totalMoves() const noexcept { return total_moves_; }
+  [[nodiscard]] std::uint64_t acceptedMoves() const noexcept { return accepted_moves_; }
+  [[nodiscard]] double stepSize() const noexcept { return step_size_; }
+
+  [[nodiscard]] const std::vector<double> &pdfBins() const noexcept { return pdf_.bins(); }
+  [[nodiscard]] std::vector<double> pdfTotal() const { return pdf_.totalG(); }
+  [[nodiscard]] const std::vector<double> &padBins() const noexcept { return pad_.bins(); }
+  [[nodiscard]] std::vector<double> padTotal() const { return pad_.totalPAD(); }
+  [[nodiscard]] core::Cell exportCell() const { return cell_.toCell(); }
+
+private:
+  [[nodiscard]] MoveProposal sampleProposal();
+  void adaptStepSize() noexcept;
+
+  MutableCell cell_;
+  CellList grid_;
+  BondedNeighborList bonds_;
+  MinDistanceConstraint min_dist_;
+  CoordinationConstraint cn_constraint_;
+  IncrementalPDF pdf_;
+  IncrementalPAD pad_;
+
+  std::mt19937_64 rng_;
+  double temperature_{1.0};
+  double step_size_{0.15};
+  double min_step_size_{0.01};
+  double max_step_size_{1.0};
+  double swap_probability_{0.0};
+  std::size_t adapt_interval_{250};
+
+  std::uint64_t total_moves_{0};
+  std::uint64_t accepted_moves_{0};
+  std::size_t window_moves_{0};
+  std::size_t window_accepts_{0};
+};
+
+} // namespace correlation::inverse

@@ -404,6 +404,8 @@ add_library(correlation_inverse STATIC
     inverse/observables/IncrementalPDF.cpp
     inverse/observables/IncrementalPAD.cpp
     inverse/io/TargetCurveLoader.cpp
+    inverse/engine/RMCReplica.cpp
+    inverse/engine/ParallelTemperingRunner.cpp
 )
 target_include_directories(correlation_inverse PUBLIC
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
