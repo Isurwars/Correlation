@@ -14,7 +14,6 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
-#include <numeric>
 #include <utility>
 
 namespace correlation::inverse {
@@ -53,7 +52,9 @@ ParallelTemperingRunner::ParallelTemperingRunner(PassKey /*key*/, RMCConfig conf
       exchange_rng_(config_.seed ^ SEED_STRIDE), live_weights_(config_.weights),
       best_cell_(std::move(initial_best_cell)), best_chi2_(initial_best_chi2),
       temp_floor_(std::max(1e-12, config_.temp_min * 1e-3)) {
-  std::ranges::iota(temp_order_, std::size_t{0});
+  for (std::size_t idx = 0; idx < temp_order_.size(); ++idx) {
+    temp_order_[idx] = idx;
+  }
 }
 
 std::expected<std::unique_ptr<ParallelTemperingRunner>, InverseError>

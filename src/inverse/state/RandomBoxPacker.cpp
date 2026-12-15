@@ -11,7 +11,6 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <numeric>
 #include <random>
 #include <vector>
 
@@ -161,7 +160,9 @@ private:
 [[nodiscard]] std::vector<std::size_t> buildPlacementOrder(const PackingSpec &spec) {
   const std::size_t num_species = spec.composition.size();
   std::vector<std::size_t> species_order(num_species);
-  std::ranges::iota(species_order, std::size_t{0});
+  for (std::size_t idx = 0; idx < species_order.size(); ++idx) {
+    species_order[idx] = idx;
+  }
   std::ranges::sort(species_order, [&](std::size_t lhs, std::size_t rhs) {
     return spec.min_distances[(lhs * num_species) + lhs] >
            spec.min_distances[(rhs * num_species) + rhs];
