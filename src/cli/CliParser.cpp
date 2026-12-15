@@ -56,7 +56,7 @@ void printParameterOptions() {
       << "Ring Parameters:\n"
       << "  --max-ring-size <int>     Max ring size topology (default: 12)\n\n"
       << "Post-Processing & Output Formats:\n"
-      << "  --smoothing-sigma <float> Bandwidth kernel smoothing (default: 0.1)\n"
+      << "  --smoothing-sigma <float> Bandwidth kernel smoothing (default: 0.14)\n"
       << "  --smoothing-kernel <str>  Kernel type (gaussian, bump, triweight, \n"
       << "                            epanechnikov, cosine, biweight) (default: gaussian)\n"
       << "  --no-smoothing            Disable post-processing smoothing\n"
@@ -124,7 +124,7 @@ void applyMaterialDefaults(const CLI::App &app, CliOptions &opts) {
       opts.dihedral_bin_width = static_cast<real_t>(0.5);
     }
     if (app.count("--smoothing-sigma") == 0U) {
-      opts.smoothing_sigma = static_cast<real_t>(0.15);
+      opts.smoothing_sigma = static_cast<real_t>(0.20);
     }
   }
 }

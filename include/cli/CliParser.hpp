@@ -53,7 +53,7 @@ struct CliOptions {
   real_t r_int_max = static_cast<real_t>(10.0); ///< Cutoff radius for integral properties (Å).
   bool sq_exact_direct = false; ///< Force full direct reciprocal-space S(Q) for large cells.
   int max_ring_size = 12;       ///< Maximum ring size for primitive ring statistics.
-  real_t smoothing_sigma = static_cast<real_t>(0.1); ///< Gaussian smoothing standard deviation.
+  real_t smoothing_sigma = static_cast<real_t>(0.14); ///< Gaussian smoothing standard deviation.
   real_t lef_cutoff =
       static_cast<real_t>(5.0); ///< Cutoff radius for Local Entropic Fingerprint (Å).
   real_t lef_sigma = static_cast<real_t>(0.2); ///< Standard deviation for LEF Gaussian kernel (Å).

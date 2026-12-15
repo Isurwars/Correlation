@@ -75,7 +75,7 @@ struct SvgComparisonRenderer {
     if (!ref.x_unit.empty()) {
       x_label += std::format(" ({})", ref.x_unit);
     }
-    if (!ref.y_unit.empty()) {
+    if (!ref.y_unit.empty() && ref.y_unit != y_label) {
       std::string y_unit = ref.y_unit;
       if (y_unit == "Å^-1") {
         y_unit = "Å⁻¹";

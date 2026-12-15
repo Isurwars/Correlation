@@ -55,7 +55,7 @@ formatAxisLabels(const correlation::analysis::Histogram &hist) {
   if (!hist.x_unit.empty()) {
     x_label += std::format(" ({})", hist.x_unit);
   }
-  if (!hist.y_unit.empty()) {
+  if (!hist.y_unit.empty() && hist.y_unit != y_label) {
     std::string y_unit = hist.y_unit;
     if (y_unit == "Å^-1") {
       y_unit = "Å⁻¹";
