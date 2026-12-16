@@ -371,7 +371,12 @@ if (NOT WIN32)
             "${PROJECT_BINARY_DIR}/_deps/tbb-build/src"
             "${PROJECT_BINARY_DIR}/_deps/tbb-build/src/tbb"
             "${PROJECT_BINARY_DIR}/_deps/tbb-build/src/tbbmalloc"
+            "/opt/homebrew/opt/llvm/lib/c++"
+            "/opt/homebrew/opt/llvm/lib/unwind"
+            "/opt/homebrew/opt/llvm/lib"
             "/opt/homebrew/lib"
+            "/usr/local/opt/llvm/lib/c++"
+            "/usr/local/opt/llvm/lib/unwind"
             "/usr/local/lib"
         )
 

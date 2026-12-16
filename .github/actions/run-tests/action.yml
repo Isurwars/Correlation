@@ -22,9 +22,9 @@ runs:
       run: |
         cd build
         if [ "${{ runner.os }}" = "Linux" ]; then
-          xvfb-run ctest --output-on-failure
+          xvfb-run ctest --parallel "$(nproc)" --output-on-failure
         else
-          ctest --output-on-failure
+          SLINT_BACKEND=testing ctest --parallel "$(sysctl -n hw.ncpu)" --output-on-failure
         fi
 
     - name: Verify Shared Linking (Linux)

@@ -113,7 +113,7 @@ jobs:
 
   build-macos:
     name: Build macOS
-    runs-on: macos-latest
+    runs-on: macos-15
     needs: [prepare-release]
     steps:
       - name: Checkout repository
@@ -294,7 +294,7 @@ jobs:
           platforms: all
 
       - name: Build wheels via cibuildwheel
-        uses: pypa/cibuildwheel@v2.22.0
+        uses: pypa/cibuildwheel@v2.23.3
         env:
           CIBW_ARCHS: ${{ matrix.cibw_archs }}
           CIBW_BUILD_VERBOSITY: 1

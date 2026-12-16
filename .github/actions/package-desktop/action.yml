@@ -66,5 +66,14 @@ runs:
       shell: bash
       run: |
         cd build
-        sleep 15
-        cpack -G DragNDrop
+        for attempt in 1 2 3; do
+          echo "CPack DragNDrop attempt ${attempt}/3..."
+          rm -rf _CPack_Packages/Darwin/DragNDrop
+          if cpack -G DragNDrop; then
+            exit 0
+          fi
+          echo "CPack DragNDrop attempt ${attempt} failed (often Spotlight hdiutil lock); retrying..."
+          sleep 15
+        done
+        echo "ERROR: CPack DragNDrop failed after 3 attempts."
+        exit 1

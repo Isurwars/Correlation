@@ -18,10 +18,17 @@ runs:
         if [ "${{ runner.os }}" = "Linux" ]; then
           EXTRA_FLAGS+=("-DCMAKE_INSTALL_PREFIX=/usr" "-DCMAKE_INSTALL_LIBDIR=lib")
         elif [ "${{ runner.os }}" = "macOS" ]; then
-          export CC="$(brew --prefix llvm)/bin/clang"
-          export CXX="$(brew --prefix llvm)/bin/clang++"
+          LLVM_PREFIX="$(brew --prefix llvm)"
+          export CC="${LLVM_PREFIX}/bin/clang"
+          export CXX="${LLVM_PREFIX}/bin/clang++"
           export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"
-          EXTRA_FLAGS+=("-DCMAKE_OSX_SYSROOT=${SDKROOT}")
+          LLVM_LDFLAGS="-L${LLVM_PREFIX}/lib/c++ -L${LLVM_PREFIX}/lib/unwind -Wl,-rpath,${LLVM_PREFIX}/lib/c++ -Wl,-rpath,${LLVM_PREFIX}/lib/unwind"
+          EXTRA_FLAGS+=(
+            "-DCMAKE_OSX_SYSROOT=${SDKROOT}"
+            "-DCMAKE_OSX_DEPLOYMENT_TARGET=13.3"
+            "-DCMAKE_EXE_LINKER_FLAGS=${LLVM_LDFLAGS}"
+            "-DCMAKE_SHARED_LINKER_FLAGS=${LLVM_LDFLAGS}"
+          )
         fi
         cmake -B build -S . -DCMAKE_BUILD_TYPE=Release -G Ninja \
           -DCMAKE_C_COMPILER_LAUNCHER=sccache \
