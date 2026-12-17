@@ -185,7 +185,10 @@ void populateSuperconductingDiagnostics(
   if (!diag.has_eliashberg) {
     return;
   }
-  out.eliashberg_lambda = slint::SharedString(std::format("{:.3f}", diag.lambda));
+  out.eliashberg_lambda =
+      (diag.lambda > static_cast<real_t>(0.0) && diag.lambda < static_cast<real_t>(0.001))
+          ? slint::SharedString(std::format("{:.2e}", diag.lambda))
+          : slint::SharedString(std::format("{:.3f}", diag.lambda));
   out.eliashberg_omega_log = slint::SharedString(
       std::format("{:.2f} meV ({:.1f} K)", diag.omega_log_mev, diag.omega_log_k));
   out.eliashberg_tc = slint::SharedString(std::format("{:.2f} K", diag.tc_allen_dynes_k));

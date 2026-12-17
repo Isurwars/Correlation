@@ -197,4 +197,26 @@ TEST(EliashbergCalculatorTests, TrajectoryAndFiniteDisplacementCouplingModes) {
   EXPECT_TRUE(res_cancel.spectral_function.bins.empty());
 }
 
+TEST(EliashbergCalculatorTests, DimensionlessMcMillanHopfieldScaling) {
+  const auto traj = makeNbDimerTrajectory();
+  const PositionDependentMockMLIP model(static_cast<real_t>(2.0));
+  const auto vdos = makeSyntheticVdos("Nb", static_cast<real_t>(5.0));
+
+  EliashbergParams fd_params;
+  fd_params.model = &model;
+  fd_params.coupling_mode = CouplingEstimationMode::FiniteDisplacement;
+  fd_params.displacement_step = static_cast<real_t>(0.02);
+  const auto res = EliashbergCalculator::calculate(traj, vdos, fd_params);
+
+  // For Nb (M=92.91 amu), N(E_F)=1.5 (atom 0) & 11.5 (atom 1) -> mean ~6.5, grad_x=2.0 ->
+  // eta_Hopfield = 4.0 / N^3, mean_omega = 5 THz (~20.68 meV = 0.02068 eV).
+  // Exact McMillan-Hopfield: lambda = 2 * (hbar^2 / 2m_u) * eta / (M * (hbar*<w>)^2).
+  const double expected_eta = static_cast<double>(res.coupling_weights.eta_by_species.at("Nb"));
+  const double mean_w_ev = 5.0 * 4.135667696e-3;
+  const double expected_lambda = (2.0 * 2.09008e-3 * expected_eta) / (92.90637 * mean_w_ev * mean_w_ev);
+  EXPECT_GT(res.diagnostics.lambda, static_cast<real_t>(1e-5));
+  EXPECT_NEAR(static_cast<double>(res.diagnostics.lambda), expected_lambda,
+              0.15 * expected_lambda);
+}
+
 } // namespace correlation::calculators

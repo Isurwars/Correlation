@@ -238,8 +238,12 @@ struct TrajectorySamples {
     const auto out_m = model.evaluate(cell_minus);
     const auto fermi_plus = extractFrameFermiDos(cell_plus, out_p, energies, electronic_temp_k);
     const auto fermi_minus = extractFrameFermiDos(cell_minus, out_m, energies, electronic_temp_k);
-    const double deriv = (fermi_plus[atom_idx] - fermi_minus[atom_idx]) * inv_2delta;
-    grad_sq += deriv * deriv;
+    // Sum LDOS response across all atoms (displaced site + message-passing neighbors).
+    const size_t n_sites = std::min(fermi_plus.size(), fermi_minus.size());
+    for (size_t site = 0; site < n_sites; ++site) {
+      const double deriv = (fermi_plus[site] - fermi_minus[site]) * inv_2delta;
+      grad_sq += deriv * deriv;
+    }
   }
   return grad_sq;
 }
@@ -273,7 +277,10 @@ struct TrajectorySamples {
                                              double mean_omega_mev) noexcept {
   const double mass_amu = lookupSpeciesMass(symbol);
   const double mean_omega_ev = std::max(1e-3, mean_omega_mev * 1e-3);
-  return std::max(0.0, (K_HBAR2_OVER_2AMU_EV_A2 * eta_alpha) / (mass_amu * mean_omega_ev));
+  // Dimensionless McMillan-Hopfield prefactor: (hbar^2 / (2 M)) * eta_Hopfield / (hbar*<w>)^2
+  // so that lambda = 2 * integral(a2F(w)/w dw) = 2 * prefactor = eta_Hopfield / (M * <w>^2).
+  return std::max(0.0, (K_HBAR2_OVER_2AMU_EV_A2 * eta_alpha) /
+                           (mass_amu * mean_omega_ev * mean_omega_ev));
 }
 
 [[nodiscard]] std::vector<double> convertVdosToMevDensity(std::span<const real_t> g_vals,
@@ -334,7 +341,8 @@ void synthesizeFallbackTotalSpectrum(const analysis::Histogram &vdos_vib,
 
   const auto g_mev = convertVdosToMevDensity(it_tot->second, unit_to_mev);
   const double mean_w_ev = std::max(1e-3, computeMeanFrequencyMev(omega_mev_d, g_mev) * 1e-3);
-  const double prefactor = (K_HBAR2_OVER_2AMU_EV_A2 * avg_eta) / (avg_mass * mean_w_ev);
+  const double prefactor =
+      (K_HBAR2_OVER_2AMU_EV_A2 * avg_eta) / (avg_mass * mean_w_ev * mean_w_ev);
   for (size_t i = 0; i < omega_mev_d.size(); ++i) {
     total_a2f[i] = std::max(0.0, prefactor * g_mev[i] * omega_mev_d[i]);
   }
@@ -478,8 +486,10 @@ SpeciesCouplingWeights TrajectoryFluctuationCouplingEstimator::estimate(
     const size_t slope_count = species_slope_counts[sym];
     const double mean_grad_sq =
         (slope_count > 0) ? (species_slope_sq_sum[sym] / static_cast<double>(slope_count)) : 0.0;
+    // Hopfield parameter eta = N(E_F) * <I^2> [eV/A^2], with deformation potential I ~ grad N / N^2
+    const double n_cubed = n_alpha * n_alpha * n_alpha;
     weights.eta_by_species[sym] =
-        static_cast<real_t>((n_alpha > 1e-6) ? (mean_grad_sq / n_alpha) : 0.0);
+        static_cast<real_t>((n_alpha > 1e-4) ? (mean_grad_sq / n_cubed) : 0.0);
   }
   return weights;
 }
@@ -552,8 +562,9 @@ SpeciesCouplingWeights FiniteDisplacementCouplingEstimator::estimate(
 
     const double mean_grad_sq =
         (evaluated_count > 0) ? (grad_sq_acc / static_cast<double>(evaluated_count)) : 0.0;
+    const double n_cubed = n_alpha * n_alpha * n_alpha;
     weights.eta_by_species[sym] =
-        static_cast<real_t>((n_alpha > 1e-6) ? (mean_grad_sq / n_alpha) : 0.0);
+        static_cast<real_t>((n_alpha > 1e-4) ? (mean_grad_sq / n_cubed) : 0.0);
   }
   return weights;
 }
