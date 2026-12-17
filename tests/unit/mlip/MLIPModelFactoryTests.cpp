@@ -41,7 +41,7 @@ TEST(MLIPModelFactoryTests, BackendNameReturnsCanonicalIdentifiers) {
 
 TEST(MLIPModelFactoryTests, DetectBackendInspectsMagicHeaderAndExtensions) {
   EXPECT_EQ(MLIPModelFactory::detectBackend(""), MLIPBackend::OrbV3);
-  EXPECT_EQ(MLIPModelFactory::detectBackend("weights/cellulose_ldos.bin"), MLIPBackend::OrbV3);
+  EXPECT_EQ(MLIPModelFactory::detectBackend("weights/joint_ldos.bin"), MLIPBackend::OrbV3);
   EXPECT_EQ(MLIPModelFactory::detectBackend("potentials/mace-mp-0.model"), MLIPBackend::Mace);
   EXPECT_EQ(MLIPModelFactory::detectBackend("potentials/custom_gnn.pt"), MLIPBackend::TorchGNN);
   EXPECT_EQ(MLIPModelFactory::detectBackend("potentials/custom_gnn.PTH"), MLIPBackend::TorchGNN);

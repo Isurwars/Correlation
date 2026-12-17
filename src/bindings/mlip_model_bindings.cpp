@@ -303,9 +303,29 @@ void bindMlipInterface(const py::module_ &mod) {
       .def(py::init<std::string>(), py::arg("model_path") = "",
            "Construct OrbV3GNNModel from binary weight file (auto-discovers default if empty).")
       .def_static("find_default_model_path", &OrbV3GNNModel::findDefaultModelPath,
-                  py::arg("preferred_path") = "", "Find default cellulose_ldos.bin model path.")
+                  py::arg("preferred_path") = "",
+                  "Find default universal / joint / cellulose LDOS .bin model path.")
       .def("is_loaded", &OrbV3GNNModel::isLoaded, "Check if model weights are loaded.")
-      .def("model_path", &OrbV3GNNModel::modelPath, "Return resolved path to loaded weight file.");
+      .def("model_path", &OrbV3GNNModel::modelPath, "Return resolved path to loaded weight file.")
+      .def_property_readonly("version", &OrbV3GNNModel::version,
+                             "CORRORB3 binary format version (1 or 2).")
+      .def_property_readonly("element_embed_dim", &OrbV3GNNModel::elementEmbedDim,
+                             "LDOS atomic-number embedding width (0 for v1 models).")
+      .def_property_readonly("has_direct_forces", &OrbV3GNNModel::hasDirectForces,
+                             "True if the loaded binary contains an active direct forces head.")
+      .def_property_readonly("has_direct_stress", &OrbV3GNNModel::hasDirectStress,
+                             "True if the loaded binary contains an active direct stress head.")
+      .def_property_readonly("is_fermi_referenced", &OrbV3GNNModel::isFermiReferenced,
+                             "True if the LDOS energy grid is referenced to E_F (E - E_F).")
+      .def_property_readonly(
+          "ldos_bins", [](const OrbV3GNNModel &model) { return model.header().ldos_bins; },
+          "Number of continuous LDOS energy grid bins.")
+      .def_property_readonly(
+          "ldos_e_min", [](const OrbV3GNNModel &model) { return model.header().ldos_emin; },
+          "Lower bound of the LDOS energy grid in eV.")
+      .def_property_readonly(
+          "ldos_e_max", [](const OrbV3GNNModel &model) { return model.header().ldos_emax; },
+          "Upper bound of the LDOS energy grid in eV.");
 
   py::class_<TorchGNNModel, MLIPInterface>(
       mod, "TorchGNNModel",

@@ -28,7 +28,9 @@ namespace correlation::mlip {
 namespace {
 
 constexpr std::string_view K_EXPECTED_MAGIC = "CORRORB3";
-constexpr std::uint32_t K_EXPECTED_VERSION = 1;
+constexpr std::uint32_t K_MIN_SUPPORTED_VERSION = 1;
+constexpr std::uint32_t K_MAX_SUPPORTED_VERSION = 2;
+constexpr std::uint32_t K_MAX_ELEMENT_EMBED_DIM = 1024;
 constexpr size_t K_ATOM_EMB_ROWS = 119;
 constexpr size_t K_REF_ENERGY_COUNT = 118;
 constexpr size_t K_LDOS_RES_BLOCKS = 3;
@@ -97,6 +99,7 @@ struct LDOSResBlockWeights {
 struct LDOSHeadWeights {
   std::span<const float> node_norm_w;
   std::span<const float> node_norm_b;
+  std::span<const float> element_embed;
   std::span<const float> fc0_w;
   std::span<const float> fc0_b;
   std::array<LDOSResBlockWeights, K_LDOS_RES_BLOCKS> blocks{};
@@ -286,6 +289,7 @@ void addResidualInPlace(std::span<float> dst, std::span<const float> delta) noex
 
 struct OrbV3GNNModel::Impl {
   OrbV3ModelHeader header{};
+  OrbV3ModelHeaderExtV2 ext_v2{};
   std::unique_ptr<core::MappedFile> mapped_file;
   std::span<const float> atom_emb;
   MLP3RMSNormWeights encoder_node;
@@ -297,30 +301,53 @@ struct OrbV3GNNModel::Impl {
   LDOSHeadWeights ldos_head;
   bool loaded{false};
 
-  void parseMappedWeights() {
+  [[nodiscard]] size_t parseHeaderV1OrV2() {
     if (!mapped_file || mapped_file->size() < sizeof(OrbV3ModelHeader)) {
       throw std::runtime_error("OrbV3GNNModel: file is smaller than 64-byte header.");
     }
     std::memcpy(&header, mapped_file->data(), sizeof(OrbV3ModelHeader));
 
     const std::string_view magic_view(header.magic.data(), header.magic.size());
-    if (magic_view != K_EXPECTED_MAGIC || header.version != K_EXPECTED_VERSION) {
+    if (magic_view != K_EXPECTED_MAGIC || header.version < K_MIN_SUPPORTED_VERSION ||
+        header.version > K_MAX_SUPPORTED_VERSION) {
       throw std::runtime_error("OrbV3GNNModel: invalid magic or version in weight file.");
     }
 
-    const size_t payload_bytes = mapped_file->size() - sizeof(OrbV3ModelHeader);
+    if (header.version == 1U) {
+      ext_v2 = OrbV3ModelHeaderExtV2{
+          .element_embed_dim = 0,
+          .flags = K_CORRORB3_FLAG_DIRECT_FORCES | K_CORRORB3_FLAG_DIRECT_STRESS,
+      };
+      return sizeof(OrbV3ModelHeader);
+    }
+
+    constexpr size_t K_V2_HEADER_BYTES = sizeof(OrbV3ModelHeader) + sizeof(OrbV3ModelHeaderExtV2);
+    if (mapped_file->size() < K_V2_HEADER_BYTES) {
+      throw std::runtime_error("OrbV3GNNModel: v2 weight file is smaller than 72-byte header.");
+    }
+    std::memcpy(&ext_v2, mapped_file->data() + sizeof(OrbV3ModelHeader),
+                sizeof(OrbV3ModelHeaderExtV2));
+    if (ext_v2.element_embed_dim > K_MAX_ELEMENT_EMBED_DIM) {
+      throw std::runtime_error("OrbV3GNNModel: element_embed_dim exceeds sanity bound (1024).");
+    }
+    return K_V2_HEADER_BYTES;
+  }
+
+  void parseMappedWeights() {
+    const size_t payload_offset = parseHeaderV1OrV2();
+    const size_t payload_bytes = mapped_file->size() - payload_offset;
     if (payload_bytes % sizeof(float) != 0) {
       throw std::runtime_error("OrbV3GNNModel: payload byte size is not a multiple of 4.");
     }
 
-    const auto *float_base =
-        reinterpret_cast<const float *>(mapped_file->data() + sizeof(OrbV3ModelHeader));
+    const auto *float_base = reinterpret_cast<const float *>(mapped_file->data() + payload_offset);
     WeightCursor cursor(float_base, payload_bytes / sizeof(float));
 
     const size_t d_lat = header.latent_dim;
     const size_t d_mlp = header.mlp_hidden_dim;
     const size_t d_head = header.head_hidden_dim;
     const size_t d_ldos = header.ldos_hidden_dim;
+    const size_t e_dim = ext_v2.element_embed_dim;
     const size_t n_sh = static_cast<size_t>(header.l_max + 1) * (header.l_max + 1);
     const size_t d_edge_in = static_cast<size_t>(header.num_rbf) * n_sh;
 
@@ -371,7 +398,10 @@ struct OrbV3GNNModel::Impl {
 
     ldos_head.node_norm_w = cursor.take(d_lat);
     ldos_head.node_norm_b = cursor.take(d_lat);
-    ldos_head.fc0_w = cursor.take(d_ldos * d_lat);
+    ldos_head.element_embed =
+        (e_dim > 0) ? cursor.take(K_ATOM_EMB_ROWS * e_dim) : std::span<const float>{};
+    const size_t ldos_in_dim = d_lat + e_dim;
+    ldos_head.fc0_w = cursor.take(d_ldos * ldos_in_dim);
     ldos_head.fc0_b = cursor.take(d_ldos);
     for (auto &block : ldos_head.blocks) {
       block.ln_w = cursor.take(d_ldos);
@@ -454,18 +484,43 @@ struct OrbV3GNNModel::Impl {
     addResidualInPlace(edges, updated_edges);
   }
 
-  void evaluateLDOSHead(std::span<const float> nodes, size_t num_atoms, MLIPOutput &output) const {
+  [[nodiscard]] std::vector<float> buildLDOSInput(std::span<const float> normed_nodes,
+                                                  std::span<const int64_t> atomic_numbers,
+                                                  size_t num_atoms) const {
+    const size_t d_lat = header.latent_dim;
+    const size_t e_dim = ext_v2.element_embed_dim;
+    const size_t in_dim = d_lat + e_dim;
+    std::vector<float> ldos_input(num_atoms * in_dim);
+    for (size_t idx = 0; idx < num_atoms; ++idx) {
+      float *dst = ldos_input.data() + idx * in_dim;
+      std::memcpy(dst, normed_nodes.data() + idx * d_lat, d_lat * sizeof(float));
+      const auto z_val = static_cast<size_t>(std::clamp<int64_t>(atomic_numbers[idx], 0, 118));
+      std::memcpy(dst + d_lat, ldos_head.element_embed.data() + z_val * e_dim,
+                  e_dim * sizeof(float));
+    }
+    return ldos_input;
+  }
+
+  void evaluateLDOSHead(std::span<const float> nodes, std::span<const int64_t> atomic_numbers,
+                        size_t num_atoms, MLIPOutput &output) const {
     const size_t d_lat = header.latent_dim;
     const size_t d_ldos = header.ldos_hidden_dim;
     const size_t n_bins = header.ldos_bins;
+    const size_t e_dim = ext_v2.element_embed_dim;
 
     std::vector<float> normed_nodes(num_atoms * d_lat);
     applyLayerNorm(nodes, num_atoms, d_lat, ldos_head.node_norm_w, ldos_head.node_norm_b,
                    normed_nodes);
 
     std::vector<float> hidden(num_atoms * d_ldos);
-    linearForward(normed_nodes, num_atoms, d_lat, ldos_head.fc0_w, ldos_head.fc0_b, d_ldos, true,
-                  hidden);
+    if (e_dim == 0) {
+      linearForward(normed_nodes, num_atoms, d_lat, ldos_head.fc0_w, ldos_head.fc0_b, d_ldos, true,
+                    hidden);
+    } else {
+      const auto ldos_input = buildLDOSInput(normed_nodes, atomic_numbers, num_atoms);
+      linearForward(ldos_input, num_atoms, d_lat + e_dim, ldos_head.fc0_w, ldos_head.fc0_b, d_ldos,
+                    true, hidden);
+    }
 
     std::vector<float> block_normed(num_atoms * d_ldos);
     std::vector<float> block_out(num_atoms * d_ldos);
@@ -492,6 +547,65 @@ struct OrbV3GNNModel::Impl {
     for (size_t idx = 0; idx < logits.size(); ++idx) {
       output.ldos[idx] = static_cast<real_t>(softplusBeta2(logits[idx]));
     }
+  }
+
+  void evaluateForcesHead(std::span<const float> nodes, size_t num_atoms,
+                          MLIPOutput &output) const {
+    const size_t d_lat = header.latent_dim;
+    const size_t d_head = header.head_hidden_dim;
+    std::vector<float> f_hid(num_atoms * d_head);
+    std::vector<float> f_raw(num_atoms * 3);
+    linearForward(nodes, num_atoms, d_lat, forces_head.w0, forces_head.b0, d_head, true, f_hid);
+    linearForward(f_hid, num_atoms, d_head, forces_head.w1, forces_head.b1, 3, false, f_raw);
+
+    double f_mean_x = 0.0;
+    double f_mean_y = 0.0;
+    double f_mean_z = 0.0;
+    for (size_t i = 0; i < num_atoms; ++i) {
+      const float fx_denorm = f_raw[i * 3 + 0] * forces_head.norm_std + forces_head.norm_mean;
+      const float fy_denorm = f_raw[i * 3 + 1] * forces_head.norm_std + forces_head.norm_mean;
+      const float fz_denorm = f_raw[i * 3 + 2] * forces_head.norm_std + forces_head.norm_mean;
+      f_raw[i * 3 + 0] = fx_denorm;
+      f_raw[i * 3 + 1] = fy_denorm;
+      f_raw[i * 3 + 2] = fz_denorm;
+      f_mean_x += static_cast<double>(fx_denorm);
+      f_mean_y += static_cast<double>(fy_denorm);
+      f_mean_z += static_cast<double>(fz_denorm);
+    }
+    const auto inv_atoms_d = 1.0 / static_cast<double>(num_atoms);
+    f_mean_x *= inv_atoms_d;
+    f_mean_y *= inv_atoms_d;
+    f_mean_z *= inv_atoms_d;
+
+    output.forces.resize(num_atoms);
+    for (size_t i = 0; i < num_atoms; ++i) {
+      output.forces[i] = correlation::math::Vector3<real_t>{
+          static_cast<real_t>(static_cast<double>(f_raw[i * 3 + 0]) - f_mean_x),
+          static_cast<real_t>(static_cast<double>(f_raw[i * 3 + 1]) - f_mean_y),
+          static_cast<real_t>(static_cast<double>(f_raw[i * 3 + 2]) - f_mean_z),
+      };
+    }
+  }
+
+  void evaluateStressHead(std::span<const float> mean_node, MLIPOutput &output) const {
+    const size_t d_lat = header.latent_dim;
+    const size_t d_head = header.head_hidden_dim;
+    std::vector<float> s_hid(d_head);
+    std::array<float, 6> s_raw{};
+    linearForward(mean_node, 1, d_lat, stress_head.w0, stress_head.b0, d_head, true, s_hid);
+    linearForward(s_hid, 1, d_head, stress_head.w1, stress_head.b1, 6, false, s_raw);
+
+    const auto s_xx = static_cast<real_t>(s_raw[0] * stress_head.diag_std + stress_head.diag_mean);
+    const auto s_yy = static_cast<real_t>(s_raw[1] * stress_head.diag_std + stress_head.diag_mean);
+    const auto s_zz = static_cast<real_t>(s_raw[2] * stress_head.diag_std + stress_head.diag_mean);
+    const auto s_yz = static_cast<real_t>(s_raw[3] * stress_head.off_std + stress_head.off_mean);
+    const auto s_xz = static_cast<real_t>(s_raw[4] * stress_head.off_std + stress_head.off_mean);
+    const auto s_xy = static_cast<real_t>(s_raw[5] * stress_head.off_std + stress_head.off_mean);
+
+    output.stress =
+        correlation::math::Matrix3<real_t>(correlation::math::Vector3<real_t>{s_xx, s_xy, s_xz},
+                                           correlation::math::Vector3<real_t>{s_xy, s_yy, s_yz},
+                                           correlation::math::Vector3<real_t>{s_xz, s_yz, s_zz});
   }
 
   void evaluatePhysicalHeads(std::span<const float> nodes, std::span<const int64_t> atomic_numbers,
@@ -543,57 +657,15 @@ struct OrbV3GNNModel::Impl {
       output.per_atom_energy[i] = static_cast<real_t>(e_i);
     }
 
-    // 2. Forces Head (with net-force zero-mean removal)
-    std::vector<float> f_hid(num_atoms * d_head);
-    std::vector<float> f_raw(num_atoms * 3);
-    linearForward(nodes, num_atoms, d_lat, forces_head.w0, forces_head.b0, d_head, true, f_hid);
-    linearForward(f_hid, num_atoms, d_head, forces_head.w1, forces_head.b1, 3, false, f_raw);
-
-    double f_mean_x = 0.0;
-    double f_mean_y = 0.0;
-    double f_mean_z = 0.0;
-    for (size_t i = 0; i < num_atoms; ++i) {
-      const float fx_denorm = f_raw[i * 3 + 0] * forces_head.norm_std + forces_head.norm_mean;
-      const float fy_denorm = f_raw[i * 3 + 1] * forces_head.norm_std + forces_head.norm_mean;
-      const float fz_denorm = f_raw[i * 3 + 2] * forces_head.norm_std + forces_head.norm_mean;
-      f_raw[i * 3 + 0] = fx_denorm;
-      f_raw[i * 3 + 1] = fy_denorm;
-      f_raw[i * 3 + 2] = fz_denorm;
-      f_mean_x += static_cast<double>(fx_denorm);
-      f_mean_y += static_cast<double>(fy_denorm);
-      f_mean_z += static_cast<double>(fz_denorm);
-    }
-    const auto inv_atoms_d = 1.0 / static_cast<double>(num_atoms);
-    f_mean_x *= inv_atoms_d;
-    f_mean_y *= inv_atoms_d;
-    f_mean_z *= inv_atoms_d;
-
-    output.forces.resize(num_atoms);
-    for (size_t i = 0; i < num_atoms; ++i) {
-      output.forces[i] = correlation::math::Vector3<real_t>{
-          static_cast<real_t>(static_cast<double>(f_raw[i * 3 + 0]) - f_mean_x),
-          static_cast<real_t>(static_cast<double>(f_raw[i * 3 + 1]) - f_mean_y),
-          static_cast<real_t>(static_cast<double>(f_raw[i * 3 + 2]) - f_mean_z),
-      };
+    // 2. Forces Head (capability-gated)
+    if ((ext_v2.flags & K_CORRORB3_FLAG_DIRECT_FORCES) != 0U) {
+      evaluateForcesHead(nodes, num_atoms, output);
     }
 
-    // 3. Stress Head (Voigt [xx, yy, zz, yz, xz, xy] -> 3x3 symmetric tensor)
-    std::vector<float> s_hid(d_head);
-    std::array<float, 6> s_raw{};
-    linearForward(mean_node, 1, d_lat, stress_head.w0, stress_head.b0, d_head, true, s_hid);
-    linearForward(s_hid, 1, d_head, stress_head.w1, stress_head.b1, 6, false, s_raw);
-
-    const auto s_xx = static_cast<real_t>(s_raw[0] * stress_head.diag_std + stress_head.diag_mean);
-    const auto s_yy = static_cast<real_t>(s_raw[1] * stress_head.diag_std + stress_head.diag_mean);
-    const auto s_zz = static_cast<real_t>(s_raw[2] * stress_head.diag_std + stress_head.diag_mean);
-    const auto s_yz = static_cast<real_t>(s_raw[3] * stress_head.off_std + stress_head.off_mean);
-    const auto s_xz = static_cast<real_t>(s_raw[4] * stress_head.off_std + stress_head.off_mean);
-    const auto s_xy = static_cast<real_t>(s_raw[5] * stress_head.off_std + stress_head.off_mean);
-
-    output.stress =
-        correlation::math::Matrix3<real_t>(correlation::math::Vector3<real_t>{s_xx, s_xy, s_xz},
-                                           correlation::math::Vector3<real_t>{s_xy, s_yy, s_yz},
-                                           correlation::math::Vector3<real_t>{s_xz, s_yz, s_zz});
+    // 3. Stress Head (capability-gated)
+    if ((ext_v2.flags & K_CORRORB3_FLAG_DIRECT_STRESS) != 0U) {
+      evaluateStressHead(mean_node, output);
+    }
   }
 };
 
@@ -602,24 +674,29 @@ std::string OrbV3GNNModel::findDefaultModelPath(const std::string &preferred_pat
     return preferred_path;
   }
 
-  std::vector<std::filesystem::path> candidates = {
-      "models/cellulose_ldos.bin",
-      "../models/cellulose_ldos.bin",
-      "../../models/cellulose_ldos.bin",
-      "/home/isurwars/Projects/Cellulose/exported_models/cellulose_ldos.bin",
+  constexpr std::array<std::string_view, 1> K_MODEL_FILENAMES = {
+      "joint_ldos.bin",
+  };
+
+  std::vector<std::filesystem::path> search_dirs = {
+      "models",
+      "../models",
+      "../../models",
   };
 
   if (const char *home_env = std::getenv("HOME"); home_env != nullptr) {
     const std::filesystem::path home_dir(home_env);
-    candidates.push_back(home_dir / ".local/share/correlation/models/cellulose_ldos.bin");
-    candidates.push_back(home_dir / "Projects/Correlation/models/cellulose_ldos.bin");
-    candidates.push_back(home_dir / "Projects/Cellulose/exported_models/cellulose_ldos.bin");
+    search_dirs.push_back(home_dir / ".local/share/correlation/models");
+    search_dirs.push_back(home_dir / "Projects/Correlation/models");
   }
 
-  for (const auto &candidate : candidates) {
-    std::error_code err_code;
-    if (std::filesystem::is_regular_file(candidate, err_code)) {
-      return candidate.string();
+  for (const std::string_view fname : K_MODEL_FILENAMES) {
+    for (const auto &dir : search_dirs) {
+      const std::filesystem::path candidate = dir / fname;
+      std::error_code err_code;
+      if (std::filesystem::is_regular_file(candidate, err_code)) {
+        return candidate.string();
+      }
     }
   }
   return {};
@@ -653,6 +730,24 @@ bool OrbV3GNNModel::isLoaded() const noexcept { return impl_ && impl_->loaded; }
 
 const OrbV3ModelHeader &OrbV3GNNModel::header() const noexcept { return impl_->header; }
 
+std::uint32_t OrbV3GNNModel::version() const noexcept { return impl_ ? impl_->header.version : 0U; }
+
+std::uint32_t OrbV3GNNModel::elementEmbedDim() const noexcept {
+  return impl_ ? impl_->ext_v2.element_embed_dim : 0U;
+}
+
+bool OrbV3GNNModel::hasDirectForces() const noexcept {
+  return impl_ && impl_->loaded && ((impl_->ext_v2.flags & K_CORRORB3_FLAG_DIRECT_FORCES) != 0U);
+}
+
+bool OrbV3GNNModel::hasDirectStress() const noexcept {
+  return impl_ && impl_->loaded && ((impl_->ext_v2.flags & K_CORRORB3_FLAG_DIRECT_STRESS) != 0U);
+}
+
+bool OrbV3GNNModel::isFermiReferenced() const noexcept {
+  return impl_ && impl_->loaded && ((impl_->ext_v2.flags & K_CORRORB3_FLAG_FERMI_REFERENCED) != 0U);
+}
+
 MLIPOutput OrbV3GNNModel::evaluate(const correlation::core::Cell &cell) const {
   MLIPOutput output;
   const size_t num_atoms = cell.atoms().size();
@@ -680,7 +775,8 @@ MLIPOutput OrbV3GNNModel::evaluate(const correlation::core::Cell &cell) const {
         "eDoS/MLIP.");
   }
 
-  if (compat.has_out_of_domain_elements) {
+  if (compat.has_out_of_domain_elements && impl_->header.version < 2U &&
+      impl_->ext_v2.element_embed_dim == 0U) {
     std::cerr << "[OrbV3GNNModel] Warning: cell contains elements outside Cellulose fine-tuning "
                  "set {H, C, O}; evaluating with pretrained OMat24 ORB-v3 backbone embeddings.\n";
   }
@@ -730,7 +826,7 @@ MLIPOutput OrbV3GNNModel::evaluate(const correlation::core::Cell &cell) const {
   }
 
   // 4. Evaluate LDOS and physical heads
-  impl_->evaluateLDOSHead(nodes, num_atoms, output);
+  impl_->evaluateLDOSHead(nodes, graph.atomic_numbers, num_atoms, output);
   impl_->evaluatePhysicalHeads(nodes, graph.atomic_numbers, num_atoms, output);
 
   return output;

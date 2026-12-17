@@ -1,0 +1,64 @@
+{
+  "material": "joint_cellulose_bismuth",
+  "base_model": "orb_v3_conservative_20_omat",
+  "is_conservative": true,
+  "epoch": 95,
+  "elements": [
+    "H",
+    "C",
+    "O",
+    "Bi"
+  ],
+  "cutoff_angstrom": 6.0,
+  "max_num_neighbors": 20,
+  "reference_energies_ev": {
+    "H": -206.5703125,
+    "C": -177.24717712402344,
+    "O": -147.5784454345703,
+    "Bi": -697.3997192382812
+  },
+  "ldos": {
+    "enabled": true,
+    "fermi_referenced": true,
+    "e_min_ev": -30.0,
+    "e_max_ev": 15.0,
+    "num_bins": 512,
+    "sigma_ev": 0.15,
+    "element_embed_dim": 64
+  },
+  "corrorb3_v2": {
+    "magic": "CORRORB3",
+    "version": 2,
+    "header_bytes": 72,
+    "header_struct": "<8s10I4f2I",
+    "flags": {
+      "has_direct_forces": false,
+      "has_direct_stress": false,
+      "fermi_referenced": true
+    }
+  },
+  "torchscript_signature": {
+    "inputs": [
+      "positions[N,3]:f32",
+      "atomic_numbers[N]:i64",
+      "senders[E]:i64",
+      "receivers[E]:i64",
+      "unit_shifts[E,3]:f32",
+      "cell[3,3]:f32",
+      "n_node[1]:i64",
+      "n_edge[1]:i64"
+    ],
+    "outputs": [
+      "energy[1]:f32",
+      "node_features[N,256]:f32",
+      "ldos[N,512]:f32"
+    ],
+    "conservative_forces": "F = -d(energy)/d(positions) via LibTorch autograd"
+  },
+  "artifacts": {
+    "lammps_weights": "exported_models/joint_cellulose_bismuth_lammps_mlip.pt",
+    "full_cpp_model": "exported_models/joint_cellulose_bismuth_full_heads.pt",
+    "torchscript_model": "exported_models/joint_cellulose_bismuth_correlation.ts.pt",
+    "corrorb3_v2_bin": "exported_models/joint_cellulose_bismuth_ldos.bin"
+  }
+}

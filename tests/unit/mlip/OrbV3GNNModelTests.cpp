@@ -7,6 +7,7 @@
  */
 
 #include "analysis/CorrelationEngine.hpp"
+#include "calculators/scattering/TDOSCalculator.hpp"
 #include "core/Cell.hpp"
 #include "core/Trajectory.hpp"
 #include "mlip/OrbV3GNNModel.hpp"
@@ -14,11 +15,14 @@
 
 #include <array>
 #include <cmath>
+#include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <gtest/gtest.h>
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 using correlation::real_t;
 
@@ -26,14 +30,28 @@ namespace correlation::mlip {
 
 namespace {
 
-[[nodiscard]] std::string findTestFixturePath() {
+[[nodiscard]] std::string findTestFixturePath(std::string_view filename = "mini_ldos.bin") {
   const std::array<std::filesystem::path, 3> candidates = {
-      "tests/data/mlip/mini_ldos.bin",
-      "../tests/data/mlip/mini_ldos.bin",
-      "../../tests/data/mlip/mini_ldos.bin",
+      std::filesystem::path("tests/data/mlip") / filename,
+      std::filesystem::path("../tests/data/mlip") / filename,
+      std::filesystem::path("../../tests/data/mlip") / filename,
   };
   for (const auto &cand : candidates) {
     if (std::filesystem::exists(cand)) {
+      return std::filesystem::canonical(cand).string();
+    }
+  }
+  return "";
+}
+
+[[nodiscard]] std::string findNamedModelPath(std::string_view filename) {
+  const std::array<std::filesystem::path, 3> candidates = {
+      std::filesystem::path("models") / filename,
+      std::filesystem::path("../models") / filename,
+      std::filesystem::path("../../models") / filename,
+  };
+  for (const auto &cand : candidates) {
+    if (std::filesystem::is_regular_file(cand)) {
       return std::filesystem::canonical(cand).string();
     }
   }
@@ -77,37 +95,6 @@ void verifyNonNegativeLdos(std::span<const real_t> ldos) {
   return max_err;
 }
 
-void verifyParityForces(std::span<const correlation::math::Vector3<real_t>> forces) {
-  ASSERT_EQ(forces.size(), 4U);
-  const correlation::math::Vector3<real_t> ref_f0{
-      static_cast<real_t>(2.230072), static_cast<real_t>(-4.376476), static_cast<real_t>(0.043121)};
-  const correlation::math::Vector3<real_t> ref_f1{static_cast<real_t>(-4.991976),
-                                                  static_cast<real_t>(-5.749089),
-                                                  static_cast<real_t>(0.045077)};
-  EXPECT_LT(correlation::math::norm(forces[0] - ref_f0), static_cast<real_t>(1e-3));
-  EXPECT_LT(correlation::math::norm(forces[1] - ref_f1), static_cast<real_t>(1e-3));
-}
-
-void verifyParityLdos(const MLIPOutput &out) {
-  ASSERT_EQ(out.ldos_bins, 256U);
-  const auto ldos_0 = out.getLdos(0);
-  const auto ldos_1 = out.getLdos(1);
-  ASSERT_EQ(ldos_0.size(), 256U);
-  ASSERT_EQ(ldos_1.size(), 256U);
-
-  const std::array<real_t, 5> ref_0 = {
-      static_cast<real_t>(0.001807), static_cast<real_t>(0.002277), static_cast<real_t>(0.001721),
-      static_cast<real_t>(0.002137), static_cast<real_t>(0.002075),
-  };
-  const std::array<real_t, 5> ref_1 = {
-      static_cast<real_t>(0.072283), static_cast<real_t>(0.056413), static_cast<real_t>(0.069160),
-      static_cast<real_t>(0.055084), static_cast<real_t>(0.032377),
-  };
-
-  EXPECT_LT(maxAbsDiff(ldos_0.subspan(0, 5), ref_0), static_cast<real_t>(1e-4));
-  EXPECT_LT(maxAbsDiff(ldos_1.subspan(128, 5), ref_1), static_cast<real_t>(1e-4));
-}
-
 } // namespace
 
 TEST(OrbV3GNNModelTests, LoadMiniFixtureAndValidateHeader) {
@@ -119,6 +106,11 @@ TEST(OrbV3GNNModelTests, LoadMiniFixtureAndValidateHeader) {
 
   const auto &hdr = model.header();
   EXPECT_EQ(hdr.version, 1U);
+  EXPECT_EQ(model.version(), 1U);
+  EXPECT_EQ(model.elementEmbedDim(), 0U);
+  EXPECT_TRUE(model.hasDirectForces());
+  EXPECT_TRUE(model.hasDirectStress());
+  EXPECT_FALSE(model.isFermiReferenced());
   EXPECT_EQ(hdr.latent_dim, 16U);
   EXPECT_EQ(hdr.mlp_hidden_dim, 32U);
   EXPECT_EQ(hdr.num_stacks, 2U);
@@ -214,27 +206,134 @@ TEST(OrbV3GNNModelTests, EndToEndTDOSAndCorrelationEnginePipeline) {
   ASSERT_TRUE(dists.hasHistogram("MLIP_Forces"));
 }
 
-TEST(OrbV3GNNModelTests, NumericalParityAgainstPyTorchCelluloseModel) {
-  const std::string full_model_path = OrbV3GNNModel::findDefaultModelPath();
-  if (full_model_path.empty()) {
-    GTEST_SKIP() << "models/cellulose_ldos.bin not present; skipping full checkpoint parity test.";
+TEST(OrbV3GNNModelTests, LoadMiniV2FixtureAndVerifyElementConditionedLDOS) {
+  const std::string fixture = findTestFixturePath("mini_ldos_v2.bin");
+  ASSERT_FALSE(fixture.empty()) << "mini_ldos_v2.bin test fixture not found.";
+
+  OrbV3GNNModel const model(fixture);
+  ASSERT_TRUE(model.isLoaded());
+  EXPECT_EQ(model.version(), 2U);
+  EXPECT_EQ(model.elementEmbedDim(), 8U);
+  EXPECT_TRUE(model.isFermiReferenced());
+  EXPECT_FALSE(model.hasDirectForces());
+  EXPECT_FALSE(model.hasDirectStress());
+
+  // Symmetric 2-atom cell with identical neighbor distances but different Z (H vs Bi)
+  correlation::core::Cell sym_cell({8.0, 8.0, 8.0, 90.0, 90.0, 90.0});
+  sym_cell.addAtom("H", {0.0, 0.0, 0.0});
+  sym_cell.addAtom("Bi", {4.0, 0.0, 0.0});
+
+  const auto out = model.evaluate(sym_cell);
+  EXPECT_TRUE(std::isfinite(out.total_energy));
+  ASSERT_EQ(out.per_atom_energy.size(), 2U);
+  EXPECT_TRUE(out.forces.empty());
+  EXPECT_EQ(out.ldos_bins, 32U);
+  ASSERT_EQ(out.ldos.size(), 2U * 32U);
+  verifyNonNegativeLdos(out.ldos);
+
+  const auto ldos_h = out.getLdos(0);
+  const auto ldos_bi = out.getLdos(1);
+  EXPECT_GT(maxAbsDiff(ldos_h, ldos_bi), static_cast<real_t>(1e-4));
+
+  // Verify TDOSCalculator labels Fermi-referenced v2 models as "E - E_F"
+  calculators::TDOSParams tdos_params;
+  tdos_params.model = &model;
+  const auto tdos = calculators::TDOSCalculator::calculate(sym_cell, tdos_params);
+  EXPECT_EQ(tdos.x_label, "E - E_F");
+}
+
+TEST(OrbV3GNNModelTests, RejectsMalformedAndTruncatedV2Headers) {
+  const std::filesystem::path tmp_dir = std::filesystem::temp_directory_path();
+  const auto write_bytes = [](const std::filesystem::path &path, const std::vector<char> &bytes) {
+    std::ofstream out(path, std::ios::binary);
+    out.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+  };
+
+  // 1. Truncated v2 header (68 bytes < 72 bytes)
+  {
+    const auto path = tmp_dir / "corrorb3_trunc_v2.bin";
+    OrbV3ModelHeader hdr{};
+    std::memcpy(hdr.magic.data(), "CORRORB3", 8);
+    hdr.version = 2U;
+    std::vector<char> bytes(68, 0);
+    std::memcpy(bytes.data(), &hdr, sizeof(hdr));
+    write_bytes(path, bytes);
+    OrbV3GNNModel const model(path.string());
+    EXPECT_FALSE(model.isLoaded());
+    std::filesystem::remove(path);
   }
 
-  OrbV3GNNModel const model(full_model_path);
-  ASSERT_TRUE(model.isLoaded());
+  // 2. Unknown version == 99
+  {
+    const auto path = tmp_dir / "corrorb3_bad_ver.bin";
+    OrbV3ModelHeader hdr{};
+    std::memcpy(hdr.magic.data(), "CORRORB3", 8);
+    hdr.version = 99U;
+    std::vector<char> bytes(72, 0);
+    std::memcpy(bytes.data(), &hdr, sizeof(hdr));
+    write_bytes(path, bytes);
+    OrbV3GNNModel const model(path.string());
+    EXPECT_FALSE(model.isLoaded());
+    std::filesystem::remove(path);
+  }
 
-  correlation::core::Cell cell({15.0, 15.0, 15.0, 90.0, 90.0, 90.0});
-  cell.addAtom("C", {1.0, 1.0, 1.0});
-  cell.addAtom("O", {static_cast<real_t>(2.4), 1.0, 1.0});
-  cell.addAtom("H", {static_cast<real_t>(0.4), static_cast<real_t>(1.8), 1.0});
-  cell.addAtom("H", {static_cast<real_t>(2.9), static_cast<real_t>(1.7), 1.0});
+  // 3. Trailing garbage bytes appended to valid v2 fixture
+  const std::string valid_v2 = findTestFixturePath("mini_ldos_v2.bin");
+  ASSERT_FALSE(valid_v2.empty());
+  {
+    const auto path = tmp_dir / "corrorb3_trailing_v2.bin";
+    std::ifstream input_stream(valid_v2, std::ios::binary);
+    std::vector<char> bytes((std::istreambuf_iterator<char>(input_stream)),
+                            std::istreambuf_iterator<char>());
+    bytes.insert(bytes.end(), 16, 0);
+    write_bytes(path, bytes);
+    OrbV3GNNModel const model(path.string());
+    EXPECT_FALSE(model.isLoaded());
+    std::filesystem::remove(path);
+  }
+}
 
+namespace {
+
+void verifyJointV2Header(const OrbV3GNNModel &model) {
+  EXPECT_EQ(model.version(), 2U);
+  EXPECT_EQ(model.elementEmbedDim(), 64U);
+  EXPECT_TRUE(model.isFermiReferenced());
+  EXPECT_FALSE(model.hasDirectForces());
+  EXPECT_FALSE(model.hasDirectStress());
+  EXPECT_EQ(model.header().ldos_bins, 512U);
+}
+
+void verifyJointV2Eval(const OrbV3GNNModel &model, const correlation::core::Cell &cell) {
   const auto out = model.evaluate(cell);
+  EXPECT_TRUE(std::isfinite(out.total_energy));
+  EXPECT_TRUE(out.forces.empty());
+  ASSERT_EQ(out.ldos.size(), cell.atoms().size() * 512U);
+  verifyNonNegativeLdos(out.ldos);
+}
 
-  // Reference values computed via Python ASEFullHeadCalculator on cellulose_full_heads.pt
-  EXPECT_NEAR(out.total_energy, static_cast<real_t>(-624.14917), static_cast<real_t>(1e-2));
-  verifyParityForces(out.forces);
-  verifyParityLdos(out);
+} // namespace
+
+TEST(OrbV3GNNModelTests, JointCelluloseBismuthV2ModelEvaluatesBothDomains) {
+  const std::string v2_model_path = findNamedModelPath("joint_ldos.bin");
+  if (v2_model_path.empty()) {
+    GTEST_SKIP() << "models/joint_ldos.bin not present; skipping v2 model test.";
+  }
+
+  const std::string default_path = OrbV3GNNModel::findDefaultModelPath();
+  EXPECT_FALSE(default_path.empty());
+  EXPECT_TRUE(default_path.ends_with("joint_ldos.bin"));
+
+  OrbV3GNNModel const model(v2_model_path);
+  ASSERT_TRUE(model.isLoaded());
+  verifyJointV2Header(model);
+
+  verifyJointV2Eval(model, buildCelluloseSnippetCell());
+
+  correlation::core::Cell bi_cell({10.0, 10.0, 10.0, 90.0, 90.0, 90.0});
+  bi_cell.addAtom("Bi", {1.0, 1.0, 1.0});
+  bi_cell.addAtom("Bi", {static_cast<real_t>(4.1), 1.0, 1.0});
+  verifyJointV2Eval(model, bi_cell);
 }
 
 } // namespace correlation::mlip

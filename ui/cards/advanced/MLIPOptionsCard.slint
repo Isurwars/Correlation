@@ -43,7 +43,7 @@ export component MLIPOptionsCard inherits OptionSection {
         field_enabled: root.file_loaded;
         label: "Model Weight Path";
         text <=> root.mlip_model_path;
-        tooltip_text: "Optional path to an MLIP model file (.bin, .model, or .pt).\n\n📏 Leave empty to auto-discover the default ORB-v3 weights (cellulose_ldos.bin).";
+        tooltip_text: "Optional path to an MLIP model file (.bin, .model, or .pt).\n\n📏 Leave empty to auto-discover the default ORB-v3 weights (joint_ldos.bin).";
     }
 
     ValidatedField {

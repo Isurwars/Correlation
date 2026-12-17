@@ -79,7 +79,7 @@ public:
    *
    * Inspects the 8-byte magic header ("CORRORB3") when the file is readable, then falls back
    * to lowercase file extension (`.bin` -> OrbV3, `.model` -> Mace, `.pt`/`.pth` -> TorchGNN).
-   * Empty paths default to OrbV3 (which auto-discovers `cellulose_ldos.bin`).
+   * Empty paths default to OrbV3 (which auto-discovers `joint_ldos.bin`).
    *
    * @param[in] model_path Path to the model artifact.
    * @return Concrete MLIPBackend (never returns MLIPBackend::Auto).

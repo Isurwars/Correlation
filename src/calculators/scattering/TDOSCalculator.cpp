@@ -47,10 +47,16 @@ void resolveEnergyBounds(const correlation::mlip::MLIPOutput &output, const TDOS
   grid_max = use_model_grid ? output.ldos_e_max : params.e_max;
 }
 
-void populateHistogramMetadata(correlation::analysis::Histogram &hist, std::vector<real_t> bins) {
+[[nodiscard]] bool isModelFermiReferenced(const correlation::mlip::MLIPInterface *model) noexcept {
+  const auto *orb = dynamic_cast<const correlation::mlip::OrbV3GNNModel *>(model);
+  return orb != nullptr && orb->isFermiReferenced();
+}
+
+void populateHistogramMetadata(correlation::analysis::Histogram &hist, std::vector<real_t> bins,
+                               bool fermi_referenced) {
   hist.bins = std::move(bins);
   hist.title = "Total Density of States (TDOS)";
-  hist.x_label = "Energy";
+  hist.x_label = fermi_referenced ? "E - E_F" : "Energy";
   hist.y_label = "DOS";
   hist.x_unit = "eV";
   hist.y_unit = "states/eV/atom";
@@ -62,7 +68,7 @@ void populateIdosHistogram(const correlation::analysis::Histogram &tdos_hist,
                            correlation::analysis::Histogram &idos_hist) {
   idos_hist.bins = tdos_hist.bins;
   idos_hist.title = "Integrated Density of States (IDOS)";
-  idos_hist.x_label = "Energy";
+  idos_hist.x_label = tdos_hist.x_label;
   idos_hist.y_label = "IDOS";
   idos_hist.x_unit = "eV";
   idos_hist.y_unit = "states/atom";
@@ -267,7 +273,8 @@ LDOSResult TDOSCalculator::calculateDetailed(const correlation::core::Cell &cell
   auto native_bins = buildEnergyGrid(grid_min, grid_max, num_bins);
   auto per_atom_fermi = computePerAtomFermiDos(cell, output, native_bins, params);
 
-  populateHistogramMetadata(result.tdos, std::move(native_bins));
+  populateHistogramMetadata(result.tdos, std::move(native_bins),
+                            isModelFermiReferenced(params.model));
   result.tdos.compute_count = 1;
 
   std::vector<double> acc_total(num_bins, 0.0);
@@ -349,7 +356,8 @@ LDOSResult TDOSCalculator::calculateTrajectoryDetailed(const correlation::core::
     return result;
   }
 
-  populateHistogramMetadata(result.tdos, std::move(native_bins));
+  populateHistogramMetadata(result.tdos, std::move(native_bins),
+                            isModelFermiReferenced(params.model));
   result.tdos.compute_count = static_cast<int>(processed_frames);
 
   const double frame_scale = 1.0 / static_cast<double>(processed_frames);

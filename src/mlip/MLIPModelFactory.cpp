@@ -56,7 +56,7 @@ createOrbModel(const MLIPModelConfig &config) {
   if (!model->isLoaded()) {
     if (config.model_path.empty()) {
       return std::unexpected(
-          "Failed to load default ORB-v3 weights (cellulose_ldos.bin not found).");
+          "Failed to load default ORB-v3 weights (joint_ldos.bin not found).");
     }
     return std::unexpected("Failed to load ORB-v3 model from '" + config.model_path + "'.");
   }
@@ -77,10 +77,9 @@ createLibTorchModel(MLIPBackend backend, const MLIPModelConfig &config) {
   }
 
   const std::string device = config.device.empty() ? "cpu" : config.device;
-  const real_t cutoff =
-      (config.cutoff > static_cast<real_t>(0.0)) ? config.cutoff : K_DEFAULT_TORCH_CUTOFF;
-
   if (backend == MLIPBackend::Mace) {
+    const real_t cutoff =
+        (config.cutoff > static_cast<real_t>(0.0)) ? config.cutoff : K_DEFAULT_TORCH_CUTOFF;
     auto model = std::make_unique<MaceGNNModel>(config.model_path, device, cutoff);
     if (!model->isLoaded()) {
       return std::unexpected("Failed to load MACE TorchScript model from '" + config.model_path +
@@ -89,7 +88,7 @@ createLibTorchModel(MLIPBackend backend, const MLIPModelConfig &config) {
     return model;
   }
 
-  auto model = std::make_unique<TorchGNNModel>(config.model_path, device, cutoff);
+  auto model = std::make_unique<TorchGNNModel>(config.model_path, device, config.cutoff);
   if (!model->isLoaded()) {
     return std::unexpected("Failed to load TorchGNN TorchScript model from '" + config.model_path +
                            "'.");

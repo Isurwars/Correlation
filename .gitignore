@@ -6,6 +6,9 @@
 compile_commands.json
 build*/
 models/*.bin
+models/*.pt
+models/*.pth
+models/*.model
 installers
 Testing/
 clang_tidy_output.txt
