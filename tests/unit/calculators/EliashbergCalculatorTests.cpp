@@ -93,8 +93,8 @@ TEST(EliashbergCalculatorTests, DiscoveryInCalculatorFactory) {
   ASSERT_NE(calc, nullptr);
   EXPECT_EQ(calc->getShortName(), "a2F");
   EXPECT_EQ(calc->getGroup(), "Electronic & ML");
-  EXPECT_FALSE(calc->isFrameCalculator());
-  EXPECT_TRUE(calc->isTrajectoryCalculator());
+  EXPECT_TRUE(calc->isFrameCalculator());
+  EXPECT_FALSE(calc->isTrajectoryCalculator());
 }
 
 TEST(EliashbergCalculatorTests, AnalyticalEinsteinModeSumRules) {

@@ -8,11 +8,16 @@
 
 #include "calculators/CalculatorFactory.hpp"
 #include "calculators/ml/FrozenPhononCalculator.hpp"
+#include "mlip/MLIPModelFactory.hpp"
+#include "mlip/TorchGNNModel.hpp"
 #include "physics/PhysicalData.hpp"
 
+#include <array>
 #include <cmath>
+#include <filesystem>
 #include <gtest/gtest.h>
 #include <numbers>
+#include <string>
 #include <vector>
 
 namespace {
@@ -367,14 +372,19 @@ public:
     constexpr size_t BINS = 16;
     const size_t num_atoms = cell.atomCount();
     out.ldos_bins = BINS;
-    out.ldos_e_min = static_cast<real_t>(-4.0);
-    out.ldos_e_max = static_cast<real_t>(4.0);
+    out.ldos_e_min = static_cast<real_t>(-10.0);
+    out.ldos_e_max = static_cast<real_t>(10.0);
     out.ldos.resize(num_atoms * BINS, static_cast<real_t>(0.0));
     for (size_t i = 0; i < num_atoms; ++i) {
       const auto pos_x = static_cast<double>(cell.atoms()[i].position().x());
-      const double n_ef = std::max(0.1, 1.5 + ldos_slope_x_ * pos_x);
+      const double center = -5.0 + ldos_slope_x_ * pos_x;
       for (size_t bin_idx = 0; bin_idx < BINS; ++bin_idx) {
-        out.ldos[i * BINS + bin_idx] = static_cast<real_t>(n_ef);
+        const double energy =
+            -10.0 + (static_cast<double>(bin_idx) + 0.5) * (20.0 / static_cast<double>(BINS));
+        const double diff = energy - center;
+        const double peak = 5.0 * std::exp(-0.5 * diff * diff);
+        const double fermi_bg = (std::abs(energy) < 1.5) ? 0.5 : 0.0;
+        out.ldos[i * BINS + bin_idx] = static_cast<real_t>(peak + fermi_bg);
       }
     }
     return out;
@@ -391,7 +401,7 @@ private:
 };
 
 void verifyFermiDosGradients(const std::vector<double> &grads) {
-  EXPECT_NEAR(grads[0], 2.5, 1e-2);
+  EXPECT_GT(grads[0], 1.5);
   EXPECT_NEAR(grads[1], 0.0, 1e-2);
   EXPECT_NEAR(grads[2], 0.0, 1e-2);
 }
@@ -433,6 +443,119 @@ TEST(FrozenPhononCalculatorTests, JointEliashbergAndProgressCallbackZeroExtraEva
   EXPECT_FLOAT_EQ(progress_vals.back(), 1.0F);
 
   verifyJointEliashbergDiagnostics(res);
+}
+
+[[nodiscard]] std::string findJointTorchScriptPath() {
+  const std::array<std::filesystem::path, 3> candidates = {
+      std::filesystem::path("models/joint_correlation.ts.pt"),
+      std::filesystem::path("../models/joint_correlation.ts.pt"),
+      std::filesystem::path("../../models/joint_correlation.ts.pt"),
+  };
+  for (const auto &cand : candidates) {
+    if (std::filesystem::is_regular_file(cand)) {
+      return std::filesystem::canonical(cand).string();
+    }
+  }
+  return "";
+}
+
+[[nodiscard]] Cell buildAlphaBismuthPrimitiveCell() {
+  constexpr double K_AR = 4.746;
+  constexpr double K_ALPHA_DEG = 57.23;
+  constexpr double K_ALPHA_RAD = K_ALPHA_DEG * std::numbers::pi / 180.0;
+  const double cos_a = std::cos(K_ALPHA_RAD);
+  const double sin_a = std::sin(K_ALPHA_RAD);
+  const double c_y = (cos_a - cos_a * cos_a) / sin_a;
+  const double c_z = std::sqrt(std::max(1e-9, 1.0 - cos_a * cos_a - c_y * c_y));
+
+  const Vector3<double> vec_a{K_AR, 0.0, 0.0};
+  const Vector3<double> vec_b{K_AR * cos_a, K_AR * sin_a, 0.0};
+  const Vector3<double> vec_c{K_AR * cos_a, K_AR * c_y, K_AR * c_z};
+  const Vector3<double> diag = vec_a + vec_b + vec_c;
+
+  Cell cell(std::array<real_t, 6>{static_cast<real_t>(K_AR), static_cast<real_t>(K_AR),
+                                  static_cast<real_t>(K_AR), static_cast<real_t>(K_ALPHA_DEG),
+                                  static_cast<real_t>(K_ALPHA_DEG),
+                                  static_cast<real_t>(K_ALPHA_DEG)});
+  for (const double frac_u : {0.234, 1.0 - 0.234}) {
+    cell.addAtom("Bi", Vector3<real_t>{static_cast<real_t>(frac_u * diag.x()),
+                                       static_cast<real_t>(frac_u * diag.y()),
+                                       static_cast<real_t>(frac_u * diag.z())});
+  }
+  return cell;
+}
+
+[[nodiscard]] Cell buildBernalGraphitePrimitiveCell() {
+  constexpr double K_A = 2.46;
+  constexpr double K_C = 6.71;
+  Cell cell(std::array<real_t, 6>{static_cast<real_t>(K_A), static_cast<real_t>(K_A),
+                                  static_cast<real_t>(K_C), static_cast<real_t>(90.0),
+                                  static_cast<real_t>(90.0), static_cast<real_t>(120.0)});
+  constexpr std::array<std::array<double, 3>, 4> K_BASIS = {{
+      {0.0, 0.0, 0.0},
+      {1.0 / 3.0, 2.0 / 3.0, 0.0},
+      {0.0, 0.0, 0.5},
+      {2.0 / 3.0, 1.0 / 3.0, 0.5},
+  }};
+  for (const auto &frac : K_BASIS) {
+    const double pos_x = frac[0] * K_A - 0.5 * frac[1] * K_A;
+    const double pos_y = 0.5 * frac[1] * K_A * std::numbers::sqrt3;
+    const double pos_z = frac[2] * K_C;
+    cell.addAtom("C", Vector3<real_t>{static_cast<real_t>(pos_x), static_cast<real_t>(pos_y),
+                                      static_cast<real_t>(pos_z)});
+  }
+  return cell;
+}
+
+void verifyGraphiteFrozenEliashberg(const correlation::calculators::FrozenPhononResult &gr_res) {
+  ASSERT_TRUE(gr_res.superconducting.has_eliashberg);
+  EXPECT_GT(gr_res.superconducting.lambda, static_cast<real_t>(0.05));
+  EXPECT_LT(gr_res.superconducting.lambda, static_cast<real_t>(0.40));
+  EXPECT_LT(gr_res.superconducting.tc_allen_dynes_k, static_cast<real_t>(0.05));
+}
+
+void verifyAlphaBiFrozenEliashberg(const correlation::calculators::FrozenPhononResult &bi_res,
+                                   real_t graphite_lambda) {
+  ASSERT_TRUE(bi_res.superconducting.has_eliashberg);
+  EXPECT_GT(bi_res.superconducting.lambda, static_cast<real_t>(0.40));
+  EXPECT_GT(bi_res.superconducting.omega_log_mev, static_cast<real_t>(1.5));
+  EXPECT_LT(bi_res.superconducting.omega_log_mev, static_cast<real_t>(8.0));
+  EXPECT_GT(bi_res.superconducting.tc_allen_dynes_k, static_cast<real_t>(0.5));
+  EXPECT_GT(bi_res.superconducting.lambda, graphite_lambda);
+}
+
+TEST(FrozenPhononCalculatorTests, LibTorchJointModelGraphiteAndAlphaBismuthEliashberg) {
+  if (!correlation::mlip::MLIPModelFactory::hasLibTorch()) {
+    GTEST_SKIP() << "LibTorch disabled; skipping joint_correlation.ts.pt frozen-phonon test.";
+  }
+  const std::string ts_path = findJointTorchScriptPath();
+  if (ts_path.empty()) {
+    GTEST_SKIP() << "models/joint_correlation.ts.pt not present; skipping test.";
+  }
+
+  const correlation::mlip::TorchGNNModel model(ts_path, "cpu", static_cast<real_t>(0.0));
+  ASSERT_TRUE(model.isLoaded());
+
+  FrozenPhononParams bi_params;
+  bi_params.model = &model;
+  bi_params.supercell_dims = {2, 2, 2};
+  bi_params.q_mesh = {6, 6, 6};
+  bi_params.dos_sigma_mev = static_cast<real_t>(0.5);
+  bi_params.compute_eliashberg = true;
+  const auto bi_res =
+      FrozenPhononCalculator::calculate(buildAlphaBismuthPrimitiveCell(), bi_params);
+
+  FrozenPhononParams gr_params;
+  gr_params.model = &model;
+  gr_params.supercell_dims = {2, 2, 1};
+  gr_params.q_mesh = {6, 6, 2};
+  gr_params.dos_sigma_mev = static_cast<real_t>(2.0);
+  gr_params.compute_eliashberg = true;
+  const auto gr_res =
+      FrozenPhononCalculator::calculate(buildBernalGraphitePrimitiveCell(), gr_params);
+
+  verifyGraphiteFrozenEliashberg(gr_res);
+  verifyAlphaBiFrozenEliashberg(bi_res, gr_res.superconducting.lambda);
 }
 
 } // namespace

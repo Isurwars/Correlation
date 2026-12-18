@@ -134,11 +134,11 @@ public:
   [[nodiscard]] std::string_view getGroup() const override { return groups::kElectronicML; }
   [[nodiscard]] std::string_view getDescription() const override {
     return "Estimates the Eliashberg spectral function α²F(ω), λ, ω_log, and Allen-Dynes T_c from "
-           "hybrid MLIP LDOS coupling sensitivity and vibrational VDOS.";
+           "frozen-phonon harmonic modes and MLIP LDOS band-center deformation coupling.";
   }
 
-  [[nodiscard]] bool isFrameCalculator() const override { return false; }
-  [[nodiscard]] bool isTrajectoryCalculator() const override { return true; }
+  [[nodiscard]] bool isFrameCalculator() const override { return true; }
+  [[nodiscard]] bool isTrajectoryCalculator() const override { return false; }
 
   /**
    * @brief Checks if an MLIP model is attached or discoverable for LDOS coupling estimation.
@@ -159,9 +159,19 @@ public:
   [[nodiscard]] const correlation::mlip::MLIPInterface *getModel() const noexcept { return model_; }
 
   /**
-   * @brief Computes Eliashberg α²F(ω) and superconducting diagnostics for a trajectory.
-   * @param[in,out] dists DistributionFunctions container (uses existing VDOS if present).
-   * @param[in] traj Atomic trajectory with velocities.
+   * @brief Computes Eliashberg α²F(ω) and superconducting diagnostics for a single frame by
+   * delegating to FrozenPhononCalculator.
+   * @param[in,out] dists DistributionFunctions container receiving Eliashberg α²F(ω) & diagnostics.
+   * @param[in] settings Analysis configuration settings.
+   */
+  void calculateFrame(correlation::analysis::DistributionFunctions &dists,
+                      const correlation::analysis::AnalysisSettings &settings) const override;
+
+  /**
+   * @brief Computes Eliashberg α²F(ω) and superconducting diagnostics for a trajectory by
+   * delegating to FrozenPhononCalculator on the reference cell.
+   * @param[in,out] dists DistributionFunctions container receiving Eliashberg α²F(ω) & diagnostics.
+   * @param[in] traj Atomic trajectory.
    * @param[in] settings Analysis configuration settings.
    */
   void calculateTrajectory(correlation::analysis::DistributionFunctions &dists,

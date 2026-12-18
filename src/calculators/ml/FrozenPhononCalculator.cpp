@@ -21,6 +21,8 @@
 #include <array>
 #include <cmath>
 #include <complex>
+#include <cstdlib>
+#include <filesystem>
 #include <limits>
 #include <map>
 #include <numbers>
@@ -85,13 +87,105 @@ void accumulateSpeciesModeWeights(const PhononModeSet &modes, size_t mode_idx,
       energies, atom_ldos.subspan(0, energies.size()), electronic_temp_k));
 }
 
+[[nodiscard]] double evaluateAtomBandCenter(const mlip::MLIPOutput &output, size_t atom_idx) {
+  if (output.ldos_bins == 0 || output.ldos.empty()) {
+    return 0.0;
+  }
+  const auto atom_ldos = output.getLdos(atom_idx);
+  if (atom_ldos.size() < output.ldos_bins) {
+    return 0.0;
+  }
+  const auto energies = buildLdosEnergyGrid(output);
+  double num = 0.0;
+  double den = 0.0;
+  for (size_t bin = 0; bin < energies.size(); ++bin) {
+    const auto energy = static_cast<double>(energies[bin]);
+    if (energy > 0.0) {
+      break;
+    }
+    const double dos = std::max(0.0, static_cast<double>(atom_ldos[bin]));
+    num += energy * dos;
+    den += dos;
+  }
+  return (den > 1e-12) ? (num / den) : 0.0;
+}
+
+struct SiteGradSpec {
+  size_t atom_i{0};
+  size_t n_atoms{0};
+  double delta{0.02};
+};
+
+[[nodiscard]] double computeAllSiteBandCenterGrad(const mlip::MLIPOutput &out_plus,
+                                                  const mlip::MLIPOutput &out_minus,
+                                                  const SiteGradSpec &spec) {
+  const double inv_2d = 0.5 / spec.delta;
+  double grad_sq = 0.0;
+  double self_grad = 0.0;
+  for (size_t site = 0; site < spec.n_atoms; ++site) {
+    const double deriv =
+        (evaluateAtomBandCenter(out_plus, site) - evaluateAtomBandCenter(out_minus, site)) * inv_2d;
+    grad_sq += deriv * deriv;
+    if (site == spec.atom_i) {
+      self_grad = deriv;
+    }
+  }
+  const double mag = std::sqrt(grad_sq);
+  return (self_grad < 0.0) ? -mag : mag;
+}
+
+[[nodiscard]] std::string findDefaultForceModelPath() {
+  if (!mlip::MLIPModelFactory::hasLibTorch()) {
+    return {};
+  }
+  std::vector<std::filesystem::path> dirs = {"models", "../models", "../../models"};
+  if (const char *home_env = std::getenv("HOME"); home_env != nullptr) {
+    const std::filesystem::path home_dir(home_env);
+    dirs.push_back(home_dir / ".local/share/correlation/models");
+    dirs.push_back(home_dir / "Projects/Correlation/models");
+  }
+  for (const auto &dir : dirs) {
+    const auto candidate = dir / "joint_correlation.ts.pt";
+    std::error_code err_code;
+    if (std::filesystem::is_regular_file(candidate, err_code)) {
+      return candidate.string();
+    }
+  }
+  return {};
+}
+
+[[nodiscard]] std::unique_ptr<mlip::MLIPInterface> createDefaultForceModel() {
+  if (const std::string ts_path = findDefaultForceModelPath(); !ts_path.empty()) {
+    const mlip::MLIPModelConfig cfg{
+        .backend = mlip::MLIPBackend::TorchGNN,
+        .model_path = ts_path,
+        .device = "cpu",
+        .cutoff = static_cast<real_t>(0.0),
+    };
+    if (auto created = mlip::MLIPModelFactory::create(cfg); created) {
+      return std::move(*created);
+    }
+  }
+  auto orb_model = std::make_unique<mlip::OrbV3GNNModel>();
+  if (!orb_model->isLoaded()) {
+    throw std::runtime_error(
+        "FrozenPhononCalculator: no MLIP model provided and default weights not found.");
+  }
+  if (!orb_model->hasDirectForces()) {
+    throw std::runtime_error(
+        "FrozenPhononCalculator: default joint_ldos.bin has no direct forces head; "
+        "build with -DCORRELATION_ENABLE_LIBTORCH=ON and provide models/joint_correlation.ts.pt.");
+  }
+  return orb_model;
+}
+
 [[nodiscard]] double computeModeEliashbergWeight(const PhononModeSet &modes, size_t mode_idx,
                                                  std::span<const double> masses,
-                                                 std::span<const double> fermi_grad,
+                                                 std::span<const double> band_grad,
                                                  std::span<const double> atom_fermi) noexcept {
   const size_t n_prim = masses.size();
   const size_t dim = 3 * n_prim;
-  if (n_prim == 0 || fermi_grad.size() != dim || atom_fermi.size() != n_prim) {
+  if (n_prim == 0 || band_grad.size() != dim || atom_fermi.size() != n_prim) {
     return 0.0;
   }
 
@@ -101,27 +195,28 @@ void accumulateSpeciesModeWeights(const PhononModeSet &modes, size_t mode_idx,
     const auto *vec = modes.eigenvectors.data() + mode_idx * dim;
     for (size_t atom = 0; atom < n_prim; ++atom) {
       const double n_fermi = atom_fermi[atom];
-      if (n_fermi <= 1e-6 || masses[atom] <= 0.0) {
+      if (n_fermi <= 1e-12 || masses[atom] <= 0.0) {
         continue;
       }
-      const std::complex<double> proj = vec[3 * atom + 0] * fermi_grad[3 * atom + 0] +
-                                        vec[3 * atom + 1] * fermi_grad[3 * atom + 1] +
-                                        vec[3 * atom + 2] * fermi_grad[3 * atom + 2];
-      coupling_sum += (3.0 * std::norm(proj)) / (masses[atom] * n_fermi);
+      const std::complex<double> proj = vec[3 * atom + 0] * band_grad[3 * atom + 0] +
+                                        vec[3 * atom + 1] * band_grad[3 * atom + 1] +
+                                        vec[3 * atom + 2] * band_grad[3 * atom + 2];
+      // Hopfield mode weight: sum_i (N_i(E_F) / M_i) * |e_i(q,nu) . grad_R E_c(i)|^2 [eV/(amu*A^2)]
+      coupling_sum += (n_fermi * std::norm(proj)) / masses[atom];
     }
     return coupling_sum;
   }
 
-  // Fallback: species/atom-averaged coupling when eigenvectors are disabled
+  // Fallback: isotropic average when eigenvectors are disabled
   for (size_t atom = 0; atom < n_prim; ++atom) {
     const double n_fermi = atom_fermi[atom];
-    if (n_fermi <= 1e-6 || masses[atom] <= 0.0) {
+    if (n_fermi <= 1e-12 || masses[atom] <= 0.0) {
       continue;
     }
-    const double grad_sq = fermi_grad[3 * atom + 0] * fermi_grad[3 * atom + 0] +
-                           fermi_grad[3 * atom + 1] * fermi_grad[3 * atom + 1] +
-                           fermi_grad[3 * atom + 2] * fermi_grad[3 * atom + 2];
-    coupling_sum += grad_sq / (masses[atom] * n_fermi * static_cast<double>(n_prim));
+    const double grad_sq = band_grad[3 * atom + 0] * band_grad[3 * atom + 0] +
+                           band_grad[3 * atom + 1] * band_grad[3 * atom + 1] +
+                           band_grad[3 * atom + 2] * band_grad[3 * atom + 2];
+    coupling_sum += (n_fermi * grad_sq) / (3.0 * masses[atom] * static_cast<double>(n_prim));
   }
   return coupling_sum;
 }
@@ -154,7 +249,11 @@ void accumulateEliashbergGaussians(
       if (coupling <= 0.0) {
         continue;
       }
-      const double weight_mev = cfg.mode_norm * K_HBAR2_OVER_2AMU_EV_A2 * coupling * 1e3;
+      // Dimensionless mode coupling: lambda_{q,nu} = 2*(hbar^2/2m_u)*coupling / (hbar*omega_eV)^2
+      // Contribution to a2F(w) = (1 / (2 N_q)) * lambda_{q,nu} * w_{q,nu} * G_sigma(w - w_{q,nu})
+      const double freq_ev = freq_mev * 1e-3;
+      const double lambda_mode = (2.0 * K_HBAR2_OVER_2AMU_EV_A2 * coupling) / (freq_ev * freq_ev);
+      const double weight_mev = 0.5 * cfg.mode_norm * lambda_mode * freq_mev;
       accumulateSpeciesModeWeights(modes, mode_idx, atom_symbols, species_w);
       for (size_t bin = 0; bin < n_bins; ++bin) {
         const double diff = static_cast<double>(bins[bin]) - freq_mev;
@@ -186,8 +285,7 @@ void accumulateEliashbergGaussians(
   const EliashbergBroadeningConfig cfg{
       .sigma = std::max(1e-3, static_cast<double>(params.dos_sigma_mev)),
       .omega_min = std::max(1e-3, static_cast<double>(params.omega_min_mev)),
-      .mode_norm =
-          1.0 / (static_cast<double>(q_modes.size()) * static_cast<double>(3 * prim.atomCount())),
+      .mode_norm = 1.0 / static_cast<double>(q_modes.size()),
   };
 
   std::vector<std::string> atom_symbols;
@@ -610,6 +708,7 @@ void evaluateForceConstantRow(const correlation::core::Cell &supercell,
   const bool ldos_present = out_plus.ldos_bins > 0 && !out_plus.ldos.empty();
   const double fermi_plus =
       ldos_present ? evaluateAtomFermiDos(out_plus, atom_i, electronic_temp_k) : 0.0;
+  const double ec_plus = ldos_present ? evaluateAtomBandCenter(out_plus, atom_i) : 0.0;
 
   if (scheme == FiniteDifferenceScheme::Central) {
     auto pos_minus = orig_pos;
@@ -629,7 +728,8 @@ void evaluateForceConstantRow(const correlation::core::Cell &supercell,
     }
     if (ldos_present && out_minus.ldos_bins > 0 && !out_minus.ldos.empty()) {
       const double fermi_minus = evaluateAtomFermiDos(out_minus, atom_i, electronic_temp_k);
-      fermi_grad_out = (fermi_plus - fermi_minus) / (2.0 * delta);
+      fermi_grad_out = computeAllSiteBandCenterGrad(
+          out_plus, out_minus, {.atom_i = atom_i, .n_atoms = n_super, .delta = delta});
       fermi_mid_out = 0.5 * (fermi_plus + fermi_minus);
       has_ldos_out.store(true, std::memory_order_relaxed);
     }
@@ -645,8 +745,8 @@ void evaluateForceConstantRow(const correlation::core::Cell &supercell,
     }
   }
   if (ldos_present && atom_i < fermi_eq.size()) {
-    fermi_grad_out = (fermi_plus - fermi_eq[atom_i]) / delta;
-    fermi_mid_out = fermi_eq[atom_i];
+    fermi_grad_out = (ec_plus - fermi_eq[atom_i]) / delta;
+    fermi_mid_out = fermi_plus;
     has_ldos_out.store(true, std::memory_order_relaxed);
   }
 }
@@ -684,7 +784,7 @@ captureDisplacements(const SupercellMapping &mapping, const correlation::mlip::M
     if (params.compute_eliashberg && eq_out.ldos_bins > 0 && !eq_out.ldos.empty()) {
       fermi_eq.resize(n_prim, 0.0);
       for (size_t idx = 0; idx < n_prim; ++idx) {
-        fermi_eq[idx] = evaluateAtomFermiDos(eq_out, idx, params.electronic_temp_k);
+        fermi_eq[idx] = evaluateAtomBandCenter(eq_out, idx);
       }
     }
   }
@@ -1056,14 +1156,11 @@ FrozenPhononResult FrozenPhononCalculator::calculate(
     throw std::invalid_argument("FrozenPhononCalculator::calculate: input cell is empty.");
   }
 
-  std::unique_ptr<correlation::mlip::OrbV3GNNModel> owned_model;
+  std::unique_ptr<correlation::mlip::MLIPInterface> owned_model;
   const correlation::mlip::MLIPInterface *active_model = params.model;
-  if (active_model == nullptr) {
-    owned_model = std::make_unique<correlation::mlip::OrbV3GNNModel>();
-    if (!owned_model->isLoaded()) {
-      throw std::runtime_error(
-          "FrozenPhononCalculator: no MLIP model provided and default ORB-v3 weights not found.");
-    }
+  const auto *orb_ptr = dynamic_cast<const correlation::mlip::OrbV3GNNModel *>(active_model);
+  if (active_model == nullptr || (orb_ptr != nullptr && !orb_ptr->hasDirectForces())) {
+    owned_model = createDefaultForceModel();
     active_model = owned_model.get();
   }
 
@@ -1132,7 +1229,10 @@ void FrozenPhononCalculator::calculateFrame(
   params.electronic_temp_k = settings.ldos_electronic_temp_k;
 
   std::unique_ptr<correlation::mlip::MLIPInterface> owned_model;
-  if (params.model == nullptr) {
+  const bool explicit_request =
+      (settings.mlip_backend != correlation::mlip::MLIPBackend::Auto) ||
+      !settings.mlip_model_path.empty();
+  if (params.model == nullptr && explicit_request) {
     const correlation::mlip::MLIPModelConfig cfg{
         .backend = settings.mlip_backend,
         .model_path = settings.mlip_model_path,
@@ -1141,13 +1241,7 @@ void FrozenPhononCalculator::calculateFrame(
     };
     auto created = correlation::mlip::MLIPModelFactory::create(cfg);
     if (!created) {
-      const bool explicit_request =
-          (settings.mlip_backend != correlation::mlip::MLIPBackend::Auto) ||
-          !settings.mlip_model_path.empty();
-      if (explicit_request) {
-        throw std::runtime_error(created.error());
-      }
-      return;
+      throw std::runtime_error(created.error());
     }
     owned_model = std::move(*created);
     params.model = owned_model.get();

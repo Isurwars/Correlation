@@ -8,8 +8,10 @@
 
 #include "calculators/ml/EliashbergCalculator.hpp"
 #include "calculators/CalculatorFactory.hpp"
+#include "calculators/ml/FrozenPhononCalculator.hpp"
 #include "calculators/scattering/LDOSPostProcessor.hpp"
 #include "calculators/temporal/VDOSCalculator.hpp"
+#include "mlip/MLIPModelFactory.hpp"
 #include "mlip/OrbV3GNNModel.hpp"
 #include "physics/PhysicalData.hpp"
 
@@ -688,37 +690,60 @@ EliashbergResult EliashbergCalculator::calculate(const core::Trajectory &traj,
   return result;
 }
 
+void EliashbergCalculator::calculateFrame(analysis::DistributionFunctions &dists,
+                                          const analysis::AnalysisSettings &settings) const {
+  if (dists.cell().isEmpty()) {
+    return;
+  }
+
+  FrozenPhononParams params;
+  params.model = model_;
+  params.displacement_step = settings.phonon_disp_step;
+  params.supercell_dims = settings.phonon_supercell;
+  params.q_mesh = settings.phonon_q_mesh;
+  params.dos_sigma_mev = settings.phonon_dos_sigma_mev;
+  params.mu_star = settings.eliashberg_mu_star;
+  params.electronic_temp_k = settings.ldos_electronic_temp_k;
+  params.compute_eliashberg = true;
+
+  std::unique_ptr<mlip::MLIPInterface> owned_model;
+  const bool explicit_request = (settings.mlip_backend != mlip::MLIPBackend::Auto) ||
+                                !settings.mlip_model_path.empty();
+  if (params.model == nullptr && explicit_request) {
+    const mlip::MLIPModelConfig cfg{
+        .backend = settings.mlip_backend,
+        .model_path = settings.mlip_model_path,
+        .device = settings.mlip_device,
+        .cutoff = settings.mlip_cutoff,
+    };
+    auto created = mlip::MLIPModelFactory::create(cfg);
+    if (!created) {
+      throw std::runtime_error(created.error());
+    }
+    owned_model = std::move(*created);
+    params.model = owned_model.get();
+  }
+
+  auto result = FrozenPhononCalculator::calculate(dists.cell(), params, settings.cancel_flag,
+                                                  settings.progress_callback);
+  if (!result.phonon_dos.bins.empty() && !dists.getAllHistograms().contains("Phonon_DOS")) {
+    dists.addHistogram("Phonon_DOS", std::move(result.phonon_dos));
+  }
+  if (!result.eliashberg_a2f.bins.empty()) {
+    dists.addHistogram("Eliashberg", std::move(result.eliashberg_a2f));
+  }
+  if (result.superconducting.has_eliashberg) {
+    dists.setSuperconductingDiagnostics(result.superconducting);
+  }
+}
+
 void EliashbergCalculator::calculateTrajectory(analysis::DistributionFunctions &dists,
                                                const core::Trajectory &traj,
                                                const analysis::AnalysisSettings &settings) const {
-  if (model_ == nullptr || traj.getFrameCount() == 0) {
+  if (traj.getFrameCount() == 0) {
     return;
   }
-
-  const auto &hists = dists.getAllHistograms();
-  auto vdos_it = hists.find("VDOS");
-  if (vdos_it == hists.end()) {
-    vdos_it = hists.find("vDoS");
-  }
-  if (vdos_it == hists.end()) {
-    return;
-  }
-
-  EliashbergParams params;
-  params.model = model_;
-  params.mu_star = settings.eliashberg_mu_star;
-  params.coupling_mode = settings.eliashberg_coupling_mode;
-  params.displacement_step = settings.eliashberg_disp_step;
-  params.electronic_temp_k = settings.ldos_electronic_temp_k;
-  params.progress_callback = settings.progress_callback;
-
-  auto res = calculate(traj, vdos_it->second, params, nullptr, settings.cancel_flag);
-  if (!res.spectral_function.bins.empty()) {
-    dists.addHistogram("Eliashberg", std::move(res.spectral_function));
-  }
-  if (res.diagnostics.has_eliashberg) {
-    dists.setSuperconductingDiagnostics(res.diagnostics);
-  }
+  calculateFrame(dists, settings);
 }
 
 } // namespace correlation::calculators

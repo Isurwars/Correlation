@@ -7,7 +7,9 @@
  */
 
 #include "mlip/TorchGNNModel.hpp"
+#include "mlip/PeriodicGraphBuilder.hpp"
 #include <iostream>
+#include <utility>
 
 #ifdef CORRELATION_HAS_LIBTORCH
 #include <torch/script.h>
@@ -39,7 +41,7 @@ constexpr real_t K_ORB_DEFAULT_LDOS_EMAX = static_cast<real_t>(15.0);
 
 void unpackForcesTensor(const torch::Tensor &forces_tensor, size_t number_atoms,
                         torch::ScalarType tensor_dtype, MLIPOutput &output) {
-  auto forces_cpu = forces_tensor.detach().to(torch::kCPU).to(tensor_dtype).contiguous();
+  const auto forces_cpu = forces_tensor.detach().to(torch::kCPU).to(tensor_dtype).contiguous();
   output.forces.resize(number_atoms);
   const auto *f_ptr = forces_cpu.data_ptr<real_t>();
   for (size_t i = 0; i < number_atoms; ++i) {
@@ -50,10 +52,10 @@ void unpackForcesTensor(const torch::Tensor &forces_tensor, size_t number_atoms,
 
 void unpackLdosTensor(const torch::Tensor &ldos_tensor, size_t number_atoms,
                       torch::ScalarType tensor_dtype, MLIPOutput &output) {
-  auto ldos_cpu = ldos_tensor.detach().to(torch::kCPU).to(tensor_dtype).contiguous();
+  const auto ldos_cpu = ldos_tensor.detach().to(torch::kCPU).to(tensor_dtype).contiguous();
   const auto sizes = ldos_cpu.sizes();
-  if (sizes.size() == 2 && sizes[0] == static_cast<int64_t>(number_atoms)) {
-    const size_t n_bins = static_cast<size_t>(sizes[1]);
+  if (sizes.size() == 2 && std::cmp_equal(sizes[0], number_atoms)) {
+    const auto n_bins = static_cast<size_t>(sizes[1]);
     const auto *ldos_ptr = ldos_cpu.data_ptr<real_t>();
     output.ldos_bins = n_bins;
     output.ldos.assign(ldos_ptr, ldos_ptr + (number_atoms * n_bins));
@@ -94,7 +96,7 @@ void unpackLdosTensor(const torch::Tensor &ldos_tensor, size_t number_atoms,
   torch::Tensor unit_shifts;
   if (edge_count > 0) {
     auto edge_index_buf = graph.edge_index_flat;
-    auto edge_index =
+    const auto edge_index =
         torch::from_blob(edge_index_buf.data(), {2, static_cast<int64_t>(edge_count)},
                          torch::kInt64)
             .to(device)
@@ -227,7 +229,7 @@ void unpackLdosTensor(const torch::Tensor &ldos_tensor, size_t number_atoms,
   torch::NoGradGuard const no_grad;
   auto result_ivalue = module.forward(inputs);
   if (result_ivalue.isGenericDict()) {
-    auto dict = result_ivalue.toGenericDict();
+    const auto dict = result_ivalue.toGenericDict();
     if (dict.contains("forces")) {
       unpackForcesTensor(dict.at("forces").toTensor(), number_atoms, tensor_dtype, output);
     }
@@ -235,7 +237,7 @@ void unpackLdosTensor(const torch::Tensor &ldos_tensor, size_t number_atoms,
       unpackLdosTensor(dict.at("ldos").toTensor(), number_atoms, tensor_dtype, output);
     }
     if (dict.contains("energy")) {
-      auto energy_t = dict.at("energy").toTensor().to(torch::kCPU).to(tensor_dtype);
+      const auto energy_t = dict.at("energy").toTensor().to(torch::kCPU).to(tensor_dtype);
       output.total_energy = energy_t.item<real_t>();
     }
   }
@@ -250,7 +252,7 @@ TorchGNNModel::TorchGNNModel(std::string model_path, std::string device, real_t 
       device_str_(std::move(device)), cutoff_(cutoff) {
 #ifdef CORRELATION_HAS_LIBTORCH
   try {
-    if (device_str_ == "cuda" || device_str_.rfind("cuda:", 0) == 0) {
+    if (device_str_ == "cuda" || device_str_.starts_with("cuda:")) {
       if (torch::cuda::is_available()) {
         impl_->device = torch::Device(device_str_);
       } else {

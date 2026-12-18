@@ -7,6 +7,7 @@
  */
 
 #include "mlip/MaceGNNModel.hpp"
+#include "mlip/PeriodicGraphBuilder.hpp"
 
 #include <iostream>
 
