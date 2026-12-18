@@ -534,7 +534,8 @@ TEST(FrozenPhononCalculatorTests, EliashbergLambdaIsSupercellInvariant) {
   prim2.addAtom("Si", Vector3<real_t>{0.0, 0.0, 0.0});
   prim2.addAtom("Si", Vector3<real_t>{3.0, 0.0, 0.0});
 
-  HarmonicLdosMockMLIP model(10.0, 3.0, 2.5);
+  // Keep slope small enough that both x=0 and x=3 occupied peaks remain well below E_F = 0.
+  HarmonicLdosMockMLIP model(10.0, 3.0, 0.2);
   FrozenPhononParams params1;
   params1.model = &model;
   params1.displacement_step = static_cast<real_t>(0.02);
