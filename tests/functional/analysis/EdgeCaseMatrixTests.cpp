@@ -92,6 +92,11 @@ void runAllFrameCalculators(const Cell &cell, const AnalysisSettings &settings, 
       continue;
     }
     const std::string_view calc_name = calc_ptr->getShortName();
+    // Frozen-phonon / Eliashberg calculators run 6*N MLIP force displacements per cell
+    // and are covered by dedicated FrozenPhononCalculatorTests / EliashbergCalculatorTests.
+    if (calc_name == "Phonon" || calc_name == "a2F") {
+      continue;
+    }
     DistributionFunctions dists(cell, effective_cutoff, cutoffs);
     try {
       calc_ptr->calculateFrame(dists, settings);

@@ -150,10 +150,12 @@ void unpackLdosTensor(const torch::Tensor &ldos_tensor, size_t number_atoms,
   const torch::Tensor energy_t = elements[0].toTensor();
   output.total_energy = energy_t.detach().to(torch::kCPU).to(host_dtype).sum().item<real_t>();
 
-  // Conservative forces: F = -dE/dR via LibTorch autograd
-  const auto grads = torch::autograd::grad({energy_t.sum()}, {pos}, {}, false, false);
+  // Conservative forces: F = -dE/dR via LibTorch autograd (zero forces for isolated 0-edge atoms)
+  const auto grads = torch::autograd::grad({energy_t.sum()}, {pos}, {}, false, false, true);
   if (!grads.empty() && grads[0].defined()) {
     unpackForcesTensor(-grads[0], number_atoms, host_dtype, output);
+  } else {
+    output.forces.assign(number_atoms, correlation::math::Vector3<real_t>{0.0, 0.0, 0.0});
   }
 
   // Tuple layout: (energy, node_features, ldos)
