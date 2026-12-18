@@ -13,6 +13,7 @@
 #include "math/Eigensolver.hpp"
 #include "mlip/MLIPModelFactory.hpp"
 #include "mlip/OrbV3GNNModel.hpp"
+#include "mlip/TorchGNNModel.hpp"
 #include "physics/PhysicalData.hpp"
 
 #include <tbb/parallel_for.h>
@@ -285,7 +286,7 @@ void accumulateEliashbergGaussians(
   const EliashbergBroadeningConfig cfg{
       .sigma = std::max(1e-3, static_cast<double>(params.dos_sigma_mev)),
       .omega_min = std::max(1e-3, static_cast<double>(params.omega_min_mev)),
-      .mode_norm = 1.0 / static_cast<double>(q_modes.size()),
+      .mode_norm = 1.0 / (static_cast<double>(q_modes.size()) * static_cast<double>(prim.atomCount())),
   };
 
   std::vector<std::string> atom_symbols;
@@ -751,6 +752,11 @@ void evaluateForceConstantRow(const correlation::core::Cell &supercell,
   }
 }
 
+[[nodiscard]] bool canParallelizeDisplacements(size_t rows,
+                                               const mlip::MLIPInterface &model) noexcept {
+  return (rows >= 6) && (dynamic_cast<const mlip::TorchGNNModel *>(&model) == nullptr);
+}
+
 [[nodiscard]] DisplacementCapture
 captureDisplacements(const SupercellMapping &mapping, const correlation::mlip::MLIPInterface &model,
                      const FrozenPhononParams &params, const std::atomic<bool> *cancel_flag,
@@ -807,7 +813,9 @@ captureDisplacements(const SupercellMapping &mapping, const correlation::mlip::M
     }
   };
 
-  if (rows >= 6) {
+  // TorchGNNModel uses internal LibTorch parallelism and is not thread-safe under outer TBB
+  // fan-out on a shared TorchScript module; run displacements sequentially for TorchGNNModel.
+  if (canParallelizeDisplacements(rows, model)) {
     tbb::parallel_for(size_t{0}, rows, eval_dof);
   } else {
     for (size_t dof = 0; dof < rows; ++dof) {

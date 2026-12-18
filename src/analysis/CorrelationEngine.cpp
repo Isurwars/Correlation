@@ -505,7 +505,7 @@ CorrelationEngine::runAnalysis(correlation::core::Trajectory &trajectory,
     };
 
     AnalysisSettings frame_settings = config.settings;
-    if (progress_callback && trajectory_analyzer.getNumFrames() <= 1) {
+    if (progress_callback) {
       frame_settings.progress_callback = cb_frame;
     }
 

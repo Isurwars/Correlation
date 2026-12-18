@@ -102,6 +102,9 @@ void AnalysisRunner::handleAnalysisCompletion(const std::string &err) {
   window_.set_progress(successful ? 1.0F : 0.0F);
 
   if (!successful) {
+    if (!err.empty() && !cancelled) {
+      window_.invoke_show_toast(slint::SharedString(err), 2);
+    }
     return;
   }
 

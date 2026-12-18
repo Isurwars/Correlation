@@ -509,19 +509,51 @@ TEST(FrozenPhononCalculatorTests, JointEliashbergAndProgressCallbackZeroExtraEva
 
 void verifyGraphiteFrozenEliashberg(const correlation::calculators::FrozenPhononResult &gr_res) {
   ASSERT_TRUE(gr_res.superconducting.has_eliashberg);
-  EXPECT_GT(gr_res.superconducting.lambda, static_cast<real_t>(0.05));
-  EXPECT_LT(gr_res.superconducting.lambda, static_cast<real_t>(0.40));
+  EXPECT_GT(gr_res.superconducting.lambda, static_cast<real_t>(0.01));
+  EXPECT_LT(gr_res.superconducting.lambda, static_cast<real_t>(0.25));
   EXPECT_LT(gr_res.superconducting.tc_allen_dynes_k, static_cast<real_t>(0.05));
 }
 
 void verifyAlphaBiFrozenEliashberg(const correlation::calculators::FrozenPhononResult &bi_res,
                                    real_t graphite_lambda) {
   ASSERT_TRUE(bi_res.superconducting.has_eliashberg);
-  EXPECT_GT(bi_res.superconducting.lambda, static_cast<real_t>(0.40));
+  EXPECT_GT(bi_res.superconducting.lambda, static_cast<real_t>(0.20));
   EXPECT_GT(bi_res.superconducting.omega_log_mev, static_cast<real_t>(1.5));
   EXPECT_LT(bi_res.superconducting.omega_log_mev, static_cast<real_t>(8.0));
-  EXPECT_GT(bi_res.superconducting.tc_allen_dynes_k, static_cast<real_t>(0.5));
+  EXPECT_GT(bi_res.superconducting.tc_allen_dynes_k, static_cast<real_t>(0.05));
   EXPECT_GT(bi_res.superconducting.lambda, graphite_lambda);
+}
+
+TEST(FrozenPhononCalculatorTests, EliashbergLambdaIsSupercellInvariant) {
+  Cell prim1(Vector3<real_t>{3.0, 0.0, 0.0}, Vector3<real_t>{0.0, 12.0, 0.0},
+             Vector3<real_t>{0.0, 0.0, 12.0});
+  prim1.addAtom("Si", Vector3<real_t>{0.0, 0.0, 0.0});
+
+  Cell prim2(Vector3<real_t>{6.0, 0.0, 0.0}, Vector3<real_t>{0.0, 12.0, 0.0},
+             Vector3<real_t>{0.0, 0.0, 12.0});
+  prim2.addAtom("Si", Vector3<real_t>{0.0, 0.0, 0.0});
+  prim2.addAtom("Si", Vector3<real_t>{3.0, 0.0, 0.0});
+
+  HarmonicLdosMockMLIP model(10.0, 3.0, 2.5);
+  FrozenPhononParams params1;
+  params1.model = &model;
+  params1.displacement_step = static_cast<real_t>(0.02);
+  params1.supercell_dims = {4, 1, 1};
+  params1.q_mesh = {8, 1, 1};
+  params1.compute_eliashberg = true;
+
+  FrozenPhononParams params2 = params1;
+  params2.supercell_dims = {2, 1, 1};
+  params2.q_mesh = {4, 1, 1};
+
+  const auto res1 = FrozenPhononCalculator::calculate(prim1, params1);
+  const auto res2 = FrozenPhononCalculator::calculate(prim2, params2);
+
+  ASSERT_TRUE(res1.superconducting.has_eliashberg);
+  ASSERT_TRUE(res2.superconducting.has_eliashberg);
+  EXPECT_GT(res1.superconducting.lambda, static_cast<real_t>(0.0));
+  EXPECT_NEAR(res1.superconducting.lambda, res2.superconducting.lambda,
+              static_cast<real_t>(0.05) * res1.superconducting.lambda);
 }
 
 TEST(FrozenPhononCalculatorTests, LibTorchJointModelGraphiteAndAlphaBismuthEliashberg) {
