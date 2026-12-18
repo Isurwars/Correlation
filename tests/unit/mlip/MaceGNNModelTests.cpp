@@ -60,8 +60,13 @@ TEST(MaceGNNModelTests, FallbackMultiAtomCellForces) {
   cell.addAtom("C", {0.0, 0.0, 0.0});
   cell.addAtom("O", {static_cast<real_t>(1.2), 0.0, 0.0});
 
+#ifdef CORRELATION_HAS_LIBTORCH
+  EXPECT_FALSE(model.isLoaded());
+  EXPECT_THROW((void)model.evaluate(cell), std::runtime_error);
+#else
   auto const output = model.evaluate(cell);
   EXPECT_EQ(output.forces.size(), 2U);
+#endif
 }
 
 } // namespace
