@@ -35,6 +35,7 @@ constexpr double K_MIN_POSITIVE = 1e-12;
 
 struct TrajectorySamples {
   std::vector<std::vector<double>> fermi_frames;
+  std::vector<std::vector<double>> band_center_frames;
   std::vector<std::vector<math::Vector3<double>>> pos_frames;
 };
 
@@ -74,6 +75,35 @@ struct TrajectorySamples {
   return fermi;
 }
 
+[[nodiscard]] std::vector<double> extractFrameBandCenters(const core::Cell &cell,
+                                                          const mlip::MLIPOutput &output,
+                                                          std::span<const real_t> energies) {
+  const size_t n_atoms = cell.atoms().size();
+  std::vector<double> centers(n_atoms, 0.0);
+  if (energies.empty()) {
+    return centers;
+  }
+  for (size_t i = 0; i < n_atoms; ++i) {
+    const auto atom_ldos = output.getLdos(i);
+    if (atom_ldos.size() < energies.size()) {
+      continue;
+    }
+    double num = 0.0;
+    double den = 0.0;
+    for (size_t bin = 0; bin < energies.size(); ++bin) {
+      const auto energy = static_cast<double>(energies[bin]);
+      if (energy > 0.0) {
+        break;
+      }
+      const double dos = std::max(0.0, static_cast<double>(atom_ldos[bin]));
+      num += energy * dos;
+      den += dos;
+    }
+    centers[i] = (den > K_MIN_POSITIVE) ? (num / den) : 0.0;
+  }
+  return centers;
+}
+
 [[nodiscard]] std::vector<size_t> selectSampleFrameIndices(size_t total_frames, size_t max_frames) {
   if (total_frames == 0 || max_frames == 0) {
     return {};
@@ -99,6 +129,7 @@ struct TrajectorySamples {
   TrajectorySamples samples;
   const auto indices = selectSampleFrameIndices(traj.getFrameCount(), params.max_coupling_frames);
   samples.fermi_frames.reserve(indices.size());
+  samples.band_center_frames.reserve(indices.size());
   samples.pos_frames.reserve(indices.size());
 
   std::vector<real_t> energies;
@@ -128,6 +159,7 @@ struct TrajectorySamples {
     }
     samples.fermi_frames.push_back(
         extractFrameFermiDos(cell, out, energies, params.electronic_temp_k));
+    samples.band_center_frames.push_back(extractFrameBandCenters(cell, out, energies));
 
     std::vector<math::Vector3<double>> frame_pos(n_atoms);
     std::vector<math::Vector3<real_t>> curr_raw_positions(n_atoms);
@@ -158,9 +190,11 @@ struct TrajectorySamples {
   const size_t n_samples = samples.fermi_frames.size();
   const double inv_samples = 1.0 / static_cast<double>(n_samples);
   double mean_n = 0.0;
+  double mean_ec = 0.0;
   math::Vector3<double> mean_r{0.0, 0.0, 0.0};
   for (size_t sample_idx = 0; sample_idx < n_samples; ++sample_idx) {
     mean_n += samples.fermi_frames[sample_idx][atom_idx] * inv_samples;
+    mean_ec += samples.band_center_frames[sample_idx][atom_idx] * inv_samples;
     mean_r.x() += samples.pos_frames[sample_idx][atom_idx].x() * inv_samples;
     mean_r.y() += samples.pos_frames[sample_idx][atom_idx].y() * inv_samples;
     mean_r.z() += samples.pos_frames[sample_idx][atom_idx].z() * inv_samples;
@@ -177,13 +211,13 @@ struct TrajectorySamples {
   double var_y = 0.0;
   double var_z = 0.0;
   for (size_t sample_idx = 0; sample_idx < n_samples; ++sample_idx) {
-    const double delta_n = samples.fermi_frames[sample_idx][atom_idx] - mean_n;
+    const double delta_ec = samples.band_center_frames[sample_idx][atom_idx] - mean_ec;
     const double delta_x = samples.pos_frames[sample_idx][atom_idx].x() - mean_r.x();
     const double delta_y = samples.pos_frames[sample_idx][atom_idx].y() - mean_r.y();
     const double delta_z = samples.pos_frames[sample_idx][atom_idx].z() - mean_r.z();
-    cov_x += delta_n * delta_x;
-    cov_y += delta_n * delta_y;
-    cov_z += delta_n * delta_z;
+    cov_x += delta_ec * delta_x;
+    cov_y += delta_ec * delta_y;
+    cov_z += delta_ec * delta_z;
     var_x += delta_x * delta_x;
     var_y += delta_y * delta_y;
     var_z += delta_z * delta_z;
@@ -211,8 +245,7 @@ struct TrajectorySamples {
 
 [[nodiscard]] double evaluateAtomFiniteGradientSq(const core::Cell &ref_cell, size_t atom_idx,
                                                   const mlip::MLIPInterface &model,
-                                                  std::span<const real_t> energies, double delta,
-                                                  real_t electronic_temp_k) {
+                                                  std::span<const real_t> energies, double delta) {
   const double inv_2delta = 1.0 / (2.0 * delta);
   double grad_sq = 0.0;
   for (int axis = 0; axis < 3; ++axis) {
@@ -236,12 +269,12 @@ struct TrajectorySamples {
 
     const auto out_p = model.evaluate(cell_plus);
     const auto out_m = model.evaluate(cell_minus);
-    const auto fermi_plus = extractFrameFermiDos(cell_plus, out_p, energies, electronic_temp_k);
-    const auto fermi_minus = extractFrameFermiDos(cell_minus, out_m, energies, electronic_temp_k);
-    // Sum LDOS response across all atoms (displaced site + message-passing neighbors).
-    const size_t n_sites = std::min(fermi_plus.size(), fermi_minus.size());
+    const auto ec_plus = extractFrameBandCenters(cell_plus, out_p, energies);
+    const auto ec_minus = extractFrameBandCenters(cell_minus, out_m, energies);
+    // Sum occupied band-center deformation response across displaced site + neighbors [eV/A]^2.
+    const size_t n_sites = std::min(ec_plus.size(), ec_minus.size());
     for (size_t site = 0; site < n_sites; ++site) {
-      const double deriv = (fermi_plus[site] - fermi_minus[site]) * inv_2delta;
+      const double deriv = (ec_plus[site] - ec_minus[site]) * inv_2delta;
       grad_sq += deriv * deriv;
     }
   }
@@ -486,10 +519,9 @@ SpeciesCouplingWeights TrajectoryFluctuationCouplingEstimator::estimate(
     const size_t slope_count = species_slope_counts[sym];
     const double mean_grad_sq =
         (slope_count > 0) ? (species_slope_sq_sum[sym] / static_cast<double>(slope_count)) : 0.0;
-    // Hopfield parameter eta = N(E_F) * <I^2> [eV/A^2], with deformation potential I ~ grad N / N^2
-    const double n_cubed = n_alpha * n_alpha * n_alpha;
+    // Hopfield parameter eta = N(E_F) * <|grad_R E_c|^2> [eV/A^2]; vanishes smoothly as N(E_F)->0.
     weights.eta_by_species[sym] =
-        static_cast<real_t>((n_alpha > 1e-4) ? (mean_grad_sq / n_cubed) : 0.0);
+        static_cast<real_t>((n_alpha > K_MIN_POSITIVE) ? (n_alpha * mean_grad_sq) : 0.0);
   }
   return weights;
 }
@@ -548,8 +580,8 @@ SpeciesCouplingWeights FiniteDisplacementCouplingEstimator::estimate(
       if (cancel_flag != nullptr && cancel_flag->load()) {
         return weights;
       }
-      grad_sq_acc += evaluateAtomFiniteGradientSq(ref_cell, atom_indices[sample_idx], model,
-                                                  energies, delta, params.electronic_temp_k);
+      grad_sq_acc +=
+          evaluateAtomFiniteGradientSq(ref_cell, atom_indices[sample_idx], model, energies, delta);
       ++evaluated_count;
       ++total_completed_samples;
       if (params.progress_callback && total_target_samples > 0) {
@@ -562,9 +594,8 @@ SpeciesCouplingWeights FiniteDisplacementCouplingEstimator::estimate(
 
     const double mean_grad_sq =
         (evaluated_count > 0) ? (grad_sq_acc / static_cast<double>(evaluated_count)) : 0.0;
-    const double n_cubed = n_alpha * n_alpha * n_alpha;
     weights.eta_by_species[sym] =
-        static_cast<real_t>((n_alpha > 1e-4) ? (mean_grad_sq / n_cubed) : 0.0);
+        static_cast<real_t>((n_alpha > K_MIN_POSITIVE) ? (n_alpha * mean_grad_sq) : 0.0);
   }
   return weights;
 }

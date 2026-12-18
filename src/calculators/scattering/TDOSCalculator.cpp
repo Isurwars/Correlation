@@ -52,6 +52,14 @@ void resolveEnergyBounds(const correlation::mlip::MLIPOutput &output, const TDOS
   return orb != nullptr && orb->isFermiReferenced();
 }
 
+[[nodiscard]] double
+resolveSpinDegeneracyScale(const correlation::mlip::MLIPInterface *model) noexcept {
+  const auto *orb = dynamic_cast<const correlation::mlip::OrbV3GNNModel *>(model);
+  // CORRORB3 v2 models trained on spin-channel-0 CASTEP PDOS output per-spin LDOS;
+  // multiply by g_s = 2 for spin-summed total eDoS / IDOS (electrons/eV/atom).
+  return (orb != nullptr && orb->version() >= 2U) ? 2.0 : 1.0;
+}
+
 void populateHistogramMetadata(correlation::analysis::Histogram &hist, std::vector<real_t> bins,
                                bool fermi_referenced) {
   hist.bins = std::move(bins);
@@ -153,7 +161,8 @@ void applyPostProcessing(correlation::analysis::Histogram &hist, const TDOSParam
 [[nodiscard]] std::vector<real_t>
 computePerAtomFermiDos(const correlation::core::Cell &cell,
                        const correlation::mlip::MLIPOutput &output,
-                       std::span<const real_t> native_energies, const TDOSParams &params) {
+                       std::span<const real_t> native_energies, const TDOSParams &params,
+                       double spin_scale = 1.0) {
   const size_t num_atoms = cell.atoms().size();
   std::vector<real_t> per_atom(num_atoms, static_cast<real_t>(0.0));
   for (size_t i = 0; i < num_atoms; ++i) {
@@ -162,8 +171,10 @@ computePerAtomFermiDos(const correlation::core::Cell &cell,
       continue;
     }
     const auto spectrum_span = atom_ldos.subspan(0, native_energies.size());
-    per_atom[i] = LDOSPostProcessor::evaluateFermiDos(native_energies, spectrum_span,
-                                                      params.electronic_temp_k);
+    per_atom[i] = static_cast<real_t>(
+        static_cast<double>(LDOSPostProcessor::evaluateFermiDos(native_energies, spectrum_span,
+                                                                params.electronic_temp_k)) *
+        spin_scale);
   }
   return per_atom;
 }
@@ -270,8 +281,9 @@ LDOSResult TDOSCalculator::calculateDetailed(const correlation::core::Cell &cell
   real_t grid_max = params.e_max;
   resolveEnergyBounds(output, params, grid_min, grid_max);
 
+  const double spin_scale = resolveSpinDegeneracyScale(params.model);
   auto native_bins = buildEnergyGrid(grid_min, grid_max, num_bins);
-  auto per_atom_fermi = computePerAtomFermiDos(cell, output, native_bins, params);
+  auto per_atom_fermi = computePerAtomFermiDos(cell, output, native_bins, params, spin_scale);
 
   populateHistogramMetadata(result.tdos, std::move(native_bins),
                             isModelFermiReferenced(params.model));
@@ -280,7 +292,7 @@ LDOSResult TDOSCalculator::calculateDetailed(const correlation::core::Cell &cell
   std::vector<double> acc_total(num_bins, 0.0);
   std::map<std::string, std::vector<double>> acc_species;
   accumulateFrameLdos(cell, output, num_bins, acc_total, acc_species);
-  finalizeRawHistogram(result.tdos, 1.0, acc_total, acc_species);
+  finalizeRawHistogram(result.tdos, spin_scale, acc_total, acc_species);
   applyPostProcessing(result.tdos, params);
 
   populateElectronicDiagnostics(result.tdos, params, std::move(per_atom_fermi), result.diagnostics);
@@ -289,6 +301,11 @@ LDOSResult TDOSCalculator::calculateDetailed(const correlation::core::Cell &cell
   }
   if (params.retain_per_atom_ldos) {
     result.per_atom_ldos = output.ldos;
+    if (spin_scale != 1.0) {
+      for (real_t &val : result.per_atom_ldos) {
+        val = static_cast<real_t>(static_cast<double>(val) * spin_scale);
+      }
+    }
     result.ldos_bins = num_bins;
   }
   return result;
@@ -360,7 +377,8 @@ LDOSResult TDOSCalculator::calculateTrajectoryDetailed(const correlation::core::
                             isModelFermiReferenced(params.model));
   result.tdos.compute_count = static_cast<int>(processed_frames);
 
-  const double frame_scale = 1.0 / static_cast<double>(processed_frames);
+  const double spin_scale = resolveSpinDegeneracyScale(params.model);
+  const double frame_scale = spin_scale / static_cast<double>(processed_frames);
   finalizeRawHistogram(result.tdos, frame_scale, acc_total, acc_species);
   applyPostProcessing(result.tdos, params);
 
