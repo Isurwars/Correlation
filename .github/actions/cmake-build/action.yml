@@ -42,11 +42,22 @@ runs:
       if: runner.os == 'Windows'
       shell: pwsh
       run: |
+        $extraFlags = @()
+        if ($env:ARROW_PREFIX) {
+          $arrowDir = Join-Path $env:ARROW_PREFIX "lib/cmake/Arrow"
+          $parquetDir = Join-Path $env:ARROW_PREFIX "lib/cmake/Parquet"
+          $extraFlags += @(
+            "-DArrow_DIR=$arrowDir",
+            "-DParquet_DIR=$parquetDir",
+            "-DCMAKE_PREFIX_PATH=$env:ARROW_PREFIX"
+          )
+        }
         cmake -B build -S . -DCMAKE_BUILD_TYPE=Release -G Ninja `
           -DCMAKE_C_COMPILER_LAUNCHER=sccache `
           -DCMAKE_CXX_COMPILER_LAUNCHER=sccache `
           -DBUILD_WITH_HDF5=ON `
           -DBUILD_WITH_ARROW=ON `
+          @extraFlags `
           ${{ inputs.cmake-flags }}
 
     - name: Build correlation (Windows)

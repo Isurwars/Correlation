@@ -41,14 +41,41 @@ function(link_slint_platform_deps target_name)
     endif()
 endfunction()
 
-# Ensure that runtime DLLs are correctly included in the CPack installation
+# Ensure that runtime DLLs (including transitive DLLs of prebuilt packages like Arrow/Parquet)
+# are correctly included in the CPack installation.
 function(install_windows_dlls target_name dest_dir)
     if(WIN32)
-        # Using a custom install script or directly installing the known TARGET_RUNTIME_DLLS
-        # The generator expression $<TARGET_RUNTIME_DLLS:tgt> is only valid in CMake 3.21+
+        # Direct CMake target runtime DLLs (built or imported targets)
         install(FILES $<TARGET_RUNTIME_DLLS:${target_name}>
                 DESTINATION ${dest_dir}
                 COMPONENT correlation
                 OPTIONAL)
+
+        # Transitive runtime DLLs (e.g., thrift/zstd/snappy/lz4 required by prebuilt Arrow/Parquet)
+        install(CODE "
+            file(GET_RUNTIME_DEPENDENCIES
+                EXECUTABLES \"$<TARGET_FILE:${target_name}>\"
+                RESOLVED_DEPENDENCIES_VAR _resolved_deps
+                UNRESOLVED_DEPENDENCIES_VAR _unresolved_deps
+                DIRECTORIES \"$<TARGET_FILE_DIR:${target_name}>\"
+                PRE_EXCLUDE_REGEXES
+                    \"^api-ms-.*\"
+                    \"^ext-ms-.*\"
+                    \"^hvsifiletrust\\\\.dll$\"
+                    \"^pdmutilities\\\\.dll$\"
+                POST_EXCLUDE_REGEXES
+                    \".*[Ss][Yy][Ss][Tt][Ee][Mm]32/.*\"
+                    \".*[Ss][Yy][Ss][Ww][Oo][Ww]64/.*\"
+                    \".*[Ww][Ii][Nn][Ss][Xx][Ss]/.*\"
+            )
+            foreach(_dep IN LISTS _resolved_deps)
+                file(INSTALL
+                    DESTINATION \"\${CMAKE_INSTALL_PREFIX}/${dest_dir}\"
+                    TYPE SHARED_LIBRARY
+                    FOLLOW_SYMLINK_CHAIN
+                    FILES \"\${_dep}\"
+                )
+            endforeach()
+        " COMPONENT correlation)
     endif()
 endfunction()

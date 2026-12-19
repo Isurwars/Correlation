@@ -50,6 +50,30 @@ runs:
       run: |
         Remove-Item -Path "C:\Program Files\Git\usr\bin\link.exe" -Force -ErrorAction SilentlyContinue
 
+    - name: Install prebuilt Arrow/Parquet (Windows)
+      id: arrow-env
+      if: runner.os == 'Windows'
+      uses: mamba-org/setup-micromamba@v2
+      with:
+        environment-name: arrow
+        init-shell: none
+        cache-downloads: true
+        condarc: |
+          channels:
+            - conda-forge
+        create-args: >-
+          libarrow
+          libparquet
+
+    - name: Export Arrow/Parquet paths (Windows)
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        $prefix = Join-Path "${{ steps.arrow-env.outputs.environment-path }}" "Library"
+        $binDir = Join-Path $prefix "bin"
+        Write-Output "ARROW_PREFIX=$prefix" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+        Write-Output "$binDir" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
     - name: Install packaging tools (Windows)
       if: runner.os == 'Windows' && inputs.include-packaging == 'true'
       shell: pwsh

@@ -352,7 +352,7 @@ if(BUILD_WITH_ARROW)
     FetchContent_Declare(
       arrow
       GIT_REPOSITORY https://github.com/apache/arrow.git
-      GIT_TAG        apache-arrow-23.0.1 # Use the latest stable version
+      GIT_TAG        apache-arrow-26.0.1 # Use the latest stable version
       SOURCE_SUBDIR  cpp                 # We only need the C++ source
       SYSTEM
       EXCLUDE_FROM_ALL
