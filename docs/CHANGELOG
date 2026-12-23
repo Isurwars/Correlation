@@ -1,6 +1,37 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+## [5.0.1] - 2026-12-22
+
+### 🚀 Features & Architecture
+- **ORB-v3 `CORRORB3` v2 & Joint Model Backend (`OrbV3GNNModel`, `TorchGNNModel`, `MLIPModelFactory`, `TDOSCalculator`, `MLIPOptionsCard.slint`, `mlip_model_bindings.cpp`)** (`fea8d95b`):
+  - Upgraded the ORB-v3 GNN backend to support `CORRORB3` v2 binary format and joint force/eDoS models, adding `models/joint_metadata.json` and updating Python bindings and GUI options.
+- **Prebuilt Windows Arrow/Parquet & Transitive DLL Bundling (`cmake/Dependencies.cmake`, `cmake/Utils.cmake`, `.github/actions/`)** (`c8adf58d`):
+  - Upgraded `FetchContent` Apache Arrow fallback from `apache-arrow-23.0.1` to `apache-arrow-26.0.1` (Thrift `0.24.0` on live `dlcdn.apache.org`) to resolve Windows configure download failures.
+  - Added prebuilt `conda-forge` `libarrow` + `libparquet` via `mamba-org/setup-micromamba@v2` on Windows CI and extended `install_windows_dlls()` with `file(GET_RUNTIME_DEPENDENCIES)` so CPack NSIS bundles transitive DLLs.
+- **CLI & Documentation Polish (`CliParser`, `README.md`, SVG/PDF Renderers)** (`1dfb3930`):
+  - Added v5.0 showcase screenshots to `README.md`, refined CLI parser options, and polished SVG/PDF histogram and comparison renderers.
+
+### 🐛 Bug Fixes
+- **Eliashberg Scaling, Normalization & LibTorch Thread Safety (`EliashbergCalculator`, `FrozenPhononCalculator`, `CorrelationEngine`, `AnalysisRunner`, `PlotCatalogDiagnostics`)** (`433ee814`, `25afa34d`):
+  - Corrected McMillan–Hopfield scaling and $\lambda$ diagnostic formatting, fixed Eliashberg normalization, and disabled parallel displacement evaluation for `TorchGNNModel`.
+- **Isolated Atoms in `TorchGNNModel` Forces (`TorchGNNModel.cpp`)** (`f60c6b6d`):
+  - Handled isolated atoms safely during force evaluation without failing on empty neighbor lists.
+- **macOS CI Build & Packaging Stability (`CMakeLists.txt`, `.github/actions/`, `.github/workflows/`)** (`06fb70d6`):
+  - Improved macOS CI build reliability, test throughput, and DragNDrop DMG packaging stability.
+- **Windows NSIS Installer Banners (`packaging/nsis_welcome.bmp`, `packaging/nsis_header.bmp`)**:
+  - Resized and redesigned the NSIS MUI2 welcome sidebar (`164 × 314` px) and header banner (`150 × 57` px) as 96 DPI 24-bit BMPs using the official Correlation branding and amorphous $g(r)$ motif, fixing cropping on Windows installers.
+
+### ♻️ Code Refactoring
+- **Eliashberg Frame Calculator & Spin-Scaled TDOS (`EliashbergCalculator`, `FrozenPhononCalculator`, `TDOSCalculator`, `CorrelationEngine`)** (`8ecdda11`, `a62e78ba`):
+  - Refactored `EliashbergCalculator` to operate as a frame calculator delegating to `FrozenPhononCalculator`, switched to occupied band-center derivatives, and added spin scaling to `TDOSCalculator`.
+- **C++23 Standard Library Portability (`ParallelTemperingRunner.cpp`, `RandomBoxPacker.cpp`)** (`0dc9c5ee`):
+  - Replaced `std::ranges::iota` with explicit index-initialization loops for broader compiler/stdlib compatibility.
+
+### 🧪 Testing
+- **MLIP, Phonon & Edge-Case Tests (`OrbV3GNNModelTests`, `MaceGNNModelTests`, `FrozenPhononCalculatorTests`, `EliashbergCalculatorTests`, `EdgeCaseMatrixTests`)** (`2a5ef139`, `a1e0fdf3`, `1b61afc9`, `6b133bef`, `f60c6b6d`):
+  - Added crystalline bismuth A7 semimetal eDoS test (currently disabled), conditional LibTorch guards in `MaceGNNModelTests`, adjusted `FrozenPhononCalculatorTests` slope parameters, and skipped phonon/$\alpha^2 F(\omega)$ in isolated-atom edge-case tests.
+
 ## [5.0.0] - 2026-12-14
 
 ### 🚀 Features & Architecture
