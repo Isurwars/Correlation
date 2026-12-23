@@ -460,13 +460,14 @@ static OverlapChecker *overlap_checker_alloc(int size) {
 
     /* checker->blob is going to contain lots of things. */
     /* Compute its total size and the number of bytes before each thing. */
+    /* Place all double-aligned regions before int regions so double pointers remain 8-byte aligned even when size is odd. */
     offset = 0;
     offset_pos_temp_1 = SPG_POST_INCREMENT(offset, size * sizeof(double[3]));
     offset_pos_temp_2 = SPG_POST_INCREMENT(offset, size * sizeof(double[3]));
     offset_distance_temp = SPG_POST_INCREMENT(offset, size * sizeof(double));
-    offset_perm_temp = SPG_POST_INCREMENT(offset, size * sizeof(int));
     offset_lattice = SPG_POST_INCREMENT(offset, 9 * sizeof(double));
     offset_pos_sorted = SPG_POST_INCREMENT(offset, size * sizeof(double[3]));
+    offset_perm_temp = SPG_POST_INCREMENT(offset, size * sizeof(int));
     offset_types_sorted = SPG_POST_INCREMENT(offset, size * sizeof(int));
     offset_periodic_axes = SPG_POST_INCREMENT(offset, 3 * sizeof(int));
     blob_size = offset;
