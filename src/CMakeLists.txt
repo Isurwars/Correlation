@@ -310,6 +310,10 @@ endif()
 add_library(correlation_lib STATIC
     core/Cell.cpp
     core/PropertyTable.cpp
+    core/VolumetricGrid.cpp
+    core/symmetry/SymmetryService.cpp
+    core/kspace/KPathGenerator.cpp
+    results/CalculationResult.cpp
     analysis/DistributionFunctions.cpp
     analysis/PerFrameDistributionStore.cpp
     analysis/DistributionPostProcessor.cpp
@@ -373,7 +377,7 @@ if(BUILD_WITH_ARROW)
     target_compile_definitions(correlation_lib PUBLIC CORRELATION_USE_ARROW)
 endif()
 
-target_link_libraries(correlation_lib PUBLIC correlation_config correlation_simd_options correlation_linker_options correlation_fft voro++)
+target_link_libraries(correlation_lib PUBLIC correlation_config correlation_simd_options correlation_linker_options correlation_fft voro++ correlation_spglib)
 
 # Pybind11 creates a shared module and requires PIC (handled globally via CMAKE_POSITION_INDEPENDENT_CODE ON)
 
@@ -576,6 +580,7 @@ if(NOT (EMSCRIPTEN OR BUILD_WASM))
     add_library(cli_parser_obj OBJECT
         cli/CliParser.cpp
         cli/ConvertCommand.cpp
+        cli/SymmetryCommand.cpp
     )
     target_include_directories(cli_parser_obj PUBLIC
         ${PROJECT_SOURCE_DIR}/include

@@ -107,6 +107,10 @@ int main(int argc, char *argv[]) {
     return correlation::cli::executeConvert(cli.convert_options);
   }
 
+  if (cli.is_symmetry_command) {
+    return correlation::cli::executeSymmetry(cli.symmetry_options);
+  }
+
   // Map CLI options to ProgramOptions
   correlation::app::ProgramOptions opts;
   opts.input_file = cli.input_file;

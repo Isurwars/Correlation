@@ -19,6 +19,7 @@
 #include "math_bindings.hpp"
 #include "mlip_bindings.hpp"
 #include "pipeline_bindings.hpp"
+#include "symmetry_bindings.hpp"
 #include "writer_bindings.hpp"
 
 #include <pybind11/pybind11.h>
@@ -44,4 +45,5 @@ PYBIND11_MODULE(_correlation, mod) {
   init_pipeline(mod);
   init_writers(mod);
   init_mlip(mod);
+  init_symmetry(mod);
 }

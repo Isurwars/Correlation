@@ -15,6 +15,7 @@
 
 #include "analysis/AnalysisTypes.hpp"
 #include "cli/ConvertCommand.hpp"
+#include "cli/SymmetryCommand.hpp"
 #include "math/Smoothing.hpp"
 #include "mlip/MLIPModelFactory.hpp"
 
@@ -69,6 +70,8 @@ struct CliOptions {
   bool show_help = false;                      ///< Flag indicating if help usage was requested.
   bool is_convert_command = false;             ///< Flag indicating convert subcommand was invoked.
   ConvertOptions convert_options{};            ///< Options for convert subcommand.
+  bool is_symmetry_command = false;            ///< Flag indicating symmetry subcommand was invoked.
+  SymmetryOptions symmetry_options{};          ///< Options for symmetry subcommand.
   correlation::mlip::MLIPBackend mlip_backend =
       correlation::mlip::MLIPBackend::Auto; ///< MLIP backend (auto, orbv3, mace, torchgnn).
   std::string mlip_model_path;              ///< Optional path to MLIP/LDOS model weight file.

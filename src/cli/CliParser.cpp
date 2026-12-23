@@ -24,7 +24,8 @@ void printGeneralOptions(const char *program) {
   std::cerr
       << "Correlation — Structural Analysis Tool (CLI Mode)\n"
       << "Usage: " << program << " <input_file> [options]\n"
-      << "       " << program << " convert <input_file> <output_file> [options]\n\n"
+      << "       " << program << " convert <input_file> <output_file> [options]\n"
+      << "       " << program << " symmetry <input_file> [--symprec <f>] [--kpath] [--wyckoffs]\n\n"
       << "General Options:\n"
       << "  -o, --output <path>       Output base path (default: input stem)\n"
       << "  -q, --quiet               Suppress progress output\n"
@@ -324,6 +325,23 @@ bool parseArgs(std::span<const char *const> argv, CliOptions &opts) {
   convert_cmd->add_flag("-q,--quiet", opts.convert_options.quiet,
                         "Suppress non-error console output");
 
+  // Configure symmetry subcommand
+  auto *symmetry_cmd =
+      app.add_subcommand("symmetry", "Analyze crystal space-group symmetry and k-path");
+  symmetry_cmd
+      ->add_option("input_file", opts.symmetry_options.input_file, "Source structure file path")
+      ->required();
+  symmetry_cmd->add_option("--symprec", opts.symmetry_options.symprec,
+                           "Cartesian symmetry tolerance in Angstroms (default: 1e-5)");
+  symmetry_cmd->add_option("--angle-tol", opts.symmetry_options.angle_tolerance,
+                           "Angle symmetry tolerance in degrees (default: spglib default)");
+  symmetry_cmd->add_flag("--kpath", opts.symmetry_options.show_kpath,
+                         "Print Setyawan-Curtarolo high-symmetry k-path");
+  symmetry_cmd->add_option("--kpath-points", opts.symmetry_options.kpath_points,
+                           "Sampling intervals per k-path segment (default: 20)");
+  symmetry_cmd->add_flag("--wyckoffs", opts.symmetry_options.show_wyckoffs,
+                         "Print Wyckoff letter and equivalent-atom index per atom");
+
   // Parse positional input file
   app.add_option("input_file", opts.input_file, "Input structure/trajectory file");
 
@@ -453,6 +471,11 @@ bool parseArgs(std::span<const char *const> argv, CliOptions &opts) {
 
   if (convert_cmd->parsed()) {
     opts.is_convert_command = true;
+    return true;
+  }
+
+  if (symmetry_cmd->parsed()) {
+    opts.is_symmetry_command = true;
     return true;
   }
 
