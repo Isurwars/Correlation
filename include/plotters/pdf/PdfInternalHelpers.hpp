@@ -10,7 +10,7 @@
 
 #include "math/Precision.hpp"
 #include "plotters/PlotTypes.hpp"
-#include "plotters/pdfgen.h"
+#include <pdfgen.h>
 
 #include <charconv>
 #include <cstdint>

@@ -277,6 +277,7 @@ endif()
 # Vendored third-party libraries
 #-----------------------------------------------------------
 add_subdirectory(third_party/spglib)
+add_subdirectory(third_party/pdfgen)
 
 #-----------------------------------------------------------
 # Targets setup

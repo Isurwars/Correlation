@@ -470,7 +470,8 @@ if(BUILD_GUI)
   FetchContent_Declare(
     nfd
     GIT_REPOSITORY https://github.com/btzy/nativefiledialog-extended.git
-    GIT_TAG        v1.2.1
+    GIT_TAG        v1.4.1
+    GIT_SHALLOW    TRUE
     SYSTEM
     EXCLUDE_FROM_ALL
   )

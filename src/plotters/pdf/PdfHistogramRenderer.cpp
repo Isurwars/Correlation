@@ -12,7 +12,7 @@
 #include "plotters/PlotTypes.hpp"
 #include "plotters/SvgPlotter.hpp"
 #include "plotters/pdf/PdfInternalHelpers.hpp"
-#include "plotters/pdfgen.h"
+#include <pdfgen.h>
 
 #include <algorithm>
 #include <cmath>

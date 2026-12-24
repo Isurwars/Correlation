@@ -218,19 +218,6 @@ if(CORRELATION_ENABLE_LIBTORCH AND Torch_FOUND)
     target_include_directories(mlip_obj PRIVATE ${TORCH_INCLUDE_DIRS})
 endif()
 
-# Vendor: pdfgen C library
-add_library(correlation_pdfgen STATIC
-    plotters/vendor/pdfgen.c
-)
-set_target_properties(correlation_pdfgen PROPERTIES
-    POSITION_INDEPENDENT_CODE ON
-    C_STANDARD 11
-)
-target_include_directories(correlation_pdfgen PUBLIC
-    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
-    $<INSTALL_INTERFACE:include>
-)
-
 # Plotters as an OBJECT library
 set(PLOTTERS_SOURCES
     plotters/ColormapService.cpp
