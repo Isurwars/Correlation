@@ -19,6 +19,7 @@
 #include "math_bindings.hpp"
 #include "mlip_bindings.hpp"
 #include "pipeline_bindings.hpp"
+#include "results_bindings.hpp"
 #include "symmetry_bindings.hpp"
 #include "writer_bindings.hpp"
 
@@ -46,4 +47,5 @@ PYBIND11_MODULE(_correlation, mod) {
   init_writers(mod);
   init_mlip(mod);
   init_symmetry(mod);
+  init_results(mod);
 }

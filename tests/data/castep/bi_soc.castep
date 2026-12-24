@@ -1,0 +1,431 @@
+ Job started on host node02.cluster.int
+ at Mon Dec  7 15:40:17 2026
+
+ +-------------------------------------------------+
+ |                                                 |
+ |      CCC   AA    SSS  TTTTT  EEEEE  PPPP        |
+ |     C     A  A  S       T    E      P   P       |
+ |     C     AAAA   SS     T    EEE    PPPP        |
+ |     C     A  A     S    T    E      P           |
+ |      CCC  A  A  SSS     T    EEEEE  P           |
+ |                                                 |
+ +-------------------------------------------------+
+ |                                                 |
+ | Materials Studio CASTEP version 2025            |
+ | Ab Initio Total Energy Program                  |
+ |                                                 |
+ | Authors:                                        |
+ | M. Segall, M. Probert, C. Pickard, P. Hasnip,   |
+ | S. Clark, K. Refson, J. R. Yates,               |
+ | A. Bartok-Partay, M. Payne                      |
+ |                                                 |
+ | Contributors:                                   |
+ | P. Lindan, P. Haynes, J. White, V. Milman,      |
+ | N. Govind, M. Gibson, P. Tulip, V. Cocula,      |
+ | B. Montanari, D. Quigley, M. Glover,            |
+ | L. Bernasconi, A. Perlov, M. Plummer,           |
+ | E. McNellis, J. Meyer, J. Gale, D. Jochym       |
+ | J. Aarons, B. Walker, R. Gillen, D. Jones       |
+ | T. Green, I. J. Bush, C. J. Armstrong,          |
+ | E. J. Higgins, E. L. Brown, M. S. McFly,        |
+ | J. Wilkins, B-C. Shih, P. J. P. Byrne,          |
+ | R. J. Maurer, J. C. Womack, J. Dziedzic,        |
+ | L. LeBlanc, T. K. Stenczel, J. Kermode,         |
+ | S. Sturniolo, B. Shi, B. Durham, M. Evans,      |
+ | M. J. Smith, A. Tamerus, Z. Hawkhead,           |
+ | V. Ravindran, T. Hollins, S. A. Joyce,          |
+ | R. T. Strong, A. M. Reilly, S. J. Donaldson,    |
+ | J. C. A. Prentice                               |
+ |                                                 |
+ | Copyright (c) 2000 - 2024                       |
+ |                                                 |
+ | Please cite                                     |
+ |                                                 |
+ |     "First principles methods using CASTEP"     |
+ |                                                 |
+ |         Zeitschrift fuer Kristallographie       |
+ |           220(5-6) pp. 567-570 (2005)           |
+ |                                                 |
+ | S. J. Clark, M. D. Segall, C. J. Pickard,       |
+ | P. J. Hasnip, M. J. Probert, K. Refson,         |
+ | M. C. Payne                                     |
+ |                                                 |
+ |       in all publications arising from          |
+ |              your use of CASTEP                 |
+ |                                                 |
+ +-------------------------------------------------+
+ |                                                 |
+ |              http://www.castep.org              |
+ |                                                 |
+ +-------------------------------------------------+
+ 
+ 
+ This version was compiled for linux on Oct 04 2024
+ Code version:    d9c34d9
+ Intel(R) Math Kernel Library Version 2019.0.4 
+ Fundamental constants values: CODATA 2018
+ 
+License checkout of MS_castep successful
+ 
+ Info: number of up-spin electrons is equal to the
+       number of down-spins and spin_polarized=true
+     - consider setting spin_polarized=false.
+ 
+ Atomic calculation performed for Bi:
+ 1s2 2s2 2p6 3s2 3p6 3d10 4s2 4p6 4d10 4f14 5s2 5p6 5d10 6s2 6p3
+ 
+ Converged in 69 iterations to an ae energy of -587218.088 eV
+ 
+   ============================================================                
+   | Pseudopotential Report - Date of generation  7-12-2026   |                
+   ------------------------------------------------------------                
+   | Element: Bi Ionic charge:  5.00 Level of theory: PBE     |                
+   | Atomic Solver: Dirac (FR)                                |                
+   |                                                          |                
+   |               Reference Electronic Structure             |                
+   |         Orbital         Occupation         Energy        |                
+   |          6s1/2            2.000           -0.529         |                
+   |          6p1/2            1.000           -0.220         |                
+   |          6p3/2            2.000           -0.149         |                
+   |                                                          |                
+   |                 Pseudopotential Definition               |                
+   |      Beta    l   2j     e      Rc     scheme   norm      |                
+   |        1     0    1   -0.529   2.202     qc     1        |                
+   |        2     1    3   -0.149   2.202     qc     1        |                
+   |        3     1    1   -0.220   2.202     qc     1        |                
+   |       loc    2    0    0.000   2.202     pn     0        |                
+   |                                                          |                
+   | No charge augmentation                                   |                
+   | Partial core correction Rc = 1.539                       |                
+   ------------------------------------------------------------                
+   | "2|2.2|8|10|11|60N:61N(qc=7)"                            |                
+   ------------------------------------------------------------                
+   |      Author: Chris J. Pickard, Cambridge University      |                
+   ============================================================                
+ 
+ Pseudo atomic calculation performed for Bi 6s2 6p3
+ 
+ Converged in 17 iterations to a total energy of -689.6869 eV
+ Calculation parallelised over 8 processes.
+ Data is distributed by G-vector(8-way)
+
+ ************************************ Title ************************************
+ 
+
+ ***************************** General Parameters ******************************
+  
+ output verbosity                               : normal  (1)
+ write checkpoint data to                       : case_a_otfg5_soc.check
+ type of calculation                            : single point energy
+ stress calculation                             : on
+ density difference calculation                 : off
+ electron localisation func (ELF) calculation   : off
+ Hirshfeld analysis                             : off
+ polarisation (Berry phase) analysis            : off
+ molecular orbital projected DOS                : off
+ deltaSCF calculation                           : off
+ unlimited duration calculation
+ timing information                             : on
+ memory usage estimate                          : on
+ write extra output files                       : on
+ write final potential to formatted file        : off
+ write final density to formatted file          : off
+ write BibTeX reference list                    : on
+ write OTFG pseudopotential files               : on
+ write electrostatic potential file             : off
+ write bands file                               : on
+ checkpoint writing                             : off
+  
+ output         length unit                     : A
+ output           mass unit                     : amu
+ output           time unit                     : ps
+ output         charge unit                     : e
+ output           spin unit                     : hbar/2
+ output         energy unit                     : eV
+ output          force unit                     : eV/A
+ output       velocity unit                     : A/ps
+ output       pressure unit                     : GPa
+ output     inv_length unit                     : 1/A
+ output      frequency unit                     : cm-1
+ output force constant unit                     : eV/A**2
+ output         volume unit                     : A**3
+ output   IR intensity unit                     : (D/A)**2/amu
+ output         dipole unit                     : D
+ output         efield unit                     : eV/A/e
+ output        entropy unit                     : J/mol/K
+ output    efield chi2 unit                     : pm/V
+  
+ wavefunctions paging                           : none
+ random number generator seed                   :  154029075
+ data distribution                              : optimal for this architecture
+ optimization strategy                          : maximize speed(+++)
+
+ *********************** Exchange-Correlation Parameters ***********************
+  
+ using functional                               : Perdew Burke Ernzerhof
+ relativistic treatment                         : DIRAC
+ DFT+D: Semi-empirical dispersion correction    : off
+
+ ************************* Pseudopotential Parameters **************************
+  
+ pseudopotential representation                 : reciprocal space
+ <beta|phi> representation                      : reciprocal space
+ spin-orbit coupling                            : on
+
+ **************************** Basis Set Parameters *****************************
+  
+ plane wave basis set cut-off                   :   480.0000   eV
+ size of standard grid                          :     2.0000
+ size of   fine   gmax                          :    22.4486   1/A
+ finite basis set correction                    : none
+
+ **************************** Electronic Parameters ****************************
+  
+ number of  electrons                           :  40.00    
+ net charge of system                           :  0.000    
+ treating system as non-collinear spin
+ number of bands                                :         56
+
+ ********************* Electronic Minimization Parameters **********************
+  
+ Method: Treating system as metallic with density mixing treatment of electrons,
+         and number of  SD  steps               :          1
+         and number of  CG  steps               :          4
+  
+ total energy / atom convergence tol.           : 0.1000E-05   eV
+ eigen-energy convergence tolerance             : 0.1429E-06   eV
+ max force / atom convergence tol.              : ignored
+ convergence tolerance window                   :          3   cycles
+ max. number of SCF cycles                      :        150
+ number of fixed-spin iterations                :         10
+ smearing scheme                                : Gaussian
+ smearing width                                 : 0.1000       eV
+ Fermi energy convergence tolerance             : 0.2721E-13   eV
+ periodic dipole correction                     : NONE
+
+ ************************** Density Mixing Parameters **************************
+  
+ density-mixing scheme                          : Pulay
+ max. length of mixing history                  :         20
+ charge density mixing amplitude                : 0.2000    
+   spin density mixing amplitude                : 0.8000    
+ cut-off energy for mixing                      :  480.0       eV
+
+ *********************** Population Analysis Parameters ************************
+  
+ Population analysis output                     : summary and pdos components
+ Partial DOS weights calculated
+
+ *******************************************************************************
+  
+ 
+                           -------------------------------
+                                      Unit Cell
+                           -------------------------------
+        Real Lattice(A)                      Reciprocal Lattice(1/A)
+     6.5800000     0.0000000     0.0000000        0.954891384  -0.000000000  -0.000000000
+     0.0000000     6.5800000     0.0000000        0.000000000   0.954891384  -0.000000000
+     0.0000000     0.0000000     6.5800000        0.000000000   0.000000000   0.954891384
+ 
+                       Lattice parameters(A)       Cell Angles
+                    a =      6.580000          alpha =   90.000000
+                    b =      6.580000          beta  =   90.000000
+                    c =      6.580000          gamma =   90.000000
+ 
+                       Current cell volume =           284.890312       A**3
+                                   density =             5.868374   AMU/A**3
+                                           =             9.744665     g/cm^3
+ 
+                           -------------------------------
+                                     Cell Contents
+                           -------------------------------
+                         Total number of ions in cell =    8
+                      Total number of species in cell =    1
+                        Max number of any one species =    8
+ 
+            xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+            x  Element    Atom        Fractional coordinates of atoms  x
+            x            Number           u          v          w      x
+            x----------------------------------------------------------x
+            x  Bi           1         0.000000   0.000000   0.000000   x 
+            x  Bi           2         0.000000   0.500000   0.500000   x 
+            x  Bi           3         0.500000   0.000000   0.500000   x 
+            x  Bi           4         0.500000   0.500000   0.000000   x 
+            x  Bi           5         0.250000   0.250000   0.250000   x 
+            x  Bi           6         0.250000   0.750000   0.750000   x 
+            x  Bi           7         0.750000   0.250000   0.750000   x 
+            x  Bi           8         0.750000   0.750000   0.250000   x 
+            xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+ 
+ 
+                         No user defined ionic velocities
+ 
+                           -------------------------------
+                                   Details of Species
+                           -------------------------------
+ 
+                               Mass of species in AMU
+                                    Bi  208.9803800
+ 
+                          Electric Quadrupole Moment (Barn)
+                                    Bi   -0.5160000 Isotope 209
+ 
+                          Files used for pseudopotentials:
+                                    Bi 2|2.2|8|10|11|60N:61N(qc=7)
+ 
+                           -------------------------------
+                              k-Points For BZ Sampling
+                           -------------------------------
+                       MP grid size for SCF calculation is  1  1  1
+                            with an offset of   0.000  0.000  0.000
+                       Number of kpoints used =             1
+ 
+                           -------------------------------
+                               Symmetry and Constraints
+                           -------------------------------
+ 
+                      Cell is a supercell containing 4 primitive cells
+                      Maximum deviation from symmetry =  0.00000         ANG
+ 
+                      Number of symmetry operations   =           1
+                      Number of ionic constraints     =           3
+                      Point group of crystal =     1: C1, 1, 1
+                      Space group of crystal =   227: Fd-3m, F 4d 2 3 -1d
+ 
+             Set iprint > 1 for details on symmetry rotations/translations
+ 
+                         Centre of mass is constrained
+             Set iprint > 2 for details of linear ionic constraints
+ 
+                         Number of cell constraints= 6
+                         Cell constraints are:  0 0 0 0 0 0
+ 
+                         External pressure/stress (GPa)
+                          0.00000   0.00000   0.00000
+                                    0.00000   0.00000
+                                              0.00000
+ 
++---------------- MEMORY AND SCRATCH DISK ESTIMATES PER PROCESS --------------+
+|                                                     Memory          Disk    |
+| Baseline code, static data and system overhead     9979.0 MB         0.0 MB |
+| BLAS internal memory storage                          0.0 MB         0.0 MB |
+| Model and support data                               21.9 MB         0.0 MB |
+| Electronic energy minimisation requirements          14.4 MB         0.0 MB |
+| Force calculation requirements                        1.5 MB         0.0 MB |
+| Stress calculation requirements                       1.7 MB         0.0 MB |
+|                                               ----------------------------- |
+| Approx. total storage required per process        10015.2 MB         0.0 MB |
+|                                                                             |
+| Requirements will fluctuate during execution and may exceed these estimates |
++-----------------------------------------------------------------------------+
+Calculating approximate eigenstates for fixed initial Hamiltonian
+Cut-off for approx. calculation is  282.421 eV
+Resetting cut-off to  480.000 eV
+Calculating total energy with cut-off of  480.000 eV.
+------------------------------------------------------------------------ <-- SCF
+SCF loop      Energy           Fermi           Energy gain       Timer   <-- SCF
+                               energy          per atom          (sec)   <-- SCF
+------------------------------------------------------------------------ <-- SCF
+Initial  -5.02781021E+003  0.00000000E+000                         8.63  <-- SCF
+      1  -5.50768808E+003 -3.87581260E+001   5.99847339E+001       9.46  <-- SCF
+      2  -5.53862237E+003 -3.97937941E+001   3.86678568E+000      10.12  <-- SCF
+      3  -5.54095441E+003 -3.98138730E+001   2.91505101E-001      10.80  <-- SCF
+      4  -5.54094957E+003 -3.97956141E+001  -6.04575077E-004      11.58  <-- SCF
+      5  -5.54078977E+003 -3.97189759E+001  -1.99747286E-002      12.28  <-- SCF
+      6  -5.54097330E+003 -3.97031222E+001   2.29409961E-002      12.97  <-- SCF
+      7  -5.54106253E+003 -3.97019186E+001   1.11533844E-002      13.77  <-- SCF
+      8  -5.54166055E+003 -3.96963930E+001   7.47528670E-002      14.28  <-- SCF
+      9  -5.54155023E+003 -3.96867889E+001  -1.37894107E-002      14.99  <-- SCF
+     10  -5.54168127E+003 -3.96915753E+001   1.63789823E-002      15.49  <-- SCF
+     11  -5.54168135E+003 -3.96912098E+001   1.07787467E-005      16.24  <-- SCF
+     12  -5.54168100E+003 -3.96841659E+001  -4.39295805E-005      16.77  <-- SCF
+     13  -5.54168180E+003 -3.96899149E+001   9.94566944E-005      17.39  <-- SCF
+     14  -5.54168151E+003 -3.96891938E+001  -3.64395235E-005      17.99  <-- SCF
+     15  -5.54168141E+003 -3.96875565E+001  -1.25215694E-005      18.58  <-- SCF
+     16  -5.54168151E+003 -3.96874898E+001   1.30740798E-005      19.13  <-- SCF
+     17  -5.54168162E+003 -3.96877130E+001   1.33005892E-005      19.66  <-- SCF
+     18  -5.54168171E+003 -3.96878460E+001   1.15955888E-005      20.15  <-- SCF
+     19  -5.54168179E+003 -3.96875678E+001   9.94940918E-006      20.59  <-- SCF
+     20  -5.54168192E+003 -3.96875592E+001   1.65274469E-005      21.20  <-- SCF
+     21  -5.54168203E+003 -3.96875063E+001   1.41921048E-005      21.72  <-- SCF
+     22  -5.54168197E+003 -3.96875128E+001  -8.01329891E-006      22.07  <-- SCF
+     23  -5.54168209E+003 -3.96874934E+001   1.44864932E-005      22.41  <-- SCF
+     24  -5.54168234E+003 -3.96874347E+001   3.23292462E-005      23.05  <-- SCF
+     25  -5.54168266E+003 -3.96873353E+001   3.89499047E-005      23.70  <-- SCF
+     26  -5.54168291E+003 -3.96872128E+001   3.10849403E-005      24.36  <-- SCF
+     27  -5.54168294E+003 -3.96874359E+001   4.27840598E-006      24.76  <-- SCF
+     28  -5.54168344E+003 -3.96869391E+001   6.24931229E-005      25.26  <-- SCF
+     29  -5.54168348E+003 -3.96871867E+001   5.03167735E-006      25.97  <-- SCF
+     30  -5.54168355E+003 -3.96872093E+001   8.40836525E-006      26.51  <-- SCF
+     31  -5.54168369E+003 -3.96870571E+001   1.74812700E-005      27.12  <-- SCF
+     32  -5.54168378E+003 -3.96874268E+001   1.20617340E-005      27.72  <-- SCF
+     33  -5.54168388E+003 -3.96871502E+001   1.14667588E-005      28.35  <-- SCF
+     34  -5.54168384E+003 -3.96876782E+001  -4.78356372E-006      28.88  <-- SCF
+     35  -5.54168389E+003 -3.96875550E+001   6.81161857E-006      29.48  <-- SCF
+     36  -5.54168391E+003 -3.96875876E+001   2.15052877E-006      29.98  <-- SCF
+     37  -5.54168391E+003 -3.96875636E+001   5.11547904E-007      30.36  <-- SCF
+     38  -5.54168391E+003 -3.96876067E+001   1.99389896E-007      30.70  <-- SCF
+------------------------------------------------------------------------ <-- SCF
+ 
+2*Integrated Spin Density (Sx,Sy,Sz) =           -0.150298E-02   0.130118        7.15870     hbar/2
+2*Integrated |Spin Density| (|Sx|,|Sy|,|Sz|) =    0.463365       0.479338        7.15870     hbar/2
+Final energy, E             =  -5541.644809091     eV
+Final free energy (E-TS)    =  -5541.683914117     eV
+(energies not corrected for finite basis set)
+ 
+NB est. 0K energy (E-0.5TS)      =  -5541.664361604     eV
+ 
+ 
+ ************************** Forces **************************
+ *                                                          *
+ *               Cartesian components (eV/A)                *
+ * -------------------------------------------------------- *
+ *                         x            y            z      *
+ *                                                          *
+ * Bi              1      0.00199      0.00067     -0.00020 *
+ * Bi              2      0.00087      0.00084     -0.00006 *
+ * Bi              3     -0.00094      0.00068     -0.00070 *
+ * Bi              4     -0.00185     -0.00145      0.00199 *
+ * Bi              5     -0.00016      0.00032     -0.00046 *
+ * Bi              6      0.00066     -0.00009      0.00030 *
+ * Bi              7     -0.00003      0.00078     -0.00040 *
+ * Bi              8     -0.00054     -0.00175     -0.00047 *
+ *                                                          *
+ ************************************************************
+ 
+ ***************** Stress Tensor *****************
+ *                                               *
+ *          Cartesian components (GPa)           *
+ * --------------------------------------------- *
+ *             x             y             z     *
+ *                                               *
+ *  x    -16.535217      0.000405     -0.000664  *
+ *  y      0.000405    -16.522070      0.066830  *
+ *  z     -0.000664      0.066830    -18.511235  *
+ *                                               *
+ *  Pressure:   17.1895                          *
+ *                                               *
+ *************************************************
+ 
+ Pseudo atomic calculation performed for Bi 6s2 6p3
+ 
+ Converged in 17 iterations to a total energy of -689.6869 eV
+All bands spilling parameter for spin component 1 = 5.11%
+ 
+ A BibTeX formatted list of references used in this run has been written to 
+ case_a_otfg5_soc.bib
+ 
+Initialisation time =      2.84 s
+Calculation time    =     23.33 s
+Finalisation time   =      0.02 s
+Total time          =     26.19 s
+Peak Memory Use     = 10374960 kB
+ 
+Overall parallel efficiency rating: Satisfactory (60%)
+ 
+Data was distributed by:-
+G-vector (8-way); efficiency rating: Satisfactory (60%)
+ 
+Parallel notes:
+1) Calculation only took 31.2 s, so efficiency estimates may be inaccurate.
+High Water Mark     = 261088 kB

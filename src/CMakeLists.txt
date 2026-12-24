@@ -301,6 +301,12 @@ add_library(correlation_lib STATIC
     core/symmetry/SymmetryService.cpp
     core/kspace/KPathGenerator.cpp
     results/CalculationResult.cpp
+    results/parsers/ResultParserFactory.cpp
+    results/parsers/CastepOutputParser.cpp
+    results/parsers/CastepBandsParser.cpp
+    results/parsers/CastepPdosParser.cpp
+    results/parsers/CastepPhononParser.cpp
+    results/parsers/CastepDensityReader.cpp
     analysis/DistributionFunctions.cpp
     analysis/PerFrameDistributionStore.cpp
     analysis/DistributionPostProcessor.cpp

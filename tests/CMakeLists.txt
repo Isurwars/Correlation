@@ -28,6 +28,7 @@ add_executable(correlation_unit_tests
     unit/core/KPathGeneratorTests.cpp
     unit/core/VolumetricGridTests.cpp
     unit/results/CalculationResultTests.cpp
+    unit/results/CastepParsersTests.cpp
     unit/readers/FileReaderTests.cpp
     unit/readers/MalformedInputTests.cpp
     unit/writers/WriterTests.cpp

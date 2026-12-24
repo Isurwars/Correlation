@@ -1,0 +1,151 @@
+/**
+ * @file ResultParserFactory.cpp
+ * @brief Implementation of ResultParserFactory and directory-level calculation aggregation.
+ * @copyright Copyright © 2013-2026 Isaías Rodríguez (isurwars@gmail.com)
+ * @par License
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+#include "results/parsers/ResultParserFactory.hpp"
+
+#include "results/parsers/CastepBandsParser.hpp"
+#include "results/parsers/CastepDensityReader.hpp"
+#include "results/parsers/CastepOutputParser.hpp"
+#include "results/parsers/CastepPdosParser.hpp"
+#include "results/parsers/CastepPhononParser.hpp"
+
+#include <algorithm>
+#include <cctype>
+#include <string>
+#include <vector>
+
+namespace correlation::results::parsers {
+
+namespace {
+
+[[nodiscard]] std::string lowerExtension(const std::filesystem::path &path) {
+  std::string ext = path.extension().string();
+  std::ranges::transform(ext, ext.begin(),
+                         [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+  return ext;
+}
+
+[[nodiscard]] int filePriority(const std::filesystem::path &path) {
+  const std::string ext = lowerExtension(path);
+  if (ext == ".castep") {
+    return 0;
+  }
+  if (ext == ".bands") {
+    return 1;
+  }
+  if (ext == ".pdos_weights" || ext == ".pdos_bin") {
+    return 2;
+  }
+  if (ext == ".phonon" || ext == ".phonon_dos") {
+    return 3;
+  }
+  return 4;
+}
+
+} // namespace
+
+ResultParserFactory::ResultParserFactory() {
+  registerParser(std::make_unique<CastepOutputParser>());
+  registerParser(std::make_unique<CastepBandsParser>());
+  registerParser(std::make_unique<CastepPdosParser>());
+  registerParser(std::make_unique<CastepPhononParser>());
+  registerParser(std::make_unique<CastepDensityReader>());
+}
+
+ResultParserFactory &ResultParserFactory::instance() {
+  static ResultParserFactory factory;
+  return factory;
+}
+
+void ResultParserFactory::registerParser(std::unique_ptr<IResultParser> parser) {
+  if (!parser) {
+    return;
+  }
+  const bool exists = std::ranges::any_of(
+      parsers_, [&](const auto &existing) { return existing->name() == parser->name(); });
+  if (!exists) {
+    parsers_.push_back(std::move(parser));
+  }
+}
+
+const IResultParser *
+ResultParserFactory::findParser(const std::filesystem::path &path) const noexcept {
+  for (const auto &parser : parsers_) {
+    if (parser->canParse(path)) {
+      return parser.get();
+    }
+  }
+  return nullptr;
+}
+
+std::expected<CalculationResult, std::string>
+ResultParserFactory::parseFile(const std::filesystem::path &path) const {
+  if (!std::filesystem::exists(path)) {
+    return std::unexpected("ResultParserFactory::parseFile: file does not exist: " + path.string());
+  }
+  const IResultParser *parser = findParser(path);
+  if (parser == nullptr) {
+    return std::unexpected("ResultParserFactory::parseFile: no parser registered for " +
+                           path.string());
+  }
+  return parser->parse(path);
+}
+
+std::expected<CalculationResult, std::string>
+ResultParserFactory::parseDirectory(const std::filesystem::path &dir, std::string_view seed) const {
+  if (!std::filesystem::is_directory(dir)) {
+    return std::unexpected("ResultParserFactory::parseDirectory: not a directory: " + dir.string());
+  }
+
+  std::vector<std::filesystem::path> candidates;
+  for (const auto &entry : std::filesystem::directory_iterator(dir)) {
+    if (!entry.is_regular_file()) {
+      continue;
+    }
+    const auto &p = entry.path();
+    if (!seed.empty() && p.stem().string() != seed) {
+      continue;
+    }
+    if (findParser(p) != nullptr) {
+      candidates.push_back(p);
+    }
+  }
+
+  if (candidates.empty()) {
+    return std::unexpected("ResultParserFactory::parseDirectory: no supported output files found.");
+  }
+
+  std::ranges::sort(candidates, [](const auto &lhs, const auto &rhs) {
+    const int pl = filePriority(lhs);
+    const int pr = filePriority(rhs);
+    if (pl != pr) {
+      return pl < pr;
+    }
+    return lhs.filename().string() < rhs.filename().string();
+  });
+
+  CalculationResult merged;
+  merged.source_path = dir.string();
+  for (const auto &file : candidates) {
+    const IResultParser *parser = findParser(file);
+    if (parser == nullptr) {
+      continue;
+    }
+    if (merged.origin == CodeOrigin::Unknown) {
+      merged.origin = parser->origin();
+    }
+    auto status = parser->parseInto(file, merged);
+    if (!status) {
+      return std::unexpected("Failed parsing " + file.filename().string() + ": " + status.error());
+    }
+  }
+
+  return merged;
+}
+
+} // namespace correlation::results::parsers
