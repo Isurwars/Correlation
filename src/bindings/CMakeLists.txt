@@ -15,6 +15,7 @@ if(BUILD_PYTHON_BINDINGS)
         mlip_phonon_bindings.cpp
         symmetry_bindings.cpp
         results_bindings.cpp
+        electronic_phonon_bindings.cpp
     )
 
     # Keep backward compatibility: the library file is named _correlation.so/.pyd

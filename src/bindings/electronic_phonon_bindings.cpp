@@ -1,0 +1,233 @@
+/**
+ * @file electronic_phonon_bindings.cpp
+ * @brief Pybind11 bindings for BandGapCalculator, DosAnalyzer, BandStructureAnalyzer,
+ *        PhononThermodynamics, PhononSpectrumAnalyzer, and PhononModeAnimator.
+ * @copyright Copyright © 2013-2026 Isaías Rodríguez (isurwars@gmail.com)
+ * @par License
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+#include "electronic_phonon_bindings.hpp"
+
+#include "calculators/electronic/BandGapCalculator.hpp"
+#include "calculators/electronic/BandStructureAnalyzer.hpp"
+#include "calculators/electronic/DosAnalyzer.hpp"
+#include "calculators/phonon/PhononModeAnimator.hpp"
+#include "calculators/phonon/PhononSpectrumAnalyzer.hpp"
+#include "calculators/phonon/PhononThermodynamics.hpp"
+
+#include <pybind11/numpy.h>
+#include <pybind11/stl.h>
+
+#include <stdexcept>
+#include <string>
+
+namespace py = pybind11;
+
+namespace {
+
+using namespace correlation::calculators::electronic;
+using namespace correlation::calculators::phonon;
+
+void bindElectronicAnalyzers(const py::module_ &mod) {
+  py::enum_<BroadeningKind>(mod, "BroadeningKind")
+      .value("Gaussian", BroadeningKind::Gaussian)
+      .value("Lorentzian", BroadeningKind::Lorentzian);
+
+  py::class_<BandExtremum>(mod, "BandExtremum")
+      .def_readonly("energy_ev", &BandExtremum::energy_ev)
+      .def_readonly("spin", &BandExtremum::spin)
+      .def_readonly("kpoint_index", &BandExtremum::kpoint_index)
+      .def_readonly("band_index", &BandExtremum::band_index)
+      .def_readonly("kpoint_coords", &BandExtremum::kpoint_coords);
+
+  py::class_<BandGapResult>(mod, "BandGapResult")
+      .def_readonly("is_metal", &BandGapResult::is_metal)
+      .def_readonly("is_direct", &BandGapResult::is_direct)
+      .def_readonly("band_gap_ev", &BandGapResult::band_gap_ev)
+      .def_readonly("direct_gap_ev", &BandGapResult::direct_gap_ev)
+      .def_readonly("fermi_energy_ev", &BandGapResult::fermi_energy_ev)
+      .def_readonly("vbm", &BandGapResult::vbm)
+      .def_readonly("cbm", &BandGapResult::cbm)
+      .def_readonly("direct_gap_kpoint_index", &BandGapResult::direct_gap_kpoint_index);
+
+  py::class_<BandGapCalculator>(mod, "BandGapCalculator")
+      .def_static(
+          "calculate",
+          [](const correlation::results::ElectronicBands &bands, double tol) {
+            const py::gil_scoped_release release;
+            auto res = BandGapCalculator::calculate(bands, tol);
+            if (!res) {
+              throw std::runtime_error(res.error());
+            }
+            return *res;
+          },
+          py::arg("bands"), py::arg("fermi_tol_ev") = 1e-4);
+
+  py::class_<DosSettings>(mod, "DosSettings")
+      .def(py::init<>())
+      .def_readwrite("energy_min_ev", &DosSettings::energy_min_ev)
+      .def_readwrite("energy_max_ev", &DosSettings::energy_max_ev)
+      .def_readwrite("energy_step_ev", &DosSettings::energy_step_ev)
+      .def_readwrite("sigma_ev", &DosSettings::sigma_ev)
+      .def_readwrite("kernel", &DosSettings::kernel)
+      .def_readwrite("align_fermi", &DosSettings::align_fermi);
+
+  py::class_<DosResult>(mod, "DosResult")
+      .def_readonly("energies_ev", &DosResult::energies_ev)
+      .def_readonly("total_dos", &DosResult::total_dos)
+      .def_readonly("spin_up_dos", &DosResult::spin_up_dos)
+      .def_readonly("spin_down_dos", &DosResult::spin_down_dos)
+      .def_readonly("integrated_dos", &DosResult::integrated_dos)
+      .def_readonly("element_pdos", &DosResult::element_pdos)
+      .def_readonly("orbital_pdos", &DosResult::orbital_pdos)
+      .def_readonly("element_orbital_pdos", &DosResult::element_orbital_pdos)
+      .def_readonly("fermi_energy_ev", &DosResult::fermi_energy_ev);
+
+  py::class_<DosAnalyzer>(mod, "DosAnalyzer")
+      .def_static(
+          "calculate",
+          [](const correlation::results::ElectronicBands &bands, const DosSettings &settings,
+             const correlation::results::PdosWeights *pdos, const correlation::core::Cell *cell) {
+            const py::gil_scoped_release release;
+            auto res = DosAnalyzer::calculate(bands, settings, pdos, cell);
+            if (!res) {
+              throw std::runtime_error(res.error());
+            }
+            return *res;
+          },
+          py::arg("bands"), py::arg("settings") = DosSettings{}, py::arg("pdos") = nullptr,
+          py::arg("cell") = nullptr)
+      .def_static("band_center", &DosAnalyzer::bandCenter, py::arg("energies_ev"),
+                  py::arg("dos_values"), py::arg("e_min") = -1e9, py::arg("e_max") = 1e9);
+
+  py::class_<EffectiveMassResult>(mod, "EffectiveMassResult")
+      .def_readonly("effective_mass_me", &EffectiveMassResult::effective_mass_me)
+      .def_readonly("curvature_ev_a2", &EffectiveMassResult::curvature_ev_a2)
+      .def_readonly("spin", &EffectiveMassResult::spin)
+      .def_readonly("band_index", &EffectiveMassResult::band_index)
+      .def_readonly("kpoint_index", &EffectiveMassResult::kpoint_index);
+
+  py::class_<BandStructureData>(mod, "BandStructureData")
+      .def_readonly("k_distances", &BandStructureData::k_distances)
+      .def_readonly("tick_positions", &BandStructureData::tick_positions)
+      .def_readonly("num_spins", &BandStructureData::num_spins)
+      .def_readonly("num_kpoints", &BandStructureData::num_kpoints)
+      .def_readonly("num_bands", &BandStructureData::num_bands)
+      .def_readonly("fermi_energy_ev", &BandStructureData::fermi_energy_ev)
+      .def_readonly("fat_band_weights", &BandStructureData::fat_band_weights)
+      .def_readonly("gap", &BandStructureData::gap)
+      .def("energy", &BandStructureData::energy);
+
+  py::class_<BandStructureAnalyzer>(mod, "BandStructureAnalyzer")
+      .def_static(
+          "analyze",
+          [](const correlation::results::ElectronicBands &bands, const correlation::core::Cell &cell,
+             bool align_fermi, const correlation::core::kspace::KPath *kpath,
+             const correlation::results::PdosWeights *pdos) {
+            const py::gil_scoped_release release;
+            auto res = BandStructureAnalyzer::analyze(bands, cell, align_fermi, kpath, pdos);
+            if (!res) {
+              throw std::runtime_error(res.error());
+            }
+            return *res;
+          },
+          py::arg("bands"), py::arg("cell"), py::arg("align_fermi") = true,
+          py::arg("kpath") = nullptr, py::arg("pdos") = nullptr)
+      .def_static(
+          "effective_mass",
+          [](const BandStructureData &bs, int spin, int band_idx, int kpt_idx) {
+            auto res = BandStructureAnalyzer::effectiveMass(bs, spin, band_idx, kpt_idx);
+            if (!res) {
+              throw std::runtime_error(res.error());
+            }
+            return *res;
+          },
+          py::arg("band_structure"), py::arg("spin"), py::arg("band_index"),
+          py::arg("kpoint_index"));
+}
+
+void bindPhononAnalyzers(const py::module_ &mod) {
+  py::class_<ThermoPoint>(mod, "ThermoPoint")
+      .def_readonly("temperature_k", &ThermoPoint::temperature_k)
+      .def_readonly("free_energy_ev", &ThermoPoint::free_energy_ev)
+      .def_readonly("entropy_ev_per_k", &ThermoPoint::entropy_ev_per_k)
+      .def_readonly("heat_capacity_ev_per_k", &ThermoPoint::heat_capacity_ev_per_k)
+      .def_readonly("heat_capacity_j_per_mol_k", &ThermoPoint::heat_capacity_j_per_mol_k);
+
+  py::class_<PhononThermoResult>(mod, "PhononThermoResult")
+      .def_readonly("zero_point_energy_ev", &PhononThermoResult::zero_point_energy_ev)
+      .def_readonly("skipped_modes", &PhononThermoResult::skipped_modes)
+      .def_readonly("points", &PhononThermoResult::points);
+
+  py::class_<PhononThermodynamics>(mod, "PhononThermodynamics")
+      .def_static(
+          "calculate",
+          [](const correlation::results::PhononData &phonons, const std::vector<double> &temps,
+             double cutoff) {
+            const py::gil_scoped_release release;
+            auto res = PhononThermodynamics::calculate(phonons, temps, cutoff);
+            if (!res) {
+              throw std::runtime_error(res.error());
+            }
+            return *res;
+          },
+          py::arg("phonons"), py::arg("temperatures_k"), py::arg("freq_cutoff_cm1") = 1.0);
+
+  py::class_<PhononSpectrumSettings>(mod, "PhononSpectrumSettings")
+      .def(py::init<>())
+      .def_readwrite("freq_min_cm1", &PhononSpectrumSettings::freq_min_cm1)
+      .def_readwrite("freq_max_cm1", &PhononSpectrumSettings::freq_max_cm1)
+      .def_readwrite("freq_step_cm1", &PhononSpectrumSettings::freq_step_cm1)
+      .def_readwrite("sigma_cm1", &PhononSpectrumSettings::sigma_cm1)
+      .def_readwrite("kernel", &PhononSpectrumSettings::kernel);
+
+  py::class_<PhononSpectrumResult>(mod, "PhononSpectrumResult")
+      .def_readonly("frequencies_cm1", &PhononSpectrumResult::frequencies_cm1)
+      .def_readonly("phonon_dos", &PhononSpectrumResult::phonon_dos)
+      .def_readonly("ir_spectrum", &PhononSpectrumResult::ir_spectrum)
+      .def_readonly("raman_spectrum", &PhononSpectrumResult::raman_spectrum);
+
+  py::class_<PhononSpectrumAnalyzer>(mod, "PhononSpectrumAnalyzer")
+      .def_static(
+          "calculate",
+          [](const correlation::results::PhononData &phonons,
+             const PhononSpectrumSettings &settings) {
+            const py::gil_scoped_release release;
+            auto res = PhononSpectrumAnalyzer::calculate(phonons, settings);
+            if (!res) {
+              throw std::runtime_error(res.error());
+            }
+            return *res;
+          },
+          py::arg("phonons"), py::arg("settings") = PhononSpectrumSettings{});
+
+  py::class_<ModeAnimationSettings>(mod, "ModeAnimationSettings")
+      .def(py::init<>())
+      .def_readwrite("qpoint_index", &ModeAnimationSettings::qpoint_index)
+      .def_readwrite("mode_index", &ModeAnimationSettings::mode_index)
+      .def_readwrite("amplitude_a", &ModeAnimationSettings::amplitude_a)
+      .def_readwrite("num_frames", &ModeAnimationSettings::num_frames)
+      .def_readwrite("supercell", &ModeAnimationSettings::supercell);
+
+  py::class_<PhononModeAnimator>(mod, "PhononModeAnimator")
+      .def_static(
+          "animate",
+          [](const correlation::core::Cell &cell, const correlation::results::PhononData &phonons,
+             const ModeAnimationSettings &settings) {
+            const py::gil_scoped_release release;
+            auto res = PhononModeAnimator::animate(cell, phonons, settings);
+            if (!res) {
+              throw std::runtime_error(res.error());
+            }
+            return std::move(*res);
+          },
+          py::arg("cell"), py::arg("phonons"), py::arg("settings") = ModeAnimationSettings{});
+}
+
+} // namespace
+
+void init_electronic_phonon(pybind11::module_ &mod) {
+  bindElectronicAnalyzers(mod);
+  bindPhononAnalyzers(mod);
+}

@@ -49,35 +49,38 @@ TEST(CastepParsersTests, ParsesSiliconDirectoryEndToEnd) {
   ASSERT_TRUE(res->total_energy_ev.has_value());
   EXPECT_NEAR(*res->total_energy_ev, -441.9208875716, 1e-6);
 
-  ASSERT_TRUE(res->hasTrajectory());
-  ASSERT_EQ(res->trajectory->getFrameCount(), 1U);
-  EXPECT_EQ(res->trajectory->getFrame(0).atomCount(), 2U);
+  ASSERT_TRUE(res->trajectory.has_value());
+  const auto &traj = res->trajectory.value();
+  ASSERT_EQ(traj.getFrameCount(), 1U);
+  EXPECT_EQ(traj.getFrame(0).atomCount(), 2U);
   EXPECT_EQ(res->forces_ev_a.size(), 2U);
   EXPECT_TRUE(res->stress.has_value());
   EXPECT_EQ(res->mulliken_charges.size(), 2U);
   ASSERT_FALSE(res->ionic_history.empty());
   EXPECT_GE(res->ionic_history.front().scf_steps.size(), 5U);
 
-  ASSERT_TRUE(res->hasBands());
-  EXPECT_EQ(res->bands->num_kpoints, 172);
-  EXPECT_EQ(res->bands->num_spins, 1);
-  EXPECT_EQ(res->bands->num_bands, 6);
-  EXPECT_NEAR(res->bands->num_electrons, 8.0, 1e-6);
-  const double wsum = std::accumulate(res->bands->kpoint_weights.begin(),
-                                      res->bands->kpoint_weights.end(), 0.0);
+  ASSERT_TRUE(res->bands.has_value());
+  const auto &bands = res->bands.value();
+  EXPECT_EQ(bands.num_kpoints, 172);
+  EXPECT_EQ(bands.num_spins, 1);
+  EXPECT_EQ(bands.num_bands, 6);
+  EXPECT_NEAR(bands.num_electrons, 8.0, 1e-6);
+  const double wsum =
+      std::accumulate(bands.kpoint_weights.begin(), bands.kpoint_weights.end(), 0.0);
   EXPECT_NEAR(wsum, 1.0, 1e-6);
   // First eigenvalue at k=0 (Hartree -> eV): -0.26861477 * 27.211386245988 = -7.30938 eV
-  EXPECT_NEAR(res->bands->eigenvalue(0, 0, 0), -0.26861477 * 27.211386245988, 1e-4);
+  EXPECT_NEAR(bands.eigenvalue(0, 0, 0), -0.26861477 * 27.211386245988, 1e-4);
 
-  ASSERT_TRUE(res->hasPdos());
-  EXPECT_EQ(res->pdos->num_kpoints, 172);
-  EXPECT_EQ(res->pdos->num_spins, 1);
-  EXPECT_EQ(res->pdos->num_bands, 6);
-  EXPECT_GT(res->pdos->num_orbitals, 0);
+  ASSERT_TRUE(res->pdos.has_value());
+  const auto &pdos = res->pdos.value();
+  EXPECT_EQ(pdos.num_kpoints, 172);
+  EXPECT_EQ(pdos.num_spins, 1);
+  EXPECT_EQ(pdos.num_bands, 6);
+  EXPECT_GT(pdos.num_orbitals, 0);
   // Sum of PDOS weights over all orbitals for band 0 at k=0 should be close to 1.0.
   double orb_sum = 0.0;
-  for (int o = 0; o < res->pdos->num_orbitals; ++o) {
-    orb_sum += res->pdos->weight(0, 0, 0, o);
+  for (int orb = 0; orb < pdos.num_orbitals; ++orb) {
+    orb_sum += pdos.weight(0, 0, 0, orb);
   }
   EXPECT_NEAR(orb_sum, 1.0, 0.15);
 }
@@ -100,15 +103,15 @@ TEST(CastepParsersTests, ParsesMgOAndCuAndBiSocAndCellulosePdosBin) {
 
   const auto bi_soc = ResultParserFactory::instance().parseDirectory(dir, "bi_soc");
   ASSERT_TRUE(bi_soc.has_value()) << bi_soc.error();
-  ASSERT_TRUE(bi_soc->hasBands());
-  EXPECT_GT(bi_soc->bands->num_bands, 0);
+  ASSERT_TRUE(bi_soc->bands.has_value());
+  EXPECT_GT(bi_soc->bands.value().num_bands, 0);
 
   // Cellulose uses .pdos_bin (with 2-record fversion + fheader preamble)
   const auto cellu = ResultParserFactory::instance().parseDirectory(dir, "cellulose_2000");
   ASSERT_TRUE(cellu.has_value()) << cellu.error();
-  ASSERT_TRUE(cellu->hasBands());
-  ASSERT_TRUE(cellu->hasPdos());
-  EXPECT_GT(cellu->pdos->num_orbitals, 0);
+  ASSERT_TRUE(cellu->bands.has_value());
+  ASSERT_TRUE(cellu->pdos.has_value());
+  EXPECT_GT(cellu->pdos.value().num_orbitals, 0);
 }
 
 TEST(CastepParsersTests, ParsesSyntheticPhononAndPhononDos) {
@@ -148,19 +151,21 @@ TEST(CastepParsersTests, ParsesSyntheticPhononAndPhononDos) {
 
   const auto res = ResultParserFactory::instance().parseDirectory(tmp_dir, "si_test");
   ASSERT_TRUE(res.has_value()) << res.error();
-  ASSERT_TRUE(res->hasPhonons());
-  EXPECT_EQ(res->phonons->num_atoms, 2);
-  ASSERT_EQ(res->phonons->qpoints.size(), 1U);
-  ASSERT_EQ(res->phonons->modes_by_qpoint[0].size(), 6U);
-  EXPECT_NEAR(res->phonons->modes_by_qpoint[0][3].frequency_cm1, 515.2, 1e-6);
-  EXPECT_NEAR(res->phonons->modes_by_qpoint[0][3].frequency_thz, 515.2 * 0.0299792458, 1e-6);
-  ASSERT_TRUE(res->phonons->modes_by_qpoint[0][3].raman_activity.has_value());
-  EXPECT_NEAR(*res->phonons->modes_by_qpoint[0][3].raman_activity, 12.5, 1e-6);
-  ASSERT_EQ(res->phonons->modes_by_qpoint[0][3].eigenvectors.size(), 2U);
-  EXPECT_NEAR(res->phonons->modes_by_qpoint[0][3].eigenvectors[0][0].real(), 0.707107, 1e-6);
-  EXPECT_NEAR(res->phonons->modes_by_qpoint[0][3].eigenvectors[1][0].real(), -0.707107, 1e-6);
-  EXPECT_EQ(res->phonons->dos_frequencies_cm1.size(), 3U);
-  EXPECT_NEAR(res->phonons->dos_values[2], 0.85, 1e-6);
+  ASSERT_TRUE(res->phonons.has_value());
+  const auto &phonons = res->phonons.value();
+  EXPECT_EQ(phonons.num_atoms, 2);
+  ASSERT_EQ(phonons.qpoints.size(), 1U);
+  ASSERT_EQ(phonons.modes_by_qpoint[0].size(), 6U);
+  const auto &opt_mode = phonons.modes_by_qpoint[0][3];
+  EXPECT_NEAR(opt_mode.frequency_cm1, 515.2, 1e-6);
+  EXPECT_NEAR(opt_mode.frequency_thz, 515.2 * 0.0299792458, 1e-6);
+  ASSERT_TRUE(opt_mode.raman_activity.has_value());
+  EXPECT_NEAR(opt_mode.raman_activity.value(), 12.5, 1e-6);
+  ASSERT_EQ(opt_mode.eigenvectors.size(), 2U);
+  EXPECT_NEAR(opt_mode.eigenvectors[0][0].real(), 0.707107, 1e-6);
+  EXPECT_NEAR(opt_mode.eigenvectors[1][0].real(), -0.707107, 1e-6);
+  EXPECT_EQ(phonons.dos_frequencies_cm1.size(), 3U);
+  EXPECT_NEAR(phonons.dos_values[2], 0.85, 1e-6);
 
   std::filesystem::remove(phonon_path);
   std::filesystem::remove(dos_path);

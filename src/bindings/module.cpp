@@ -18,6 +18,7 @@
 #include "io_bindings.hpp"
 #include "math_bindings.hpp"
 #include "mlip_bindings.hpp"
+#include "electronic_phonon_bindings.hpp"
 #include "pipeline_bindings.hpp"
 #include "results_bindings.hpp"
 #include "symmetry_bindings.hpp"
@@ -48,4 +49,5 @@ PYBIND11_MODULE(_correlation, mod) {
   init_mlip(mod);
   init_symmetry(mod);
   init_results(mod);
+  init_electronic_phonon(mod);
 }

@@ -307,6 +307,12 @@ add_library(correlation_lib STATIC
     results/parsers/CastepPdosParser.cpp
     results/parsers/CastepPhononParser.cpp
     results/parsers/CastepDensityReader.cpp
+    calculators/electronic/BandGapCalculator.cpp
+    calculators/electronic/DosAnalyzer.cpp
+    calculators/electronic/BandStructureAnalyzer.cpp
+    calculators/phonon/PhononThermodynamics.cpp
+    calculators/phonon/PhononSpectrumAnalyzer.cpp
+    calculators/phonon/PhononModeAnimator.cpp
     analysis/DistributionFunctions.cpp
     analysis/PerFrameDistributionStore.cpp
     analysis/DistributionPostProcessor.cpp

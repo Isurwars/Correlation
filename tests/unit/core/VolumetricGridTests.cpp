@@ -21,7 +21,7 @@ TEST(VolumetricGridTests, ConstantFieldIntegrationAndInterpolation) {
   Cell cell({static_cast<real_t>(4.0), static_cast<real_t>(5.0), static_cast<real_t>(6.0),
              static_cast<real_t>(90.0), static_cast<real_t>(90.0), static_cast<real_t>(90.0)});
   constexpr double kRho = 2.5;
-  std::vector<double> vals(4 * 5 * 6, kRho);
+  std::vector<double> vals(size_t{4} * size_t{5} * size_t{6}, kRho);
   VolumetricGrid grid(cell, {4, 5, 6}, std::move(vals), "charge_density", "e/A^3");
 
   EXPECT_NEAR(grid.voxelVolume(), 1.0, 1e-6);
