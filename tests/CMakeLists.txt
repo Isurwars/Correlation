@@ -32,6 +32,8 @@ add_executable(correlation_unit_tests
     unit/results/LammpsParsersTests.cpp
     unit/calculators/ElectronicAnalyzersTests.cpp
     unit/calculators/PhononAnalyzersTests.cpp
+    unit/builders/StructureBuildersTests.cpp
+    unit/decks/InputDeckGeneratorsTests.cpp
     unit/readers/FileReaderTests.cpp
     unit/readers/MalformedInputTests.cpp
     unit/writers/WriterTests.cpp

@@ -315,6 +315,8 @@ add_library(correlation_lib STATIC
     calculators/phonon/PhononThermodynamics.cpp
     calculators/phonon/PhononSpectrumAnalyzer.cpp
     calculators/phonon/PhononModeAnimator.cpp
+    builders/StructureBuilders.cpp
+    decks/InputDeckGenerators.cpp
     analysis/DistributionFunctions.cpp
     analysis/PerFrameDistributionStore.cpp
     analysis/DistributionPostProcessor.cpp
