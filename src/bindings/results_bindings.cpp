@@ -103,6 +103,12 @@ void bindElectronicAndPhononTypes(const py::module_ &mod) {
       .def_readonly("modes_by_qpoint", &PhononData::modes_by_qpoint)
       .def_readonly("dos_frequencies_cm1", &PhononData::dos_frequencies_cm1)
       .def_readonly("dos_values", &PhononData::dos_values);
+
+  py::class_<ThermoSeries>(mod, "ThermoSeries")
+      .def_readonly("column_names", &ThermoSeries::column_names)
+      .def_readonly("columns", &ThermoSeries::columns)
+      .def("row_count", &ThermoSeries::rowCount)
+      .def("has_column", &ThermoSeries::hasColumn);
 }
 
 void bindCalculationResult(py::module_ &mod) {
@@ -123,6 +129,7 @@ void bindCalculationResult(py::module_ &mod) {
       .def_readonly("pdos", &CalculationResult::pdos)
       .def_readonly("phonons", &CalculationResult::phonons)
       .def_readonly("grids", &CalculationResult::grids)
+      .def_readonly("thermo_runs", &CalculationResult::thermo_runs)
       .def_readonly("trajectory", &CalculationResult::trajectory)
       .def_readonly("metadata", &CalculationResult::metadata)
       .def("max_force_magnitude", &CalculationResult::maxForceMagnitude);

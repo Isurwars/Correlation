@@ -13,6 +13,8 @@
 #include "results/parsers/CastepOutputParser.hpp"
 #include "results/parsers/CastepPdosParser.hpp"
 #include "results/parsers/CastepPhononParser.hpp"
+#include "results/parsers/LammpsFixAveParser.hpp"
+#include "results/parsers/LammpsLogParser.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -26,7 +28,7 @@ namespace {
 [[nodiscard]] std::string lowerExtension(const std::filesystem::path &path) {
   std::string ext = path.extension().string();
   std::ranges::transform(ext, ext.begin(),
-                         [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+                         [](unsigned char chr) { return static_cast<char>(std::tolower(chr)); });
   return ext;
 }
 
@@ -55,6 +57,8 @@ ResultParserFactory::ResultParserFactory() {
   registerParser(std::make_unique<CastepPdosParser>());
   registerParser(std::make_unique<CastepPhononParser>());
   registerParser(std::make_unique<CastepDensityReader>());
+  registerParser(std::make_unique<LammpsLogParser>());
+  registerParser(std::make_unique<LammpsFixAveParser>());
 }
 
 ResultParserFactory &ResultParserFactory::instance() {
@@ -107,12 +111,12 @@ ResultParserFactory::parseDirectory(const std::filesystem::path &dir, std::strin
     if (!entry.is_regular_file()) {
       continue;
     }
-    const auto &p = entry.path();
-    if (!seed.empty() && p.stem().string() != seed) {
+    const auto &entry_path = entry.path();
+    if (!seed.empty() && entry_path.stem().string() != seed) {
       continue;
     }
-    if (findParser(p) != nullptr) {
-      candidates.push_back(p);
+    if (findParser(entry_path) != nullptr) {
+      candidates.push_back(entry_path);
     }
   }
 
@@ -121,10 +125,10 @@ ResultParserFactory::parseDirectory(const std::filesystem::path &dir, std::strin
   }
 
   std::ranges::sort(candidates, [](const auto &lhs, const auto &rhs) {
-    const int pl = filePriority(lhs);
-    const int pr = filePriority(rhs);
-    if (pl != pr) {
-      return pl < pr;
+    const int prio_lhs = filePriority(lhs);
+    const int prio_rhs = filePriority(rhs);
+    if (prio_lhs != prio_rhs) {
+      return prio_lhs < prio_rhs;
     }
     return lhs.filename().string() < rhs.filename().string();
   });

@@ -29,6 +29,7 @@ add_executable(correlation_unit_tests
     unit/core/VolumetricGridTests.cpp
     unit/results/CalculationResultTests.cpp
     unit/results/CastepParsersTests.cpp
+    unit/results/LammpsParsersTests.cpp
     unit/calculators/ElectronicAnalyzersTests.cpp
     unit/calculators/PhononAnalyzersTests.cpp
     unit/readers/FileReaderTests.cpp
