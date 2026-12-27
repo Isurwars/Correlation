@@ -17,6 +17,7 @@ if(BUILD_PYTHON_BINDINGS)
         results_bindings.cpp
         electronic_phonon_bindings.cpp
         builders_decks_bindings.cpp
+        volumetric_bindings.cpp
     )
 
     # Keep backward compatibility: the library file is named _correlation.so/.pyd

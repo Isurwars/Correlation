@@ -315,6 +315,9 @@ add_library(correlation_lib STATIC
     calculators/phonon/PhononThermodynamics.cpp
     calculators/phonon/PhononSpectrumAnalyzer.cpp
     calculators/phonon/PhononModeAnimator.cpp
+    calculators/volumetric/PlanarAverageCalculator.cpp
+    calculators/volumetric/BaderAnalyzer.cpp
+    calculators/volumetric/IsosurfaceExtractor.cpp
     builders/StructureBuilders.cpp
     decks/InputDeckGenerators.cpp
     analysis/DistributionFunctions.cpp
