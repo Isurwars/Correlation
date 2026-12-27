@@ -1,0 +1,37 @@
+// Correlation - Liquid and Amorphous Solid Analysis Tool
+// Copyright © 2013-2026 Isaías Rodríguez (isurwars@gmail.com)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
+
+import { HubStatusState } from "../Types.slint";
+
+/// Global state and callbacks for the Calculation Hub (Panel 8).
+export global HubState {
+    in-out property <HubStatusState> status: {
+        has_result: false,
+        origin_label: "None",
+        source_path: "",
+        converged_label: "—",
+        total_energy_ev: "—",
+        fermi_energy_ev: "—",
+        band_gap_summary: "—",
+        phonon_summary: "—",
+        thermo_summary: "—",
+        symmetry_summary: "—",
+        deck_status: "Ready",
+        status_message: "Open a CASTEP/LAMMPS run or generate an input deck.",
+    };
+
+    // Input Deck Wizard parameters
+    in-out property <int> deck_code_index: 0;
+    in-out property <int> deck_preset_index: 0;
+    in-out property <string> deck_seed_name: "run";
+    in-out property <string> deck_cutoff_ev: "500.0";
+    in-out property <string> deck_kspacing: "0.04";
+    in-out property <string> deck_temp_k: "300.0";
+
+    callback hub_open_calculation();
+    callback hub_analyze_symmetry();
+    callback hub_generate_deck();
+    callback hub_clear();
+}

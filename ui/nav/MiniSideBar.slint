@@ -122,6 +122,16 @@ export component MiniSideBar inherits Rectangle {
             }
         }
 
+        // Panel 8: Calculation Hub
+        btn_hub := NavRailItem {
+            icon: Icons.deployed_code;
+            active: root.active_panel == 8;
+            tooltip: "Calculation Hub\n\n🧪 CASTEP/LAMMPS project dashboard, electronic/phonon/thermo summaries, symmetry, and input deck wizard.";
+            clicked => {
+                root.select_panel(root.active_panel == 8 ? -1 : 8);
+            }
+        }
+
         // Panel 5: Export
         btn_export := NavRailItem {
             icon: Icons.save;

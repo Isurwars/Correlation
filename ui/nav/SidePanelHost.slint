@@ -25,6 +25,7 @@ import { Structure3DState } from "../state/Structure3DState.slint";
 import { Plot2DState } from "../state/Plot2DState.slint";
 import { PipelineState } from "../state/PipelineState.slint";
 import { RMCState } from "../state/RMCState.slint";
+import { HubState } from "../state/HubState.slint";
 import { AnalysisPanelState } from "../state/AnalysisPanelState.slint";
 
 import { StructurePanel } from "panels/StructurePanel.slint";
@@ -33,6 +34,7 @@ import { AnalysesPanel } from "panels/AnalysesPanel.slint";
 import { ExportPanel } from "panels/ExportPanel.slint";
 import { PipelinePanel } from "panels/PipelinePanel.slint";
 import { RMCPanel } from "panels/RMCPanel.slint";
+import { HubPanel } from "panels/HubPanel.slint";
 import { CurveSidebar } from "../cards/preview/components/CurveSidebar.slint";
 import { Structure3DSidebar } from "../cards/preview/components/Structure3DSidebar.slint";
 
@@ -84,7 +86,8 @@ export component SidePanelHost inherits Vertical {
                 root.active_panel == 3 ? "2D Plot" :
                 root.active_panel == 4 ? "3D Scene" :
                 root.active_panel == 6 ? "Modifier Pipeline" :
-                root.active_panel == 7 ? "Reverse Monte Carlo" : "Export";
+                root.active_panel == 7 ? "Reverse Monte Carlo" :
+                root.active_panel == 8 ? "Calculation Hub" : "Export";
             style: MaterialTypography.title_small;
             color: MaterialPalette.on_surface;
             vertical-alignment: center;
@@ -459,6 +462,25 @@ export component SidePanelHost inherits Vertical {
             reset_rmc => { RMCState.rmc_reset(); }
             update_weights => { RMCState.rmc_update_weights(); }
             export_best_cell => { RMCState.rmc_export_best_cell(); }
+        }
+
+        // Panel 8: Calculation Hub
+        panel_hub := HubPanel {
+            width: 100%;
+            height: 100%;
+            visible: root.active_panel == 8;
+            status: HubState.status;
+            deck_code_index <=> HubState.deck_code_index;
+            deck_preset_index <=> HubState.deck_preset_index;
+            deck_seed_name <=> HubState.deck_seed_name;
+            deck_cutoff_ev <=> HubState.deck_cutoff_ev;
+            deck_kspacing <=> HubState.deck_kspacing;
+            deck_temp_k <=> HubState.deck_temp_k;
+
+            open_calculation => { HubState.hub_open_calculation(); }
+            analyze_symmetry => { HubState.hub_analyze_symmetry(); }
+            generate_deck => { HubState.hub_generate_deck(); }
+            clear_project => { HubState.hub_clear(); }
         }
     }
 }

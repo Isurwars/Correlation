@@ -320,6 +320,7 @@ add_library(correlation_lib STATIC
     calculators/volumetric/IsosurfaceExtractor.cpp
     builders/StructureBuilders.cpp
     decks/InputDeckGenerators.cpp
+    app/services/HubCalculationService.cpp
     analysis/DistributionFunctions.cpp
     analysis/PerFrameDistributionStore.cpp
     analysis/DistributionPostProcessor.cpp
@@ -492,6 +493,7 @@ if(BUILD_GUI)
         app/viewmodel/PipelineController.cpp
         app/viewmodel/PresetController.cpp
         app/viewmodel/RMCController.cpp
+        app/viewmodel/HubController.cpp
         app/viewmodel/Structure3DController.cpp
         app/viewmodel/structure3d/Structure3DCamera.cpp
         app/viewmodel/structure3d/Structure3DInspection.cpp

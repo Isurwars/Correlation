@@ -23,6 +23,7 @@
 #include "app/viewmodel/PipelineController.hpp"
 #include "app/viewmodel/PlotController.hpp"
 #include "app/viewmodel/PresetController.hpp"
+#include "app/viewmodel/HubController.hpp"
 #include "app/viewmodel/RMCController.hpp"
 #include "app/viewmodel/Structure3DController.hpp"
 #include "mlip/MLIPModelFactory.hpp"
@@ -108,6 +109,7 @@ AppController::AppController(::AppWindow &window, TrajectoryLoader &loader,
       });
   rmc_controller_ = std::make_unique<RMCController>(window_, loader_, dispatcher_,
                                                     structure_3d_controller_.get());
+  hub_controller_ = std::make_unique<HubController>(window_, loader_);
 
   bond_cutoff_controller_.setPlotController(plot_controller_.get());
   plot_controller_->setTrajectoryLoader(&loader_);
@@ -128,6 +130,7 @@ AppController::AppController(::AppWindow &window, TrajectoryLoader &loader,
   registerExportCallbacks();
   onboarding_controller_->registerCallbacks();
   rmc_controller_->registerCallbacks();
+  hub_controller_->registerCallbacks();
 
   // Handle open external URL (e.g. download update from browser)
   window_.on_open_url([](const slint::SharedString &url) {

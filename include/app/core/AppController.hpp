@@ -34,6 +34,7 @@ class PlotController;
 class PresetController;
 class OnboardingController;
 class RMCController;
+class HubController;
 class Structure3DController;
 
 /**
@@ -231,6 +232,7 @@ private:
   std::unique_ptr<Structure3DController> structure_3d_controller_;
   std::unique_ptr<PipelineController> pipeline_controller_;
   std::unique_ptr<RMCController> rmc_controller_;
+  std::unique_ptr<HubController> hub_controller_;
   std::shared_ptr<std::atomic<bool>> alive_{std::make_shared<std::atomic<bool>>(true)};
   std::atomic<bool> export_3d_busy_{false};
   std::jthread export_3d_thread_;
