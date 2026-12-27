@@ -7,12 +7,12 @@
  */
 
 #include "results/parsers/CastepBandsParser.hpp"
+#include "utils/NumberParse.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cctype>
 #include <charconv>
-#include <cmath>
 #include <fstream>
 #include <numeric>
 #include <sstream>
@@ -24,7 +24,7 @@ namespace correlation::results::parsers {
 
 namespace {
 
-constexpr double kHartreeToEv = 27.211386245988;
+constexpr double HARTREE_TO_EV = 27.211386245988;
 
 struct RawKPointBlock {
   int kpt_index{0};
@@ -33,19 +33,19 @@ struct RawKPointBlock {
   std::vector<std::vector<double>> spin_eigs_ha;
 };
 
-[[nodiscard]] std::string trimCopy(std::string_view sv) {
-  while (!sv.empty() && std::isspace(static_cast<unsigned char>(sv.front())) != 0) {
-    sv.remove_prefix(1);
+[[nodiscard]] std::string trimCopy(std::string_view text) {
+  while (!text.empty() && std::isspace(static_cast<unsigned char>(text.front())) != 0) {
+    text.remove_prefix(1);
   }
-  while (!sv.empty() && std::isspace(static_cast<unsigned char>(sv.back())) != 0) {
-    sv.remove_suffix(1);
+  while (!text.empty() && std::isspace(static_cast<unsigned char>(text.back())) != 0) {
+    text.remove_suffix(1);
   }
-  return std::string(sv);
+  return std::string(text);
 }
 
-[[nodiscard]] std::vector<std::string> splitWhitespace(std::string_view sv) {
+[[nodiscard]] std::vector<std::string> splitWhitespace(std::string_view text) {
   std::vector<std::string> tokens;
-  std::istringstream iss{std::string(sv)};
+  std::istringstream iss{std::string(text)};
   std::string tok;
   while (iss >> tok) {
     tokens.push_back(std::move(tok));
@@ -54,14 +54,7 @@ struct RawKPointBlock {
 }
 
 [[nodiscard]] std::optional<double> parseDouble(std::string_view tok) {
-  double val = 0.0;
-  const char *begin = tok.data();
-  const char *end = begin + tok.size();
-  const auto [ptr, ec] = std::from_chars(begin, end, val);
-  if (ec == std::errc{} && ptr == end && std::isfinite(val)) {
-    return val;
-  }
-  return std::nullopt;
+  return correlation::utils::parseDouble(tok);
 }
 
 [[nodiscard]] std::optional<int> parseInt(std::string_view tok) {
@@ -116,12 +109,11 @@ bool tryParseHeaderLine(std::string_view clean, BandsHeader &hdr) {
     }
     return true;
   }
-  if (clean.find("Fermi energy") != std::string_view::npos &&
-      clean.find("atomic units") != std::string_view::npos) {
+  if (clean.contains("Fermi energy") && clean.contains("atomic units")) {
     std::vector<double> vals;
     for (const auto &tok : tokens) {
-      if (const auto v = parseDouble(tok)) {
-        vals.push_back(*v);
+      if (const auto val = parseDouble(tok)) {
+        vals.push_back(*val);
       }
     }
     if (!vals.empty()) {
@@ -139,25 +131,25 @@ std::optional<RawKPointBlock> parseKPointHeader(std::string_view clean, int num_
     return std::nullopt;
   }
   const auto idx = parseInt(tokens[1]);
-  const auto kx = parseDouble(tokens[2]);
-  const auto ky = parseDouble(tokens[3]);
-  const auto kz = parseDouble(tokens[4]);
-  const auto wt = parseDouble(tokens[5]);
-  if (!idx || !kx || !ky || !kz || !wt) {
+  const auto kpt_x = parseDouble(tokens[2]);
+  const auto kpt_y = parseDouble(tokens[3]);
+  const auto kpt_z = parseDouble(tokens[4]);
+  const auto weight = parseDouble(tokens[5]);
+  if (!idx || !kpt_x || !kpt_y || !kpt_z || !weight) {
     return std::nullopt;
   }
   RawKPointBlock blk;
   blk.kpt_index = *idx;
-  blk.coords = {*kx, *ky, *kz};
-  blk.weight = *wt;
+  blk.coords = {*kpt_x, *kpt_y, *kpt_z};
+  blk.weight = *weight;
   blk.spin_eigs_ha.resize(static_cast<size_t>(num_spins));
   return blk;
 }
 
 void buildElectronicBands(const BandsHeader &hdr, std::vector<RawKPointBlock> &blocks,
                           CalculationResult &result) {
-  std::ranges::sort(blocks, [](const RawKPointBlock &a, const RawKPointBlock &b) {
-    return a.kpt_index < b.kpt_index;
+  std::ranges::sort(blocks, [](const RawKPointBlock &lhs, const RawKPointBlock &rhs) {
+    return lhs.kpt_index < rhs.kpt_index;
   });
 
   ElectronicBands bands;
@@ -167,7 +159,7 @@ void buildElectronicBands(const BandsHeader &hdr, std::vector<RawKPointBlock> &b
       hdr.num_bands > 0 ? hdr.num_bands : static_cast<int>(blocks.front().spin_eigs_ha[0].size());
   bands.num_electrons = hdr.num_electrons;
   if (hdr.fermi_ha.has_value()) {
-    bands.fermi_energy_ev = *hdr.fermi_ha * kHartreeToEv;
+    bands.fermi_energy_ev = *hdr.fermi_ha * HARTREE_TO_EV;
   }
   const auto soc_it = result.metadata.find("spin_orbit_coupling");
   bands.is_spin_orbit = (soc_it != result.metadata.end() && soc_it->second == "on");
@@ -181,8 +173,8 @@ void buildElectronicBands(const BandsHeader &hdr, std::vector<RawKPointBlock> &b
     weight_sum += blk.weight;
   }
   if (weight_sum > 0.0) {
-    for (double &w : bands.kpoint_weights) {
-      w /= weight_sum;
+    for (double &weight : bands.kpoint_weights) {
+      weight /= weight_sum;
     }
   }
 
@@ -191,14 +183,15 @@ void buildElectronicBands(const BandsHeader &hdr, std::vector<RawKPointBlock> &b
                             static_cast<size_t>(bands.num_bands);
   bands.eigenvalues_ev.assign(total_vals, 0.0);
 
-  for (size_t k = 0; k < blocks.size(); ++k) {
-    for (int s = 0; s < bands.num_spins; ++s) {
-      const auto &src = blocks[k].spin_eigs_ha[static_cast<size_t>(s)];
+  for (size_t kpt = 0; kpt < blocks.size(); ++kpt) {
+    for (int spin = 0; spin < bands.num_spins; ++spin) {
+      const auto &src = blocks[kpt].spin_eigs_ha[static_cast<size_t>(spin)];
       const size_t copy_n = std::min(src.size(), static_cast<size_t>(bands.num_bands));
-      const size_t base = (static_cast<size_t>(s) * static_cast<size_t>(bands.num_kpoints) + k) *
-                          static_cast<size_t>(bands.num_bands);
-      for (size_t b = 0; b < copy_n; ++b) {
-        bands.eigenvalues_ev[base + b] = src[b] * kHartreeToEv;
+      const size_t base =
+          (static_cast<size_t>(spin) * static_cast<size_t>(bands.num_kpoints) + kpt) *
+          static_cast<size_t>(bands.num_bands);
+      for (size_t band = 0; band < copy_n; ++band) {
+        bands.eigenvalues_ev[base + band] = src[band] * HARTREE_TO_EV;
       }
     }
   }
@@ -212,8 +205,8 @@ void buildElectronicBands(const BandsHeader &hdr, std::vector<RawKPointBlock> &b
   result.bands = std::move(bands);
 }
 
-void processBandsLine(std::string_view clean, BandsHeader &hdr,
-                      std::vector<RawKPointBlock> &blocks, int &current_spin) {
+void processBandsLine(std::string_view clean, BandsHeader &hdr, std::vector<RawKPointBlock> &blocks,
+                      int &current_spin) {
   if (clean.empty()) {
     return;
   }
@@ -230,8 +223,8 @@ void processBandsLine(std::string_view clean, BandsHeader &hdr,
   if (clean.starts_with("Spin component")) {
     const auto tokens = splitWhitespace(clean);
     if (!tokens.empty()) {
-      if (const auto sp = parseInt(tokens.back())) {
-        current_spin = *sp - 1;
+      if (const auto spin_idx = parseInt(tokens.back())) {
+        current_spin = *spin_idx - 1;
       }
     }
     return;
@@ -248,7 +241,7 @@ void processBandsLine(std::string_view clean, BandsHeader &hdr,
 bool CastepBandsParser::canParse(const std::filesystem::path &path) const {
   std::string ext = path.extension().string();
   std::ranges::transform(ext, ext.begin(),
-                         [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+                         [](unsigned char chr) { return static_cast<char>(std::tolower(chr)); });
   return ext == ".bands";
 }
 

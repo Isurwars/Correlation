@@ -7,6 +7,7 @@
  */
 
 #include "results/parsers/CastepDensityReader.hpp"
+#include "utils/NumberParse.hpp"
 
 #include <algorithm>
 #include <array>
@@ -51,14 +52,7 @@ namespace {
 }
 
 [[nodiscard]] std::optional<double> parseDouble(std::string_view tok) {
-  double val = 0.0;
-  const char *begin = tok.data();
-  const char *end = begin + tok.size();
-  const auto [ptr, ec] = std::from_chars(begin, end, val);
-  if (ec == std::errc{} && ptr == end && std::isfinite(val)) {
-    return val;
-  }
-  return std::nullopt;
+  return correlation::utils::parseDouble(tok);
 }
 
 [[nodiscard]] std::optional<size_t> parsePosIndex(std::string_view tok) {

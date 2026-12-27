@@ -8,9 +8,9 @@
 
 #include "app/viewmodel/HubController.hpp"
 #include "AppWindow.h"
+#include "utils/NumberParse.hpp"
 
 #include <array>
-#include <charconv>
 #include <filesystem>
 #include <nfd.h>
 
@@ -18,10 +18,8 @@ namespace correlation::app {
 
 namespace {
 
-[[nodiscard]] double parseDoubleOr(std::string_view text, double fallback) noexcept {
-  double val = fallback;
-  const auto [ptr, err] = std::from_chars(text.data(), text.data() + text.size(), val);
-  return (err == std::errc{} && ptr != text.data()) ? val : fallback;
+[[nodiscard]] double parseDoubleOr(std::string_view text, double fallback) {
+  return correlation::utils::parseDoubleOr(text, fallback);
 }
 
 } // namespace

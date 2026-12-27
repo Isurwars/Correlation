@@ -7,10 +7,10 @@
  */
 
 #include "results/parsers/LammpsLogParser.hpp"
+#include "utils/NumberParse.hpp"
 
 #include <algorithm>
 #include <cctype>
-#include <charconv>
 #include <cmath>
 #include <fstream>
 #include <sstream>
@@ -50,14 +50,7 @@ namespace {
 }
 
 [[nodiscard]] std::optional<double> parseDouble(std::string_view tok) {
-  double val = 0.0;
-  const char *begin = tok.data();
-  const char *end = begin + tok.size();
-  const auto [ptr, ec] = std::from_chars(begin, end, val);
-  if (ec == std::errc{} && ptr == end && std::isfinite(val)) {
-    return val;
-  }
-  return std::nullopt;
+  return correlation::utils::parseDouble(tok);
 }
 
 [[nodiscard]] bool isThermoHeaderLine(const std::vector<std::string> &tokens) {
