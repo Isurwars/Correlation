@@ -4,7 +4,8 @@
 .vscode
 .obsidian/
 compile_commands.json
-build*/
+/build/
+/build-*/
 models/*.bin
 models/*.pt
 models/*.pth
