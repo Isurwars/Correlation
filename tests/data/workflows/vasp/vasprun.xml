@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="ISO-8859-1"?>
+<modeling>
+ <generator>
+  <i name="program" type="string">vasp</i>
+  <i name="version" type="string">6.4.2</i>
+ </generator>
+ <kpoints>
+  <varray name="kpointlist" >
+   <v> 0.00000000 0.00000000 0.00000000 </v>
+   <v> 0.25000000 0.00000000 0.00000000 </v>
+   <v> 0.50000000 0.00000000 0.00000000 </v>
+   <v> 0.25000000 0.25000000 0.00000000 </v>
+  </varray>
+  <varray name="weights" >
+   <v> 0.12500000 </v>
+   <v> 0.37500000 </v>
+   <v> 0.25000000 </v>
+   <v> 0.25000000 </v>
+  </varray>
+ </kpoints>
+ <calculation>
+  <varray name="forces" >
+   <v> 0.00000000 0.00000000 0.00120000 </v>
+   <v> 0.00000000 0.00000000 -0.00120000 </v>
+  </varray>
+  <varray name="stress" >
+   <v> 12.50000000 0.00000000 0.00000000 </v>
+   <v> 0.00000000 12.50000000 0.00000000 </v>
+   <v> 0.00000000 0.00000000 12.50000000 </v>
+  </varray>
+  <energy>
+   <i name="e_fr_energy"> -10.84251000 </i>
+   <i name="e_0_energy"> -10.84251000 </i>
+  </energy>
+  <dos>
+   <i name="efermi"> 5.62000000 </i>
+  </dos>
+  <eigenvalues>
+   <array>
+    <set>
+     <set comment="spin 1">
+      <set comment="kpoint 1">
+       <r> 5.1000 1.0000 </r>
+       <r> 6.6500 0.0000 </r>
+      </set>
+      <set comment="kpoint 2">
+       <r> 4.9500 1.0000 </r>
+       <r> 6.4000 0.0000 </r>
+      </set>
+      <set comment="kpoint 3">
+       <r> 4.8200 1.0000 </r>
+       <r> 6.1800 0.0000 </r>
+      </set>
+      <set comment="kpoint 4">
+       <r> 4.9000 1.0000 </r>
+       <r> 6.3200 0.0000 </r>
+      </set>
+     </set>
+    </set>
+   </array>
+  </eigenvalues>
+ </calculation>
+</modeling>

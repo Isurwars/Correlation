@@ -101,3 +101,9 @@ add_fuzz_target(fuzz_dihedral      calc_dihedral)
 add_fuzz_target(fuzz_chirality     calc_chirality)
 add_fuzz_target(fuzz_xrd           calc_xrd)
 add_fuzz_target(fuzz_local_entropy calc_local_entropy)
+
+# Results parsers & pipeline serializer
+add_fuzz_target(fuzz_lammps_results      results_lammps)
+add_fuzz_target(fuzz_vasprun             results_vasp)
+add_fuzz_target(fuzz_castep_results      results_castep)
+add_fuzz_target(fuzz_pipeline_serializer pipeline_serializer)

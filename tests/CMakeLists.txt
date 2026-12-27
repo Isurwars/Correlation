@@ -235,6 +235,27 @@ add_dependencies(correlation_functional_tests correlation_lib app_services_obj)
 
 
 #-----------------------------------------------------------
+# 2.5 Workflow Integrity Tests (Cross-stage contracts & real corpus)
+#-----------------------------------------------------------
+add_executable(correlation_workflow_tests
+    workflow/ParserToAnalyzerWorkflowTests.cpp
+    workflow/PipelineIntegrityTests.cpp
+    workflow/RoundTripIoWorkflowTests.cpp
+)
+
+target_link_libraries(correlation_workflow_tests PRIVATE
+    "$<LINK_LIBRARY:WHOLE_ARCHIVE,correlation_lib>"
+    cli_parser_obj
+    app_services_obj
+    TBB::tbb
+    GTest::gtest
+    GTest::gmock
+    GTest::gtest_main
+)
+add_dependencies(correlation_workflow_tests correlation_lib cli_parser_obj app_services_obj)
+
+
+#-----------------------------------------------------------
 # 3. GUI tests (requires Slint — runs on platforms with a display)
 #-----------------------------------------------------------
 if(BUILD_GUI)
@@ -275,13 +296,13 @@ if(BUILD_GUI)
 endif()
 
 # Configure common test target settings and discovery
-set(TEST_TARGETS correlation_unit_tests correlation_functional_tests)
+set(TEST_TARGETS correlation_unit_tests correlation_functional_tests correlation_workflow_tests)
 if(BUILD_GUI)
     list(APPEND TEST_TARGETS correlation_gui_tests)
 endif()
 
 foreach(tgt IN LISTS TEST_TARGETS)
-    target_include_directories(${tgt} PRIVATE ${CMAKE_SOURCE_DIR}/include)
+    target_include_directories(${tgt} PRIVATE ${CMAKE_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR})
     target_compile_definitions(${tgt} PRIVATE _USE_MATH_DEFINES)
     if(MSVC)
         target_compile_options(${tgt} PRIVATE /FI "${CMAKE_CURRENT_SOURCE_DIR}/PrecisionTestHelper.hpp" /external:W0 /we4244 /we4267 /we4305)
@@ -303,7 +324,19 @@ foreach(tgt IN LISTS TEST_TARGETS)
     if(ENABLE_COVERAGE OR CORRELATION_SANITIZE)
         set(_gtest_timeout 600)
     endif()
-    gtest_discover_tests(${tgt} DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 120 PROPERTIES TIMEOUT ${_gtest_timeout})
+    set(_gtest_label "unit")
+    if(tgt STREQUAL "correlation_functional_tests")
+        set(_gtest_label "functional")
+    elseif(tgt STREQUAL "correlation_workflow_tests")
+        set(_gtest_label "workflow")
+    elseif(tgt STREQUAL "correlation_gui_tests")
+        set(_gtest_label "gui")
+    endif()
+    gtest_discover_tests(${tgt}
+        DISCOVERY_MODE PRE_TEST
+        DISCOVERY_TIMEOUT 120
+        PROPERTIES TIMEOUT ${_gtest_timeout} LABELS "${_gtest_label}"
+    )
 endforeach()
 
 #-----------------------------------------------------------
@@ -331,6 +364,27 @@ if(BUILD_PYTHON_BINDINGS)
         DEPENDS      _correlation
         LABELS       "python;bindings"
     )
+
+    execute_process(
+        COMMAND "${Python3_EXECUTABLE}" -c "import pytest"
+        RESULT_VARIABLE _CORRELATION_PYTEST_RC
+        OUTPUT_QUIET ERROR_QUIET
+    )
+    if(_CORRELATION_PYTEST_RC EQUAL 0)
+        add_test(
+            NAME PythonWorkflowParity
+            COMMAND "${Python3_EXECUTABLE}" -m pytest "${CMAKE_CURRENT_SOURCE_DIR}/test_workflow_parity.py"
+        )
+        add_test(
+            NAME PythonHypothesisProperties
+            COMMAND "${Python3_EXECUTABLE}" -m pytest "${CMAKE_CURRENT_SOURCE_DIR}/test_properties_hypothesis.py"
+        )
+        set_tests_properties(PythonWorkflowParity PythonHypothesisProperties PROPERTIES
+            ENVIRONMENT  "PYTHONPATH=${CORRELATION_PY_DIR}:${PROJECT_SOURCE_DIR}/python"
+            DEPENDS      _correlation
+            LABELS       "python;workflow"
+        )
+    endif()
 endif()
 
 #-----------------------------------------------------------
@@ -353,4 +407,16 @@ add_custom_target(check
     COMMAND ${CMAKE_CTEST_COMMAND} --test-dir ${CMAKE_BINARY_DIR} -j ${NPROC} --output-on-failure
     USES_TERMINAL
     COMMENT "Running CTest across ${NPROC} parallel workers..."
+)
+
+add_custom_target(check-unit
+    COMMAND ${CMAKE_CTEST_COMMAND} --test-dir ${CMAKE_BINARY_DIR} -L unit -j ${NPROC} --output-on-failure
+    USES_TERMINAL
+    COMMENT "Running fast unit test tier across ${NPROC} parallel workers..."
+)
+
+add_custom_target(check-workflow
+    COMMAND ${CMAKE_CTEST_COMMAND} --test-dir ${CMAKE_BINARY_DIR} -L workflow -j ${NPROC} --output-on-failure
+    USES_TERMINAL
+    COMMENT "Running workflow integrity tier across ${NPROC} parallel workers..."
 )

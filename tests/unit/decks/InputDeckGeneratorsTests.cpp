@@ -6,6 +6,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+#include "ScopedTempDir.hpp"
 #include "decks/InputDeckGenerators.hpp"
 #include "readers/FileReader.hpp"
 
@@ -58,14 +59,13 @@ TEST(InputDeckGeneratorsTests, CastepBandStructureDeckIncludesKPathAndRoundTrips
   EXPECT_TRUE(param_txt.contains("BandStructure"));
   EXPECT_TRUE(param_txt.contains("550.00 eV"));
 
-  // Write to temp directory and verify Correlation's own CellReader parses it back cleanly
-  const auto tmp_dir = std::filesystem::temp_directory_path() / "corr_castep_deck_test";
-  ASSERT_TRUE(deck->writeToDirectory(tmp_dir).has_value());
-  const auto parsed = readers::readStructureExpected((tmp_dir / "al_bands.cell").string());
+  // Write to isolated temp directory and verify Correlation's own CellReader parses it back cleanly
+  const testing::ScopedTempDir tmp_dir("castep_deck");
+  ASSERT_TRUE(deck->writeToDirectory(tmp_dir.path()).has_value());
+  const auto parsed = readers::readStructureExpected(tmp_dir.file("al_bands.cell").string());
   ASSERT_TRUE(parsed.has_value()) << parsed.error();
   EXPECT_EQ(parsed->atomCount(), 4U);
-
-  std::filesystem::remove_all(tmp_dir);
+  EXPECT_NEAR(static_cast<double>(parsed->volume()), static_cast<double>(al_cell.volume()), 1e-2);
 }
 
 TEST(InputDeckGeneratorsTests, LammpsMeltQuenchDeckProducesValidScriptAndData) {

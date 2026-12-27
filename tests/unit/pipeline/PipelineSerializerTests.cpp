@@ -3,6 +3,7 @@
  * @brief Unit tests for `.corr` JSON pipeline session serialization and round-trip parity.
  */
 
+#include "ScopedTempDir.hpp"
 #include "pipeline/CalculatorModifierAdapter.hpp"
 #include "pipeline/CoreModifiers.hpp"
 #include "pipeline/PipelineEngine.hpp"
@@ -63,15 +64,13 @@ void verifyAndPopulateRestored(const PipelineEngine &original, const PipelineSes
 TEST(PipelineSerializerTests, RoundTripsFullStackThroughCorrFileWithIdenticalHashesAndOutput) {
   PipelineEngine original;
   populateSamplePipeline(original);
-  const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
-  const auto path = std::filesystem::temp_directory_path() /
-                    ("correlation_pipeline_test_" + std::to_string(stamp) + ".corr");
+  const correlation::testing::ScopedTempDir tmp("pipeline_serializer");
+  const auto path = tmp.file("session.corr");
 
   const auto save_res = PipelineSerializer::saveToFile(path, original, "data/cu_test.lammps", 7U);
   ASSERT_TRUE(save_res.has_value()) << save_res.error();
 
   const auto load_res = PipelineSerializer::loadFromFile(path);
-  std::filesystem::remove(path);
   ASSERT_TRUE(load_res.has_value()) << load_res.error();
 
   EXPECT_EQ(load_res->schema_version, 1);

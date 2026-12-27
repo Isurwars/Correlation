@@ -86,8 +86,6 @@ export component HubPanel inherits Vertical {
     callback clear_project();
 
     ScrollView {
-        vertical-stretch: 1;
-
         VerticalLayout {
             padding: MaterialStyleMetrics.padding_8;
             spacing: MaterialStyleMetrics.spacing_8;
@@ -120,10 +118,25 @@ export component HubPanel inherits Vertical {
                         }
                     }
 
-                    HubMetricRow { label: "Origin"; value: root.status.origin_label; }
-                    HubMetricRow { label: "Status"; value: root.status.converged_label; }
-                    HubMetricRow { label: "Total Energy"; value: root.status.total_energy_ev; }
-                    HubMetricRow { label: "Fermi Energy"; value: root.status.fermi_energy_ev; }
+                    HubMetricRow {
+                        label: "Origin";
+                        value: root.status.origin_label;
+                    }
+
+                    HubMetricRow {
+                        label: "Status";
+                        value: root.status.converged_label;
+                    }
+
+                    HubMetricRow {
+                        label: "Total Energy";
+                        value: root.status.total_energy_ev;
+                    }
+
+                    HubMetricRow {
+                        label: "Fermi Energy";
+                        value: root.status.fermi_energy_ev;
+                    }
                 }
             }
 
@@ -139,9 +152,20 @@ export component HubPanel inherits Vertical {
                         color: MaterialPalette.on_surface;
                     }
 
-                    HubMetricRow { label: "Band Gap"; value: root.status.band_gap_summary; }
-                    HubMetricRow { label: "Phonons"; value: root.status.phonon_summary; }
-                    HubMetricRow { label: "MD Thermo"; value: root.status.thermo_summary; }
+                    HubMetricRow {
+                        label: "Band Gap";
+                        value: root.status.band_gap_summary;
+                    }
+
+                    HubMetricRow {
+                        label: "Phonons";
+                        value: root.status.phonon_summary;
+                    }
+
+                    HubMetricRow {
+                        label: "MD Thermo";
+                        value: root.status.thermo_summary;
+                    }
                 }
             }
 
@@ -157,7 +181,10 @@ export component HubPanel inherits Vertical {
                         color: MaterialPalette.on_surface;
                     }
 
-                    HubMetricRow { label: "Space Group"; value: root.status.symmetry_summary; }
+                    HubMetricRow {
+                        label: "Space Group";
+                        value: root.status.symmetry_summary;
+                    }
 
                     FilledButton {
                         text: "Analyze Loaded Cell";
@@ -222,7 +249,11 @@ export component HubPanel inherits Vertical {
                         }
                     }
 
-                    HubParamRow { label: "Seed Name"; value <=> root.deck_seed_name; }
+                    HubParamRow {
+                        label: "Seed Name";
+                        value <=> root.deck_seed_name;
+                    }
+
                     if root.deck_code_index == 0: HubParamRow {
                         label: "Cutoff (eV)";
                         value <=> root.deck_cutoff_ev;
@@ -231,7 +262,10 @@ export component HubPanel inherits Vertical {
                         label: "K-Spacing (1/A)";
                         value <=> root.deck_kspacing;
                     }
-                    HubParamRow { label: "Temp (K)"; value <=> root.deck_temp_k; }
+                    HubParamRow {
+                        label: "Temp (K)";
+                        value <=> root.deck_temp_k;
+                    }
 
                     FilledButton {
                         text: "Generate Input Deck...";

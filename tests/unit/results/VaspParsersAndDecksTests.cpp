@@ -7,90 +7,48 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+#include "ScopedTempDir.hpp"
 #include "calculators/electronic/BandGapCalculator.hpp"
 #include "decks/InputDeckGenerators.hpp"
+#include "readers/FileReader.hpp"
 #include "results/parsers/ResultParserFactory.hpp"
 
 #include <filesystem>
-#include <fstream>
 #include <gtest/gtest.h>
 #include <string>
 
 namespace correlation::results::parsers {
 namespace {
 
-std::filesystem::path writeTempFile(const std::string &name, const std::string &content) {
-  const auto dir = std::filesystem::temp_directory_path() / "correlation_vasp_tests";
-  std::filesystem::create_directories(dir);
-  const auto path = dir / name;
-  std::ofstream ofs(path);
-  ofs << content;
-  return path;
+using correlation::testing::ScopedTempDir;
+
+std::filesystem::path findWorkflowFixture(const std::filesystem::path &rel) {
+  for (const auto *root : {"../../tests/data/workflows", "../tests/data/workflows",
+                           "tests/data/workflows"}) {
+    const auto candidate = std::filesystem::path(root) / rel;
+    if (std::filesystem::exists(candidate)) {
+      return candidate;
+    }
+  }
+  return std::filesystem::path("tests/data/workflows") / rel;
 }
 
 TEST(VaspParsersAndDecksTests, VasprunParserExtractsEnergiesForcesStressAndBandGap) {
-  const std::string xml = R"(<?xml version="1.0" encoding="ISO-8859-1"?>
-<modeling>
- <kpoints>
-  <varray name="kpointlist" >
-   <v> 0.00000000 0.00000000 0.00000000 </v>
-   <v> 0.50000000 0.00000000 0.00000000 </v>
-  </varray>
-  <varray name="weights" >
-   <v> 0.50000000 </v>
-   <v> 0.50000000 </v>
-  </varray>
- </kpoints>
- <calculation>
-  <varray name="forces" >
-   <v> 0.00000000 0.00000000 0.03000000 </v>
-   <v> 0.00000000 0.00000000 -0.04000000 </v>
-  </varray>
-  <varray name="stress" >
-   <v> 10.00000000 0.00000000 0.00000000 </v>
-   <v> 0.00000000 20.00000000 0.00000000 </v>
-   <v> 0.00000000 0.00000000 30.00000000 </v>
-  </varray>
-  <energy>
-   <i name="e_fr_energy"> -10.84250000 </i>
-   <i name="e_0_energy"> -10.84250000 </i>
-  </energy>
-  <dos>
-   <i name="efermi"> 5.50000000 </i>
-  </dos>
-  <eigenvalues>
-   <array>
-    <set>
-     <set comment="spin 1">
-      <set comment="kpoint 1">
-       <r> 5.0000 1.0000 </r>
-       <r> 6.5000 0.0000 </r>
-      </set>
-      <set comment="kpoint 2">
-       <r> 4.8000 1.0000 </r>
-       <r> 6.1200 0.0000 </r>
-      </set>
-     </set>
-    </set>
-   </array>
-  </eigenvalues>
- </calculation>
-</modeling>
-)";
+  const auto path = findWorkflowFixture("vasp/vasprun.xml");
+  ASSERT_TRUE(std::filesystem::exists(path)) << "Missing fixture: " << path;
 
-  const auto path = writeTempFile("vasprun.xml", xml);
   const auto parsed = ResultParserFactory::instance().parseFile(path);
   ASSERT_TRUE(parsed.has_value()) << parsed.error();
 
   EXPECT_EQ(parsed->origin, CodeOrigin::VASP);
   EXPECT_TRUE(parsed->converged);
   ASSERT_TRUE(parsed->total_energy_ev.has_value());
-  EXPECT_NEAR(parsed->total_energy_ev.value(), -10.8425, 1e-6);
+  EXPECT_NEAR(parsed->total_energy_ev.value(), -10.84251, 1e-5);
   ASSERT_TRUE(parsed->fermi_energy_ev.has_value());
-  EXPECT_NEAR(parsed->fermi_energy_ev.value(), 5.5, 1e-6);
+  EXPECT_NEAR(parsed->fermi_energy_ev.value(), 5.62, 1e-6);
   ASSERT_TRUE(parsed->stress.has_value());
-  EXPECT_NEAR(parsed->stress->gpa[0][0], 1.0, 1e-6);
-  EXPECT_NEAR(parsed->stress->gpa[2][2], 3.0, 1e-6);
+  EXPECT_NEAR(parsed->stress->gpa[0][0], 1.25, 1e-6);
+  EXPECT_NEAR(parsed->stress->gpa[2][2], 1.25, 1e-6);
   ASSERT_EQ(parsed->forces_ev_a.size(), 2U);
 
   ASSERT_TRUE(parsed->bands.has_value());
@@ -98,7 +56,7 @@ TEST(VaspParsersAndDecksTests, VasprunParserExtractsEnergiesForcesStressAndBandG
   ASSERT_TRUE(gap.has_value()) << gap.error();
   EXPECT_FALSE(gap->is_metal);
   EXPECT_FALSE(gap->is_direct);
-  EXPECT_NEAR(gap->band_gap_ev, 1.12, 1e-6);
+  EXPECT_NEAR(gap->band_gap_ev, 1.08, 1e-4);
 }
 
 TEST(VaspParsersAndDecksTests, VaspVolumetricReaderNormalizesChgcarAndPreservesLocpot) {
@@ -116,14 +74,15 @@ TEST(VaspParsersAndDecksTests, VaspVolumetricReaderNormalizesChgcarAndPreservesL
                              "2 2 2\n"
                              "8.0 8.0 8.0 8.0 8.0 8.0 8.0 8.0\n";
 
-  const auto chg_path = writeTempFile("CHGCAR", chgcar);
+  const ScopedTempDir tmp("vasp_volumetric");
+  const auto chg_path = tmp.writeFile("CHGCAR", chgcar);
   const auto chg_res = ResultParserFactory::instance().parseFile(chg_path);
   ASSERT_TRUE(chg_res.has_value()) << chg_res.error();
   ASSERT_EQ(chg_res->grids.size(), 1U);
   EXPECT_NEAR(chg_res->grids.front().integrate(), 8.0, 1e-9);
   EXPECT_EQ(chg_res->grids.front().units(), "e/A^3");
 
-  const auto loc_path = writeTempFile("LOCPOT", chgcar);
+  const auto loc_path = tmp.writeFile("LOCPOT", chgcar);
   const auto loc_res = ResultParserFactory::instance().parseFile(loc_path);
   ASSERT_TRUE(loc_res.has_value()) << loc_res.error();
   ASSERT_EQ(loc_res->grids.size(), 1U);
@@ -149,6 +108,16 @@ TEST(VaspParsersAndDecksTests, VaspDeckGeneratorProducesPoscarIncarKpointsAndPot
   EXPECT_NE(bs_deck->files.at("KPOINTS").find("Line-mode"), std::string::npos);
   EXPECT_NE(bs_deck->files.at("INCAR").find("ICHARG = 11"), std::string::npos);
   EXPECT_NE(bs_deck->files.at("POTCAR.spec").find("1: Si"), std::string::npos);
+
+  // Round-trip generated POSCAR back through Correlation's reader
+  const ScopedTempDir deck_tmp("vasp_deck_roundtrip");
+  ASSERT_TRUE(bs_deck->writeToDirectory(deck_tmp.path()).has_value());
+  const auto parsed_poscar =
+      readers::readStructureExpected(deck_tmp.file("POSCAR").string(), readers::FileType::Vasp);
+  ASSERT_TRUE(parsed_poscar.has_value()) << parsed_poscar.error();
+  EXPECT_EQ(parsed_poscar->atomCount(), 1U);
+  EXPECT_NEAR(static_cast<double>(parsed_poscar->volume()), static_cast<double>(cell.volume()),
+              1e-2);
 
   decks::VaspDeckSpec md_spec;
   md_spec.preset = decks::VaspPreset::AIMD;

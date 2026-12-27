@@ -1,0 +1,34 @@
+LAMMPS (29 Aug 2024 - Update 1)
+OMP_NUM_THREADS environment is not set. Defaulting to 1 thread. (src/comm.cpp:98)
+  using 1 OpenMP thread(s) per MPI task
+units metal
+atom_style atomic
+boundary p p p
+Lattice spacing in x,y,z = 5.431 5.431 5.431
+Created orthogonal box = (0 0 0) to (10.862 10.862 10.862)
+  1 by 1 by 1 MPI processor grid
+Created 64 atoms
+  using lattice units in orthogonal box = (0 0 0) to (10.862 10.862 10.862)
+  create_atoms CPU = 0.001 seconds
+WARNING: No fixes with time integration, atoms won't move (src/verlet.cpp:60)
+Per MPI rank memory allocation (min/avg/max) = 4.182 | 4.182 | 4.182 Mbytes
+   Step          Temp          PotEng         TotEng         Press          Volume         Density
+         0   300.000000    -296.412500    -293.961200     1.2450000e+01   1281.576200     2.328900
+       100   304.125000    -296.620100    -294.134800    -3.1200000e+00   1282.104500     2.327900
+       200   298.750000    -296.581000    -294.140200     8.4000000e-01   1281.890100     2.328300
+       300   301.200000    -296.605400    -294.144600    -1.0500000e+00   1281.951200     2.328200
+       400   299.600000    -296.599100    -294.151000     4.2000000e-01   1281.910000     2.328300
+       500   300.450000    -296.610200    -294.155200    -2.1000000e-01   1281.925000     2.328200
+Loop time of 0.1482 on 4 procs for 500 steps with 64 atoms
+
+Performance: 291.498 ns/day, 0.082 hours/ns, 3373.819 timesteps/s
+98.4% CPU use with 4 MPI tasks x 1 OpenMP threads
+
+WARNING: Resetting reneighboring criteria during minimization (src/min.cpp:173)
+Per MPI rank memory allocation (min/avg/max) = 4.210 | 4.210 | 4.210 Mbytes
+   Step          Temp          PotEng         TotEng         Press          Volume
+       500   300.450000    -296.610200    -294.155200    -2.1000000e-01   1281.925000
+       600   299.800000    -296.614000    -294.164300     1.1000000e-01   1281.901000
+       700   300.100000    -296.618500    -294.166400    -5.0000000e-02   1281.895000
+       800   300.050000    -296.621000    -294.169300     2.0000000e-02   1281.892000
+Loop time of 0.0914 on 4 procs for 300 steps with 64 atoms
