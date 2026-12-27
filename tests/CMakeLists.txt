@@ -30,6 +30,7 @@ add_executable(correlation_unit_tests
     unit/results/CalculationResultTests.cpp
     unit/results/CastepParsersTests.cpp
     unit/results/LammpsParsersTests.cpp
+    unit/results/VaspParsersAndDecksTests.cpp
     unit/calculators/ElectronicAnalyzersTests.cpp
     unit/calculators/PhononAnalyzersTests.cpp
     unit/calculators/VolumetricToolsTests.cpp

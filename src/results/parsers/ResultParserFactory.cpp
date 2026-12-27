@@ -15,6 +15,8 @@
 #include "results/parsers/CastepPhononParser.hpp"
 #include "results/parsers/LammpsFixAveParser.hpp"
 #include "results/parsers/LammpsLogParser.hpp"
+#include "results/parsers/VaspVolumetricReader.hpp"
+#include "results/parsers/VasprunParser.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -59,6 +61,8 @@ ResultParserFactory::ResultParserFactory() {
   registerParser(std::make_unique<CastepDensityReader>());
   registerParser(std::make_unique<LammpsLogParser>());
   registerParser(std::make_unique<LammpsFixAveParser>());
+  registerParser(std::make_unique<VasprunParser>());
+  registerParser(std::make_unique<VaspVolumetricReader>());
 }
 
 ResultParserFactory &ResultParserFactory::instance() {

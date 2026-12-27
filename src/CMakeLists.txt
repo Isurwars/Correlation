@@ -309,6 +309,8 @@ add_library(correlation_lib STATIC
     results/parsers/CastepDensityReader.cpp
     results/parsers/LammpsLogParser.cpp
     results/parsers/LammpsFixAveParser.cpp
+    results/parsers/VasprunParser.cpp
+    results/parsers/VaspVolumetricReader.cpp
     calculators/electronic/BandGapCalculator.cpp
     calculators/electronic/DosAnalyzer.cpp
     calculators/electronic/BandStructureAnalyzer.cpp

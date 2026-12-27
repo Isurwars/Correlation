@@ -113,6 +113,51 @@ public:
 };
 
 /**
+ * @brief Supported VASP calculation presets.
+ */
+enum class VaspPreset : uint8_t {
+  Static,
+  Relax,
+  BandStructure,
+  Dos,
+  Phonon,
+  AIMD,
+};
+
+/**
+ * @brief Specification for generating VASP `INCAR`, `KPOINTS`, `POSCAR`, and `POTCAR.spec`.
+ */
+struct VaspDeckSpec {
+  VaspPreset preset{VaspPreset::Static};
+  std::string xc_functional{"PE"}; ///< GGA functional tag (e.g. PE, PS, RP).
+  double encut_ev{520.0};
+  double kpoint_spacing{0.04}; ///< Approximate k-mesh spacing in 1/Angstrom.
+  double ediff{1e-6};
+  double ediffg{-0.02};
+  int ismear{0};
+  double sigma_ev{0.05};
+  bool spin_polarized{false};
+  bool spin_orbit_coupling{false};
+  bool write_chgcar{false};
+  bool write_locpot{false};
+  double md_temperature_k{300.0};
+  double md_timestep_fs{1.0};
+  int md_num_steps{1000};
+};
+
+/**
+ * @brief Pure generator producing VASP `POSCAR`, `INCAR`, `KPOINTS`, and `POTCAR.spec` manifest.
+ *
+ * Never redistributes proprietary VASP POTCAR files; generates a `POTCAR.spec` manifest
+ * listing ordered element symbols for assembly from the user's licensed POTCAR library.
+ */
+class VaspDeckGenerator {
+public:
+  [[nodiscard]] static std::expected<InputDeck, std::string> generate(const core::Cell &cell,
+                                                                      const VaspDeckSpec &spec = {});
+};
+
+/**
  * @brief Generates multi-directory batch calculation trees (EOS & cutoff convergence).
  */
 class WorkflowDeckGenerator {

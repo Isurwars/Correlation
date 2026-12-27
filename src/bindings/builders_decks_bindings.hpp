@@ -10,4 +10,4 @@
 
 #include <pybind11/pybind11.h>
 
-void init_builders_decks(pybind11::module_ &mod);
+void init_builders_decks(const pybind11::module_ &mod);

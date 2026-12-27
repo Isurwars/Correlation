@@ -218,6 +218,44 @@ void bindDeckGenerators(const py::module_ &mod) {
           },
           py::arg("cell"), py::arg("spec") = LammpsDeckSpec{});
 
+  py::enum_<VaspPreset>(mod, "VaspPreset")
+      .value("Static", VaspPreset::Static)
+      .value("Relax", VaspPreset::Relax)
+      .value("BandStructure", VaspPreset::BandStructure)
+      .value("Dos", VaspPreset::Dos)
+      .value("Phonon", VaspPreset::Phonon)
+      .value("AIMD", VaspPreset::AIMD);
+
+  py::class_<VaspDeckSpec>(mod, "VaspDeckSpec")
+      .def(py::init<>())
+      .def_readwrite("preset", &VaspDeckSpec::preset)
+      .def_readwrite("xc_functional", &VaspDeckSpec::xc_functional)
+      .def_readwrite("encut_ev", &VaspDeckSpec::encut_ev)
+      .def_readwrite("kpoint_spacing", &VaspDeckSpec::kpoint_spacing)
+      .def_readwrite("ediff", &VaspDeckSpec::ediff)
+      .def_readwrite("ediffg", &VaspDeckSpec::ediffg)
+      .def_readwrite("ismear", &VaspDeckSpec::ismear)
+      .def_readwrite("sigma_ev", &VaspDeckSpec::sigma_ev)
+      .def_readwrite("spin_polarized", &VaspDeckSpec::spin_polarized)
+      .def_readwrite("spin_orbit_coupling", &VaspDeckSpec::spin_orbit_coupling)
+      .def_readwrite("write_chgcar", &VaspDeckSpec::write_chgcar)
+      .def_readwrite("write_locpot", &VaspDeckSpec::write_locpot)
+      .def_readwrite("md_temperature_k", &VaspDeckSpec::md_temperature_k)
+      .def_readwrite("md_timestep_fs", &VaspDeckSpec::md_timestep_fs)
+      .def_readwrite("md_num_steps", &VaspDeckSpec::md_num_steps);
+
+  py::class_<VaspDeckGenerator>(mod, "VaspDeckGenerator")
+      .def_static(
+          "generate",
+          [](const correlation::core::Cell &cell, const VaspDeckSpec &spec) {
+            auto res = VaspDeckGenerator::generate(cell, spec);
+            if (!res) {
+              throw std::runtime_error(res.error());
+            }
+            return std::move(*res);
+          },
+          py::arg("cell"), py::arg("spec") = VaspDeckSpec{});
+
   py::class_<WorkflowDeckGenerator>(mod, "WorkflowDeckGenerator")
       .def_static(
           "build_castep_eos_tree",
@@ -249,7 +287,7 @@ void bindDeckGenerators(const py::module_ &mod) {
 
 } // namespace
 
-void init_builders_decks(pybind11::module_ &mod) {
+void init_builders_decks(const pybind11::module_ &mod) {
   bindStructureBuilders(mod);
   bindDeckGenerators(mod);
 }
