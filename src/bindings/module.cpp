@@ -23,6 +23,7 @@
 #include "pipeline_bindings.hpp"
 #include "results_bindings.hpp"
 #include "symmetry_bindings.hpp"
+#include "thermo_bindings.hpp"
 #include "volumetric_bindings.hpp"
 #include "writer_bindings.hpp"
 
@@ -54,4 +55,5 @@ PYBIND11_MODULE(_correlation, mod) {
   init_electronic_phonon(mod);
   init_builders_decks(mod);
   init_volumetric(mod);
+  init_thermo(mod);
 }

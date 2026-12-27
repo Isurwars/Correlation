@@ -329,6 +329,10 @@ add_library(correlation_lib STATIC
     analysis/CutoffSanityChecker.cpp
     analysis/CorrelationEngine.cpp
     analysis/StructuralElectronicCorrelation.cpp
+    analysis/thermo/ThermoAnalyzer.cpp
+    analysis/thermo/TransportCalculator.cpp
+    analysis/thermo/SpatialBinner.cpp
+    analysis/thermo/ElasticConstantsCalculator.cpp
     core/NeighborGraph.cpp
     core/BondCutoffEngine.cpp
     core/VelocityIntegrator.cpp

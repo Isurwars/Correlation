@@ -33,6 +33,7 @@ add_executable(correlation_unit_tests
     unit/calculators/ElectronicAnalyzersTests.cpp
     unit/calculators/PhononAnalyzersTests.cpp
     unit/calculators/VolumetricToolsTests.cpp
+    unit/analysis/ThermoExtensionsTests.cpp
     unit/builders/StructureBuildersTests.cpp
     unit/decks/InputDeckGeneratorsTests.cpp
     unit/readers/FileReaderTests.cpp
