@@ -15,9 +15,9 @@ export component MaterialTypeCard inherits OptionSection {
 
     DropDownMenu {
         width: 100%;
-        label: "Material Defaults";
+        label: "Material Regime";
         enabled: root.file_loaded;
-        tooltip_text: "Select material regime to auto-tune bin widths and smoothing defaults.";
+        tooltip_text: "Select material regime to auto-tune bin widths and smoothing defaults (keeps your current calculator selection).";
         items: [
             { text: "Amorphous", enabled: true },
             { text: "Liquid", enabled: true },

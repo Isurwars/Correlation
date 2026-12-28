@@ -148,12 +148,15 @@ void PresetController::handleApplyDomainPreset(int preset_id) {
   controller_.handleOptionstoUI();
   controller_.populateCalculatorGroups();
   controller_.updateActiveGroupFlags();
+  controller_.markResultsStaleIfDone();
   static_cast<void>(controller_.getInputValidator()->validateInputs());
+  window_.global<OnboardingState>().set_preset_suggestion_dismissed(true);
 
   const auto *preset = DomainPresetRegistry::getPreset(domain_id);
   if (preset != nullptr) {
-    window_.set_analysis_status_text(
-        slint::SharedString(std::string("Applied template: ") + preset->name));
+    const std::string msg = std::string("Applied template: ") + preset->name;
+    window_.set_analysis_status_text(slint::SharedString(msg));
+    window_.invoke_show_toast(slint::SharedString(msg), 1);
   }
 }
 

@@ -1,0 +1,107 @@
+// Correlation - Liquid and Amorphous Solid Analysis Tool
+// Copyright © 2013-2026 Isaías Rodríguez (isurwars@gmail.com)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
+
+import {
+    MaterialAnimations,
+    MaterialPalette,
+    MaterialStyleMetrics,
+    MaterialText,
+    MaterialTypography,
+    TooltipTarget,
+} from "../../material/material.slint";
+import { DomainPresetItem } from "../../Types.slint";
+import { OptionSection } from "../common/OptionSection.slint";
+
+/// Collapsible card listing chemistry-specific Domain Templates (calculators + tuned parameters).
+export component DomainTemplatesCard inherits OptionSection {
+    title: "Domain Templates";
+    expanded: false;
+    show_reset: false;
+
+    in property <bool> file_loaded: false;
+    in property <[DomainPresetItem]> presets: [];
+    in property <int> suggested_id: -1;
+
+    callback apply_preset(int);
+
+    MaterialText {
+        text: "Apply a chemistry template to auto-select calculators and bin widths.";
+        style: MaterialTypography.label_small;
+        color: MaterialPalette.on_surface_variant;
+        wrap: word-wrap;
+    }
+
+    VerticalLayout {
+        spacing: MaterialStyleMetrics.spacing_4;
+
+        for item in root.presets: tpl_touch := TooltipTarget {
+            height: tpl_body.preferred-height + 12px;
+            enabled: root.file_loaded;
+            mouse-cursor: root.file_loaded ? pointer : default;
+            tooltip_text: item.name + "\n\n" + item.description;
+            accessible-role: button;
+            accessible-label: "Apply domain template " + item.name;
+            clicked => {
+                if (root.file_loaded) {
+                    root.apply_preset(item.id);
+                }
+            }
+
+            Rectangle {
+                border-radius: MaterialStyleMetrics.border_radius_6;
+                border-width: 1px;
+                border-color: item.id == root.suggested_id
+                    ? MaterialPalette.primary.with_alpha(65%)
+                    : MaterialPalette.outline_variant.with_alpha(55%);
+                background: !root.file_loaded
+                    ? MaterialPalette.surface_container_lowest
+                    : (tpl_touch.has-hover
+                        ? MaterialPalette.primary_container.with_alpha(55%)
+                        : (item.id == root.suggested_id
+                            ? MaterialPalette.primary_container.with_alpha(25%)
+                            : MaterialPalette.surface_container_lowest));
+                opacity: root.file_loaded ? 1.0 : 0.5;
+                animate background { duration: MaterialAnimations.base_duration; }
+
+                tpl_body := VerticalLayout {
+                    padding-left: 8px;
+                    padding-right: 8px;
+                    padding-top: 6px;
+                    padding-bottom: 6px;
+                    spacing: 2px;
+
+                    HorizontalLayout {
+                        alignment: space-between;
+                        spacing: MaterialStyleMetrics.spacing_6;
+
+                        MaterialText {
+                            horizontal-stretch: 1;
+                            text: item.badge_text != "" ? item.badge_text : item.name;
+                            style: MaterialTypography.label_medium;
+                            font_weight: 600;
+                            color: MaterialPalette.on_surface;
+                            vertical-alignment: center;
+                        }
+
+                        if item.id == root.suggested_id: MaterialText {
+                            text: "Suggested";
+                            style: MaterialTypography.label_small;
+                            font_weight: 600;
+                            color: MaterialPalette.primary;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    MaterialText {
+                        text: item.description;
+                        style: MaterialTypography.label_small;
+                        color: MaterialPalette.on_surface_variant;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+        }
+    }
+}
