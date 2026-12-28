@@ -1,6 +1,39 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+## [5.1.0] - 2026-12-28
+
+### 🚀 Features & Architecture
+- **Calculation Hub, DFT/MD Result Parsers & Input Deck Generators (`HubCalculationService`, `HubController`, `HubPanel.slint`, `Castep*Parser`, `Lammps*Parser`, `Vasp*Parser`)** (`b435b126`, `76bff8a2`, `102ad5bb`, `b359e4a2`, `bf3ef346`):
+  - Added Panel 8 (**Calculation Hub**) with unified CASTEP, LAMMPS, and VASP project dashboards, input deck wizards, and Python bindings.
+  - Added parsers for CASTEP (`.castep`, `.bands`, `.phonon`, density), LAMMPS (`log.lammps`, `fix ave`), and VASP (`vasprun.xml`, volumetric grids).
+- **Symmetry Analysis, Volumetric Tools & Atomistic Structure Builders (`spglib`, `Bader`, `Isosurface`, `StructureBuilder`)** (`366e62cd`, `f545253a`, `9c8b892e`):
+  - Integrated vendored `spglib` for crystallographic symmetry detection, Wyckoff positions, and automatic k-path generation.
+  - Added volumetric analysis tools (Bader charges, isosurfaces, planar averages) and atomistic builders for supercells, slabs, defects, amorphous cells, and strain series.
+- **Electronic/Phonon Spectra, Thermodynamics & Transport Calculators (`ThermoAnalyzer`, `TransportCalculator`)** (`0cfc7cde`, `9301eddd`):
+  - Implemented electronic band/DOS and phonon spectrum analyzers alongside MD thermodynamic equilibration and transport property calculators.
+- **New-User UI/UX Overhaul (Phases 1–4)** (`aed1f2cd`, `bea97f18`, `873a4488`, `8392adcb`):
+  - Hoisted `DropArea` to `AppWindow` for window-wide drag-and-drop, kept `WorkflowStepper` visible through Step 4 (`Preview & Export`), and defaulted `AnalysesSelectionCard` to expanded.
+  - Added `DomainTemplatesCard` and surfaced load-warning and auto-suggested chemistry template banners directly in `SetupPanel` with toast feedback.
+  - Regrouped `MiniSideBar` into **Workflow / Inspectors / Studios** with labelled Material 3 rail items (`68px` default + compact toggle), non-blocking prerequisite dimming, and actionable empty-state banners in `ExportPanel`, `PipelinePanel`, `RMCPanel`, and `HubPanel`.
+  - Upgraded `RMCPanel` and `HubPanel` to `ValidatedField` + `Chip` selectors with physics tooltips, and added a dismissible 2D plot interaction micro-hint in `Plot2DViewport`.
+- **Asymmetric 16th–84th Percentile Error Bands (`DistributionFunctions`, `DistributionPostProcessor`, SVG & PDF Plotters)** (`dd43d2d0`):
+  - Replaced symmetric $\pm 1\sigma$ trajectory error shading with empirical 16th–84th frame percentiles (with $O(N)$ `std::nth_element` and bounded reservoir sampling), eliminating unphysical negative lower bands on skewed non-negative distributions such as liquid Bi $g(r)$ during melting.
+
+### 🐛 Bug Fixes
+- **Overlap Checker Alignment & LibTorch CUDA Compatibility** (`077c1fd7`, `99e780da`):
+  - Aligned `double` pointers in the overlap checker blob to eliminate UBSan alignment errors and handled `CMAKE_CUDA_ARCHITECTURES` compatibility with `find_package(Torch)`.
+
+### ♻️ Code Refactoring & Dependencies
+- **Portable Locale-Independent Number Parsing (`NumberParse.hpp`)** (`6b93c5c1`):
+  - Introduced `NumberParse` for macOS/cross-platform compatibility without `std::from_chars` floating-point gaps.
+- **Vendored `pdfgen` Submodule** (`a1281cc9`, `670dd0ff`):
+  - Migrated and vendored `pdfgen` under third-party dependencies for reproducible offline builds.
+
+### 🧪 Testing
+- **Workflow Integrity, Corpus Datasets & Fuzz Targets** (`bdd7a049`):
+  - Added end-to-end workflow integrity tests, expanded parser corpus datasets, and added new fuzz targets.
+
 ## [5.0.1] - 2026-12-22
 
 ### 🚀 Features & Architecture

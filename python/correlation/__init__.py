@@ -41,7 +41,7 @@ from importlib.metadata import PackageNotFoundError, version
 try:
     __version__ = version("matcorr")
 except PackageNotFoundError:
-    __version__ = "5.0.1"
+    __version__ = "5.1.0"
 
 
 def to_torch_geometric(graph_data):
