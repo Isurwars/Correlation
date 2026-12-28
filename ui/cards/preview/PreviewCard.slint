@@ -55,8 +55,6 @@ export component PreviewCard inherits FilledCard {
     changed analysis_done => {
         if (!root.analysis_done) {
             root.stepper_dismissed = false;
-        } else {
-            root.stepper_dismissed = true;
         }
     }
 
@@ -89,8 +87,8 @@ export component PreviewCard inherits FilledCard {
         height: 100%;
         spacing: MaterialStyleMetrics.spacing_8;
 
-        // 1. Workflow Stepper (auto-hides when analysis completes)
-        if !root.stepper_dismissed && !root.analysis_done: WorkflowStepper {
+        // 1. Workflow Stepper (dismissible once analysis completes)
+        if !root.stepper_dismissed: WorkflowStepper {
             file_loaded: root.file_loaded;
             analysis_running: root.analysis_running;
             analysis_done: root.analysis_done;

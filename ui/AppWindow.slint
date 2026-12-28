@@ -5,6 +5,8 @@
 
 import {
     MaterialPalette,
+    MaterialStyleMetrics,
+    MaterialText,
     MaterialTypography,
     Horizontal,
     ToastState,
@@ -335,6 +337,17 @@ export component AppWindow inherits Window {
     // ============================================================================
     // Main UI structure
     // ============================================================================
+    // Accepts structure/trajectory files dragged anywhere onto the window.
+    window_drop := DropArea {
+        can-drop(event) => {
+            OnboardingState.can_drop(event.data) ? DragAction.copy : DragAction.none
+        }
+        dropped(event) => {
+            OnboardingState.files_dropped(event.data);
+            return event.proposed-action;
+        }
+    }
+
     main_focus := AppKeyboardShortcuts {
         shift_key_held <=> root.shift_key_held;
         command_palette_open <=> root.command_palette_open;
@@ -628,6 +641,22 @@ export component AppWindow inherits Window {
             root.update_dialog_open = false;
             root.update_available = false;
             root.update_disable_checks();
+        }
+    }
+
+    // Global drag-and-drop highlight overlay (non-interactive).
+    if window_drop.has-drag && window_drop.current-action != DragAction.none: Rectangle {
+        border-width: 2px;
+        border-color: MaterialPalette.primary;
+        border-radius: MaterialStyleMetrics.border_radius_8;
+        background: MaterialPalette.primary.with_alpha(12%);
+
+        MaterialText {
+            text: root.file_loaded ? "Drop to replace current file" : "Drop to load file";
+            style: MaterialTypography.title_medium;
+            color: MaterialPalette.primary;
+            horizontal-alignment: center;
+            vertical-alignment: center;
         }
     }
 }
