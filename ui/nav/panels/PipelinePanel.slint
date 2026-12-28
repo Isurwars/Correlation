@@ -10,6 +10,7 @@ import {
     MaterialText,
     OutlinedCard,
     FilledButton,
+    Icons,
     ScrollView,
     Vertical,
 } from "../../material/material.slint";
@@ -35,6 +36,7 @@ export component PipelinePanel inherits Rectangle {
     in-out property <int> selected_modifier_index: -1;
     in-out property <int> active_category: 0;
 
+    callback browse_file();
     callback add_modifier(string);
     callback toggle_modifier(int, bool);
     callback move_modifier(int, int);
@@ -54,6 +56,27 @@ export component PipelinePanel inherits Rectangle {
         pipeline_content := Vertical {
             padding: 0;
             spacing: MaterialStyleMetrics.spacing_8;
+
+            if !root.enabled: OutlinedCard {
+                Vertical {
+                    padding: MaterialStyleMetrics.spacing_8;
+                    spacing: MaterialStyleMetrics.spacing_6;
+
+                    MaterialText {
+                        text: "Load a structure or trajectory first to build a non-destructive modifier pipeline (PTM, CSP, DXA, Surface Mesh, Slice).";
+                        style: MaterialTypography.body_small;
+                        color: MaterialPalette.on_surface_variant;
+                        wrap: word-wrap;
+                    }
+
+                    FilledButton {
+                        height: 34px;
+                        text: "Open File... (Ctrl+O)";
+                        icon: Icons.folder_open;
+                        clicked => { root.browse_file(); }
+                    }
+                }
+            }
 
             PipelineTelemetryCard {
                 host_width: root.width;

@@ -161,6 +161,26 @@ export component RMCPanel inherits Rectangle {
             padding: 0;
             spacing: MaterialStyleMetrics.spacing_8;
 
+            if !root.status.has_targets && !root.status.running: OutlinedCard {
+                Vertical {
+                    padding: MaterialStyleMetrics.spacing_8;
+                    spacing: MaterialStyleMetrics.spacing_4;
+
+                    MaterialText {
+                        text: "Getting Started with RMC";
+                        style: MaterialTypography.label_medium;
+                        color: MaterialPalette.primary;
+                    }
+
+                    MaterialText {
+                        text: "1. Set targets below (from an active analysis or PDF/PAD CSV files).\n2. Configure or pack an initial box, then click Start RMC.";
+                        style: MaterialTypography.body_small;
+                        color: MaterialPalette.on_surface_variant;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+
             // 1. Live Telemetry & Controls Card
             OutlinedCard {
                 Vertical {

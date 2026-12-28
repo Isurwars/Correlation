@@ -102,6 +102,13 @@ export component HubPanel inherits Vertical {
                         color: MaterialPalette.on_surface;
                     }
 
+                    if !root.status.has_result: MaterialText {
+                        text: "Open a CASTEP (.castep, .bands, .phonon) or LAMMPS (log.lammps) run to inspect energies, band gaps, phonons, and MD thermodynamics.";
+                        style: MaterialTypography.body_small;
+                        color: MaterialPalette.on_surface_variant;
+                        wrap: word-wrap;
+                    }
+
                     HorizontalLayout {
                         spacing: MaterialStyleMetrics.spacing_6;
 

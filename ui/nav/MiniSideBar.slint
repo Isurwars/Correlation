@@ -4,21 +4,37 @@
 // Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
 
 import {
+    MaterialAnimations,
     MaterialPalette,
     Icons,
     NavRailItem,
 } from "../material/material.slint";
 
+component RailDivider inherits HorizontalLayout {
+    padding-left: 6px;
+    padding-right: 6px;
+    padding-top: 2px;
+    padding-bottom: 2px;
+
+    Rectangle {
+        height: 1px;
+        background: MaterialPalette.outline_variant;
+    }
+}
+
 export component MiniSideBar inherits Rectangle {
     in-out property <int> active_panel: 0;
     in property <bool> is_dark: false;
+    in property <bool> file_loaded: false;
+    in property <bool> analysis_done: false;
+    in-out property <bool> show_labels: true;
 
     callback select_panel(int);
     callback toggle_theme();
     callback toggle_collapse();
 
-
-    width: 48px;
+    width: root.show_labels ? 68px : 48px;
+    animate width { duration: MaterialAnimations.base_duration; easing: ease-out; }
     background: MaterialPalette.surface_container_low;
 
     // Right border divider
@@ -35,12 +51,13 @@ export component MiniSideBar inherits Rectangle {
         padding-bottom: 6px;
         padding-left: 4px;
         padding-right: 4px;
-        spacing: 6px;
+        spacing: 4px;
 
-        // Setup Group
-        // Panel 0: Structure
+        // ── Group 1: Core Workflow (Load → Setup → Analyses → Export) ──
         btn_structure := NavRailItem {
             icon: Icons.folder_open;
+            label: "Structure";
+            show_label: root.show_labels;
             active: root.active_panel == 0;
             tooltip: "Structure (Ctrl+O)\n\n📁 Load trajectories, inspect species & box diagnostics, or convert formats.";
             clicked => {
@@ -48,73 +65,88 @@ export component MiniSideBar inherits Rectangle {
             }
         }
 
-        // Panel 1: Main Setup
         btn_setup := NavRailItem {
             icon: Icons.tune;
+            label: "Setup";
+            show_label: root.show_labels;
             active: root.active_panel == 1;
-            tooltip: "Main Setup\n\n⚙️ Configure trajectory slicing, material type, presets, bond cutoffs, and basic RDF/angular options.";
+            dimmed: !root.file_loaded;
+            tooltip: "Main Setup\n\n⚙️ Configure domain templates, material regime, trajectory slicing, bond cutoffs, and RDF/angular options.";
             clicked => {
                 root.select_panel(root.active_panel == 1 ? -1 : 1);
             }
         }
 
-        // Panel 2: Analyses & Options
         btn_analyses := NavRailItem {
             icon: Icons.science;
+            label: "Analyses";
+            show_label: root.show_labels;
             active: root.active_panel == 2;
+            dimmed: !root.file_loaded;
             tooltip: "Analyses & Options\n\n🔬 Select active calculators and tune calculator-specific options (S(Q), XRD, Rings, Smoothing, Dynamics).";
             clicked => {
                 root.select_panel(root.active_panel == 2 ? -1 : 2);
             }
         }
 
-        // Divider between Setup and Inspect/Output
-        HorizontalLayout {
-            padding-left: 6px;
-            padding-right: 6px;
-            padding-top: 2px;
-            padding-bottom: 2px;
-
-            Rectangle {
-                height: 1px;
-                background: MaterialPalette.outline_variant;
+        btn_export := NavRailItem {
+            icon: Icons.save;
+            label: "Export";
+            show_label: root.show_labels;
+            active: root.active_panel == 5;
+            dimmed: !root.file_loaded;
+            tooltip: "Export (Ctrl+S)\n\n💾 Export data (CSV, HDF5, Parquet), structures, and publication figures.";
+            clicked => {
+                root.select_panel(root.active_panel == 5 ? -1 : 5);
             }
         }
 
-        // Inspect & Output Group
-        // Panel 3: 2D Plot Inspector
+        RailDivider {}
+
+        // ── Group 2: Inspectors (2D Plot & 3D Scene) ──
         btn_plot := NavRailItem {
             icon: Icons.auto_graph;
+            label: "2D Plot";
+            show_label: root.show_labels;
             active: root.active_panel == 3;
+            dimmed: !root.analysis_done;
             tooltip: "2D Plot Inspector\n\n📊 Manage curves, comparison overlays, axes, styling, and tagged peaks.";
             clicked => {
                 root.select_panel(root.active_panel == 3 ? -1 : 3);
             }
         }
 
-        // Panel 4: 3D Scene Inspector
         btn_scene := NavRailItem {
             icon: Icons.view_in_ar;
+            label: "3D Scene";
+            show_label: root.show_labels;
             active: root.active_panel == 4;
+            dimmed: !root.file_loaded;
             tooltip: "3D Scene Inspector\n\n🌐 Calibrate order parameter thresholds, 2D phase heatmaps, and camera/render settings.";
             clicked => {
                 root.select_panel(root.active_panel == 4 ? -1 : 4);
             }
         }
 
-        // Panel 6: Modifier Pipeline
+        RailDivider {}
+
+        // ── Group 3: Specialist Studios ──
         btn_pipeline := NavRailItem {
             icon: Icons.hub;
+            label: "Pipeline";
+            show_label: root.show_labels;
             active: root.active_panel == 6;
+            dimmed: !root.file_loaded;
             tooltip: "Modifier Pipeline\n\n🧩 Non-destructive OVITO-style modifier stack (PTM, CSP, DXA, Surface Mesh, Porous, Slice, Color Coding) and .corr sessions.";
             clicked => {
                 root.select_panel(root.active_panel == 6 ? -1 : 6);
             }
         }
 
-        // Panel 7: Reverse Monte Carlo
         btn_rmc := NavRailItem {
             icon: Icons.shuffle;
+            label: "RMC";
+            show_label: root.show_labels;
             active: root.active_panel == 7;
             tooltip: "Reverse Monte Carlo (RMC)\n\n🎲 Incremental Parallel Tempering solver fitting g(r) + PAD with live 3D structure evolution.";
             clicked => {
@@ -122,23 +154,14 @@ export component MiniSideBar inherits Rectangle {
             }
         }
 
-        // Panel 8: Calculation Hub
         btn_hub := NavRailItem {
             icon: Icons.deployed_code;
+            label: "Hub";
+            show_label: root.show_labels;
             active: root.active_panel == 8;
             tooltip: "Calculation Hub\n\n🧪 CASTEP/LAMMPS project dashboard, electronic/phonon/thermo summaries, symmetry, and input deck wizard.";
             clicked => {
                 root.select_panel(root.active_panel == 8 ? -1 : 8);
-            }
-        }
-
-        // Panel 5: Export
-        btn_export := NavRailItem {
-            icon: Icons.save;
-            active: root.active_panel == 5;
-            tooltip: "Export (Ctrl+S)\n\n💾 Export data (CSV, HDF5, Parquet), structures, and publication figures.";
-            clicked => {
-                root.select_panel(root.active_panel == 5 ? -1 : 5);
             }
         }
 
@@ -147,21 +170,42 @@ export component MiniSideBar inherits Rectangle {
             vertical-stretch: 1;
         }
 
+        // Toggle compact vs labelled rail
+        HorizontalLayout {
+            alignment: center;
+
+            btn_rail_mode := NavRailItem {
+                icon: Icons.menu;
+                tooltip: root.show_labels ? "Compact Rail\n\nHide text labels on the navigation rail." : "Labelled Rail\n\nShow text labels under navigation icons.";
+                clicked => {
+                    root.show_labels = !root.show_labels;
+                }
+            }
+        }
+
         // Theme Toggle
-        btn_theme := NavRailItem {
-            icon: root.is_dark ? Icons.light_mode : Icons.dark_mode;
-            tooltip: "Toggle Color Scheme (Ctrl+D)\n\n🌓 Switch between Material Dark and Light themes.";
-            clicked => {
-                root.toggle_theme();
+        HorizontalLayout {
+            alignment: center;
+
+            btn_theme := NavRailItem {
+                icon: root.is_dark ? Icons.light_mode : Icons.dark_mode;
+                tooltip: "Toggle Color Scheme (Ctrl+D)\n\n🌓 Switch between Material Dark and Light themes.";
+                clicked => {
+                    root.toggle_theme();
+                }
             }
         }
 
         // Collapse / Expand Toggle
-        btn_collapse := NavRailItem {
-            icon: root.active_panel >= 0 ? Icons.chevron_backward : Icons.chevron_forward;
-            tooltip: root.active_panel >= 0 ? "Collapse Side Panel\n\n◀️ Hide panel to expand workspace." : "Expand Side Panel\n\n▶️ Restore options panel.";
-            clicked => {
-                root.toggle_collapse();
+        HorizontalLayout {
+            alignment: center;
+
+            btn_collapse := NavRailItem {
+                icon: root.active_panel >= 0 ? Icons.chevron_backward : Icons.chevron_forward;
+                tooltip: root.active_panel >= 0 ? "Collapse Side Panel\n\n◀️ Hide panel to expand workspace." : "Expand Side Panel\n\n▶️ Restore options panel.";
+                clicked => {
+                    root.toggle_collapse();
+                }
             }
         }
     }

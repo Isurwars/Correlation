@@ -389,6 +389,8 @@ export component SidePanelHost inherits Vertical {
             visible: root.active_panel == 5;
             enabled: root.file_metadata.loaded;
             analysis_done: root.workflow_state.analysis_done;
+            analysis_running: root.workflow_state.analysis_running;
+            has_validation_errors: root.workflow_state.has_validation_errors;
             hdf5_available: AnalysisPanelState.hdf5_available;
             parquet_available: AnalysisPanelState.parquet_available;
             selected_plot_index: Plot2DState.selected_plot_index;
@@ -398,6 +400,8 @@ export component SidePanelHost inherits Vertical {
             export_all_analyses <=> AnalysisPanelState.export_all_analyses;
             toggle_export_analysis(id, val) => { AnalysisPanelState.toggle_export_analysis(id, val); }
             toggle_all_export_analyses(val) => { AnalysisPanelState.toggle_all_export_analyses(val); }
+            browse_file => { root.browse_file(); }
+            run_analysis => { root.run_analysis(); }
             write_files => { root.write_files(); }
             export_structure => { root.export_structure(); }
             reset_export_options => { AnalysisPanelState.reset_export_options(); }
@@ -415,6 +419,7 @@ export component SidePanelHost inherits Vertical {
             enabled: root.file_metadata.loaded;
             modifiers: PipelineState.pipeline_modifiers;
             status: PipelineState.pipeline_status;
+            browse_file => { root.browse_file(); }
             add_modifier(type_id) => { PipelineState.pipeline_add_modifier(type_id); }
             toggle_modifier(idx, en) => { PipelineState.pipeline_toggle_modifier(idx, en); }
             move_modifier(from_i, to_i) => { PipelineState.pipeline_move_modifier(from_i, to_i); }

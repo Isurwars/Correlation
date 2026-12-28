@@ -383,10 +383,12 @@ export component AppWindow inherits Window {
                 padding-bottom: 2px;
                 vertical-stretch: 1;
 
-                // 0. Far-Left Activity Bar (MiniSideBar) - Fixed 48px
+                // 0. Far-Left Activity Bar (MiniSideBar) - Labelled (68px) or Compact (48px)
                 mini_sidebar := MiniSideBar {
                     active_panel <=> root.active_panel;
                     is_dark: root.is_dark;
+                    file_loaded: root.file_loaded;
+                    analysis_done: root.analysis_done;
                     select_panel(id) => {
                         if (id >= 0) {
                             root.last_active_panel = id;

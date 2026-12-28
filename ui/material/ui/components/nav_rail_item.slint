@@ -6,13 +6,17 @@
 import { MaterialAnimations } from "../styling/material_animations.slint";
 import { MaterialPalette } from "../styling/material_palette.slint";
 import { MaterialStyleMetrics } from "../styling/material_style_metrics.slint";
+import { MaterialTypography } from "../styling/material_typography.slint";
 import { StateLayer } from "./state_layer.slint";
 import { TooltipState } from "./tooltip_state.slint";
 
-/// Material 3 navigation rail icon item with optional active bar indicator.
+/// Material 3 navigation rail icon item with optional label and active bar indicator.
 export component NavRailItem inherits Rectangle {
     in property <image> icon;
+    in property <string> label: "";
+    in property <bool> show_label: false;
     in property <bool> active: false;
+    in property <bool> dimmed: false;
     in property <string> tooltip: "";
     in property <bool> enabled: true;
     in property <color> active_bg: MaterialPalette.primary_container;
@@ -28,15 +32,20 @@ export component NavRailItem inherits Rectangle {
 
     callback clicked();
 
-    width: MaterialStyleMetrics.size_40;
-    height: MaterialStyleMetrics.size_40;
+    property <bool> has_visible_label: root.show_label && root.label != "";
+    property <color> fg_color: (!root.enabled || (root.dimmed && !root.active))
+        ? MaterialPalette.outline
+        : (root.active ? root.active_fg : root.inactive_fg);
+
+    width: root.has_visible_label ? 60px : MaterialStyleMetrics.size_40;
+    height: root.has_visible_label ? 44px : MaterialStyleMetrics.size_40;
     border-radius: MaterialStyleMetrics.border_radius_8;
     background: !root.enabled ? transparent :
                 root.active ? root.active_bg : root.inactive_bg;
     animate background { duration: MaterialAnimations.base_duration; }
 
     accessible-role: button;
-    accessible-label: root.tooltip;
+    accessible-label: root.label != "" ? root.label : root.tooltip;
     accessible-enabled: root.enabled;
     accessible-action-default => { root.clicked(); }
 
@@ -57,13 +66,43 @@ export component NavRailItem inherits Rectangle {
         background: MaterialPalette.primary;
     }
 
-    Image {
+    if !root.has_visible_label: Image {
         width: MaterialStyleMetrics.size_20;
         height: MaterialStyleMetrics.size_20;
         source: root.icon;
-        colorize: !root.enabled ? MaterialPalette.outline :
-                  root.active ? root.active_fg : root.inactive_fg;
+        colorize: root.fg_color;
         animate colorize { duration: MaterialAnimations.base_duration; }
+    }
+
+    if root.has_visible_label: VerticalLayout {
+        padding-top: 4px;
+        padding-bottom: 3px;
+        padding-left: 2px;
+        padding-right: 2px;
+        spacing: 2px;
+        alignment: center;
+
+        HorizontalLayout {
+            alignment: center;
+
+            Image {
+                width: 18px;
+                height: 18px;
+                source: root.icon;
+                colorize: root.fg_color;
+                animate colorize { duration: MaterialAnimations.base_duration; }
+            }
+        }
+
+        Text {
+            text: root.label;
+            font-size: 10px;
+            font-weight: root.active ? 600 : MaterialTypography.label_small.font_weight;
+            color: root.fg_color;
+            horizontal-alignment: center;
+            overflow: elide;
+            animate color { duration: MaterialAnimations.base_duration; }
+        }
     }
 
     property <bool> show_tooltip_pending: false;

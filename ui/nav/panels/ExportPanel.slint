@@ -26,6 +26,8 @@ import { ExportOptionsCard } from "../../cards/export/ExportOptionsCard.slint";
 export component ExportPanel inherits Rectangle {
     in property <bool> enabled: true;
     in property <bool> analysis_done: false;
+    in property <bool> analysis_running: false;
+    in property <bool> has_validation_errors: false;
     in property <bool> hdf5_available: true;
     in property <bool> parquet_available: true;
     in property <int> selected_plot_index: -1;
@@ -36,6 +38,8 @@ export component ExportPanel inherits Rectangle {
     in-out property <bool> export_all_analyses: true;
     callback toggle_export_analysis(string, bool);
     callback toggle_all_export_analyses(bool);
+    callback browse_file();
+    callback run_analysis();
     callback write_files();
     callback export_structure();
     callback reset_export_options();
@@ -54,6 +58,50 @@ export component ExportPanel inherits Rectangle {
         export_content := Vertical {
             padding: 0;
             spacing: MaterialStyleMetrics.spacing_8;
+
+            // Prerequisite Guidance Banner
+            if !root.enabled: OutlinedCard {
+                Vertical {
+                    padding: MaterialStyleMetrics.spacing_8;
+                    spacing: MaterialStyleMetrics.spacing_6;
+
+                    MaterialText {
+                        text: "Load a structure or trajectory file first to export data, structures, or publication figures.";
+                        style: MaterialTypography.body_small;
+                        color: MaterialPalette.on_surface_variant;
+                        wrap: word-wrap;
+                    }
+
+                    FilledButton {
+                        height: 34px;
+                        text: "Open File... (Ctrl+O)";
+                        icon: Icons.folder_open;
+                        clicked => { root.browse_file(); }
+                    }
+                }
+            }
+
+            if root.enabled && !root.analysis_done: OutlinedCard {
+                Vertical {
+                    padding: MaterialStyleMetrics.spacing_8;
+                    spacing: MaterialStyleMetrics.spacing_6;
+
+                    MaterialText {
+                        text: "Run an analysis to unlock CSV/HDF5/Parquet dataset export and publication figures.";
+                        style: MaterialTypography.body_small;
+                        color: MaterialPalette.on_surface_variant;
+                        wrap: word-wrap;
+                    }
+
+                    FilledButton {
+                        height: 34px;
+                        text: root.analysis_running ? "Calculation Running..." : "Run Analysis (Ctrl+R)";
+                        icon: Icons.play_arrow;
+                        enabled: !root.analysis_running && !root.has_validation_errors;
+                        clicked => { root.run_analysis(); }
+                    }
+                }
+            }
 
             // 1. Data Formats, Structure Export & Write Files Action
             ExportOptionsCard {
