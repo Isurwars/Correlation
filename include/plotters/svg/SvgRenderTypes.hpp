@@ -82,6 +82,8 @@ struct RenderSeries {
   std::string key;
   std::vector<real_t> values;
   std::vector<real_t> std_devs;
+  std::vector<real_t> lower_band;
+  std::vector<real_t> upper_band;
   std::string color;
   real_t stroke_width{0.0};
   real_t opacity{1.0};

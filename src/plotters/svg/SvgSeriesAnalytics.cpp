@@ -173,6 +173,47 @@ public:
   }
 
 private:
+  static void populateSeriesBand(const correlation::analysis::Histogram &hist, const std::string &key,
+                                 const std::vector<real_t> &vals, RenderSeries &out) {
+    const bool use_smoothed = !hist.smoothed_partials.empty();
+    const auto &p_low_map = (use_smoothed && !hist.smoothed_percentiles_low.empty())
+                                ? hist.smoothed_percentiles_low
+                                : hist.percentiles_low;
+    const auto &p_high_map = (use_smoothed && !hist.smoothed_percentiles_high.empty())
+                                 ? hist.smoothed_percentiles_high
+                                 : hist.percentiles_high;
+
+    const auto low_it = p_low_map.find(key);
+    const auto high_it = p_high_map.find(key);
+    if (low_it != p_low_map.end() && high_it != p_high_map.end() && !low_it->second.empty() &&
+        !high_it->second.empty()) {
+      out.lower_band = low_it->second;
+      out.upper_band = high_it->second;
+      return;
+    }
+
+    const auto &var_map = (use_smoothed && !hist.smoothed_variances.empty())
+                              ? hist.smoothed_variances
+                              : hist.variances;
+    const auto var_it = var_map.find(key);
+    if (var_it == var_map.end()) {
+      return;
+    }
+    const bool non_negative =
+        std::ranges::all_of(vals, [](real_t val) { return val >= static_cast<real_t>(0.0); });
+    const std::size_t count = std::min(vals.size(), var_it->second.size());
+    out.std_devs.resize(count);
+    out.lower_band.resize(count);
+    out.upper_band.resize(count);
+    for (std::size_t j = 0; j < count; ++j) {
+      const real_t sig = std::sqrt(std::max(static_cast<real_t>(0.0), var_it->second[j]));
+      out.std_devs[j] = sig;
+      const real_t lower = vals[j] - sig;
+      out.lower_band[j] = non_negative ? std::max(static_cast<real_t>(0.0), lower) : lower;
+      out.upper_band[j] = vals[j] + sig;
+    }
+  }
+
   [[nodiscard]] static std::vector<RenderSeries>
   buildStyledSeries(const std::vector<std::pair<std::string, std::vector<real_t>>> &raw,
                     const RenderContext &ctx) {
@@ -207,28 +248,20 @@ private:
         opacity = static_cast<real_t>(0.35);
       }
 
-      const auto &var_map =
-          (!ctx.hist->smoothed_partials.empty() && !ctx.hist->smoothed_variances.empty())
-              ? ctx.hist->smoothed_variances
-              : ctx.hist->variances;
-      std::vector<real_t> std_devs;
-      if (const auto var_it = var_map.find(key); var_it != var_map.end()) {
-        std_devs.resize(var_it->second.size());
-        for (std::size_t j = 0; j < var_it->second.size(); ++j) {
-          std_devs[j] = std::sqrt(std::max(static_cast<real_t>(0.0), var_it->second[j]));
-        }
-      }
-
-      styled.push_back(RenderSeries{
+      RenderSeries entry{
           .key = key,
           .values = vals,
-          .std_devs = std::move(std_devs),
+          .std_devs = {},
+          .lower_band = {},
+          .upper_band = {},
           .color = color_str,
           .stroke_width = stroke_w,
           .opacity = opacity,
           .is_faded = is_faded,
           .is_accented = is_accented,
-      });
+      };
+      populateSeriesBand(*ctx.hist, key, vals, entry);
+      styled.push_back(std::move(entry));
     }
     return styled;
   }
@@ -251,15 +284,18 @@ public:
                                 series_item.key == "Frame" || series_item.key == "RMC")) {
         continue;
       }
-      const bool use_band =
-          show_variance_band && !series_item.is_faded && !series_item.std_devs.empty();
+      const bool use_band = show_variance_band && !series_item.is_faded &&
+                            !series_item.lower_band.empty() && !series_item.upper_band.empty();
       for (std::size_t i = 0; i < series_item.values.size(); ++i) {
         const real_t val = series_item.values[i];
-        const real_t sigma = (use_band && i < series_item.std_devs.size())
-                                 ? series_item.std_devs[i]
-                                 : static_cast<real_t>(0.0);
-        raw_y_max = std::max(raw_y_max, val + sigma);
-        raw_y_min = std::min(raw_y_min, val - sigma);
+        const real_t upper = (use_band && i < series_item.upper_band.size())
+                                 ? std::max(val, series_item.upper_band[i])
+                                 : val;
+        const real_t lower = (use_band && i < series_item.lower_band.size())
+                                 ? std::min(val, series_item.lower_band[i])
+                                 : val;
+        raw_y_max = std::max(raw_y_max, upper);
+        raw_y_min = std::min(raw_y_min, lower);
       }
     }
 

@@ -98,11 +98,11 @@ void SvgEmitter::emitVarianceBands(const CanvasViewport &viewport, std::span<con
     return;
   }
   for (const auto &series_item : series) {
-    if (series_item.is_faded || series_item.std_devs.empty()) {
+    if (series_item.is_faded || series_item.lower_band.empty() || series_item.upper_band.empty()) {
       continue;
     }
     const std::size_t num_points =
-        std::min({x_coords.size(), series_item.values.size(), series_item.std_devs.size()});
+        std::min({x_coords.size(), series_item.lower_band.size(), series_item.upper_band.size()});
     if (num_points <= 1) {
       continue;
     }
@@ -114,7 +114,7 @@ void SvgEmitter::emitVarianceBands(const CanvasViewport &viewport, std::span<con
     // Upper envelope (left to right)
     for (std::size_t pt = 0; pt < num_points; ++pt) {
       const real_t screen_x = viewport.mapX(x_coords[pt], x_scale);
-      const real_t upper_val = series_item.values[pt] + series_item.std_devs[pt];
+      const real_t upper_val = series_item.upper_band[pt];
       const real_t screen_y = viewport.mapY(upper_val, y_scale);
       std::format_to(std::back_inserter(buffer_), "{:.2f},{:.2f} ", screen_x, screen_y);
     }
@@ -123,7 +123,7 @@ void SvgEmitter::emitVarianceBands(const CanvasViewport &viewport, std::span<con
     for (std::size_t idx = num_points; idx > 0; --idx) {
       const std::size_t pt_idx = idx - 1;
       const real_t screen_x = viewport.mapX(x_coords[pt_idx], x_scale);
-      real_t lower_val = series_item.values[pt_idx] - series_item.std_devs[pt_idx];
+      real_t lower_val = series_item.lower_band[pt_idx];
       if (config.y_log_scale) {
         lower_val = std::max(lower_val, y_scale.min);
       }

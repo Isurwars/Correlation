@@ -684,11 +684,81 @@ void populateMeanStoreCurves(const DistributionFunctions &final_df,
 }
 
 constexpr size_t LARGE_SYSTEM_ATOM_THRESHOLD = 2000;
+constexpr size_t MAX_QUANTILE_FRAMES = 4096;
+constexpr double QUANTILE_LOW = 0.15865525393145707;  // ~16th percentile (Gaussian -1σ)
+constexpr double QUANTILE_HIGH = 0.84134474606854293; // ~84th percentile (Gaussian +1σ)
+
+[[nodiscard]] real_t computeLinearPercentile(std::vector<float> &samples, double quantile) {
+  const size_t n_samples = samples.size();
+  if (n_samples == 0) {
+    return static_cast<real_t>(0.0);
+  }
+  if (n_samples == 1) {
+    return static_cast<real_t>(samples[0]);
+  }
+  const double pos = quantile * static_cast<double>(n_samples - 1);
+  const auto lo_idx = static_cast<size_t>(std::floor(pos));
+  const auto hi_idx = std::min(lo_idx + 1, n_samples - 1);
+  const double frac = pos - static_cast<double>(lo_idx);
+
+  const auto lo_it = samples.begin() + static_cast<std::ptrdiff_t>(lo_idx);
+  std::nth_element(samples.begin(), lo_it, samples.end());
+  const auto lo_val = static_cast<double>(*lo_it);
+  if (hi_idx == lo_idx || frac <= 0.0) {
+    return static_cast<real_t>(lo_val);
+  }
+  const auto hi_it = std::min_element(lo_it + 1, samples.end());
+  const auto hi_val = static_cast<double>(*hi_it);
+  return static_cast<real_t>(lo_val + frac * (hi_val - lo_val));
+}
 
 struct PartialWelfordState {
   std::vector<double> mean;
   std::vector<double> m2;
+  std::vector<std::vector<float>> frame_samples;
+  size_t leading_missing{0};
 };
+
+void recordPartialSample(PartialWelfordState &pstate, const std::vector<real_t> &vals,
+                         size_t frame_ordinal) {
+  std::vector<float> sample(vals.size());
+  for (size_t i = 0; i < vals.size(); ++i) {
+    sample[i] = static_cast<float>(vals[i]);
+  }
+  if (pstate.frame_samples.size() < MAX_QUANTILE_FRAMES) {
+    pstate.frame_samples.push_back(std::move(sample));
+    return;
+  }
+  // Deterministic reservoir replacement keeps peak RAM bounded for very long trajectories.
+  const size_t slot = (frame_ordinal * 2654435761ULL) % frame_ordinal;
+  if (slot < MAX_QUANTILE_FRAMES) {
+    pstate.frame_samples[slot] = std::move(sample);
+  }
+}
+
+void computePartialPercentiles(const PartialWelfordState &pstate, size_t n_bins,
+                               std::vector<real_t> &low_out, std::vector<real_t> &high_out) {
+  low_out.resize(n_bins);
+  high_out.resize(n_bins);
+  const size_t n_recorded = pstate.frame_samples.size();
+  const size_t n_zero_pad = std::min(pstate.leading_missing, MAX_QUANTILE_FRAMES - n_recorded);
+  const size_t total_samples = n_recorded + n_zero_pad;
+  if (total_samples == 0) {
+    return;
+  }
+  std::vector<float> bin_values(total_samples);
+  for (size_t i = 0; i < n_bins; ++i) {
+    for (size_t sample_idx = 0; sample_idx < n_recorded; ++sample_idx) {
+      const auto &frame = pstate.frame_samples[sample_idx];
+      bin_values[sample_idx] = (i < frame.size()) ? frame[i] : 0.0F;
+    }
+    for (size_t pad_idx = 0; pad_idx < n_zero_pad; ++pad_idx) {
+      bin_values[n_recorded + pad_idx] = 0.0F;
+    }
+    low_out[i] = computeLinearPercentile(bin_values, QUANTILE_LOW);
+    high_out[i] = computeLinearPercentile(bin_values, QUANTILE_HIGH);
+  }
+}
 
 struct HistWelfordState {
   size_t count{0};
@@ -708,6 +778,7 @@ public:
         for (size_t i = 0; i < vals.size(); ++i) {
           pstate.mean[i] = static_cast<double>(vals[i]);
         }
+        recordPartialSample(pstate, vals, 1);
         state.partials.emplace(key, std::move(pstate));
       }
       states_.emplace(name, std::move(state));
@@ -729,6 +800,7 @@ public:
           for (size_t i = 0; i < vals.size(); ++i) {
             pstate.mean[i] = static_cast<double>(vals[i]);
           }
+          recordPartialSample(pstate, vals, 1);
           state.partials.emplace(key, std::move(pstate));
         }
         states_.emplace(name, std::move(state));
@@ -756,6 +828,10 @@ public:
       hist.smoothed_partials.clear();
       hist.smoothed_variances.clear();
       hist.variances.clear();
+      hist.percentiles_low.clear();
+      hist.percentiles_high.clear();
+      hist.smoothed_percentiles_low.clear();
+      hist.smoothed_percentiles_high.clear();
 
       for (const auto &[key, pstate] : state.partials) {
         auto &mean_out = hist.partials[key];
@@ -770,6 +846,8 @@ public:
           for (size_t i = 0; i < pstate.m2.size(); ++i) {
             var_out[i] = static_cast<real_t>(std::max(0.0, pstate.m2[i] / denom));
           }
+          computePartialPercentiles(pstate, pstate.mean.size(), hist.percentiles_low[key],
+                                    hist.percentiles_high[key]);
         }
       }
     }
@@ -787,12 +865,14 @@ private:
         PartialWelfordState pstate;
         pstate.mean.assign(vals.size(), 0.0);
         pstate.m2.assign(vals.size(), 0.0);
+        pstate.leading_missing = prev_count;
         const double weight = static_cast<double>(prev_count) / n_double;
         for (size_t i = 0; i < vals.size(); ++i) {
           const auto val = static_cast<double>(vals[i]);
           pstate.mean[i] = val / n_double;
           pstate.m2[i] = val * val * weight;
         }
+        recordPartialSample(pstate, vals, state.count);
         state.partials.emplace(key, std::move(pstate));
       } else {
         auto &pstate = p_it->second;
@@ -804,6 +884,7 @@ private:
           const double delta2 = val - pstate.mean[i];
           pstate.m2[i] += delta * delta2;
         }
+        recordPartialSample(pstate, vals, state.count);
       }
     }
 
@@ -815,6 +896,7 @@ private:
           const double delta2 = -pstate.mean[i];
           pstate.m2[i] += delta * delta2;
         }
+        ++pstate.leading_missing;
       }
     }
   }

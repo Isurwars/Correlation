@@ -52,31 +52,18 @@ namespace {
   return std::max(bin_dx, effective_sigma);
 }
 
-} // namespace
-
-void DistributionPostProcessor::smooth(Histogram &hist, std::string_view name, real_t sigma,
-                                       correlation::math::KernelType kernel) {
-  hist.smoothed_partials.clear();
-  hist.smoothed_variances.clear();
-
-  if (hist.bins.size() < 2) {
+void smoothPartialMap(const std::map<std::string, std::vector<real_t>> &source,
+                      std::map<std::string, std::vector<real_t>> &target, real_t bin_dx,
+                      real_t min_sigma, correlation::math::KernelType kernel) {
+  if (source.empty()) {
     return;
   }
-
-  const real_t bin_dx = hist.bins[1] - hist.bins[0];
-  if (bin_dx <= static_cast<real_t>(0.0)) {
-    return;
-  }
-
-  const real_t min_sigma = computeEffectiveSigma(name, sigma, bin_dx);
-
   using PartialEntry = std::pair<const std::string *, const std::vector<real_t> *>;
   std::vector<PartialEntry> entries;
-  entries.reserve(hist.partials.size());
-  for (const auto &[key, vals] : hist.partials) {
+  entries.reserve(source.size());
+  for (const auto &[key, vals] : source) {
     entries.emplace_back(&key, &vals);
   }
-
   std::vector<std::vector<real_t>> results(entries.size());
   tbb::parallel_for(
       tbb::blocked_range<size_t>(0, entries.size()), [&](const tbb::blocked_range<size_t> &range) {
@@ -89,15 +76,41 @@ void DistributionPostProcessor::smooth(Histogram &hist, std::string_view name, r
                                                                      });
         }
       });
-
   for (size_t i = 0; i < entries.size(); ++i) {
-    hist.smoothed_partials[*entries[i].first] = std::move(results[i]);
+    target[*entries[i].first] = std::move(results[i]);
   }
+}
+
+} // namespace
+
+void DistributionPostProcessor::smooth(Histogram &hist, std::string_view name, real_t sigma,
+                                       correlation::math::KernelType kernel) {
+  hist.smoothed_partials.clear();
+  hist.smoothed_variances.clear();
+  hist.smoothed_percentiles_low.clear();
+  hist.smoothed_percentiles_high.clear();
+
+  if (hist.bins.size() < 2) {
+    return;
+  }
+
+  const real_t bin_dx = hist.bins[1] - hist.bins[0];
+  if (bin_dx <= static_cast<real_t>(0.0)) {
+    return;
+  }
+
+  const real_t min_sigma = computeEffectiveSigma(name, sigma, bin_dx);
+
+  smoothPartialMap(hist.partials, hist.smoothed_partials, bin_dx, min_sigma, kernel);
+  smoothPartialMap(hist.percentiles_low, hist.smoothed_percentiles_low, bin_dx, min_sigma, kernel);
+  smoothPartialMap(hist.percentiles_high, hist.smoothed_percentiles_high, bin_dx, min_sigma,
+                   kernel);
 
   if (hist.variances.empty()) {
     return;
   }
 
+  using PartialEntry = std::pair<const std::string *, const std::vector<real_t> *>;
   std::vector<PartialEntry> var_entries;
   var_entries.reserve(hist.variances.size());
   for (const auto &[key, vals] : hist.variances) {

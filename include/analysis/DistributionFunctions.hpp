@@ -271,6 +271,18 @@ struct Histogram {
   /// Maps a partial key to its smoothed variance (smoothed_sigma^2) when smoothing is applied.
   std::map<std::string, std::vector<real_t>> smoothed_variances;
 
+  /// Maps a partial key to its 16th-percentile lower envelope across accumulated frames.
+  std::map<std::string, std::vector<real_t>> percentiles_low;
+
+  /// Maps a partial key to its 84th-percentile upper envelope across accumulated frames.
+  std::map<std::string, std::vector<real_t>> percentiles_high;
+
+  /// Maps a partial key to its smoothed 16th-percentile lower envelope.
+  std::map<std::string, std::vector<real_t>> smoothed_percentiles_low;
+
+  /// Maps a partial key to its smoothed 84th-percentile upper envelope.
+  std::map<std::string, std::vector<real_t>> smoothed_percentiles_high;
+
   int compute_count = 1; ///< Number of frames/contributions accumulated in this histogram.
 };
 
