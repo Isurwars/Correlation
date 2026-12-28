@@ -6,14 +6,14 @@
 
 `Correlation` is a high-performance C++23 structural, dynamic, and inverse-modeling analysis engine for atomistic simulations of **liquids, amorphous solids, crystals, disordered networks, and soft-matter systems**.
 
-Built for modern HPC clusters and workstations, `Correlation` combines multi-vendor GPU acceleration (**NVIDIA CUDA, AMD HIP**), 3-tier NUFFT scattering, dynamic SIMD vectorization (**AVX2, AVX-512**), oneTBB scaling, memory-mapped multi-gigabyte trajectory parsing, a **Reverse Monte Carlo (RMC) + Parallel Tempering** inverse structure solver, an OVITO-style **Modifier Pipeline**, a **Vulkan 3D viewport & TBB BVH Render Studio**, a modern Slint GUI, and direct **Python / PyTorch Geometric / MLIP** interoperability.
+Built for modern HPC clusters and workstations, `Correlation` combines multi-vendor GPU acceleration (**NVIDIA CUDA, AMD HIP**), 3-tier NUFFT scattering, dynamic SIMD vectorization (**AVX2, AVX-512**), oneTBB scaling, memory-mapped multi-gigabyte trajectory parsing, a **Reverse Monte Carlo (RMC) + Parallel Tempering** inverse structure solver, an OVITO-style **Modifier Pipeline**, a **Calculation Hub** (CASTEP / LAMMPS / VASP parsers, `spglib` symmetry, volumetric tools & deck wizards), a **Vulkan 3D viewport & TBB BVH Render Studio**, a modern Slint GUI, and direct **Python / PyTorch Geometric / MLIP** interoperability.
 
 ---
 
 ## 📑 Table of Contents
 - [`Correlation`: Atomistic Structural, Dynamic \& Inverse Analysis Suite](#correlation-atomistic-structural-dynamic--inverse-analysis-suite)
   - [📑 Table of Contents](#-table-of-contents)
-  - [✨ What's New in v5.0](#-whats-new-in-v50)
+  - [✨ What's New in v5.1](#-whats-new-in-v51)
   - [🌟 Key Capabilities](#-key-capabilities)
     - [📊 Scientific Calculator Suite (7 Canonical Groups)](#-scientific-calculator-suite-7-canonical-groups)
     - [🔄 Inverse Modeling: Reverse Monte Carlo + Parallel Tempering](#-inverse-modeling-reverse-monte-carlo--parallel-tempering)
@@ -40,13 +40,14 @@ Built for modern HPC clusters and workstations, `Correlation` combines multi-ven
 
 ---
 
-## ✨ What's New in v5.0
+## ✨ What's New in v5.1
 
-* **Reverse Monte Carlo (RMC) & Parallel Tempering (`correlation_inverse`):** Reconstruct 3D atomic models that jointly reproduce $g(r)$, $\text{PAD}(\theta)$, $S(Q)$, and powder XRD $I(2\theta)$ with incremental $O(N_{\text{neigh}})$ updates, empirical temperature auto-calibration, adaptive stall cooling, multi-scale Gaussian + bond-preserving spherical-arc moves, and live Vulkan 3D + 2D Mini-HUD streaming.
-* **Modifier Pipeline & `.corr` Sessions:** Non-destructive OVITO-style modifier pipeline with an expression VM, dynamic per-atom `PropertyTable`, `.corr` JSON session serialization, and full Python API.
-* **Render Studio & Vulkan 3D Viewport:** Hardware-accelerated Vulkan 3D rendering plus a TBB-parallel BVH ray tracer for publication figures, quad-view layouts, camera keyframe timelines, video export, coordination polyhedra, slice planes, and VTK/OBJ/glTF mesh export.
-* **Crystal Defects, Frozen Phonons & Multi-Backend MLIPs:** Added PTM, DXA dislocation extraction, Ackland–Jones, CSP, Atomic Strain, Wigner–Seitz, Grain Segmentation, Porous Network / Surface Mesh, Frozen Phonon harmonic dispersion & thermodynamics, and a unified MLIP factory (**MACE**, **ORB-v3**, TorchGNN).
-* **Trajectory $\pm 1\sigma$ Uncertainty Bands & NUFFT $S(Q)$:** Single-pass Welford/Chan variance bands across SVG/PDF plots and CSV/HDF5/Parquet exports, 3-tier Type-1 3D NUFFT $S(Q)$, exact Torquato–Stillinger hyperuniformity, and automatic material classification on load.
+* **Calculation Hub (Panel 8), DFT/MD Result Parsers & Deck Wizards:** Unified CASTEP (`.castep`, `.bands`, `.phonon`, density), LAMMPS (`log.lammps`, `fix ave`), and VASP (`vasprun.xml`, volumetric) result dashboards, input deck generators, and Python bindings.
+* **Symmetry Analysis, Volumetric Tools & Structure Builders:** Vendored `spglib` space-group & Wyckoff detection, automatic k-path generation (`correlation-cli symmetry`), Bader charge / isosurface / planar-average volumetric analysis, and atomistic builders for supercells, slabs, defects, amorphous cells, and strain series.
+* **Electronic/Phonon Spectra, Thermodynamics & Transport:** Electronic band/DOS and phonon spectrum calculators alongside MD equilibration detection and transport property modules.
+* **Guided New-User UI/UX Overhaul:** Labelled Material 3 navigation rail grouped into **Workflow / Inspectors / Studios** (with compact toggle), window-wide drag-and-drop, auto-detected chemistry **Domain Templates** in Setup, persistent Workflow Stepper through Export, `ValidatedField`/`Chip` studio parity, and dismissible 2D plot interaction hints.
+* **Asymmetric 16th–84th Empirical Percentile Error Bands:** Replaced symmetric $\pm 1\sigma$ shading with empirical 16th–84th frame percentiles across SVG and PDF plots so skewed non-negative distributions ($g(r)$, PAD, XRD) remain strictly non-negative even across melting or phase-transition transients.
+* **Built on v5.0 Foundations:** Reverse Monte Carlo + Parallel Tempering (`correlation_inverse`), OVITO-style Modifier Pipeline & `.corr` sessions, Vulkan 3D viewport & TBB BVH Render Studio, crystal defect calculators (PTM, DXA, CSP, Ackland–Jones, Wigner–Seitz), Frozen Phonons, and multi-backend MLIPs (**MACE**, **ORB-v3**, TorchGNN).
 
 ---
 
@@ -57,7 +58,7 @@ Built for modern HPC clusters and workstations, `Correlation` combines multi-ven
 
 | Canonical Group                  | Calculators & Functions                                                                                                                                             | Output Properties                                                                                                                    |
 | :------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :----------------------------------------------------------------------------------------------------------------------------------- |
-| **Distributions & Correlations** | **RDF / PDF ($J(r), g(r), G(r), H(r)$)**, **Plane-Angle (PAD)**, **Dihedral-Angle (DAD)**, **Bond Angles**, **3D Spatial Distribution (SDF)**                       | Total & partial correlations with $\pm 1\sigma$ trajectory variance bands, 3-body & 4-body angular distributions, 3D voxel density   |
+| **Distributions & Correlations** | **RDF / PDF ($J(r), g(r), G(r), H(r)$)**, **Plane-Angle (PAD)**, **Dihedral-Angle (DAD)**, **Bond Angles**, **3D Spatial Distribution (SDF)**                       | Total & partial correlations with 16th–84th percentile trajectory error bands, 3-body & 4-body angular distributions, 3D voxel density   |
 | **Scattering & Diffraction**     | **Static Structure Factor ($S(Q)$ via 3-tier 3D NUFFT / Direct / GPU)**, **Powder X-ray Diffraction (XRD, FFT/DST-I & GPU Debye, opt-in Lorch)**                    | Elastic scattering intensity, Faber–Ziman partials, Cromer–Mann form-factor XRD patterns                                             |
 | **Local Order & Coordination**   | **Coordination Numbers (CN)**, **Steinhardt ($Q_4, Q_6, W_6$)**, **Tetrahedral Order**, **Local Excess Entropy ($s_2$)**, **Chirality**, **Hyperuniformity**        | Orientational order, tetrahedrality, two-body excess entropy, exact Torquato–Stillinger hyperuniformity index                        |
 | **Crystals & Defects**           | **CNA**, **Polyhedral Template Matching (PTM)**, **Ackland–Jones**, **CSP**, **Diamond ID**, **Atomic Strain**, **Wigner–Seitz**, **Grain Segmentation**, **DXA**   | FCC/HCP/BCC/diamond phases, vacancies/interstitials, grain boundaries, dislocation networks & Burgers vectors                        |
@@ -65,8 +66,8 @@ Built for modern HPC clusters and workstations, `Correlation` combines multi-ven
 | **Dynamics & Vibrations**        | **Mean Squared Displacement (MSD)**, **Velocity Autocorrelation (VACF)**, **Vibrational Density of States (VDOS)**, **Frozen Phonon Harmonic Calculator**           | Self-diffusion ($D_{\text{MSD}}, D_{\text{VACF}}$), relaxation time $\tau$, phonon dispersion, partial DOS, $C_V$, ZPE, free energy  |
 | **Electronic & ML**              | **Multi-Backend MLIP Factory (MACE, ORB-v3, TorchGNN)**, **Electronic LDOS / TDOS**, **Eliashberg $\alpha^2 F(\omega)$**, **Charge & Spin Correlations**            | Native GNN forces/energies, electronic DOS, electron–phonon coupling, Stillinger–Lovett screening, PyTorch Geometric graphs          |
 
-![Correlation v5.0 Liquid Bi Distributions with ±1σ Trajectory Variance Bands](Images/preview_v5_distributions.png)
-*Real output from `correlation-cli` on `examples/l-Bi/l-Bi.arc`: $g(r)$, $S(Q)$, $\text{PAD}(\theta)$, and powder XRD with shaded $\pm 1\sigma$ trajectory variance bands, peak callouts, and automatic non-overlapping Y-axis ticks.*
+![Correlation v5.1 Liquid Bi Distributions with 16th–84th Percentile Trajectory Error Bands](Images/preview_v5_distributions.png)
+*Real output from `correlation-cli` on `examples/l-Bi/l-Bi.arc`: $g(r)$, $S(Q)$, $\text{PAD}(\theta)$, and powder XRD with shaded 16th–84th empirical percentile trajectory bands, peak callouts, and automatic non-overlapping Y-axis ticks.*
 
 ---
 
@@ -190,22 +191,22 @@ Launch the Slint-based desktop workbench:
 ./build/src/correlation [trajectory.arc] [--autorun]
 ```
 
-![Correlation v5.0 Analytical Distribution Function Plotting with ±1σ Variance Band](Images/preview_v5_plot.png)
+![Correlation v5.1 Analytical Distribution Function Plotting](Images/preview_v5_plot.png)
 
-![Correlation v5.0 Vulkan 3D Molecular Viewport & 2D Mini-HUD](Images/preview_v5_3d.png)
+![Correlation v5.1 Vulkan 3D Molecular Viewport & 2D Mini-HUD](Images/preview_v5_3d.png)
 
-![Correlation v5.0 Reverse Monte Carlo Workbench (2,160-Atom Liquid Bi)](Images/preview_v5_rmc_gui.png)
+![Correlation v5.1 Reverse Monte Carlo Workbench (2,160-Atom Liquid Bi)](Images/preview_v5_rmc_gui.png)
 
 #### Key GUI Highlights:
-* **Single-Sidebar Workbench (Panels 0–7):** Structure overview, Quick-Run Setup with automatic material classification & 50-step Undo/Redo, 7-group Analyses & Presets, 2D Plots, 3D Scene & Render Studio, Export, Modifier Pipeline, and **Reverse Monte Carlo (Panel 7)**.
+* **Labelled Navigation Rail (Panels 0–8):** Grouped into **Workflow** (`Structure`, `Setup`, `Analyses`, `Export`), **Inspectors** (`2D Plot`, `3D Scene`), and **Studios** (`Modifier Pipeline`, `Reverse Monte Carlo`, and **Calculation Hub**) with a compact-rail toggle, window-wide drag-and-drop, auto-detected chemistry **Domain Templates**, and 50-step Undo/Redo.
 * **Vulkan 3D Viewport & Live 2D Mini-HUD:** Hardware-accelerated 3D rendering with coordination polyhedra, shell isolation, slice planes, camera bookmarks, and an interactive 2D Mini-HUD showing live trajectory or `"RMC"` curves against ensemble/target means.
-* **Publication 2D Plots:** Shaded $\pm 1\sigma$ trajectory variance bands, peak callout badges, automatic 2-tick Y-axis protection for wide labels, multi-curve comparison & difference overlays, locked **Auto** axis controls, and vector SVG/PNG/PDF export.
+* **Publication 2D Plots:** Shaded 16th–84th percentile trajectory error bands, peak callout badges, automatic 2-tick Y-axis protection for wide labels, multi-curve comparison & difference overlays, locked **Auto** axis controls, dismissible interaction hints, and vector SVG/PNG/PDF export.
 * **Copy CLI & In-App Updates:** Export the exact headless `correlation-cli` command for any GUI configuration with one click, and receive non-blocking GitHub release notifications.
 
 ---
 
 ### 2. Command Line Interface (CLI)
-Execute headlessly in automated cluster pipelines using `correlation-cli`:
+Execute headlessly in automated cluster pipelines using `correlation-cli` (including `convert` and `symmetry` subcommands):
 
 ```bash
 # Analyze liquid trajectory with smoothed RDF, S(Q), PAD, and XRD in CSV + HDF5
@@ -214,6 +215,9 @@ correlation-cli examples/l-Bi/l-Bi.arc -o ./output/l_bi \
   --disable-groups crystals,topology,dynamics,electronic \
   --r-max 15.0 --r-bin 0.05 \
   --csv --hdf5
+
+# Detect space group, Wyckoff positions, and automatic k-path via spglib
+correlation-cli symmetry examples/Si/Si.cell --kpath --wyckoffs
 ```
 
 #### Core CLI Arguments:
