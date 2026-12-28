@@ -16,6 +16,7 @@ import {
     Vertical,
 } from "../../material/material.slint";
 import { RMCStatusState } from "../../Types.slint";
+import { ValidatedField } from "../../cards/common/ValidatedField.slint";
 
 component MetricRow inherits HorizontalLayout {
     in property <string> label;
@@ -38,47 +39,13 @@ component MetricRow inherits HorizontalLayout {
     }
 }
 
-component CompactTextParam inherits HorizontalLayout {
-    in property <string> label;
-    in-out property <string> value;
-    in property <bool> enabled: true;
-    alignment: space-between;
-    spacing: MaterialStyleMetrics.spacing_6;
-
-    MaterialText {
-        text: root.label;
-        style: MaterialTypography.body_small;
-        color: MaterialPalette.on_surface_variant;
-        vertical-alignment: center;
-    }
-
-    Rectangle {
-        width: 100px;
-        height: 28px;
-        border-radius: 6px;
-        border-width: 1px;
-        border-color: MaterialPalette.outline_variant;
-        background: MaterialPalette.surface_container_lowest;
-
-        TextInput {
-            x: 8px;
-            y: 4px;
-            width: parent.width - 16px;
-            height: parent.height - 8px;
-            text <=> root.value;
-            enabled: root.enabled;
-            color: MaterialPalette.on_surface;
-            font-size: 12px;
-            vertical-alignment: center;
-        }
-    }
-}
-
 component ResponsiveTwoButtons inherits VerticalLayout {
     in property <bool> stacked: false;
     in property <string> primary_text;
+    in property <string> primary_tooltip: "";
     in property <bool> primary_enabled: true;
     in property <string> secondary_text;
+    in property <string> secondary_tooltip: "";
     in property <bool> secondary_enabled: true;
     callback primary_clicked();
     callback secondary_clicked();
@@ -90,6 +57,7 @@ component ResponsiveTwoButtons inherits VerticalLayout {
 
         FilledButton {
             text: root.primary_text;
+            tooltip: root.primary_tooltip;
             enabled: root.primary_enabled;
             horizontal-stretch: 1;
             clicked => { root.primary_clicked(); }
@@ -97,6 +65,7 @@ component ResponsiveTwoButtons inherits VerticalLayout {
 
         FilledButton {
             text: root.secondary_text;
+            tooltip: root.secondary_tooltip;
             enabled: root.secondary_enabled;
             horizontal-stretch: 1;
             clicked => { root.secondary_clicked(); }
@@ -105,12 +74,14 @@ component ResponsiveTwoButtons inherits VerticalLayout {
 
     if root.stacked: FilledButton {
         text: root.primary_text;
+        tooltip: root.primary_tooltip;
         enabled: root.primary_enabled;
         clicked => { root.primary_clicked(); }
     }
 
     if root.stacked: FilledButton {
         text: root.secondary_text;
+        tooltip: root.secondary_tooltip;
         enabled: root.secondary_enabled;
         clicked => { root.secondary_clicked(); }
     }
@@ -203,8 +174,14 @@ export component RMCPanel inherits Rectangle {
                     ResponsiveTwoButtons {
                         stacked: root.stack_buttons;
                         primary_text: root.status.running ? "Stop" : "Start RMC";
+                        primary_tooltip: root.status.running
+                            ? "Stop the running Parallel Tempering RMC solver."
+                            : (root.status.has_targets
+                                ? "Start Reverse Monte Carlo optimization against the active targets."
+                                : "Set target curves below before starting RMC.");
                         primary_enabled: root.status.running || root.status.has_targets;
                         secondary_text: "Reset";
+                        secondary_tooltip: "Reset solver telemetry and best-fit state.";
                         secondary_enabled: !root.status.running;
                         primary_clicked => {
                             if (root.status.running) {
@@ -258,6 +235,7 @@ export component RMCPanel inherits Rectangle {
 
                     FilledButton {
                         text: "Export Best Structure";
+                        tooltip: "Export the lowest-χ² atomic configuration to POSCAR, CIF, CELL, or XYZ.";
                         enabled: root.status.has_best_cell && !root.status.running;
                         clicked => { root.export_best_cell(); }
                     }
@@ -297,6 +275,9 @@ export component RMCPanel inherits Rectangle {
 
                     FilledButton {
                         text: "Use Active Analysis";
+                        tooltip: root.analysis_done
+                            ? "Copy g(r), PAD, S(Q), and XRD from the current analysis as RMC targets."
+                            : "Run an analysis first to use computed curves as RMC targets.";
                         enabled: root.analysis_done && !root.status.running;
                         clicked => { root.use_active_analysis(); }
                     }
@@ -304,8 +285,10 @@ export component RMCPanel inherits Rectangle {
                     ResponsiveTwoButtons {
                         stacked: root.stack_buttons;
                         primary_text: "Load PDF CSV";
+                        primary_tooltip: "Import an experimental or reference g(r) / PDF target from a CSV file.";
                         primary_enabled: !root.status.running;
                         secondary_text: "Load PAD CSV";
+                        secondary_tooltip: "Import a reference bond-angle distribution PAD(θ) target from a CSV file.";
                         secondary_enabled: !root.status.running;
                         primary_clicked => { root.load_pdf_target(); }
                         secondary_clicked => { root.load_pad_target(); }
@@ -412,54 +395,94 @@ export component RMCPanel inherits Rectangle {
                         color: MaterialPalette.on_surface;
                     }
 
-                    CompactTextParam {
-                        label: "Composition";
-                        value <=> root.pack_composition;
-                        enabled: !root.status.running;
+                    ValidatedField {
+                        label: "Composition (e.g. Si:64, O:128)";
+                        text <=> root.pack_composition;
+                        field_enabled: !root.status.running;
+                        error: root.pack_composition == "" ? "Required" : "";
+                        tooltip_text: "Comma-separated element counts for packing a random initial box (e.g. Pd:80, Si:20).";
                     }
 
-                    CompactTextParam {
-                        label: "Density (at/Å³)";
-                        value <=> root.pack_density;
-                        enabled: !root.status.running;
+                    ValidatedField {
+                        label: "Number Density (at/Å³)";
+                        text <=> root.pack_density;
+                        field_enabled: !root.status.running;
+                        stepper: true;
+                        step: 0.005;
+                        minimum: 0.001;
+                        maximum: 0.5;
+                        decimals: 3;
+                        tooltip_text: "Target atomic number density ρ₀ (atoms per Å³) used to size the cubic simulation box.";
                     }
 
-                    CompactTextParam {
-                        label: "r_min (Å)";
-                        value <=> root.r_min;
-                        enabled: !root.status.running;
+                    ValidatedField {
+                        label: "Min Distance r_min (Å)";
+                        text <=> root.r_min;
+                        field_enabled: !root.status.running;
+                        stepper: true;
+                        step: 0.1;
+                        minimum: 0.5;
+                        maximum: 10.0;
+                        decimals: 2;
+                        tooltip_text: "Hard-sphere closest-approach distance rejecting unphysical atomic overlaps during Monte Carlo moves.";
                     }
 
-                    CompactTextParam {
+                    ValidatedField {
                         label: "Bond Cutoff (Å)";
-                        value <=> root.bond_cutoff;
-                        enabled: !root.status.running;
+                        text <=> root.bond_cutoff;
+                        field_enabled: !root.status.running;
+                        stepper: true;
+                        step: 0.1;
+                        minimum: 1.0;
+                        maximum: 10.0;
+                        decimals: 2;
+                        tooltip_text: "Maximum neighbor distance used to compute PAD(θ) and coordination penalties.";
                     }
 
-                    CompactTextParam {
-                        label: "r_max (Å)";
-                        value <=> root.r_max;
-                        enabled: !root.status.running;
+                    ValidatedField {
+                        label: "PDF Max r (Å)";
+                        text <=> root.r_max;
+                        field_enabled: !root.status.running;
+                        stepper: true;
+                        step: 0.5;
+                        minimum: 2.0;
+                        maximum: 50.0;
+                        decimals: 1;
+                        tooltip_text: "Maximum pair distance for RMC g(r) evaluation (should be ≤ L/2).";
                     }
 
-                    CompactTextParam {
-                        label: "Δr (Å)";
-                        value <=> root.r_bin_width;
-                        enabled: !root.status.running;
+                    ValidatedField {
+                        label: "Radial Bin Δr (Å)";
+                        text <=> root.r_bin_width;
+                        field_enabled: !root.status.running;
+                        stepper: true;
+                        step: 0.02;
+                        minimum: 0.01;
+                        maximum: 1.0;
+                        decimals: 2;
+                        tooltip_text: "Histogram bin width Δr for g(r) fitting.";
                     }
 
-                    CompactTextParam {
-                        label: "Δθ (deg)";
-                        value <=> root.angle_bin_width;
-                        enabled: !root.status.running;
+                    ValidatedField {
+                        label: "Angle Bin Δθ (deg)";
+                        text <=> root.angle_bin_width;
+                        field_enabled: !root.status.running;
+                        stepper: true;
+                        step: 0.5;
+                        minimum: 0.25;
+                        maximum: 15.0;
+                        decimals: 2;
+                        tooltip_text: "Histogram bin width Δθ in degrees for PAD(θ) fitting.";
                     }
 
                     ResponsiveTwoButtons {
                         stacked: root.stack_buttons;
                         primary_text: "Suggest Loaded";
+                        primary_tooltip: "Populate composition, density, and cutoffs from the currently loaded structure.";
                         primary_enabled: !root.status.running;
                         secondary_text: "Pack Random";
-                        secondary_enabled: !root.status.running;
+                        secondary_tooltip: "Generate a random hard-sphere starting box matching the composition, density, and r_min.";
+                        secondary_enabled: !root.status.running && root.pack_composition != "";
                         primary_clicked => { root.suggest_from_loaded(); }
                         secondary_clicked => { root.pack_random_box(); }
                     }

@@ -4,8 +4,12 @@
 // Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
 
 import {
+    Icons,
     MaterialPalette,
     MaterialStyleMetrics,
+    MaterialText,
+    MaterialTypography,
+    TooltipTarget,
 } from "../../../material/material.slint";
 import { CalibrationPair, RecentFileItem, TaggedPeakRecord } from "../../../Types.slint";
 import { HeroEmptyState } from "HeroEmptyState.slint";
@@ -44,6 +48,7 @@ export component Plot2DViewport inherits Rectangle {
     property <bool> is_panning: false;
     property <length> pan_last_x: 0px;
     property <length> pan_last_y: 0px;
+    property <bool> plot_hint_dismissed: false;
 
     changed can_calibrate_cutoffs => {
         if (!root.can_calibrate_cutoffs && root.active_tool == 5) {
@@ -288,6 +293,56 @@ export component Plot2DViewport inherits Rectangle {
         update_plot => { root.apply_axis_settings(); }
         copy_clipboard => { root.copy_plot_clipboard(); }
         export_plot => { root.export_plot(); }
+    }
+
+    // Dismissible 2D interaction micro-hint (auto-hides once user zooms, tags, or dismisses)
+    if (root.analysis_done && root.selected_plot_index >= 0 && !root.plot_hint_dismissed && !root.has_active_zoom && root.markers_count == 0 && root.active_tool == 0 && root.width >= 480px): Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: parent.height - self.height - 10px;
+        width: plot_hint_row.preferred-width + 16px;
+        height: 24px;
+        border-radius: MaterialStyleMetrics.border_radius_12;
+        background: MaterialPalette.surface_container_highest.with_alpha(72%);
+
+        plot_hint_row := HorizontalLayout {
+            padding-left: 10px;
+            padding-right: 4px;
+            spacing: 6px;
+            alignment: center;
+
+            MaterialText {
+                text: "🖱 Scroll: Zoom  •  Mid-Drag: Pan  •  H: Reset"
+                    + (root.can_calibrate_cutoffs ? "  •  Toolbar: Peak tag & cutoff calibration" : "  •  Toolbar: Peak tag & markers");
+                font-size: MaterialTypography.label_small.font_size;
+                color: MaterialPalette.on_surface_variant;
+                vertical-alignment: center;
+            }
+
+            dismiss_plot_hint := TooltipTarget {
+                width: 18px;
+                height: 18px;
+                y: (parent.height - self.height) / 2;
+                mouse-cursor: pointer;
+                tooltip_text: "Dismiss hint";
+                accessible-role: button;
+                accessible-label: "Dismiss 2D plot interaction hint";
+                clicked => { root.plot_hint_dismissed = true; }
+
+                Rectangle {
+                    border-radius: MaterialStyleMetrics.border_radius_full;
+                    background: dismiss_plot_hint.has-hover ? MaterialPalette.surface_container_high : transparent;
+
+                    Image {
+                        width: 12px;
+                        height: 12px;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        source: Icons.close;
+                        colorize: MaterialPalette.on_surface_variant;
+                    }
+                }
+            }
+        }
     }
 }
 

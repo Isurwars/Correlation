@@ -4,6 +4,7 @@
 // Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
 
 import {
+    Chip,
     MaterialPalette,
     MaterialStyleMetrics,
     MaterialTypography,
@@ -14,6 +15,7 @@ import {
     Vertical,
 } from "../../material/material.slint";
 import { HubStatusState } from "../../Types.slint";
+import { ValidatedField } from "../../cards/common/ValidatedField.slint";
 
 component HubMetricRow inherits HorizontalLayout {
     in property <string> label;
@@ -33,40 +35,6 @@ component HubMetricRow inherits HorizontalLayout {
         style: MaterialTypography.label_medium;
         color: MaterialPalette.on_surface;
         vertical-alignment: center;
-    }
-}
-
-component HubParamRow inherits HorizontalLayout {
-    in property <string> label;
-    in-out property <string> value;
-    alignment: space-between;
-    spacing: MaterialStyleMetrics.spacing_6;
-
-    MaterialText {
-        text: root.label;
-        style: MaterialTypography.body_small;
-        color: MaterialPalette.on_surface_variant;
-        vertical-alignment: center;
-    }
-
-    Rectangle {
-        width: 108px;
-        height: 28px;
-        border-radius: 6px;
-        border-width: 1px;
-        border-color: MaterialPalette.outline_variant;
-        background: MaterialPalette.surface_container_lowest;
-
-        TextInput {
-            x: 8px;
-            y: 4px;
-            width: parent.width - 16px;
-            height: parent.height - 8px;
-            text <=> root.value;
-            color: MaterialPalette.on_surface;
-            font-size: 12px;
-            vertical-alignment: center;
-        }
     }
 }
 
@@ -114,12 +82,14 @@ export component HubPanel inherits Vertical {
 
                         FilledButton {
                             text: "Open Run";
+                            tooltip: "Browse for a CASTEP (.castep/.bands/.phonon) or LAMMPS (log.lammps) output file.";
                             horizontal-stretch: 1;
                             clicked => { root.open_calculation(); }
                         }
 
                         FilledButton {
                             text: "Clear";
+                            tooltip: "Unload the current calculation project summary.";
                             enabled: root.status.has_result;
                             clicked => { root.clear_project(); }
                         }
@@ -195,6 +165,7 @@ export component HubPanel inherits Vertical {
 
                     FilledButton {
                         text: "Analyze Loaded Cell";
+                        tooltip: "Detect space group and crystallographic symmetry of the active structure via spglib.";
                         clicked => { root.analyze_symmetry(); }
                     }
                 }
@@ -215,18 +186,24 @@ export component HubPanel inherits Vertical {
                     HorizontalLayout {
                         spacing: MaterialStyleMetrics.spacing_6;
 
-                        FilledButton {
-                            text: root.deck_code_index == 0 ? "CASTEP *" : "CASTEP";
+                        Chip {
                             horizontal-stretch: 1;
+                            chip_height: 30px;
+                            label: "CASTEP";
+                            selected: root.deck_code_index == 0;
+                            tooltip_text: "Generate CASTEP .cell and .param input files.";
                             clicked => {
                                 root.deck_code_index = 0;
                                 root.deck_preset_index = 0;
                             }
                         }
 
-                        FilledButton {
-                            text: root.deck_code_index == 1 ? "LAMMPS *" : "LAMMPS";
+                        Chip {
                             horizontal-stretch: 1;
+                            chip_height: 30px;
+                            label: "LAMMPS";
+                            selected: root.deck_code_index == 1;
+                            tooltip_text: "Generate LAMMPS data and input script.";
                             clicked => {
                                 root.deck_code_index = 1;
                                 root.deck_preset_index = 0;
@@ -237,45 +214,76 @@ export component HubPanel inherits Vertical {
                     HorizontalLayout {
                         spacing: MaterialStyleMetrics.spacing_4;
 
-                        FilledButton {
-                            text: root.deck_code_index == 0 ? "SinglePt" : "Min";
+                        Chip {
                             horizontal-stretch: 1;
+                            chip_height: 28px;
+                            label: root.deck_code_index == 0 ? "SinglePt" : "Min";
+                            selected: root.deck_preset_index == 0;
+                            tooltip_text: root.deck_code_index == 0 ? "Single-point DFT energy calculation." : "Energy minimization.";
                             clicked => { root.deck_preset_index = 0; }
                         }
 
-                        FilledButton {
-                            text: root.deck_code_index == 0 ? "GeomOpt" : "NVT";
+                        Chip {
                             horizontal-stretch: 1;
+                            chip_height: 28px;
+                            label: root.deck_code_index == 0 ? "GeomOpt" : "NVT";
+                            selected: root.deck_preset_index == 1;
+                            tooltip_text: root.deck_code_index == 0 ? "Geometry optimization." : "Canonical (NVT) molecular dynamics.";
                             clicked => { root.deck_preset_index = 1; }
                         }
 
-                        FilledButton {
-                            text: root.deck_code_index == 0 ? "Bands" : "NPT";
+                        Chip {
                             horizontal-stretch: 1;
+                            chip_height: 28px;
+                            label: root.deck_code_index == 0 ? "Bands" : "NPT";
+                            selected: root.deck_preset_index == 2;
+                            tooltip_text: root.deck_code_index == 0 ? "Electronic band structure & DOS." : "Isothermal-isobaric (NPT) molecular dynamics.";
                             clicked => { root.deck_preset_index = 2; }
                         }
                     }
 
-                    HubParamRow {
+                    ValidatedField {
                         label: "Seed Name";
-                        value <=> root.deck_seed_name;
+                        text <=> root.deck_seed_name;
+                        error: root.deck_seed_name == "" ? "Required" : "";
+                        tooltip_text: "Base filename used for generated input deck files.";
                     }
 
-                    if root.deck_code_index == 0: HubParamRow {
-                        label: "Cutoff (eV)";
-                        value <=> root.deck_cutoff_ev;
+                    if root.deck_code_index == 0: ValidatedField {
+                        label: "Cutoff Energy (eV)";
+                        text <=> root.deck_cutoff_ev;
+                        stepper: true;
+                        step: 50.0;
+                        minimum: 100.0;
+                        maximum: 2000.0;
+                        decimals: 1;
+                        tooltip_text: "Plane-wave basis cutoff energy in eV.";
                     }
-                    if root.deck_code_index == 0: HubParamRow {
-                        label: "K-Spacing (1/A)";
-                        value <=> root.deck_kspacing;
+                    if root.deck_code_index == 0: ValidatedField {
+                        label: "K-Spacing (1/Å)";
+                        text <=> root.deck_kspacing;
+                        stepper: true;
+                        step: 0.01;
+                        minimum: 0.01;
+                        maximum: 0.5;
+                        decimals: 3;
+                        tooltip_text: "Monkhorst-Pack reciprocal-space k-point spacing in Å⁻¹.";
                     }
-                    HubParamRow {
-                        label: "Temp (K)";
-                        value <=> root.deck_temp_k;
+                    ValidatedField {
+                        label: "Temperature (K)";
+                        text <=> root.deck_temp_k;
+                        stepper: true;
+                        step: 25.0;
+                        minimum: 0.0;
+                        maximum: 10000.0;
+                        decimals: 1;
+                        tooltip_text: "Target thermostat temperature in Kelvin.";
                     }
 
                     FilledButton {
                         text: "Generate Input Deck...";
+                        tooltip: "Export a ready-to-run CASTEP or LAMMPS input deck from the loaded structure.";
+                        enabled: root.deck_seed_name != "";
                         clicked => { root.generate_deck(); }
                     }
 
