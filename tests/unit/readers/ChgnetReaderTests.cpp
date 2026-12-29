@@ -9,8 +9,6 @@
 #include "readers/ReaderFactory.hpp"
 
 #include <filesystem>
-#include <fstream>
-#include <optional>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
@@ -29,20 +27,11 @@ public:
   };
 
   [[nodiscard]] std::filesystem::path createTempFile(const TempFileSpec &spec) const {
-    return temp_dir_->writeFile(spec.filename, spec.content);
-  }
-
-protected:
-  void SetUp() override {
-    temp_dir_.emplace("correlation_chgnet_tests");
-  }
-
-  void TearDown() override {
-    temp_dir_.reset();
+    return temp_dir_.writeFile(spec.filename, spec.content);
   }
 
 private:
-  std::optional<correlation::testing::ScopedTempDir> temp_dir_;
+  correlation::testing::ScopedTempDir temp_dir_{"correlation_chgnet_tests"};
 };
 
 TEST_F(ChgnetReaderTests, ReadSingleFrameChgnet) {

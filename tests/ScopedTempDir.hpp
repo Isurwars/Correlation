@@ -34,18 +34,18 @@ public:
         std::string(prefix) + "_" + std::to_string(stamp) + "_" + std::to_string(seq);
     path_ = std::filesystem::temp_directory_path() / dir_name;
 
-    std::error_code ec;
-    std::filesystem::create_directories(path_, ec);
-    if (ec) {
+    std::error_code err;
+    std::filesystem::create_directories(path_, err);
+    if (err) {
       throw std::runtime_error("ScopedTempDir failed to create " + path_.string() + ": " +
-                               ec.message());
+                               err.message());
     }
   }
 
   ~ScopedTempDir() noexcept {
     if (!path_.empty()) {
-      std::error_code ec;
-      std::filesystem::remove_all(path_, ec);
+      std::error_code err;
+      std::filesystem::remove_all(path_, err);
     }
   }
 
@@ -59,8 +59,8 @@ public:
   ScopedTempDir &operator=(ScopedTempDir &&other) noexcept {
     if (this != &other) {
       if (!path_.empty()) {
-        std::error_code ec;
-        std::filesystem::remove_all(path_, ec);
+        std::error_code err;
+        std::filesystem::remove_all(path_, err);
       }
       path_ = std::move(other.path_);
       other.path_.clear();
@@ -78,8 +78,8 @@ public:
                                                 std::string_view content) const {
     const auto target = path_ / relative_path;
     if (target.has_parent_path()) {
-      std::error_code ec;
-      std::filesystem::create_directories(target.parent_path(), ec);
+      std::error_code err;
+      std::filesystem::create_directories(target.parent_path(), err);
     }
     std::ofstream out(target, std::ios::binary | std::ios::trunc);
     if (!out.is_open()) {

@@ -9,13 +9,11 @@
 #include "readers/ReaderFactory.hpp"
 
 #include <filesystem>
-#include <fstream>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
 #include "../../PrecisionTestHelper.hpp"
 #include "../../ScopedTempDir.hpp"
-#include <optional>
 
 using correlation::real_t;
 
@@ -28,20 +26,12 @@ struct TempFileInfo {
 
 class GapReaderTests : public ::testing::Test {
 protected:
-  void SetUp() override {
-    temp_dir_.emplace("correlation_gap_tests");
-  }
-
-  void TearDown() override {
-    temp_dir_.reset();
-  }
-
   [[nodiscard]] std::filesystem::path createTempFile(const TempFileInfo &info) const {
-    return temp_dir_->writeFile(info.filename, info.content);
+    return temp_dir_.writeFile(info.filename, info.content);
   }
 
 private:
-  std::optional<correlation::testing::ScopedTempDir> temp_dir_;
+  correlation::testing::ScopedTempDir temp_dir_{"correlation_gap_tests"};
 };
 
 TEST_F(GapReaderTests, ReadSingleFrameGap) {
