@@ -256,7 +256,6 @@ export component HubPanel inherits Vertical {
                         step: 50.0;
                         minimum: 100.0;
                         maximum: 2000.0;
-                        decimals: 1;
                         tooltip_text: "Plane-wave basis cutoff energy in eV.";
                     }
                     if root.deck_code_index == 0: ValidatedField {
@@ -274,9 +273,7 @@ export component HubPanel inherits Vertical {
                         text <=> root.deck_temp_k;
                         stepper: true;
                         step: 25.0;
-                        minimum: 0.0;
                         maximum: 10000.0;
-                        decimals: 1;
                         tooltip_text: "Target thermostat temperature in Kelvin.";
                     }
 
