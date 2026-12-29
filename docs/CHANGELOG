@@ -1,6 +1,16 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+## [5.1.1] - 2026-12-28
+
+### 🐛 Bug Fixes & Testing
+- **Parallel CTest Isolation for MLIP Readers (`ChgnetReaderTests`, `MaceReaderTests`, `NequipReaderTests`, `GapReaderTests`, `ScopedTempDir.hpp`)** (`809d34b6`, `0c417e9f`):
+  - Migrated MLIP reader test fixtures from shared `/tmp` directories to RAII `ScopedTempDir` members, fixing intermittent parallel CTest races on `ReadStructureReturnsLastFrame` and resolving `clang-tidy` identifier-length and unchecked-optional diagnostics.
+
+### ♻️ UI Polish
+- **Calculation Hub Input Flexibility (`HubPanel.slint`)** (`c88dfa08`):
+  - Removed restrictive `minimum`/`decimals` constraints on `HubPanel` input fields for smoother numeric editing.
+
 ## [5.1.0] - 2026-12-28
 
 ### 🚀 Features & Architecture
