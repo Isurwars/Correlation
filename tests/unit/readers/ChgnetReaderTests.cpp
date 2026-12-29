@@ -10,10 +10,12 @@
 
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
 #include "../../PrecisionTestHelper.hpp"
+#include "../../ScopedTempDir.hpp"
 
 using correlation::real_t;
 
@@ -27,25 +29,20 @@ public:
   };
 
   [[nodiscard]] std::filesystem::path createTempFile(const TempFileSpec &spec) const {
-    auto file_path = test_dir_ / spec.filename;
-    std::ofstream ofs(file_path);
-    ofs << spec.content;
-    return file_path;
+    return temp_dir_->writeFile(spec.filename, spec.content);
   }
 
 protected:
   void SetUp() override {
-    test_dir_ = std::filesystem::temp_directory_path() / "correlation_chgnet_tests";
-    std::filesystem::create_directories(test_dir_);
+    temp_dir_.emplace("correlation_chgnet_tests");
   }
 
   void TearDown() override {
-    std::error_code err;
-    std::filesystem::remove_all(test_dir_, err);
+    temp_dir_.reset();
   }
 
 private:
-  std::filesystem::path test_dir_;
+  std::optional<correlation::testing::ScopedTempDir> temp_dir_;
 };
 
 TEST_F(ChgnetReaderTests, ReadSingleFrameChgnet) {
