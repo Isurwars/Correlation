@@ -166,6 +166,7 @@ add_executable(correlation_unit_tests
     unit/pipeline/ExpressionAndModifiersTests.cpp
     unit/pipeline/PipelineEngineTests.cpp
     unit/pipeline/PipelineSerializerTests.cpp
+    unit/pipeline/AnalysisModifiersTests.cpp
     unit/app/AnalysisDispatcherTests.cpp
     unit/app/BondCutoffMapperTests.cpp
     unit/app/BondCutoffServiceTests.cpp

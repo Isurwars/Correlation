@@ -1,0 +1,576 @@
+/**
+ * @file AnalysisModifiers.cpp
+ * @brief Implementation of OVITO-parity pipeline modifiers.
+ * @copyright Copyright © 2013-2026 Isaías Rodríguez (isurwars@gmail.com)
+ * @par License
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+#include "pipeline/AnalysisModifiers.hpp"
+
+#include "physics/PhysicalData.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace correlation::pipeline {
+
+namespace {
+
+[[nodiscard]] const core::Cell *resolveReferenceCell(const EvalContext &ctx,
+                                                     int reference_frame) noexcept {
+  if (ctx.trajectory != nullptr && reference_frame >= 0 &&
+      static_cast<std::size_t>(reference_frame) < ctx.trajectory->getFrames().size()) {
+    return &ctx.trajectory->getFrames()[static_cast<std::size_t>(reference_frame)];
+  }
+  return ctx.reference_cell;
+}
+
+[[nodiscard]] math::Vector3<real_t> computeDisplacement(const core::Cell &current,
+                                                        const core::Cell &reference,
+                                                        std::size_t atom_idx,
+                                                        const DisplacementVectorsParams &params) {
+  const auto &cur_pos = current.atoms()[atom_idx].position();
+  const auto &ref_pos = reference.atoms()[atom_idx].position();
+  if (params.affine_mapping) {
+    const auto cur_frac = current.inverseLatticeVectors() * cur_pos;
+    const auto ref_frac = reference.inverseLatticeVectors() * ref_pos;
+    math::Vector3<real_t> dfrac = cur_frac - ref_frac;
+    if (params.use_pbc) {
+      dfrac.x() -= std::round(dfrac.x());
+      dfrac.y() -= std::round(dfrac.y());
+      dfrac.z() -= std::round(dfrac.z());
+    }
+    return current.latticeVectors() * dfrac;
+  }
+  if (params.use_pbc) {
+    return current.minimumImage(cur_pos - ref_pos);
+  }
+  return cur_pos - ref_pos;
+}
+
+[[nodiscard]] std::pair<std::size_t, std::size_t>
+clampFrameRange(std::size_t total_frames, int start_frame, int end_frame) noexcept {
+  const std::size_t begin =
+      start_frame > 0 ? std::min(static_cast<std::size_t>(start_frame), total_frames) : 0U;
+  const std::size_t end = (end_frame >= 0 && std::cmp_less(end_frame, total_frames))
+                              ? static_cast<std::size_t>(end_frame) + 1U
+                              : total_frames;
+  return {begin, end};
+}
+
+[[nodiscard]] double extractFrameScalar(const core::Cell &frame, std::string_view quantity) {
+  if (quantity == "Energy") {
+    return static_cast<double>(frame.getEnergy());
+  }
+  if (quantity == "Volume") {
+    return static_cast<double>(frame.volume());
+  }
+  if (quantity == "AtomCount") {
+    return static_cast<double>(frame.atomCount());
+  }
+  if (quantity == "Density") {
+    const auto vol = static_cast<double>(frame.volume());
+    return vol > 0.0 ? static_cast<double>(frame.atomCount()) / vol : 0.0;
+  }
+  const auto *col = frame.properties().find(quantity);
+  if (col == nullptr || col->rowCount() == 0U) {
+    return 0.0;
+  }
+  std::vector<float> vals;
+  col->extractScalarValues(vals, -1);
+  double sum = 0.0;
+  for (const float val : vals) {
+    sum += static_cast<double>(val);
+  }
+  return vals.empty() ? 0.0 : sum / static_cast<double>(vals.size());
+}
+
+[[nodiscard]] std::vector<float> extractFilteredScalars(const core::Cell &cell,
+                                                        const std::string &property_name,
+                                                        int component, bool only_selected) {
+  const auto *col = cell.properties().find(property_name);
+  if (col == nullptr) {
+    return {};
+  }
+  std::vector<float> raw;
+  col->extractScalarValues(raw, component);
+  if (!only_selected) {
+    return raw;
+  }
+  const auto *sel_col = cell.properties().find("Selection");
+  if (sel_col == nullptr) {
+    return raw;
+  }
+  const auto sel_span = sel_col->tryAs<std::uint8_t>();
+  if (!sel_span.has_value() || sel_span->size() != raw.size()) {
+    return raw;
+  }
+  std::vector<float> filtered;
+  filtered.reserve(raw.size());
+  for (std::size_t idx = 0U; idx < raw.size(); ++idx) {
+    if ((*sel_span)[idx] != 0U) {
+      filtered.push_back(raw[idx]);
+    }
+  }
+  return filtered;
+}
+
+[[nodiscard]] double resolvePairCutoff(const core::Cell &cell, std::size_t idx_a, std::size_t idx_b,
+                                       const CreateBondsParams &params) {
+  if (!params.use_element_radii) {
+    return params.uniform_cutoff;
+  }
+  const auto rad_a =
+      static_cast<double>(physics::getCovalentRadius(cell.atoms()[idx_a].element().symbol));
+  const auto rad_b =
+      static_cast<double>(physics::getCovalentRadius(cell.atoms()[idx_b].element().symbol));
+  return (rad_a + rad_b) * params.radius_scale;
+}
+
+} // namespace
+
+// ============================================================================
+// DisplacementVectorsModifier
+// ============================================================================
+
+std::uint64_t DisplacementVectorsModifier::paramHash() const noexcept {
+  std::uint64_t seed = fnv1a64(typeId());
+  seed = hashCombine64(seed, static_cast<std::uint64_t>(params_.reference_frame));
+  seed = hashCombine64(seed, static_cast<std::uint64_t>(params_.use_pbc ? 1U : 0U));
+  seed = hashCombine64(seed, static_cast<std::uint64_t>(params_.affine_mapping ? 1U : 0U));
+  seed = hashCombine64(seed, static_cast<std::uint64_t>(params_.emit_arrows ? 1U : 0U));
+  seed = hashFloat(seed, params_.arrow_scale);
+  seed = hashFloat(seed, params_.min_magnitude);
+  return seed;
+}
+
+void DisplacementVectorsModifier::apply(PipelineState &state, const EvalContext &ctx) const {
+  const core::Cell *ref_cell = resolveReferenceCell(ctx, params_.reference_frame);
+  auto &cell = state.mutableCell();
+  const std::size_t natoms = cell.atomCount();
+  if (ref_cell == nullptr || ref_cell->atomCount() != natoms || natoms == 0U) {
+    return;
+  }
+
+  auto &disp_col = cell.properties().addColumn("Displacement", core::PropertyType::Vec3f, natoms,
+                                               {"dx", "dy", "dz"}, "A");
+  auto &mag_col = cell.properties().addColumn("Displacement Magnitude", core::PropertyType::Float32,
+                                              natoms, {}, "A");
+  const auto disp_span = disp_col.asFloat32();
+  const auto mag_span = mag_col.asFloat32();
+
+  std::vector<render3d::ArrowInstance> new_arrows;
+  if (params_.emit_arrows) {
+    new_arrows.reserve(natoms);
+  }
+
+  double sum_mag = 0.0;
+  double max_mag = 0.0;
+  for (std::size_t idx = 0U; idx < natoms; ++idx) {
+    const auto vec = computeDisplacement(cell, *ref_cell, idx, params_);
+    const auto dx_val = static_cast<float>(vec.x());
+    const auto dy_val = static_cast<float>(vec.y());
+    const auto dz_val = static_cast<float>(vec.z());
+    const float mag = std::sqrt(dx_val * dx_val + dy_val * dy_val + dz_val * dz_val);
+    disp_span[idx * 3U + 0U] = dx_val;
+    disp_span[idx * 3U + 1U] = dy_val;
+    disp_span[idx * 3U + 2U] = dz_val;
+    mag_span[idx] = mag;
+    sum_mag += static_cast<double>(mag);
+    max_mag = std::max(max_mag, static_cast<double>(mag));
+
+    if (params_.emit_arrows && mag >= params_.min_magnitude) {
+      const auto &ref_pos = ref_cell->atoms()[idx].position();
+      render3d::ArrowInstance arrow{};
+      arrow.origin = {static_cast<float>(ref_pos.x()), static_cast<float>(ref_pos.y()),
+                      static_cast<float>(ref_pos.z())};
+      arrow.vector = {dx_val * params_.arrow_scale, dy_val * params_.arrow_scale,
+                      dz_val * params_.arrow_scale};
+      new_arrows.push_back(arrow);
+    }
+  }
+
+  if (params_.emit_arrows) {
+    auto &arrows = state.mutableArrows();
+    arrows.insert(arrows.end(), new_arrows.begin(), new_arrows.end());
+  }
+  state.setAttribute("displacement.mean", sum_mag / static_cast<double>(natoms));
+  state.setAttribute("displacement.max", max_mag);
+}
+
+// ============================================================================
+// CreateBondsModifier
+// ============================================================================
+
+std::uint64_t CreateBondsModifier::paramHash() const noexcept {
+  std::uint64_t seed = fnv1a64(typeId());
+  seed = hashDouble(seed, params_.uniform_cutoff);
+  seed = hashCombine64(seed, static_cast<std::uint64_t>(params_.use_element_radii ? 1U : 0U));
+  seed = hashDouble(seed, params_.radius_scale);
+  return seed;
+}
+
+void CreateBondsModifier::apply(PipelineState &state, const EvalContext & /*ctx*/) const {
+  auto &cell = state.mutableCell();
+  const std::size_t natoms = cell.atomCount();
+  if (natoms == 0U) {
+    return;
+  }
+
+  auto &bond_col =
+      cell.properties().addColumn("Bond Count", core::PropertyType::Int32, natoms, {}, "count");
+  const auto counts = bond_col.asInt32();
+  std::ranges::fill(counts, 0);
+
+  std::int64_t total_bonds = 0;
+  for (std::size_t idx_a = 0U; idx_a < natoms; ++idx_a) {
+    const auto &pos_a = cell.atoms()[idx_a].position();
+    for (std::size_t idx_b = idx_a + 1U; idx_b < natoms; ++idx_b) {
+      const double cutoff = resolvePairCutoff(cell, idx_a, idx_b, params_);
+      const auto delta = cell.minimumImage(cell.atoms()[idx_b].position() - pos_a);
+      const double dist2 = static_cast<double>(delta.x()) * static_cast<double>(delta.x()) +
+                           static_cast<double>(delta.y()) * static_cast<double>(delta.y()) +
+                           static_cast<double>(delta.z()) * static_cast<double>(delta.z());
+      if (dist2 > 1e-12 && dist2 <= cutoff * cutoff) {
+        ++counts[idx_a];
+        ++counts[idx_b];
+        ++total_bonds;
+      }
+    }
+  }
+
+  state.setAttribute("bonds.total_count", total_bonds);
+  state.setAttribute("bonds.mean_coordination",
+                     (2.0 * static_cast<double>(total_bonds)) / static_cast<double>(natoms));
+}
+
+// ============================================================================
+// HistogramModifier
+// ============================================================================
+
+std::uint64_t HistogramModifier::paramHash() const noexcept {
+  std::uint64_t seed = fnv1a64(typeId());
+  seed = hashCombine64(seed, fnv1a64(params_.property_name));
+  seed = hashCombine64(seed, static_cast<std::uint64_t>(params_.component));
+  seed = hashCombine64(seed, static_cast<std::uint64_t>(params_.num_bins));
+  seed = hashCombine64(seed, static_cast<std::uint64_t>(params_.fix_range ? 1U : 0U));
+  seed = hashDouble(seed, params_.range_min);
+  seed = hashDouble(seed, params_.range_max);
+  seed = hashCombine64(seed, static_cast<std::uint64_t>(params_.only_selected ? 1U : 0U));
+  seed = hashCombine64(seed, fnv1a64(params_.table_name));
+  return seed;
+}
+
+void HistogramModifier::apply(PipelineState &state, const EvalContext & /*ctx*/) const {
+  const auto vals = extractFilteredScalars(state.cell(), params_.property_name, params_.component,
+                                           params_.only_selected);
+  const int nbins = std::max(1, params_.num_bins);
+  if (vals.empty()) {
+    return;
+  }
+
+  double min_val = params_.range_min;
+  double max_val = params_.range_max;
+  if (!params_.fix_range) {
+    const auto [min_it, max_it] = std::ranges::minmax_element(vals);
+    min_val = static_cast<double>(*min_it);
+    max_val = static_cast<double>(*max_it);
+  }
+  if (max_val <= min_val) {
+    max_val = min_val + 1.0;
+  }
+
+  const double width = (max_val - min_val) / static_cast<double>(nbins);
+  std::vector<double> centers(static_cast<std::size_t>(nbins), 0.0);
+  std::vector<double> counts(static_cast<std::size_t>(nbins), 0.0);
+  std::vector<double> density(static_cast<std::size_t>(nbins), 0.0);
+  for (int bin = 0; bin < nbins; ++bin) {
+    centers[static_cast<std::size_t>(bin)] = min_val + (static_cast<double>(bin) + 0.5) * width;
+  }
+
+  double sum = 0.0;
+  double sum_sq = 0.0;
+  for (const float raw : vals) {
+    const auto val = static_cast<double>(raw);
+    sum += val;
+    sum_sq += val * val;
+    if (val < min_val || val > max_val) {
+      continue;
+    }
+    const auto bin = std::min(nbins - 1, std::max(0, static_cast<int>((val - min_val) / width)));
+    counts[static_cast<std::size_t>(bin)] += 1.0;
+  }
+
+  const double norm = static_cast<double>(vals.size()) * width;
+  for (int bin = 0; bin < nbins; ++bin) {
+    density[static_cast<std::size_t>(bin)] =
+        norm > 0.0 ? counts[static_cast<std::size_t>(bin)] / norm : 0.0;
+  }
+
+  const double mean = sum / static_cast<double>(vals.size());
+  const double var = std::max(0.0, sum_sq / static_cast<double>(vals.size()) - mean * mean);
+
+  DataTable table{};
+  table.title = "Histogram: " + params_.property_name;
+  table.x_label = params_.property_name;
+  table.y_label = "Count";
+  table.column_names = {"bin_center", "count", "density"};
+  table.columns["bin_center"] = std::move(centers);
+  table.columns["count"] = std::move(counts);
+  table.columns["density"] = std::move(density);
+
+  state.mutableTables().insert_or_assign(params_.table_name, std::move(table));
+  state.setAttribute("histogram.mean", mean);
+  state.setAttribute("histogram.std", std::sqrt(var));
+}
+
+// ============================================================================
+// SpatialBinningModifier
+// ============================================================================
+
+std::uint64_t SpatialBinningModifier::paramHash() const noexcept {
+  std::uint64_t seed = fnv1a64(typeId());
+  seed = hashCombine64(seed, fnv1a64(params_.property_name));
+  seed = hashCombine64(seed, static_cast<std::uint64_t>(params_.component));
+  seed = hashCombine64(seed, static_cast<std::uint64_t>(params_.axis));
+  seed = hashCombine64(seed, static_cast<std::uint64_t>(params_.num_bins));
+  seed = hashCombine64(seed, fnv1a64(params_.table_name));
+  return seed;
+}
+
+void SpatialBinningModifier::apply(PipelineState &state, const EvalContext & /*ctx*/) const {
+  const auto &cell = state.cell();
+  const std::size_t natoms = cell.atomCount();
+  const int nbins = std::max(1, params_.num_bins);
+  const int axis = std::clamp(params_.axis, 0, 2);
+  if (natoms == 0U) {
+    return;
+  }
+
+  std::vector<float> prop_vals;
+  if (!params_.property_name.empty()) {
+    prop_vals = extractFilteredScalars(cell, params_.property_name, params_.component, false);
+  }
+  const bool has_prop = (prop_vals.size() == natoms);
+
+  const auto &lat = cell.latticeVectors();
+  const double axis_len =
+      std::sqrt(static_cast<double>(lat[0][axis]) * static_cast<double>(lat[0][axis]) +
+                static_cast<double>(lat[1][axis]) * static_cast<double>(lat[1][axis]) +
+                static_cast<double>(lat[2][axis]) * static_cast<double>(lat[2][axis]));
+  const double bin_vol = static_cast<double>(cell.volume()) / static_cast<double>(nbins);
+
+  std::vector<double> positions(static_cast<std::size_t>(nbins), 0.0);
+  std::vector<double> counts(static_cast<std::size_t>(nbins), 0.0);
+  std::vector<double> sums(static_cast<std::size_t>(nbins), 0.0);
+  for (int bin = 0; bin < nbins; ++bin) {
+    positions[static_cast<std::size_t>(bin)] =
+        (static_cast<double>(bin) + 0.5) * axis_len / static_cast<double>(nbins);
+  }
+
+  const auto &inv_lat = cell.inverseLatticeVectors();
+  for (std::size_t idx = 0U; idx < natoms; ++idx) {
+    const auto frac = inv_lat * cell.atoms()[idx].position();
+    auto coord = static_cast<double>(frac.z());
+    if (axis == 0) {
+      coord = static_cast<double>(frac.x());
+    } else if (axis == 1) {
+      coord = static_cast<double>(frac.y());
+    }
+    coord -= std::floor(coord);
+    const auto bin =
+        std::min(nbins - 1, std::max(0, static_cast<int>(coord * static_cast<double>(nbins))));
+    counts[static_cast<std::size_t>(bin)] += 1.0;
+    if (has_prop) {
+      sums[static_cast<std::size_t>(bin)] += static_cast<double>(prop_vals[idx]);
+    }
+  }
+
+  std::vector<double> means(static_cast<std::size_t>(nbins), 0.0);
+  std::vector<double> density(static_cast<std::size_t>(nbins), 0.0);
+  for (int bin = 0; bin < nbins; ++bin) {
+    const auto ubin = static_cast<std::size_t>(bin);
+    means[ubin] = (has_prop && counts[ubin] > 0.0) ? sums[ubin] / counts[ubin] : 0.0;
+    density[ubin] = bin_vol > 0.0 ? counts[ubin] / bin_vol : 0.0;
+  }
+
+  DataTable table{};
+  table.title = "Spatial Binning";
+  table.x_label = "Position (A)";
+  table.y_label = has_prop ? params_.property_name : "Number Density (A^-3)";
+  table.column_names = {"position_a", "mean", "count", "density"};
+  table.columns["position_a"] = std::move(positions);
+  table.columns["mean"] = std::move(means);
+  table.columns["count"] = std::move(counts);
+  table.columns["density"] = std::move(density);
+
+  state.mutableTables().insert_or_assign(params_.table_name, std::move(table));
+}
+
+// ============================================================================
+// UnwrapTrajectoriesModifier
+// ============================================================================
+
+std::uint64_t UnwrapTrajectoriesModifier::paramHash() const noexcept { return fnv1a64(typeId()); }
+
+void UnwrapTrajectoriesModifier::apply(PipelineState &state, const EvalContext &ctx) const {
+  if (ctx.trajectory == nullptr || ctx.trajectory->getFrameCount() <= 1U || ctx.frame_index == 0U) {
+    state.setAttribute("trajectory.unwrapped", true);
+    return;
+  }
+
+  const std::size_t target_frame = std::min(ctx.frame_index, ctx.trajectory->getFrameCount() - 1U);
+  const auto &frame0 = ctx.trajectory->getFrame(0U);
+  auto &cell = state.mutableCell();
+  const std::size_t natoms = cell.atomCount();
+  if (frame0.atomCount() != natoms) {
+    return;
+  }
+
+  std::vector<math::Vector3<real_t>> unwrapped(natoms);
+  for (std::size_t idx = 0U; idx < natoms; ++idx) {
+    unwrapped[idx] = frame0.atoms()[idx].position();
+  }
+
+  for (std::size_t f_idx = 1U; f_idx <= target_frame; ++f_idx) {
+    const auto &prev = ctx.trajectory->getFrame(f_idx - 1U);
+    const auto &curr = ctx.trajectory->getFrame(f_idx);
+    if (prev.atomCount() != natoms || curr.atomCount() != natoms) {
+      break;
+    }
+    for (std::size_t idx = 0U; idx < natoms; ++idx) {
+      unwrapped[idx] = unwrapped[idx] + curr.minimumImage(curr.atoms()[idx].position() -
+                                                          prev.atoms()[idx].position());
+    }
+  }
+
+  auto &atoms = cell.atoms();
+  for (std::size_t idx = 0U; idx < natoms; ++idx) {
+    atoms[idx].setPosition(unwrapped[idx]);
+  }
+  state.setAttribute("trajectory.unwrapped", true);
+}
+
+// ============================================================================
+// TimeAveragingModifier
+// ============================================================================
+
+std::uint64_t TimeAveragingModifier::paramHash() const noexcept {
+  std::uint64_t seed = fnv1a64(typeId());
+  seed = hashCombine64(seed, fnv1a64(params_.property_name));
+  seed = hashCombine64(seed, static_cast<std::uint64_t>(params_.start_frame));
+  seed = hashCombine64(seed, static_cast<std::uint64_t>(params_.end_frame));
+  seed = hashCombine64(seed, static_cast<std::uint64_t>(params_.stride));
+  seed = hashCombine64(seed, fnv1a64(params_.output_property));
+  return seed;
+}
+
+void TimeAveragingModifier::apply(PipelineState &state, const EvalContext &ctx) const {
+  if (ctx.trajectory == nullptr || ctx.trajectory->getFrameCount() == 0U) {
+    return;
+  }
+  const auto [begin, end] =
+      clampFrameRange(ctx.trajectory->getFrameCount(), params_.start_frame, params_.end_frame);
+  const std::size_t step = static_cast<std::size_t>(std::max(1, params_.stride));
+  if (begin >= end) {
+    return;
+  }
+
+  auto &cell = state.mutableCell();
+  const std::size_t natoms = cell.atomCount();
+  std::vector<double> atom_sum(natoms, 0.0);
+  bool has_per_atom = false;
+  double scalar_sum = 0.0;
+  double scalar_sq = 0.0;
+  std::int64_t frame_count = 0;
+
+  for (std::size_t f_idx = begin; f_idx < end; f_idx += step) {
+    const auto &frame = ctx.trajectory->getFrame(f_idx);
+    const double val = extractFrameScalar(frame, params_.property_name);
+    scalar_sum += val;
+    scalar_sq += val * val;
+    ++frame_count;
+
+    if (const auto *col = frame.properties().find(params_.property_name);
+        col != nullptr && col->rowCount() == natoms) {
+      std::vector<float> vals;
+      col->extractScalarValues(vals, -1);
+      if (vals.size() == natoms) {
+        has_per_atom = true;
+        for (std::size_t idx = 0U; idx < natoms; ++idx) {
+          atom_sum[idx] += static_cast<double>(vals[idx]);
+        }
+      }
+    }
+  }
+
+  if (frame_count == 0) {
+    return;
+  }
+  const double inv_n = 1.0 / static_cast<double>(frame_count);
+  const double mean = scalar_sum * inv_n;
+  const double var = std::max(0.0, scalar_sq * inv_n - mean * mean);
+
+  if (has_per_atom && natoms > 0U) {
+    auto &out_col =
+        cell.properties().addColumn(params_.output_property, core::PropertyType::Float32, natoms);
+    const auto out_span = out_col.asFloat32();
+    for (std::size_t idx = 0U; idx < natoms; ++idx) {
+      out_span[idx] = static_cast<float>(atom_sum[idx] * inv_n);
+    }
+  }
+
+  state.setAttribute("time_avg.mean", mean);
+  state.setAttribute("time_avg.std", std::sqrt(var));
+  state.setAttribute("time_avg.frame_count", frame_count);
+}
+
+// ============================================================================
+// TimeSeriesModifier
+// ============================================================================
+
+std::uint64_t TimeSeriesModifier::paramHash() const noexcept {
+  std::uint64_t seed = fnv1a64(typeId());
+  seed = hashCombine64(seed, fnv1a64(params_.quantity));
+  seed = hashCombine64(seed, static_cast<std::uint64_t>(params_.start_frame));
+  seed = hashCombine64(seed, static_cast<std::uint64_t>(params_.end_frame));
+  seed = hashCombine64(seed, static_cast<std::uint64_t>(params_.stride));
+  seed = hashCombine64(seed, fnv1a64(params_.table_name));
+  return seed;
+}
+
+void TimeSeriesModifier::apply(PipelineState &state, const EvalContext &ctx) const {
+  if (ctx.trajectory == nullptr || ctx.trajectory->getFrameCount() == 0U) {
+    return;
+  }
+  const auto [begin, end] =
+      clampFrameRange(ctx.trajectory->getFrameCount(), params_.start_frame, params_.end_frame);
+  const std::size_t step = static_cast<std::size_t>(std::max(1, params_.stride));
+  if (begin >= end) {
+    return;
+  }
+
+  std::vector<double> frames;
+  std::vector<double> values;
+  for (std::size_t f_idx = begin; f_idx < end; f_idx += step) {
+    frames.push_back(static_cast<double>(f_idx));
+    values.push_back(extractFrameScalar(ctx.trajectory->getFrame(f_idx), params_.quantity));
+  }
+
+  DataTable table{};
+  table.title = "Time Series: " + params_.quantity;
+  table.x_label = "Frame";
+  table.y_label = params_.quantity;
+  table.column_names = {"frame", params_.quantity};
+  table.columns["frame"] = std::move(frames);
+  table.columns[params_.quantity] = std::move(values);
+
+  state.mutableTables().insert_or_assign(params_.table_name, std::move(table));
+}
+
+} // namespace correlation::pipeline

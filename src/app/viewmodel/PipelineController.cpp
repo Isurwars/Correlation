@@ -8,6 +8,7 @@
 
 #include "app/viewmodel/PipelineController.hpp"
 #include "AppWindow.h"
+#include "pipeline/AnalysisModifiers.hpp"
 #include "pipeline/CalculatorModifierAdapter.hpp"
 #include "pipeline/CoreModifiers.hpp"
 #include "pipeline/PipelineSerializer.hpp"
@@ -131,6 +132,27 @@ createCalculatorModifier(std::string_view type_id) {
     cfg.normal = {0.0F, 0.0F, 1.0F};
     cfg.slab_width = 6.0F;
     return std::make_shared<pipeline::SlicePlaneModifier>(cfg, false);
+  }
+  if (type_id == "analysis.displacement_vectors") {
+    return std::make_shared<pipeline::DisplacementVectorsModifier>();
+  }
+  if (type_id == "analysis.create_bonds") {
+    return std::make_shared<pipeline::CreateBondsModifier>();
+  }
+  if (type_id == "analysis.histogram") {
+    return std::make_shared<pipeline::HistogramModifier>();
+  }
+  if (type_id == "analysis.spatial_binning") {
+    return std::make_shared<pipeline::SpatialBinningModifier>();
+  }
+  if (type_id == "analysis.unwrap_trajectories") {
+    return std::make_shared<pipeline::UnwrapTrajectoriesModifier>();
+  }
+  if (type_id == "analysis.time_averaging") {
+    return std::make_shared<pipeline::TimeAveragingModifier>();
+  }
+  if (type_id == "analysis.time_series") {
+    return std::make_shared<pipeline::TimeSeriesModifier>();
   }
   return nullptr;
 }

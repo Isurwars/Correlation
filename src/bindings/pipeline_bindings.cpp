@@ -8,6 +8,7 @@
  */
 
 #include "pipeline_bindings.hpp"
+#include "pipeline/AnalysisModifiers.hpp"
 #include "pipeline/CalculatorModifierAdapter.hpp"
 #include "pipeline/CoreModifiers.hpp"
 #include "pipeline/ExpressionVM.hpp"
@@ -32,22 +33,82 @@ using namespace correlation::calculators;
 using namespace correlation::core;
 using namespace correlation::analysis;
 
+namespace {
+
+/**
+ * @class PythonScriptModifier
+ * @brief Pybind11 IModifier wrapper invoking a user-supplied Python callable `fn(frame, state)`.
+ */
+class PythonScriptModifier final : public IModifier {
+public:
+  explicit PythonScriptModifier(py::function callback, std::string display_name = "Python Script",
+                                std::uint64_t version_tag = 0U)
+      : callback_(std::move(callback)), name_(std::move(display_name)), version_tag_(version_tag) {}
+
+  [[nodiscard]] std::string_view typeId() const noexcept override {
+    return "modifier.python_script";
+  }
+  [[nodiscard]] std::string_view displayName() const noexcept override { return name_; }
+
+  [[nodiscard]] std::uint64_t paramHash() const noexcept override {
+    std::uint64_t seed = fnv1a64(typeId());
+    seed = hashCombine64(seed, fnv1a64(name_));
+    seed = hashCombine64(seed, version_tag_);
+    return seed;
+  }
+
+  void apply(PipelineState &state, const EvalContext &ctx) const override {
+    const py::gil_scoped_acquire gil;
+    (void)callback_(ctx.frame_index, py::cast(&state, py::return_value_policy::reference));
+  }
+
+private:
+  py::function callback_;
+  std::string name_;
+  std::uint64_t version_tag_{0U};
+};
+
+} // namespace
+
 void init_pipeline(py::module_ &mod) {
+  py::class_<DataTable>(mod, "DataTable", "Named tabular output from analysis modifiers.")
+      .def(py::init<>())
+      .def_readonly("title", &DataTable::title)
+      .def_readonly("x_label", &DataTable::x_label)
+      .def_readonly("y_label", &DataTable::y_label)
+      .def_readonly("column_names", &DataTable::column_names)
+      .def_readonly("columns", &DataTable::columns)
+      .def("row_count", &DataTable::rowCount)
+      .def("has_column", &DataTable::hasColumn, py::arg("name"))
+      .def(
+          "column_view",
+          [](const py::object &self_obj, const std::string &name) {
+            const auto &self = self_obj.cast<const DataTable &>();
+            const auto &vec = self.columns.at(name);
+            return py::array_t<double>(static_cast<py::ssize_t>(vec.size()), vec.data(), self_obj);
+          },
+          py::arg("name"), "Zero-copy float64 NumPy view of a DataTable column.");
+
   py::class_<PipelineState>(mod, "PipelineState",
                             "Copy-on-Write pipeline snapshot holding Cell, properties, meshes, "
-                            "arrows, histograms, and global attributes.")
+                            "arrows, histograms, data tables, and global attributes.")
       .def(py::init<>())
       .def(py::init<Cell, std::size_t>(), py::arg("cell"), py::arg("frame_index") = 0U)
       .def_property_readonly("frame_index", &PipelineState::frameIndex)
       .def_property_readonly("cell", &PipelineState::cell,
                              py::return_value_policy::reference_internal)
+      .def("mutable_cell", &PipelineState::mutableCell, py::return_value_policy::reference_internal)
       .def_property_readonly("mesh_count",
                              [](const PipelineState &state) { return state.meshes().size(); })
       .def_property_readonly("arrow_count",
                              [](const PipelineState &state) { return state.arrows().size(); })
       .def_property_readonly("histograms", &PipelineState::histograms,
                              py::return_value_policy::reference_internal)
+      .def_property_readonly("tables", &PipelineState::tables,
+                             py::return_value_policy::reference_internal)
+      .def("has_table", &PipelineState::hasTable, py::arg("name"))
       .def_property_readonly("attributes", &PipelineState::attributes)
+      .def("set_attribute", &PipelineState::setAttribute, py::arg("key"), py::arg("value"))
       .def("has_attribute", &PipelineState::hasAttribute, py::arg("key"));
 
   py::class_<PipelineCacheStats>(mod, "PipelineCacheStats",
@@ -400,4 +461,89 @@ void init_pipeline(py::module_ &mod) {
           py::arg("trajectory"), py::arg("frame_index") = 0U,
           py::arg("settings") = AnalysisSettings(),
           "Evaluates all enabled modifiers on a Trajectory frame with frame 0 as reference.");
+
+  // OVITO-parity Analysis & Python Script Modifiers
+  py::class_<DisplacementVectorsParams>(mod, "DisplacementVectorsParams")
+      .def(py::init<>())
+      .def_readwrite("reference_frame", &DisplacementVectorsParams::reference_frame)
+      .def_readwrite("use_pbc", &DisplacementVectorsParams::use_pbc)
+      .def_readwrite("affine_mapping", &DisplacementVectorsParams::affine_mapping)
+      .def_readwrite("emit_arrows", &DisplacementVectorsParams::emit_arrows)
+      .def_readwrite("arrow_scale", &DisplacementVectorsParams::arrow_scale)
+      .def_readwrite("min_magnitude", &DisplacementVectorsParams::min_magnitude);
+
+  py::class_<DisplacementVectorsModifier, IModifier, std::shared_ptr<DisplacementVectorsModifier>>(
+      mod, "DisplacementVectorsModifier")
+      .def(py::init<DisplacementVectorsParams>(), py::arg("params") = DisplacementVectorsParams{});
+
+  py::class_<CreateBondsParams>(mod, "CreateBondsParams")
+      .def(py::init<>())
+      .def_readwrite("uniform_cutoff", &CreateBondsParams::uniform_cutoff)
+      .def_readwrite("use_element_radii", &CreateBondsParams::use_element_radii)
+      .def_readwrite("radius_scale", &CreateBondsParams::radius_scale);
+
+  py::class_<CreateBondsModifier, IModifier, std::shared_ptr<CreateBondsModifier>>(
+      mod, "CreateBondsModifier")
+      .def(py::init<CreateBondsParams>(), py::arg("params") = CreateBondsParams{});
+
+  py::class_<HistogramModifierParams>(mod, "HistogramModifierParams")
+      .def(py::init<>())
+      .def_readwrite("property_name", &HistogramModifierParams::property_name)
+      .def_readwrite("component", &HistogramModifierParams::component)
+      .def_readwrite("num_bins", &HistogramModifierParams::num_bins)
+      .def_readwrite("fix_range", &HistogramModifierParams::fix_range)
+      .def_readwrite("range_min", &HistogramModifierParams::range_min)
+      .def_readwrite("range_max", &HistogramModifierParams::range_max)
+      .def_readwrite("only_selected", &HistogramModifierParams::only_selected)
+      .def_readwrite("table_name", &HistogramModifierParams::table_name);
+
+  py::class_<HistogramModifier, IModifier, std::shared_ptr<HistogramModifier>>(mod,
+                                                                               "HistogramModifier")
+      .def(py::init<HistogramModifierParams>(), py::arg("params") = HistogramModifierParams{});
+
+  py::class_<SpatialBinningParams>(mod, "SpatialBinningParams")
+      .def(py::init<>())
+      .def_readwrite("property_name", &SpatialBinningParams::property_name)
+      .def_readwrite("component", &SpatialBinningParams::component)
+      .def_readwrite("axis", &SpatialBinningParams::axis)
+      .def_readwrite("num_bins", &SpatialBinningParams::num_bins)
+      .def_readwrite("table_name", &SpatialBinningParams::table_name);
+
+  py::class_<SpatialBinningModifier, IModifier, std::shared_ptr<SpatialBinningModifier>>(
+      mod, "SpatialBinningModifier")
+      .def(py::init<SpatialBinningParams>(), py::arg("params") = SpatialBinningParams{});
+
+  py::class_<UnwrapTrajectoriesModifier, IModifier, std::shared_ptr<UnwrapTrajectoriesModifier>>(
+      mod, "UnwrapTrajectoriesModifier")
+      .def(py::init<>());
+
+  py::class_<TimeAveragingParams>(mod, "TimeAveragingParams")
+      .def(py::init<>())
+      .def_readwrite("property_name", &TimeAveragingParams::property_name)
+      .def_readwrite("start_frame", &TimeAveragingParams::start_frame)
+      .def_readwrite("end_frame", &TimeAveragingParams::end_frame)
+      .def_readwrite("stride", &TimeAveragingParams::stride)
+      .def_readwrite("output_property", &TimeAveragingParams::output_property);
+
+  py::class_<TimeAveragingModifier, IModifier, std::shared_ptr<TimeAveragingModifier>>(
+      mod, "TimeAveragingModifier")
+      .def(py::init<TimeAveragingParams>(), py::arg("params") = TimeAveragingParams{});
+
+  py::class_<TimeSeriesParams>(mod, "TimeSeriesParams")
+      .def(py::init<>())
+      .def_readwrite("quantity", &TimeSeriesParams::quantity)
+      .def_readwrite("start_frame", &TimeSeriesParams::start_frame)
+      .def_readwrite("end_frame", &TimeSeriesParams::end_frame)
+      .def_readwrite("stride", &TimeSeriesParams::stride)
+      .def_readwrite("table_name", &TimeSeriesParams::table_name);
+
+  py::class_<TimeSeriesModifier, IModifier, std::shared_ptr<TimeSeriesModifier>>(
+      mod, "TimeSeriesModifier")
+      .def(py::init<TimeSeriesParams>(), py::arg("params") = TimeSeriesParams{});
+
+  py::class_<PythonScriptModifier, IModifier, std::shared_ptr<PythonScriptModifier>>(
+      mod, "PythonScriptModifier",
+      "Wraps a Python callable fn(frame_index, pipeline_state) as a PipelineEngine modifier.")
+      .def(py::init<py::function, std::string, std::uint64_t>(), py::arg("callback"),
+           py::arg("name") = "Python Script", py::arg("version_tag") = 0U);
 }

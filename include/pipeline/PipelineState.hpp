@@ -29,6 +29,30 @@ namespace correlation::pipeline {
 using AttributeValue = std::variant<std::int64_t, double, bool, std::string>;
 
 /**
+ * @struct DataTable
+ * @brief Named tabular output produced by analysis modifiers (Histogram, SpatialBinning,
+ *        TimeSeries), mirroring OVITO's DataTable.
+ */
+struct DataTable {
+  std::string title;
+  std::string x_label;
+  std::string y_label;
+  std::vector<std::string> column_names;
+  std::map<std::string, std::vector<double>> columns;
+
+  [[nodiscard]] std::size_t rowCount() const noexcept {
+    if (columns.empty()) {
+      return 0U;
+    }
+    return columns.begin()->second.size();
+  }
+
+  [[nodiscard]] bool hasColumn(const std::string &name) const noexcept {
+    return columns.contains(name);
+  }
+};
+
+/**
  * @class CowPtr
  * @brief Lightweight Copy-on-Write smart pointer backed by std::shared_ptr.
  *
@@ -117,6 +141,17 @@ public:
   }
   ///@}
 
+  /** @name Tabular Data Outputs (CoW) */
+  ///@{
+  [[nodiscard]] const std::map<std::string, DataTable> &tables() const noexcept {
+    return tables_.read();
+  }
+  [[nodiscard]] std::map<std::string, DataTable> &mutableTables() { return tables_.write(); }
+  [[nodiscard]] bool hasTable(const std::string &name) const noexcept {
+    return tables_.read().contains(name);
+  }
+  ///@}
+
   /** @name Global Scalar/String Attributes (CoW) */
   ///@{
   [[nodiscard]] const std::map<std::string, AttributeValue> &attributes() const noexcept {
@@ -159,6 +194,7 @@ private:
   CowPtr<std::vector<render3d::MeshInstance>> meshes_;
   CowPtr<std::vector<render3d::ArrowInstance>> arrows_;
   CowPtr<std::map<std::string, analysis::Histogram>> histograms_;
+  CowPtr<std::map<std::string, DataTable>> tables_;
   CowPtr<std::map<std::string, AttributeValue>> attributes_;
   std::optional<render3d::SlicePlaneConfig> slice_plane_;
   std::size_t frame_index_{0U};

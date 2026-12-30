@@ -8,6 +8,7 @@
  */
 
 #include "pipeline/PipelineSerializer.hpp"
+#include "pipeline/AnalysisModifiers.hpp"
 #include "pipeline/CalculatorModifierAdapter.hpp"
 #include "pipeline/CoreModifiers.hpp"
 
@@ -511,6 +512,47 @@ void writeGeometryModifierParams(const IModifier &mod, std::ostringstream &oss) 
   }
 }
 
+void writeAnalysisModifierParams(const IModifier &mod, std::ostringstream &oss) {
+  if (const auto *disp = dynamic_cast<const DisplacementVectorsModifier *>(&mod)) {
+    oss << "\"reference_frame\": " << disp->params().reference_frame
+        << ", \"use_pbc\": " << (disp->params().use_pbc ? "true" : "false")
+        << ", \"affine_mapping\": " << (disp->params().affine_mapping ? "true" : "false")
+        << ", \"emit_arrows\": " << (disp->params().emit_arrows ? "true" : "false")
+        << ", \"arrow_scale\": " << disp->params().arrow_scale
+        << ", \"min_magnitude\": " << disp->params().min_magnitude;
+  } else if (const auto *bonds = dynamic_cast<const CreateBondsModifier *>(&mod)) {
+    oss << "\"uniform_cutoff\": " << bonds->params().uniform_cutoff
+        << ", \"use_element_radii\": " << (bonds->params().use_element_radii ? "true" : "false")
+        << ", \"radius_scale\": " << bonds->params().radius_scale;
+  } else if (const auto *hist = dynamic_cast<const HistogramModifier *>(&mod)) {
+    oss << "\"property_name\": " << escapeJsonString(hist->params().property_name)
+        << ", \"component\": " << hist->params().component
+        << ", \"num_bins\": " << hist->params().num_bins
+        << ", \"fix_range\": " << (hist->params().fix_range ? "true" : "false")
+        << ", \"range_min\": " << hist->params().range_min
+        << ", \"range_max\": " << hist->params().range_max
+        << ", \"only_selected\": " << (hist->params().only_selected ? "true" : "false")
+        << ", \"table_name\": " << escapeJsonString(hist->params().table_name);
+  } else if (const auto *sbin = dynamic_cast<const SpatialBinningModifier *>(&mod)) {
+    oss << "\"property_name\": " << escapeJsonString(sbin->params().property_name)
+        << ", \"component\": " << sbin->params().component << ", \"axis\": " << sbin->params().axis
+        << ", \"num_bins\": " << sbin->params().num_bins
+        << ", \"table_name\": " << escapeJsonString(sbin->params().table_name);
+  } else if (const auto *tavg = dynamic_cast<const TimeAveragingModifier *>(&mod)) {
+    oss << "\"property_name\": " << escapeJsonString(tavg->params().property_name)
+        << ", \"start_frame\": " << tavg->params().start_frame
+        << ", \"end_frame\": " << tavg->params().end_frame
+        << ", \"stride\": " << tavg->params().stride
+        << ", \"output_property\": " << escapeJsonString(tavg->params().output_property);
+  } else if (const auto *tser = dynamic_cast<const TimeSeriesModifier *>(&mod)) {
+    oss << "\"quantity\": " << escapeJsonString(tser->params().quantity)
+        << ", \"start_frame\": " << tser->params().start_frame
+        << ", \"end_frame\": " << tser->params().end_frame
+        << ", \"stride\": " << tser->params().stride
+        << ", \"table_name\": " << escapeJsonString(tser->params().table_name);
+  }
+}
+
 [[nodiscard]] std::shared_ptr<IModifier>
 deserializeCalculatorModifier(std::string_view type_id, const JsonDom &dom, std::size_t p_idx) {
   if (type_id == "calculator.generic") {
@@ -674,6 +716,70 @@ deserializeCoreModifier(std::string_view type_id, const JsonDom &dom, std::size_
   return nullptr;
 }
 
+[[nodiscard]] std::shared_ptr<IModifier>
+deserializeAnalysisModifier(std::string_view type_id, const JsonDom &dom, std::size_t p_idx) {
+  if (type_id == "analysis.displacement_vectors") {
+    DisplacementVectorsParams params;
+    params.reference_frame = static_cast<int>(dom.getDouble(p_idx, "reference_frame", 0.0));
+    params.use_pbc = dom.getBool(p_idx, "use_pbc", true);
+    params.affine_mapping = dom.getBool(p_idx, "affine_mapping", false);
+    params.emit_arrows = dom.getBool(p_idx, "emit_arrows", true);
+    params.arrow_scale = dom.getFloat(p_idx, "arrow_scale", 1.0F);
+    params.min_magnitude = dom.getFloat(p_idx, "min_magnitude", 0.0F);
+    return std::make_shared<DisplacementVectorsModifier>(params);
+  }
+  if (type_id == "analysis.create_bonds") {
+    CreateBondsParams params;
+    params.uniform_cutoff = dom.getDouble(p_idx, "uniform_cutoff", 3.0);
+    params.use_element_radii = dom.getBool(p_idx, "use_element_radii", false);
+    params.radius_scale = dom.getDouble(p_idx, "radius_scale", 1.2);
+    return std::make_shared<CreateBondsModifier>(params);
+  }
+  if (type_id == "analysis.histogram") {
+    HistogramModifierParams params;
+    params.property_name = dom.getString(p_idx, "property_name", "Displacement Magnitude");
+    params.component = static_cast<int>(dom.getDouble(p_idx, "component", -1.0));
+    params.num_bins = static_cast<int>(dom.getDouble(p_idx, "num_bins", 50.0));
+    params.fix_range = dom.getBool(p_idx, "fix_range", false);
+    params.range_min = dom.getDouble(p_idx, "range_min", 0.0);
+    params.range_max = dom.getDouble(p_idx, "range_max", 1.0);
+    params.only_selected = dom.getBool(p_idx, "only_selected", false);
+    params.table_name = dom.getString(p_idx, "table_name", "histogram");
+    return std::make_shared<HistogramModifier>(std::move(params));
+  }
+  if (type_id == "analysis.spatial_binning") {
+    SpatialBinningParams params;
+    params.property_name = dom.getString(p_idx, "property_name", "Displacement Magnitude");
+    params.component = static_cast<int>(dom.getDouble(p_idx, "component", -1.0));
+    params.axis = static_cast<int>(dom.getDouble(p_idx, "axis", 2.0));
+    params.num_bins = static_cast<int>(dom.getDouble(p_idx, "num_bins", 20.0));
+    params.table_name = dom.getString(p_idx, "table_name", "spatial_binning");
+    return std::make_shared<SpatialBinningModifier>(std::move(params));
+  }
+  if (type_id == "analysis.unwrap_trajectories") {
+    return std::make_shared<UnwrapTrajectoriesModifier>();
+  }
+  if (type_id == "analysis.time_averaging") {
+    TimeAveragingParams params;
+    params.property_name = dom.getString(p_idx, "property_name", "Energy");
+    params.start_frame = static_cast<int>(dom.getDouble(p_idx, "start_frame", 0.0));
+    params.end_frame = static_cast<int>(dom.getDouble(p_idx, "end_frame", -1.0));
+    params.stride = static_cast<int>(dom.getDouble(p_idx, "stride", 1.0));
+    params.output_property = dom.getString(p_idx, "output_property", "TimeAveraged");
+    return std::make_shared<TimeAveragingModifier>(std::move(params));
+  }
+  if (type_id == "analysis.time_series") {
+    TimeSeriesParams params;
+    params.quantity = dom.getString(p_idx, "quantity", "Energy");
+    params.start_frame = static_cast<int>(dom.getDouble(p_idx, "start_frame", 0.0));
+    params.end_frame = static_cast<int>(dom.getDouble(p_idx, "end_frame", -1.0));
+    params.stride = static_cast<int>(dom.getDouble(p_idx, "stride", 1.0));
+    params.table_name = dom.getString(p_idx, "table_name", "time_series");
+    return std::make_shared<TimeSeriesModifier>(std::move(params));
+  }
+  return nullptr;
+}
+
 } // namespace
 
 std::string PipelineSerializer::toJson(const PipelineSession &session) {
@@ -694,6 +800,7 @@ std::string PipelineSerializer::toJson(const PipelineSession &session) {
     writeCalculatorParams(*mod, oss);
     writeSelectionAndColorParams(*mod, oss);
     writeGeometryModifierParams(*mod, oss);
+    writeAnalysisModifierParams(*mod, oss);
     oss << "}}";
     if (idx + 1U < session.modifiers.size()) {
       oss << ",";
@@ -740,6 +847,9 @@ PipelineSerializer::fromJson(std::string_view json_text) {
       auto mod = deserializeCalculatorModifier(type_id, dom, p_idx);
       if (mod == nullptr) {
         mod = deserializeCoreModifier(type_id, dom, p_idx);
+      }
+      if (mod == nullptr) {
+        mod = deserializeAnalysisModifier(type_id, dom, p_idx);
       }
       if (mod == nullptr) {
         return std::unexpected("Unknown modifier type_id in .corr session: '" + type_id + "'");

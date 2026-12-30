@@ -359,6 +359,7 @@ add_library(correlation_lib STATIC
     analysis/TrajectoryAnalyzer.cpp
     pipeline/CalculatorModifierAdapter.cpp
     pipeline/CoreModifiers.cpp
+    pipeline/AnalysisModifiers.cpp
     pipeline/ExpressionVM.cpp
     pipeline/ExpressionLexer.cpp
     pipeline/ExpressionCompiler.cpp
