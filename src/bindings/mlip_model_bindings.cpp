@@ -286,7 +286,7 @@ void bindMlipInterface(const py::module_ &mod) {
       .def(py::init<>())
       .def("get_model_name", &MLIPInterface::getModelName, "Return model descriptor name.")
       .def("evaluate", &MLIPInterface::evaluate, py::arg("cell"),
-           "Evaluate model on an atomic cell.");
+           py::call_guard<py::gil_scoped_release>(), "Evaluate model on an atomic cell.");
 
   py::class_<MaceGNNModel, MLIPInterface>(
       mod, "MaceGNNModel",
@@ -387,7 +387,8 @@ void bindMlipInterface(const py::module_ &mod) {
           [](const correlation::core::Cell &cell, const MLIPInterface *model) {
             return MLIPCalculator::calculate(cell, model);
           },
-          py::arg("cell"), py::arg("model") = nullptr, "Evaluate MLIP on a given cell.");
+          py::arg("cell"), py::arg("model") = nullptr, py::call_guard<py::gil_scoped_release>(),
+          "Evaluate MLIP on a given cell.");
 }
 
 } // namespace correlation::bindings::mlip_detail

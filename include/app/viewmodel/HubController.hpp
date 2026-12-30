@@ -12,8 +12,14 @@
 #include "app/services/TrajectoryLoader.hpp"
 
 #include <atomic>
+#include <condition_variable>
+#include <cstdint>
+#include <deque>
+#include <functional>
 #include <memory>
+#include <mutex>
 #include <string>
+#include <thread>
 
 class AppWindow;
 
@@ -55,12 +61,20 @@ public:
   void handleClear();
 
 private:
+  void workerLoop();
+  void enqueueTask(std::function<void()> task);
   void applySummaryToUi(const HubProjectSummary &summary);
   void setStatusMessage(const std::string &message);
 
   ::AppWindow &window_;
   TrajectoryLoader &loader_;
   std::shared_ptr<std::atomic<bool>> alive_;
+  std::atomic<std::uint64_t> request_gen_{0U};
+  std::mutex queue_mutex_;
+  std::condition_variable queue_cv_;
+  std::deque<std::function<void()>> tasks_;
+  bool stop_worker_{false};
+  std::jthread worker_;
 };
 
 } // namespace correlation::app

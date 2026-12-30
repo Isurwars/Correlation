@@ -61,7 +61,7 @@ void writePositions(const std::vector<double> &pos, core::Cell &cell) {
   return forces;
 }
 
-void clampDisplacement(std::vector<double> &disp, double max_step_a) noexcept {
+[[nodiscard]] double clampDisplacement(std::vector<double> &disp, double max_step_a) noexcept {
   double max_norm = 0.0;
   for (std::size_t idx = 0U; idx + 2U < disp.size(); idx += 3U) {
     const double norm = std::sqrt(disp[idx] * disp[idx] + disp[idx + 1U] * disp[idx + 1U] +
@@ -73,7 +73,9 @@ void clampDisplacement(std::vector<double> &disp, double max_step_a) noexcept {
     for (double &val : disp) {
       val *= scale;
     }
+    return scale;
   }
+  return 1.0;
 }
 
 [[nodiscard]] double hydrostaticPressureGpa(const mlip::MLIPOutput &out) noexcept {
@@ -81,10 +83,11 @@ void clampDisplacement(std::vector<double> &disp, double max_step_a) noexcept {
   return -static_cast<double>(stress[0][0] + stress[1][1] + stress[2][2]) * K_EV_A3_TO_GPA / 3.0;
 }
 
-void applyCellStressStep(const mlip::MLIPOutput &out, const GeometryOptimizationOptions &opts,
-                         core::Cell &cell, std::vector<double> &positions) {
+[[nodiscard]] bool applyCellStressStep(const mlip::MLIPOutput &out,
+                                       const GeometryOptimizationOptions &opts, core::Cell &cell,
+                                       std::vector<double> &positions) {
   if (!opts.relax_cell || cell.volume() <= 0.0) {
-    return;
+    return false;
   }
   const double p_gpa = hydrostaticPressureGpa(out);
   const double delta_p = p_gpa - opts.target_pressure_gpa;
@@ -92,15 +95,10 @@ void applyCellStressStep(const mlip::MLIPOutput &out, const GeometryOptimization
   const double factor = 1.0 + strain;
 
   const auto &lat = cell.latticeVectors();
-  const math::Vector3<real_t> vec_a{lat[0][0] * static_cast<real_t>(factor),
-                                    lat[1][0] * static_cast<real_t>(factor),
-                                    lat[2][0] * static_cast<real_t>(factor)};
-  const math::Vector3<real_t> vec_b{lat[0][1] * static_cast<real_t>(factor),
-                                    lat[1][1] * static_cast<real_t>(factor),
-                                    lat[2][1] * static_cast<real_t>(factor)};
-  const math::Vector3<real_t> vec_c{lat[0][2] * static_cast<real_t>(factor),
-                                    lat[1][2] * static_cast<real_t>(factor),
-                                    lat[2][2] * static_cast<real_t>(factor)};
+  const auto factor_r = static_cast<real_t>(factor);
+  const math::Vector3<real_t> vec_a = lat[0] * factor_r;
+  const math::Vector3<real_t> vec_b = lat[1] * factor_r;
+  const math::Vector3<real_t> vec_c = lat[2] * factor_r;
   core::Cell scaled(vec_a, vec_b, vec_c);
   const auto &atoms = cell.atoms();
   for (std::size_t idx = 0U; idx < atoms.size(); ++idx) {
@@ -111,7 +109,9 @@ void applyCellStressStep(const mlip::MLIPOutput &out, const GeometryOptimization
                                                  static_cast<real_t>(positions[idx * 3U + 1U]),
                                                  static_cast<real_t>(positions[idx * 3U + 2U])});
   }
+  scaled.properties() = cell.properties();
   cell = std::move(scaled);
+  return true;
 }
 
 struct FireState {
@@ -161,7 +161,12 @@ void fireStep(const std::vector<double> &forces, const GeometryOptimizationOptio
     fire.vel[idx] += 0.5 * fire.dt * forces[idx];
     disp[idx] = fire.dt * fire.vel[idx];
   }
-  clampDisplacement(disp, opts.max_step_a);
+  const double clamp_scale = clampDisplacement(disp, opts.max_step_a);
+  if (clamp_scale < 1.0) {
+    for (double &vel_comp : fire.vel) {
+      vel_comp *= clamp_scale;
+    }
+  }
   for (std::size_t idx = 0U; idx < forces.size(); ++idx) {
     positions[idx] += disp[idx];
   }
@@ -253,7 +258,15 @@ void lbfgsStep(const std::vector<double> &forces, const GeometryOptimizationOpti
   for (std::size_t dim_i = 0U; dim_i < dim; ++dim_i) {
     disp[dim_i] = -r_vec[dim_i];
   }
-  clampDisplacement(disp, opts.max_step_a);
+  if (dotProduct(disp, forces) <= 0.0) {
+    lbfgs.s_hist.clear();
+    lbfgs.y_hist.clear();
+    lbfgs.rho_hist.clear();
+    for (std::size_t dim_i = 0U; dim_i < dim; ++dim_i) {
+      disp[dim_i] = 0.05 * forces[dim_i];
+    }
+  }
+  (void)clampDisplacement(disp, opts.max_step_a);
   for (std::size_t dim_i = 0U; dim_i < dim; ++dim_i) {
     positions[dim_i] += disp[dim_i];
   }
@@ -322,7 +335,9 @@ GeometryOptimizer::optimize(const core::Cell &initial_cell, const mlip::MLIPInte
       lbfgsStep(forces, options, lbfgs, positions);
     }
     writePositions(positions, cell);
-    applyCellStressStep(out, options, cell, positions);
+    if (applyCellStressStep(out, options, cell, positions)) {
+      lbfgs = LbfgsState{};
+    }
   }
 
   result.final_cell = std::move(cell);

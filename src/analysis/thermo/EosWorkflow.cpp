@@ -53,11 +53,15 @@ EosWorkflow::fitDirectory(const std::filesystem::path &root_dir, EosModel model,
     return std::unexpected("EosWorkflow: not a directory: " + root_dir.string());
   }
 
+  std::error_code dir_ec;
   std::vector<std::filesystem::path> subdirs;
-  for (const auto &entry : std::filesystem::directory_iterator(root_dir)) {
+  for (const auto &entry : std::filesystem::directory_iterator(root_dir, dir_ec)) {
     if (entry.is_directory()) {
       subdirs.push_back(entry.path());
     }
+  }
+  if (dir_ec) {
+    return std::unexpected("EosWorkflow: failed to iterate directory: " + dir_ec.message());
   }
   std::ranges::sort(subdirs);
 

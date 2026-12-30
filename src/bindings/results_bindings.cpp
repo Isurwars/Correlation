@@ -109,33 +109,6 @@ void bindElectronicAndPhononTypes(const py::module_ &mod) {
 }
 
 void bindCalculationResult(py::module_ &mod) {
-  py::class_<CalculationResult>(mod, "CalculationResult")
-      .def_readonly("origin", &CalculationResult::origin)
-      .def_readonly("source_path", &CalculationResult::source_path)
-      .def_readonly("code_version", &CalculationResult::code_version)
-      .def_readonly("converged", &CalculationResult::converged)
-      .def_readonly("total_energy_ev", &CalculationResult::total_energy_ev)
-      .def_readonly("free_energy_ev", &CalculationResult::free_energy_ev)
-      .def_readonly("fermi_energy_ev", &CalculationResult::fermi_energy_ev)
-      .def_readonly("stress", &CalculationResult::stress)
-      .def_readonly("forces_ev_a", &CalculationResult::forces_ev_a)
-      .def_readonly("mulliken_charges", &CalculationResult::mulliken_charges)
-      .def_readonly("hirshfeld_charges", &CalculationResult::hirshfeld_charges)
-      .def_readonly("magnetic_moments", &CalculationResult::magnetic_moments)
-      .def_readonly("ionic_history", &CalculationResult::ionic_history)
-      .def_readonly("bands", &CalculationResult::bands)
-      .def_readonly("pdos", &CalculationResult::pdos)
-      .def_readonly("dos", &CalculationResult::dos)
-      .def_readonly("projections", &CalculationResult::projections)
-      .def_readonly("phonons", &CalculationResult::phonons)
-      .def_readonly("dielectric", &CalculationResult::dielectric)
-      .def_readonly("nmr", &CalculationResult::nmr)
-      .def_readonly("grids", &CalculationResult::grids)
-      .def_readonly("thermo_runs", &CalculationResult::thermo_runs)
-      .def_readonly("trajectory", &CalculationResult::trajectory)
-      .def_readonly("metadata", &CalculationResult::metadata)
-      .def("max_force_magnitude", &CalculationResult::maxForceMagnitude);
-
   py::class_<DielectricData>(mod, "DielectricData")
       .def_readonly("epsilon_electronic", &DielectricData::epsilon_electronic)
       .def_readonly("epsilon_ionic", &DielectricData::epsilon_ionic)
@@ -200,11 +173,55 @@ void bindCalculationResult(py::module_ &mod) {
           "data_view",
           [](const py::object &self_obj) {
             const auto &self = self_obj.cast<const ProjectionStore &>();
+            if (self.num_spins < 0 || self.num_kpoints < 0 || self.num_bands < 0 ||
+                self.num_ions < 0 || self.num_orbitals < 0) {
+              throw std::runtime_error("ProjectionStore: negative dimension.");
+            }
+            const size_t expected =
+                static_cast<size_t>(self.num_spins) * static_cast<size_t>(self.num_kpoints) *
+                static_cast<size_t>(self.num_bands) * static_cast<size_t>(self.num_ions) *
+                static_cast<size_t>(self.num_orbitals);
+            if (self.data.size() != expected) {
+              throw std::runtime_error("ProjectionStore: backing buffer size mismatch.");
+            }
             const std::vector<py::ssize_t> shape = {
                 self.num_spins, self.num_kpoints, self.num_bands, self.num_ions, self.num_orbitals};
-            return py::array_t<float>(shape, self.data.data(), self_obj);
+            py::array_t<float> arr(shape, self.data.data(), self_obj);
+            auto &flags = py::detail::array_proxy(arr.ptr())->flags;
+            flags = static_cast<int>(
+                static_cast<unsigned int>(flags) &
+                ~static_cast<unsigned int>(py::detail::npy_api::NPY_ARRAY_WRITEABLE_));
+            return arr;
           },
-          "Zero-copy float32 NumPy view of shape (spins, kpoints, bands, ions, orbitals).");
+          "Zero-copy read-only float32 NumPy view of shape (spins, kpoints, bands, ions, "
+          "orbitals).");
+
+  py::class_<CalculationResult>(mod, "CalculationResult")
+      .def_readonly("origin", &CalculationResult::origin)
+      .def_readonly("source_path", &CalculationResult::source_path)
+      .def_readonly("code_version", &CalculationResult::code_version)
+      .def_readonly("converged", &CalculationResult::converged)
+      .def_readonly("total_energy_ev", &CalculationResult::total_energy_ev)
+      .def_readonly("free_energy_ev", &CalculationResult::free_energy_ev)
+      .def_readonly("fermi_energy_ev", &CalculationResult::fermi_energy_ev)
+      .def_readonly("stress", &CalculationResult::stress)
+      .def_readonly("forces_ev_a", &CalculationResult::forces_ev_a)
+      .def_readonly("mulliken_charges", &CalculationResult::mulliken_charges)
+      .def_readonly("hirshfeld_charges", &CalculationResult::hirshfeld_charges)
+      .def_readonly("magnetic_moments", &CalculationResult::magnetic_moments)
+      .def_readonly("ionic_history", &CalculationResult::ionic_history)
+      .def_readonly("bands", &CalculationResult::bands)
+      .def_readonly("pdos", &CalculationResult::pdos)
+      .def_readonly("dos", &CalculationResult::dos)
+      .def_readonly("projections", &CalculationResult::projections)
+      .def_readonly("phonons", &CalculationResult::phonons)
+      .def_readonly("dielectric", &CalculationResult::dielectric)
+      .def_readonly("nmr", &CalculationResult::nmr)
+      .def_readonly("grids", &CalculationResult::grids)
+      .def_readonly("thermo_runs", &CalculationResult::thermo_runs)
+      .def_readonly("trajectory", &CalculationResult::trajectory)
+      .def_readonly("metadata", &CalculationResult::metadata)
+      .def("max_force_magnitude", &CalculationResult::maxForceMagnitude);
 
   mod.def(
       "parse_calculation_file",

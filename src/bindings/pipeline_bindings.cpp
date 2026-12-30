@@ -45,6 +45,19 @@ public:
                                 std::uint64_t version_tag = 0U)
       : callback_(std::move(callback)), name_(std::move(display_name)), version_tag_(version_tag) {}
 
+  ~PythonScriptModifier() noexcept override {
+    if (Py_IsInitialized() != 0 && callback_) {
+      const PyGILState_STATE gstate = PyGILState_Ensure();
+      Py_XDECREF(callback_.release().ptr());
+      PyGILState_Release(gstate);
+    }
+  }
+
+  PythonScriptModifier(const PythonScriptModifier &) = delete;
+  PythonScriptModifier &operator=(const PythonScriptModifier &) = delete;
+  PythonScriptModifier(PythonScriptModifier &&) = delete;
+  PythonScriptModifier &operator=(PythonScriptModifier &&) = delete;
+
   [[nodiscard]] std::string_view typeId() const noexcept override {
     return "modifier.python_script";
   }
@@ -84,10 +97,19 @@ void init_pipeline(py::module_ &mod) {
           "column_view",
           [](const py::object &self_obj, const std::string &name) {
             const auto &self = self_obj.cast<const DataTable &>();
-            const auto &vec = self.columns.at(name);
-            return py::array_t<double>(static_cast<py::ssize_t>(vec.size()), vec.data(), self_obj);
+            const auto iter = self.columns.find(name);
+            if (iter == self.columns.end()) {
+              throw py::key_error("DataTable column not found: " + name);
+            }
+            const auto &vec = iter->second;
+            py::array_t<double> arr(static_cast<py::ssize_t>(vec.size()), vec.data(), self_obj);
+            auto &flags = py::detail::array_proxy(arr.ptr())->flags;
+            flags = static_cast<int>(
+                static_cast<unsigned int>(flags) &
+                ~static_cast<unsigned int>(py::detail::npy_api::NPY_ARRAY_WRITEABLE_));
+            return arr;
           },
-          py::arg("name"), "Zero-copy float64 NumPy view of a DataTable column.");
+          py::arg("name"), "Zero-copy read-only float64 NumPy view of a DataTable column.");
 
   py::class_<PipelineState>(mod, "PipelineState",
                             "Copy-on-Write pipeline snapshot holding Cell, properties, meshes, "

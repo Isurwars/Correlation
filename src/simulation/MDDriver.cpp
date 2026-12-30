@@ -11,6 +11,7 @@
 #include "physics/PhysicalData.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <random>
 #include <vector>
@@ -75,8 +76,10 @@ void writeStateToCell(const std::vector<double> &pos, const std::vector<double> 
   return sum * K_MASS_VEL2_TO_EV;
 }
 
-[[nodiscard]] double computeTemperatureK(double kinetic_ev, std::size_t natoms) noexcept {
-  const double dof = natoms > 1U ? static_cast<double>(3U * natoms - 3U) : 3.0;
+[[nodiscard]] double computeTemperatureK(double kinetic_ev, std::size_t natoms,
+                                         bool full_dof = false) noexcept {
+  const double dof = (full_dof || natoms <= 1U) ? static_cast<double>(3U * natoms)
+                                                : static_cast<double>(3U * natoms - 3U);
   return (2.0 * kinetic_ev) / (dof * K_BOLTZMANN_EV_K);
 }
 
@@ -165,15 +168,10 @@ void applyBerendsenBarostat(const mlip::MLIPOutput &out, double kinetic_ev, cons
   const double scale = std::cbrt(std::clamp(mu_cubed, 0.94, 1.06));
 
   const auto &lat = cell.latticeVectors();
-  const math::Vector3<real_t> vec_a{lat[0][0] * static_cast<real_t>(scale),
-                                    lat[1][0] * static_cast<real_t>(scale),
-                                    lat[2][0] * static_cast<real_t>(scale)};
-  const math::Vector3<real_t> vec_b{lat[0][1] * static_cast<real_t>(scale),
-                                    lat[1][1] * static_cast<real_t>(scale),
-                                    lat[2][1] * static_cast<real_t>(scale)};
-  const math::Vector3<real_t> vec_c{lat[0][2] * static_cast<real_t>(scale),
-                                    lat[1][2] * static_cast<real_t>(scale),
-                                    lat[2][2] * static_cast<real_t>(scale)};
+  const auto scale_r = static_cast<real_t>(scale);
+  const math::Vector3<real_t> vec_a = lat[0] * scale_r;
+  const math::Vector3<real_t> vec_b = lat[1] * scale_r;
+  const math::Vector3<real_t> vec_c = lat[2] * scale_r;
   core::Cell scaled(vec_a, vec_b, vec_c);
   const auto &atoms = cell.atoms();
   for (std::size_t idx = 0U; idx < atoms.size(); ++idx) {
@@ -184,6 +182,7 @@ void applyBerendsenBarostat(const mlip::MLIPOutput &out, double kinetic_ev, cons
                                                  static_cast<real_t>(positions[idx * 3U + 1U]),
                                                  static_cast<real_t>(positions[idx * 3U + 2U])});
   }
+  scaled.properties() = cell.properties();
   cell = std::move(scaled);
 }
 
@@ -198,6 +197,55 @@ void halfKickVelocities(const mlip::MLIPOutput &out, const std::vector<double> &
   }
 }
 
+void loadInitialVelocities(const core::Cell &initial_cell, const std::vector<double> &masses,
+                           const MDOptions &options, std::mt19937_64 &rng,
+                           std::vector<double> &velocities) {
+  if (options.initialize_velocities) {
+    initMaxwellBoltzmann(masses, options.temperature_k, rng, velocities);
+    return;
+  }
+  if (!initial_cell.hasVelocities()) {
+    return;
+  }
+  const std::size_t natoms = initial_cell.atomCount();
+  for (std::size_t idx = 0U; idx < natoms; ++idx) {
+    const auto vel = initial_cell.atomVelocity(idx);
+    velocities[idx * 3U + 0U] = static_cast<double>(vel.x());
+    velocities[idx * 3U + 1U] = static_cast<double>(vel.y());
+    velocities[idx * 3U + 2U] = static_cast<double>(vel.z());
+  }
+}
+
+void advanceMdStep(const mlip::MLIPInterface &model, const std::vector<double> &masses,
+                   const MDOptions &options, double half_dt, std::mt19937_64 &rng, double &nh_xi,
+                   std::vector<double> &positions, std::vector<double> &velocities,
+                   core::Cell &cell, mlip::MLIPOutput &out) {
+  halfKickVelocities(out, masses, half_dt, velocities);
+  for (std::size_t idx = 0U; idx < positions.size(); ++idx) {
+    positions[idx] += half_dt * velocities[idx];
+  }
+  if (options.ensemble == MDEnsemble::NVTLangevin || options.ensemble == MDEnsemble::NPTBerendsen) {
+    applyLangevinStep(masses, options, rng, velocities);
+  } else if (options.ensemble == MDEnsemble::NVTNoseHoover) {
+    applyNoseHooverStep(masses, options, nh_xi, velocities);
+  }
+  for (std::size_t idx = 0U; idx < positions.size(); ++idx) {
+    positions[idx] += half_dt * velocities[idx];
+  }
+  writeStateToCell(positions, velocities, cell);
+  out = model.evaluate(cell);
+  halfKickVelocities(out, masses, half_dt, velocities);
+
+  if (options.ensemble == MDEnsemble::NPTBerendsen) {
+    const double ekin_now = computeKineticEnergyEv(velocities, masses);
+    applyBerendsenBarostat(out, ekin_now, options, cell, positions);
+    writeStateToCell(positions, velocities, cell);
+    out = model.evaluate(cell);
+  } else {
+    writeStateToCell(positions, velocities, cell);
+  }
+}
+
 } // namespace
 
 std::expected<MDResult, std::string> MDDriver::run(const core::Cell &initial_cell,
@@ -208,7 +256,8 @@ std::expected<MDResult, std::string> MDDriver::run(const core::Cell &initial_cel
   if (natoms == 0U) {
     return std::unexpected("MDDriver: input Cell has zero atoms.");
   }
-  if (options.num_steps <= 0 || options.timestep_fs <= 0.0) {
+  if (options.num_steps <= 0 || options.timestep_fs <= 0.0 || options.temperature_k < 0.0 ||
+      options.friction_inv_fs < 0.0 || options.thermostat_tau_fs <= 0.0) {
     return std::unexpected("MDDriver: invalid MD options.");
   }
 
@@ -217,10 +266,7 @@ std::expected<MDResult, std::string> MDDriver::run(const core::Cell &initial_cel
   std::vector<double> positions = extractPositions(cell);
   std::vector<double> velocities(natoms * 3U, 0.0);
   std::mt19937_64 rng(options.random_seed);
-
-  if (options.initialize_velocities) {
-    initMaxwellBoltzmann(masses, options.temperature_k, rng, velocities);
-  }
+  loadInitialVelocities(initial_cell, masses, options, rng, velocities);
   writeStateToCell(positions, velocities, cell);
 
   MDResult result;
@@ -234,11 +280,14 @@ std::expected<MDResult, std::string> MDDriver::run(const core::Cell &initial_cel
   double temp_sum = 0.0;
   double etot_sum = 0.0;
 
+  const bool use_full_dof =
+      (options.ensemble == MDEnsemble::NVTLangevin || options.ensemble == MDEnsemble::NPTBerendsen);
+
   for (int step = 0; step <= options.num_steps; ++step) {
     const auto epot = static_cast<double>(out.total_energy);
     const double ekin = computeKineticEnergyEv(velocities, masses);
     const double etot = epot + ekin;
-    const double temp_k = computeTemperatureK(ekin, natoms);
+    const double temp_k = computeTemperatureK(ekin, natoms, use_full_dof);
     if (step == 0) {
       initial_total_e = etot;
     }
@@ -264,29 +313,7 @@ std::expected<MDResult, std::string> MDDriver::run(const core::Cell &initial_cel
       break;
     }
 
-    // Velocity-Verlet B-A-O-A-B structure
-    halfKickVelocities(out, masses, half_dt, velocities);
-    for (std::size_t idx = 0U; idx < positions.size(); ++idx) {
-      positions[idx] += half_dt * velocities[idx];
-    }
-    if (options.ensemble == MDEnsemble::NVTLangevin ||
-        options.ensemble == MDEnsemble::NPTBerendsen) {
-      applyLangevinStep(masses, options, rng, velocities);
-    } else if (options.ensemble == MDEnsemble::NVTNoseHoover) {
-      applyNoseHooverStep(masses, options, nh_xi, velocities);
-    }
-    for (std::size_t idx = 0U; idx < positions.size(); ++idx) {
-      positions[idx] += half_dt * velocities[idx];
-    }
-    writeStateToCell(positions, velocities, cell);
-    out = model.evaluate(cell);
-    halfKickVelocities(out, masses, half_dt, velocities);
-
-    if (options.ensemble == MDEnsemble::NPTBerendsen) {
-      const double ekin_now = computeKineticEnergyEv(velocities, masses);
-      applyBerendsenBarostat(out, ekin_now, options, cell, positions);
-    }
-    writeStateToCell(positions, velocities, cell);
+    advanceMdStep(model, masses, options, half_dt, rng, nh_xi, positions, velocities, cell, out);
   }
 
   const auto n_samples = static_cast<double>(options.num_steps + 1);

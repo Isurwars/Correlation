@@ -89,7 +89,7 @@ public:
 
   /** @name Inspection & Telemetry */
   ///@{
-  [[nodiscard]] std::size_t modifierCount() const noexcept;
+  [[nodiscard]] std::size_t modifierCount() const;
   [[nodiscard]] pipeline::PipelineCacheStats cacheStats() const;
   [[nodiscard]] pipeline::PipelineState evaluateNow();
   ///@}
@@ -111,8 +111,11 @@ private:
   std::thread::id main_thread_id_{std::this_thread::get_id()};
 
   mutable std::mutex mutex_;
+  mutable std::mutex eval_mutex_;
   std::condition_variable cv_;
   pipeline::PipelineEngine engine_;
+  pipeline::PipelineEngine eval_engine_;
+  pipeline::PipelineCacheStats last_cache_stats_{};
   core::Cell source_cell_;
   std::shared_ptr<const core::Trajectory> source_trajectory_;
   std::string source_path_;

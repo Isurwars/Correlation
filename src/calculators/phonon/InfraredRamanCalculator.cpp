@@ -10,6 +10,7 @@
 
 #include <array>
 #include <cmath>
+#include <complex>
 #include <numbers>
 #include <vector>
 
@@ -49,17 +50,35 @@ using Mat3 = std::array<std::array<double, 3>, 3>;
   if (mode.eigenvectors.size() != born.size() || masses.size() != born.size()) {
     return mode.ir_intensity.value_or(0.0);
   }
-  std::array<double, 3> dipole{0.0, 0.0, 0.0};
+  std::array<std::complex<double>, 3> dipole{std::complex<double>{0.0, 0.0},
+                                             std::complex<double>{0.0, 0.0},
+                                             std::complex<double>{0.0, 0.0}};
   for (std::size_t atom = 0U; atom < born.size(); ++atom) {
     const double inv_sqrt_m = masses[atom] > 0.0 ? 1.0 / std::sqrt(masses[atom]) : 0.0;
     const auto &evec = mode.eigenvectors[atom];
     for (std::size_t alpha = 0U; alpha < 3U; ++alpha) {
       for (std::size_t beta = 0U; beta < 3U; ++beta) {
-        dipole.at(alpha) += born[atom].at(alpha).at(beta) * evec.at(beta).real() * inv_sqrt_m;
+        dipole.at(alpha) += born[atom].at(alpha).at(beta) * evec.at(beta) * inv_sqrt_m;
       }
     }
   }
-  return dipole[0] * dipole[0] + dipole[1] * dipole[1] + dipole[2] * dipole[2];
+  return std::norm(dipole[0]) + std::norm(dipole[1]) + std::norm(dipole[2]);
+}
+
+[[nodiscard]] std::expected<std::size_t, std::string>
+findGammaQpointIndex(const results::PhononData &phonons) {
+  if (phonons.qpoints.empty()) {
+    return 0U;
+  }
+  const std::size_t limit = std::min(phonons.qpoints.size(), phonons.modes_by_qpoint.size());
+  for (std::size_t idx = 0U; idx < limit; ++idx) {
+    const auto &qpt = phonons.qpoints[idx];
+    const double norm2 = qpt[0] * qpt[0] + qpt[1] * qpt[1] + qpt[2] * qpt[2];
+    if (norm2 < 1e-10) {
+      return idx;
+    }
+  }
+  return std::unexpected("InfraredRamanCalculator: PhononData does not contain a Gamma q-point.");
 }
 
 void addLorentzianPeak(double center_cm1, double intensity, double half_gamma,
@@ -88,7 +107,14 @@ std::expected<VibrationalSpectrumResult, std::string> InfraredRamanCalculator::c
     return std::unexpected("InfraredRamanCalculator: invalid frequency grid or FWHM.");
   }
 
-  const auto &gamma_modes = phonons.modes_by_qpoint.front();
+  const auto gamma_idx = findGammaQpointIndex(phonons);
+  if (!gamma_idx.has_value()) {
+    return std::unexpected(gamma_idx.error());
+  }
+  const auto &gamma_modes = phonons.modes_by_qpoint[gamma_idx.value()];
+  if (gamma_modes.empty()) {
+    return std::unexpected("InfraredRamanCalculator: PhononData contains no Gamma-point modes.");
+  }
   const auto born = prepareBornCharges(dielectric.born_charges, options.enforce_acoustic_sum_rule);
 
   VibrationalSpectrumResult out{};

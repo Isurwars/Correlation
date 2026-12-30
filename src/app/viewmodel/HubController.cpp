@@ -26,9 +26,44 @@ namespace {
 } // namespace
 
 HubController::HubController(::AppWindow &window, TrajectoryLoader &loader)
-    : window_(window), loader_(loader), alive_(std::make_shared<std::atomic<bool>>(true)) {}
+    : window_(window), loader_(loader), alive_(std::make_shared<std::atomic<bool>>(true)),
+      worker_([this] { workerLoop(); }) {}
 
-HubController::~HubController() { alive_->store(false, std::memory_order_release); }
+HubController::~HubController() {
+  alive_->store(false, std::memory_order_release);
+  {
+    const std::scoped_lock lock(queue_mutex_);
+    stop_worker_ = true;
+    tasks_.clear();
+  }
+  queue_cv_.notify_one();
+}
+
+void HubController::workerLoop() {
+  while (true) {
+    std::function<void()> task;
+    {
+      std::unique_lock lock(queue_mutex_);
+      queue_cv_.wait(lock, [this] { return stop_worker_ || !tasks_.empty(); });
+      if (stop_worker_) {
+        return;
+      }
+      task = std::move(tasks_.front());
+      tasks_.pop_front();
+    }
+    if (task) {
+      task();
+    }
+  }
+}
+
+void HubController::enqueueTask(std::function<void()> task) {
+  {
+    const std::scoped_lock lock(queue_mutex_);
+    tasks_.push_back(std::move(task));
+  }
+  queue_cv_.notify_one();
+}
 
 void HubController::registerCallbacks() {
   const auto &hub = window_.global<HubState>();
@@ -61,10 +96,12 @@ void HubController::handleOpenCalculation() {
   window_.global<HubState>().set_status(status);
 
   const auto alive = alive_;
-  std::thread([this, alive, selected] {
+  const std::uint64_t gen = request_gen_.fetch_add(1U, std::memory_order_acq_rel) + 1U;
+  enqueueTask([this, alive, gen, selected] {
     const auto summary = HubCalculationService::loadAndSummarize(selected);
-    slint::invoke_from_event_loop([this, alive, summary] {
-      if (!alive->load(std::memory_order_acquire)) {
+    slint::invoke_from_event_loop([this, alive, gen, summary] {
+      if (!alive->load(std::memory_order_acquire) ||
+          request_gen_.load(std::memory_order_acquire) != gen) {
         return;
       }
       auto cur = window_.global<HubState>().get_status();
@@ -76,7 +113,7 @@ void HubController::handleOpenCalculation() {
       }
       applySummaryToUi(summary.value());
     });
-  }).detach();
+  });
 }
 
 void HubController::handleAnalyzeSymmetry() {
@@ -149,10 +186,12 @@ void HubController::handleFitEos() {
   window_.global<HubState>().set_status(status);
 
   const auto alive = alive_;
-  std::thread([this, alive, root_dir] {
+  const std::uint64_t gen = request_gen_.fetch_add(1U, std::memory_order_acq_rel) + 1U;
+  enqueueTask([this, alive, gen, root_dir] {
     const auto eos_res = HubCalculationService::fitEosDirectory(root_dir, 0);
-    slint::invoke_from_event_loop([this, alive, eos_res] {
-      if (!alive->load(std::memory_order_acquire)) {
+    slint::invoke_from_event_loop([this, alive, gen, eos_res] {
+      if (!alive->load(std::memory_order_acquire) ||
+          request_gen_.load(std::memory_order_acquire) != gen) {
         return;
       }
       auto cur = window_.global<HubState>().get_status();
@@ -165,7 +204,7 @@ void HubController::handleFitEos() {
       }
       window_.global<HubState>().set_status(cur);
     });
-  }).detach();
+  });
 }
 
 void HubController::handleComputeWorkFunction() {
@@ -188,10 +227,12 @@ void HubController::handleComputeWorkFunction() {
   window_.global<HubState>().set_status(status);
 
   const auto alive = alive_;
-  std::thread([this, alive, pot_path] {
+  const std::uint64_t gen = request_gen_.fetch_add(1U, std::memory_order_acq_rel) + 1U;
+  enqueueTask([this, alive, gen, pot_path] {
     const auto wf_res = HubCalculationService::computeWorkFunction(pot_path, 2U);
-    slint::invoke_from_event_loop([this, alive, wf_res] {
-      if (!alive->load(std::memory_order_acquire)) {
+    slint::invoke_from_event_loop([this, alive, gen, wf_res] {
+      if (!alive->load(std::memory_order_acquire) ||
+          request_gen_.load(std::memory_order_acquire) != gen) {
         return;
       }
       auto cur = window_.global<HubState>().get_status();
@@ -204,7 +245,7 @@ void HubController::handleComputeWorkFunction() {
       }
       window_.global<HubState>().set_status(cur);
     });
-  }).detach();
+  });
 }
 
 void HubController::handleClear() { applySummaryToUi(HubProjectSummary{}); }

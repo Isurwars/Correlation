@@ -293,27 +293,35 @@ void HistogramModifier::apply(PipelineState &state, const EvalContext & /*ctx*/)
     centers[static_cast<std::size_t>(bin)] = min_val + (static_cast<double>(bin) + 0.5) * width;
   }
 
-  double sum = 0.0;
-  double sum_sq = 0.0;
+  double mean = 0.0;
+  double m2_acc = 0.0;
+  std::size_t finite_count = 0U;
+  std::size_t in_range_count = 0U;
   for (const float raw : vals) {
     const auto val = static_cast<double>(raw);
-    sum += val;
-    sum_sq += val * val;
+    if (!std::isfinite(val)) {
+      continue;
+    }
+    ++finite_count;
+    const double delta = val - mean;
+    mean += delta / static_cast<double>(finite_count);
+    m2_acc += delta * (val - mean);
     if (val < min_val || val > max_val) {
       continue;
     }
     const auto bin = std::min(nbins - 1, std::max(0, static_cast<int>((val - min_val) / width)));
     counts[static_cast<std::size_t>(bin)] += 1.0;
+    ++in_range_count;
   }
 
-  const double norm = static_cast<double>(vals.size()) * width;
+  const double norm = static_cast<double>(in_range_count) * width;
   for (int bin = 0; bin < nbins; ++bin) {
     density[static_cast<std::size_t>(bin)] =
         norm > 0.0 ? counts[static_cast<std::size_t>(bin)] / norm : 0.0;
   }
 
-  const double mean = sum / static_cast<double>(vals.size());
-  const double var = std::max(0.0, sum_sq / static_cast<double>(vals.size()) - mean * mean);
+  const double var =
+      finite_count > 0U ? std::max(0.0, m2_acc / static_cast<double>(finite_count)) : 0.0;
 
   DataTable table{};
   table.title = "Histogram: " + params_.property_name;
@@ -359,10 +367,7 @@ void SpatialBinningModifier::apply(PipelineState &state, const EvalContext & /*c
   const bool has_prop = (prop_vals.size() == natoms);
 
   const auto &lat = cell.latticeVectors();
-  const double axis_len =
-      std::sqrt(static_cast<double>(lat[0][axis]) * static_cast<double>(lat[0][axis]) +
-                static_cast<double>(lat[1][axis]) * static_cast<double>(lat[1][axis]) +
-                static_cast<double>(lat[2][axis]) * static_cast<double>(lat[2][axis]));
+  const auto axis_len = static_cast<double>(math::norm(lat[axis]));
   const double bin_vol = static_cast<double>(cell.volume()) / static_cast<double>(nbins);
 
   std::vector<double> positions(static_cast<std::size_t>(nbins), 0.0);
@@ -383,10 +388,13 @@ void SpatialBinningModifier::apply(PipelineState &state, const EvalContext & /*c
       coord = static_cast<double>(frac.y());
     }
     coord -= std::floor(coord);
+    if (!std::isfinite(coord)) {
+      continue;
+    }
     const auto bin =
         std::min(nbins - 1, std::max(0, static_cast<int>(coord * static_cast<double>(nbins))));
     counts[static_cast<std::size_t>(bin)] += 1.0;
-    if (has_prop) {
+    if (has_prop && std::isfinite(prop_vals[idx])) {
       sums[static_cast<std::size_t>(bin)] += static_cast<double>(prop_vals[idx]);
     }
   }
@@ -432,9 +440,11 @@ void UnwrapTrajectoriesModifier::apply(PipelineState &state, const EvalContext &
     return;
   }
 
-  std::vector<math::Vector3<real_t>> unwrapped(natoms);
+  std::vector<math::Vector3<double>> unwrapped(natoms);
   for (std::size_t idx = 0U; idx < natoms; ++idx) {
-    unwrapped[idx] = frame0.atoms()[idx].position();
+    const auto pos = frame0.atoms()[idx].position();
+    unwrapped[idx] = {static_cast<double>(pos.x()), static_cast<double>(pos.y()),
+                      static_cast<double>(pos.z())};
   }
 
   for (std::size_t f_idx = 1U; f_idx <= target_frame; ++f_idx) {
@@ -444,14 +454,19 @@ void UnwrapTrajectoriesModifier::apply(PipelineState &state, const EvalContext &
       break;
     }
     for (std::size_t idx = 0U; idx < natoms; ++idx) {
-      unwrapped[idx] = unwrapped[idx] + curr.minimumImage(curr.atoms()[idx].position() -
-                                                          prev.atoms()[idx].position());
+      const auto delta =
+          curr.minimumImage(curr.atoms()[idx].position() - prev.atoms()[idx].position());
+      unwrapped[idx].x() += static_cast<double>(delta.x());
+      unwrapped[idx].y() += static_cast<double>(delta.y());
+      unwrapped[idx].z() += static_cast<double>(delta.z());
     }
   }
 
   auto &atoms = cell.atoms();
   for (std::size_t idx = 0U; idx < natoms; ++idx) {
-    atoms[idx].setPosition(unwrapped[idx]);
+    atoms[idx].setPosition({static_cast<real_t>(unwrapped[idx].x()),
+                            static_cast<real_t>(unwrapped[idx].y()),
+                            static_cast<real_t>(unwrapped[idx].z())});
   }
   state.setAttribute("trajectory.unwrapped", true);
 }
@@ -484,24 +499,25 @@ void TimeAveragingModifier::apply(PipelineState &state, const EvalContext &ctx) 
   auto &cell = state.mutableCell();
   const std::size_t natoms = cell.atomCount();
   std::vector<double> atom_sum(natoms, 0.0);
-  bool has_per_atom = false;
-  double scalar_sum = 0.0;
-  double scalar_sq = 0.0;
+  std::int64_t per_atom_frame_count = 0;
+  double mean = 0.0;
+  double m2_acc = 0.0;
   std::int64_t frame_count = 0;
 
   for (std::size_t f_idx = begin; f_idx < end; f_idx += step) {
     const auto &frame = ctx.trajectory->getFrame(f_idx);
     const double val = extractFrameScalar(frame, params_.property_name);
-    scalar_sum += val;
-    scalar_sq += val * val;
     ++frame_count;
+    const double delta = val - mean;
+    mean += delta / static_cast<double>(frame_count);
+    m2_acc += delta * (val - mean);
 
     if (const auto *col = frame.properties().find(params_.property_name);
         col != nullptr && col->rowCount() == natoms) {
       std::vector<float> vals;
       col->extractScalarValues(vals, -1);
       if (vals.size() == natoms) {
-        has_per_atom = true;
+        ++per_atom_frame_count;
         for (std::size_t idx = 0U; idx < natoms; ++idx) {
           atom_sum[idx] += static_cast<double>(vals[idx]);
         }
@@ -512,16 +528,15 @@ void TimeAveragingModifier::apply(PipelineState &state, const EvalContext &ctx) 
   if (frame_count == 0) {
     return;
   }
-  const double inv_n = 1.0 / static_cast<double>(frame_count);
-  const double mean = scalar_sum * inv_n;
-  const double var = std::max(0.0, scalar_sq * inv_n - mean * mean);
+  const double var = std::max(0.0, m2_acc / static_cast<double>(frame_count));
 
-  if (has_per_atom && natoms > 0U) {
+  if (per_atom_frame_count > 0 && natoms > 0U) {
+    const double inv_atom_n = 1.0 / static_cast<double>(per_atom_frame_count);
     auto &out_col =
         cell.properties().addColumn(params_.output_property, core::PropertyType::Float32, natoms);
     const auto out_span = out_col.asFloat32();
     for (std::size_t idx = 0U; idx < natoms; ++idx) {
-      out_span[idx] = static_cast<float>(atom_sum[idx] * inv_n);
+      out_span[idx] = static_cast<float>(atom_sum[idx] * inv_atom_n);
     }
   }
 

@@ -43,11 +43,18 @@ TEST(InfraredRamanCalculatorTests, AcousticModesVanishAndOpticalModesAreIrActive
   acoustic_x.eigenvectors = {{0.70710678, 0.0, 0.0}, {0.70710678, 0.0, 0.0}};
   gamma_modes.push_back(acoustic_x);
 
-  // Mode 1: out-of-phase optical stretch along x -> strong IR intensity.
+  // Mode 1: out-of-phase optical stretch along x (real) -> strong IR intensity.
   PhononMode optical_x;
   optical_x.frequency_cm1 = 270.0;
   optical_x.eigenvectors = {{0.70710678, 0.0, 0.0}, {-0.70710678, 0.0, 0.0}};
   gamma_modes.push_back(optical_x);
+
+  // Mode 2: same optical stretch with pure imaginary phase (i * evec) -> identical IR intensity.
+  PhononMode optical_imag;
+  optical_imag.frequency_cm1 = 270.0;
+  optical_imag.eigenvectors = {{{{0.0, 0.70710678}, {0.0, 0.0}, {0.0, 0.0}}},
+                               {{{0.0, -0.70710678}, {0.0, 0.0}, {0.0, 0.0}}}};
+  gamma_modes.push_back(optical_imag);
 
   phonons.modes_by_qpoint.push_back(gamma_modes);
 
@@ -60,9 +67,10 @@ TEST(InfraredRamanCalculatorTests, AcousticModesVanishAndOpticalModesAreIrActive
 
   const auto res = InfraredRamanCalculator::calculate(phonons, diel, masses, opts);
   ASSERT_TRUE(res.has_value()) << res.error();
-  ASSERT_EQ(res.value().ir_intensities.size(), 2U);
+  ASSERT_EQ(res.value().ir_intensities.size(), 3U);
   EXPECT_LT(res.value().ir_intensities[0], 1e-4);
   EXPECT_GT(res.value().ir_intensities[1], 0.1);
+  EXPECT_NEAR(res.value().ir_intensities[2], res.value().ir_intensities[1], 1e-6);
   ASSERT_EQ(res.value().ir_spectrum.size(), 501U);
   // Peak of broadened IR spectrum should lie at 270 cm^-1.
   const auto max_it =

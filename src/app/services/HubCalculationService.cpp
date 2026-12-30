@@ -15,6 +15,7 @@
 #include "calculators/volumetric/WorkFunctionCalculator.hpp"
 #include "core/symmetry/SymmetryService.hpp"
 #include "decks/InputDeckGenerators.hpp"
+#include "physics/PhysicalData.hpp"
 #include "results/parsers/ResultParserFactory.hpp"
 
 #include <iomanip>
@@ -94,8 +95,28 @@ namespace {
          " modes, Cv(300K)=" + formatDouble(pt300.heat_capacity_j_per_mol_k, 1) + " J/mol·K";
 }
 
+[[nodiscard]] std::vector<double>
+resolveAtomicMasses(const std::optional<core::Trajectory> &trajectory, std::size_t count) {
+  std::vector<double> masses(count, 1.0);
+  if (!trajectory.has_value() || trajectory->getFrameCount() == 0U) {
+    return masses;
+  }
+  const auto &atoms = trajectory->getFrames().front().atoms();
+  if (atoms.size() != count) {
+    return masses;
+  }
+  for (std::size_t idx = 0U; idx < count; ++idx) {
+    if (const auto mass_opt = physics::findAtomicMass(atoms[idx].element().symbol);
+        mass_opt.has_value() && static_cast<double>(*mass_opt) > 0.0) {
+      masses[idx] = static_cast<double>(*mass_opt);
+    }
+  }
+  return masses;
+}
+
 [[nodiscard]] std::string summarizeDielectric(const results::DielectricData &diel,
-                                              const std::optional<results::PhononData> &phonons) {
+                                              const std::optional<results::PhononData> &phonons,
+                                              const std::optional<core::Trajectory> &trajectory) {
   std::string out;
   if (diel.epsilon_electronic.has_value()) {
     const auto &eps = *diel.epsilon_electronic;
@@ -113,9 +134,9 @@ namespace {
   if (!phonons.has_value()) {
     return out;
   }
-  const std::vector<double> unit_masses(diel.born_charges.size(), 1.0);
+  const auto masses = resolveAtomicMasses(trajectory, diel.born_charges.size());
   const auto ir_res =
-      calculators::phonon::InfraredRamanCalculator::calculate(*phonons, diel, unit_masses);
+      calculators::phonon::InfraredRamanCalculator::calculate(*phonons, diel, masses);
   if (!ir_res.has_value()) {
     return out;
   }
@@ -208,7 +229,8 @@ HubProjectSummary HubCalculationService::summarizeResult(const results::Calculat
     summary.phonon_summary = summarizePhonons(result.phonons.value());
   }
   if (result.dielectric.has_value()) {
-    if (std::string d_str = summarizeDielectric(*result.dielectric, result.phonons);
+    if (std::string d_str =
+            summarizeDielectric(*result.dielectric, result.phonons, result.trajectory);
         !d_str.empty()) {
       summary.dielectric_summary = std::move(d_str);
     }

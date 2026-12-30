@@ -49,9 +49,9 @@ PYBIND11_MODULE(_correlation, mod) {
   init_analysis(mod);
   init_calculators(mod);
   init_pipeline(mod);
+  init_symmetry(mod);
   init_writers(mod);
   init_mlip(mod);
-  init_symmetry(mod);
   init_results(mod);
   init_electronic_phonon(mod);
   init_builders_decks(mod);

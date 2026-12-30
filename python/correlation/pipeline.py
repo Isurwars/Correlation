@@ -17,7 +17,6 @@ Example usage::
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -53,6 +52,14 @@ class modifiers:  # noqa: N801
     Replicate = _corr.ReplicateModifier
     WrapUnwrapPBC = _corr.WrapUnwrapPBCModifier
     CombineDatasets = _corr.CombineDatasetsModifier
+    DisplacementVectors = _corr.DisplacementVectorsModifier
+    CreateBonds = _corr.CreateBondsModifier
+    Histogram = _corr.HistogramModifier
+    SpatialBinning = _corr.SpatialBinningModifier
+    UnwrapTrajectories = _corr.UnwrapTrajectoriesModifier
+    TimeAveraging = _corr.TimeAveragingModifier
+    TimeSeries = _corr.TimeSeriesModifier
+    PythonScript = _corr.PythonScriptModifier
 
 
 class Pipeline:
@@ -76,32 +83,29 @@ class Pipeline:
     def engine(self) -> _corr.PipelineEngine:
         return self._engine
 
-    def _sync_cpp_modifiers(self) -> list[Callable[[int, _corr.PipelineState], None]]:
+    def _sync_cpp_modifiers(self, include_python: bool = True) -> None:
         self._engine.clear_modifiers()
-        py_callbacks: list[Callable[[int, _corr.PipelineState], None]] = []
         for item in self.modifiers:
             if isinstance(item, _corr.IModifier):
+                if not include_python and item.type_id == "modifier.python_script":
+                    continue
                 self._engine.append(item)
             elif callable(item):
-                py_callbacks.append(item)
+                if include_python:
+                    self._engine.append(_corr.PythonScriptModifier(item))
             else:
                 raise TypeError(f"Unsupported modifier type: {type(item)!r}")
-        return py_callbacks
 
     def compute(self, frame: int = 0) -> _corr.PipelineState:
         """Evaluates the modifier stack on the requested frame with prefix LRU caching."""
-        py_callbacks = self._sync_cpp_modifiers()
+        self._sync_cpp_modifiers(include_python=True)
         if isinstance(self._source, _corr.Trajectory):
-            state = self._engine.evaluate_frame(self._source, frame)
-        else:
-            state = self._engine.evaluate(self._source, frame)
-        for callback in py_callbacks:
-            callback(frame, state)
-        return state
+            return self._engine.evaluate_frame(self._source, frame)
+        return self._engine.evaluate(self._source, frame)
 
     def save(self, file_path: str | Path, frame_index: int = 0) -> None:
         """Saves C++ modifiers in this pipeline to a `.corr` JSON session file."""
-        self._sync_cpp_modifiers()
+        self._sync_cpp_modifiers(include_python=False)
         _corr.save_pipeline_session(str(file_path), self._engine, self._source_path, frame_index)
 
     @classmethod

@@ -265,13 +265,17 @@ parseSpinChannel(detail::LineScanner &scanner, const ProcarDims &dims,
   std::string_view line;
   int current_k = -1;
   int current_b = -1;
-  while (scanner.nextLine(line)) {
+  while (true) {
+    const size_t line_start = scanner.offset();
+    if (!scanner.nextLine(line)) {
+      break;
+    }
     const std::string_view trimmed = detail::trimView(line);
     if (trimmed.empty()) {
       continue;
     }
     if (trimmed.contains("# of k-points:")) {
-      scanner.seek(scanner.offset() - line.size() - 1U);
+      scanner.seek(line_start);
       break;
     }
     if (trimmed.starts_with("k-point")) {
@@ -370,11 +374,16 @@ std::expected<void, std::string> VaspProcarParser::parseInto(const std::filesyst
       store.num_orbitals = static_cast<int>(plan->output_labels.size());
       store.kept_ions = std::move(plan->kept_ions);
       store.orbital_labels = std::move(plan->output_labels);
-      const size_t total = static_cast<size_t>(nspins) * static_cast<size_t>(dims.nkpts) *
-                           static_cast<size_t>(dims.nbands) * static_cast<size_t>(store.num_ions) *
-                           static_cast<size_t>(store.num_orbitals);
+      const size_t per_channel =
+          static_cast<size_t>(dims.nkpts) * static_cast<size_t>(dims.nbands) *
+          static_cast<size_t>(store.num_ions) * static_cast<size_t>(store.num_orbitals);
+      const size_t total = static_cast<size_t>(nspins) * per_channel;
       store.data.reserve(total);
       for (const auto &channel : channels) {
+        if (channel.projections.size() != per_channel) {
+          return std::unexpected("VaspProcarParser: spin channel projection size mismatch in " +
+                                 path.string());
+        }
         store.data.insert(store.data.end(), channel.projections.begin(), channel.projections.end());
       }
       target.projections = std::move(store);

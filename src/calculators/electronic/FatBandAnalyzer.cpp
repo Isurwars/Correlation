@@ -59,7 +59,9 @@ struct ResolvedGroup {
     }
   }
   for (int slot = 0; slot < proj.num_orbitals; ++slot) {
-    if (orbitalMatchesGroup(proj.orbital_labels[static_cast<size_t>(slot)], grp.orbitals)) {
+    const auto u_slot = static_cast<size_t>(slot);
+    if (u_slot < proj.orbital_labels.size() &&
+        orbitalMatchesGroup(proj.orbital_labels[u_slot], grp.orbitals)) {
       resolved.orb_slots.push_back(slot);
     }
   }
@@ -135,6 +137,15 @@ FatBandAnalyzer::computeFatBands(const results::ElectronicBands &bands,
                                  std::span<const FatBandGroup> groups) {
   if (groups.empty()) {
     return std::unexpected("FatBandAnalyzer: at least one FatBandGroup is required.");
+  }
+  if (bands.num_spins <= 0 || bands.num_kpoints <= 0 || bands.num_bands <= 0 ||
+      projections.num_ions < 0 || projections.num_orbitals < 0) {
+    return std::unexpected("FatBandAnalyzer: ElectronicBands or ProjectionStore has non-positive "
+                           "or negative dimensions.");
+  }
+  if (projections.orbital_labels.size() < static_cast<size_t>(projections.num_orbitals)) {
+    return std::unexpected("FatBandAnalyzer: ProjectionStore orbital_labels shorter than "
+                           "num_orbitals.");
   }
   if (bands.num_spins != projections.num_spins || bands.num_kpoints != projections.num_kpoints ||
       bands.num_bands != projections.num_bands) {

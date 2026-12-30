@@ -93,8 +93,11 @@ computeManualWindow(const std::vector<double> &positions, const std::vector<doub
   std::vector<double> vals;
   size_t first_idx = 0U;
   bool found = false;
+  const bool wraps = window.first > window.second;
   for (size_t idx = 0U; idx < positions.size(); ++idx) {
-    if (positions[idx] >= window.first && positions[idx] <= window.second) {
+    const bool inside = wraps ? (positions[idx] >= window.first || positions[idx] <= window.second)
+                              : (positions[idx] >= window.first && positions[idx] <= window.second);
+    if (inside) {
       if (!found) {
         first_idx = idx;
         found = true;
@@ -149,8 +152,9 @@ WorkFunctionCalculator::calculate(const core::VolumetricGrid &potential_grid,
     }
     primary = *win;
   } else {
+    const double clamped_width = std::max(0.0, options.min_plateau_width_a);
     const size_t min_pts =
-        std::max<size_t>(2U, static_cast<size_t>(std::ceil(options.min_plateau_width_a / step_a)));
+        std::max<size_t>(2U, static_cast<size_t>(std::ceil(clamped_width / step_a)));
     auto runs = findFlatRuns(
         profile,
         FlatRunParams{.step_a = step_a, .grad_tol = options.gradient_tol_ev_a, .min_len = min_pts});

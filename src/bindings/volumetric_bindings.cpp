@@ -87,8 +87,11 @@ void init_volumetric(const py::module_ &mod) {
       .def_static(
           "slice_orthogonal",
           [](const correlation::core::VolumetricGrid &grid, size_t axis, double frac_position) {
-            return unwrapOrThrow(
-                vol::PlanarAverageCalculator::sliceOrthogonal(grid, axis, frac_position));
+            auto res = [&] {
+              const py::gil_scoped_release release;
+              return vol::PlanarAverageCalculator::sliceOrthogonal(grid, axis, frac_position);
+            }();
+            return unwrapOrThrow(std::move(res));
           },
           py::arg("grid"), py::arg("axis"), py::arg("frac_position"))
       .def_static(
@@ -96,8 +99,12 @@ void init_volumetric(const py::module_ &mod) {
           [](const correlation::core::VolumetricGrid &grid,
              const std::array<double, 3> &origin_cart, const std::array<double, 3> &u_vec_cart,
              const std::array<double, 3> &v_vec_cart, size_t num_u, size_t num_v) {
-            return unwrapOrThrow(vol::PlanarAverageCalculator::slicePlane(
-                grid, origin_cart, u_vec_cart, v_vec_cart, num_u, num_v));
+            auto res = [&] {
+              const py::gil_scoped_release release;
+              return vol::PlanarAverageCalculator::slicePlane(grid, origin_cart, u_vec_cart,
+                                                              v_vec_cart, num_u, num_v);
+            }();
+            return unwrapOrThrow(std::move(res));
           },
           py::arg("grid"), py::arg("origin_cart"), py::arg("u_vec_cart"), py::arg("v_vec_cart"),
           py::arg("num_u"), py::arg("num_v"))
@@ -106,8 +113,13 @@ void init_volumetric(const py::module_ &mod) {
           [](const correlation::core::VolumetricGrid &total,
              const std::vector<correlation::core::VolumetricGrid> &subsystems,
              const std::string &result_name) {
-            return unwrapOrThrow(vol::PlanarAverageCalculator::chargeDensityDifference(
-                total, subsystems, result_name));
+            std::expected<correlation::core::VolumetricGrid, std::string> res;
+            {
+              const py::gil_scoped_release release;
+              res = vol::PlanarAverageCalculator::chargeDensityDifference(total, subsystems,
+                                                                          result_name);
+            }
+            return unwrapOrThrow(std::move(res));
           },
           py::arg("total"), py::arg("subsystems"),
           py::arg("result_name") = "charge_density_difference");

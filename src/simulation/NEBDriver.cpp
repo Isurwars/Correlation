@@ -59,7 +59,13 @@ using VecD = std::vector<double>;
       tau[idx] = w_plus * tau_plus[idx] + w_minus * tau_minus[idx];
     }
   }
-  const double len = normVec(tau);
+  double len = normVec(tau);
+  if (len <= 1e-18) {
+    for (std::size_t idx = 0U; idx < tau.size(); ++idx) {
+      tau[idx] = tau_plus[idx] + tau_minus[idx];
+    }
+    len = normVec(tau);
+  }
   if (len > 1e-18) {
     for (double &val : tau) {
       val /= len;

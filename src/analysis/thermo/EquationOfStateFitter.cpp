@@ -46,13 +46,17 @@ using Mat4 = std::array<std::array<double, 4>, 4>;
       return eq_energy + 4.5 * bulk_mod * eq_vol * (eta - 1.0) * (eta - 1.0);
     }
     const double arg = coeff * (1.0 - eta);
-    return eq_energy + (4.0 * bulk_mod * eq_vol / ((bulk_deriv - 1.0) * (bulk_deriv - 1.0))) *
-                           (1.0 - (1.0 - arg) * std::exp(arg));
+    const double bracket = arg * std::exp(arg) - std::expm1(arg);
+    return eq_energy +
+           (4.0 * bulk_mod * eq_vol / ((bulk_deriv - 1.0) * (bulk_deriv - 1.0))) * bracket;
   }
   case EosModel::Murnaghan: {
     const double ratio = eq_vol / vol;
-    if (std::abs(bulk_deriv) < 1e-8 || std::abs(bulk_deriv - 1.0) < 1e-8) {
+    if (std::abs(bulk_deriv) < 1e-8) {
       return eq_energy + 0.5 * bulk_mod * (vol - eq_vol) * (vol - eq_vol) / eq_vol;
+    }
+    if (std::abs(bulk_deriv - 1.0) < 1e-5) {
+      return eq_energy + bulk_mod * (vol - eq_vol - eq_vol * std::log(vol / eq_vol));
     }
     return eq_energy +
            (bulk_mod * vol / bulk_deriv) *
@@ -157,7 +161,8 @@ void computeJacobianNormalEq(EosModel model, std::span<const VolumeEnergyPoint> 
     const double res = evalEos(model, point.volume_a3, params) - point.energy_ev;
     cost += 0.5 * res * res;
     Vec4 jac{};
-    for (size_t col = 0U; col < 4U; ++col) {
+    jac.at(0) = 1.0;
+    for (size_t col = 1U; col < 4U; ++col) {
       Vec4 p_plus = params;
       Vec4 p_minus = params;
       p_plus.at(col) += eps.at(col);
@@ -208,7 +213,17 @@ EquationOfStateFitter::fit(std::span<const VolumeEnergyPoint> points, EosModel m
     }
   }
 
-  Vec4 params = initialGuess(points);
+  // Shift energies by reference minimum to avoid catastrophic cancellation on large-|E0|
+  // supercells.
+  const auto min_e_it = std::ranges::min_element(
+      points, [](const auto &lhs, const auto &rhs) { return lhs.energy_ev < rhs.energy_ev; });
+  const double e_shift = min_e_it->energy_ev;
+  std::vector<VolumeEnergyPoint> shifted_pts(points.begin(), points.end());
+  for (auto &point : shifted_pts) {
+    point.energy_ev -= e_shift;
+  }
+
+  Vec4 params = initialGuess(shifted_pts);
   double lambda = 1e-3;
   int iter = 0;
   Mat4 jtj{};
@@ -216,7 +231,7 @@ EquationOfStateFitter::fit(std::span<const VolumeEnergyPoint> points, EosModel m
   double cost = 0.0;
 
   for (; iter < 200; ++iter) {
-    computeJacobianNormalEq(model, points, params, jtj, jtr, cost);
+    computeJacobianNormalEq(model, shifted_pts, params, jtj, jtr, cost);
     Mat4 damped = jtj;
     for (size_t idx = 0U; idx < 4U; ++idx) {
       damped.at(idx).at(idx) += lambda * std::max(jtj.at(idx).at(idx), 1e-6);
@@ -232,7 +247,7 @@ EquationOfStateFitter::fit(std::span<const VolumeEnergyPoint> points, EosModel m
       lambda *= 10.0;
       continue;
     }
-    const double cand_cost = computeCost(model, points, cand);
+    const double cand_cost = computeCost(model, shifted_pts, cand);
     if (cand_cost < cost) {
       const double rel_step = std::abs(delta[1]) / std::max(params[1], 1e-9) +
                               std::abs(delta[2]) / std::max(params[2], 1e-9) + std::abs(delta[3]);
@@ -247,13 +262,13 @@ EquationOfStateFitter::fit(std::span<const VolumeEnergyPoint> points, EosModel m
     }
   }
 
-  computeJacobianNormalEq(model, points, params, jtj, jtr, cost);
-  const auto dof = static_cast<double>(points.size() - 4U);
+  computeJacobianNormalEq(model, shifted_pts, params, jtj, jtr, cost);
+  const auto dof = static_cast<double>(shifted_pts.size() - 4U);
   const double variance = (2.0 * cost) / dof;
 
   EosFitResult res{};
   res.model = model;
-  res.e0_ev = params[0];
+  res.e0_ev = params[0] + e_shift;
   res.v0_a3 = params[1];
   res.b0_gpa = params[2] * K_EV_A3_TO_GPA;
   res.b0_prime = params[3];

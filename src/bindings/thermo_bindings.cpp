@@ -52,19 +52,30 @@ void init_thermo(const py::module_ &mod) {
       .def_static(
           "detect_equilibration",
           [](const std::vector<double> &series, double max_discard_fraction) {
+            const py::gil_scoped_release release;
             return th::ThermoAnalyzer::detectEquilibration(series, max_discard_fraction);
           },
           py::arg("series"), py::arg("max_discard_fraction") = 0.75)
       .def_static(
           "analyze_column",
           [](const std::vector<double> &series, const std::string &name, bool auto_equilibrate) {
-            return unwrapOrThrow(th::ThermoAnalyzer::analyzeColumn(series, name, auto_equilibrate));
+            std::expected<th::ThermoColumnStats, std::string> res;
+            {
+              const py::gil_scoped_release release;
+              res = th::ThermoAnalyzer::analyzeColumn(series, name, auto_equilibrate);
+            }
+            return unwrapOrThrow(std::move(res));
           },
           py::arg("series"), py::arg("name") = "", py::arg("auto_equilibrate") = false)
       .def_static(
           "analyze_series",
           [](const correlation::results::ThermoSeries &thermo, bool auto_equilibrate) {
-            return unwrapOrThrow(th::ThermoAnalyzer::analyzeSeries(thermo, auto_equilibrate));
+            std::expected<std::vector<th::ThermoColumnStats>, std::string> res;
+            {
+              const py::gil_scoped_release release;
+              res = th::ThermoAnalyzer::analyzeSeries(thermo, auto_equilibrate);
+            }
+            return unwrapOrThrow(std::move(res));
           },
           py::arg("thermo"), py::arg("auto_equilibrate") = true);
 
@@ -136,7 +147,12 @@ void init_thermo(const py::module_ &mod) {
           "bin_1d",
           [](const correlation::core::Cell &cell, size_t axis, size_t num_bins,
              const std::vector<double> &per_atom_property) {
-            return unwrapOrThrow(th::SpatialBinner::bin1D(cell, axis, num_bins, per_atom_property));
+            std::expected<th::SpatialBinProfile, std::string> res;
+            {
+              const py::gil_scoped_release release;
+              res = th::SpatialBinner::bin1D(cell, axis, num_bins, per_atom_property);
+            }
+            return unwrapOrThrow(std::move(res));
           },
           py::arg("cell"), py::arg("axis") = 2, py::arg("num_bins") = 20,
           py::arg("per_atom_property") = std::vector<double>{});

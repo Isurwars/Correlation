@@ -576,8 +576,13 @@ void PipelineController::clearPipeline() {
 
 void PipelineController::clearCache() {
   {
+    const std::scoped_lock lock(eval_mutex_);
+    eval_engine_.clearCache();
+  }
+  {
     const std::scoped_lock lock(mutex_);
     engine_.clearCache();
+    last_cache_stats_ = {};
   }
   const auto stats = cacheStats();
   safeInvokeOnWindow([this, stats] {
@@ -629,14 +634,14 @@ bool PipelineController::loadSession(const std::filesystem::path &file_path) {
   return true;
 }
 
-std::size_t PipelineController::modifierCount() const noexcept {
+std::size_t PipelineController::modifierCount() const {
   const std::scoped_lock lock(mutex_);
   return engine_.modifierCount();
 }
 
 pipeline::PipelineCacheStats PipelineController::cacheStats() const {
   const std::scoped_lock lock(mutex_);
-  return engine_.cacheStats();
+  return last_cache_stats_;
 }
 
 pipeline::PipelineState PipelineController::evaluateNow() {
@@ -644,12 +649,20 @@ pipeline::PipelineState PipelineController::evaluateNow() {
   std::shared_ptr<const core::Trajectory> traj_copy;
   std::size_t frame_idx = 0U;
   std::uint64_t src_id = 0U;
+  std::vector<std::shared_ptr<pipeline::IModifier>> mod_snapshot;
   {
     const std::scoped_lock lock(mutex_);
     cell_copy = source_cell_;
     traj_copy = source_trajectory_;
     frame_idx = active_frame_index_;
     src_id = source_id_counter_;
+    const std::size_t count = engine_.modifierCount();
+    mod_snapshot.reserve(count);
+    for (std::size_t idx = 0U; idx < count; ++idx) {
+      if (auto mod = engine_.modifierAt(idx)) {
+        mod_snapshot.push_back(std::move(mod));
+      }
+    }
   }
   if (cell_copy.isEmpty()) {
     return pipeline::PipelineState{};
@@ -667,8 +680,22 @@ pipeline::PipelineState PipelineController::evaluateNow() {
       .analysis_settings = {},
       .progress_callback = nullptr,
   };
-  const std::scoped_lock lock(mutex_);
-  return engine_.evaluate(cell_copy, ctx);
+  pipeline::PipelineState out;
+  pipeline::PipelineCacheStats stats{};
+  {
+    const std::scoped_lock eval_lock(eval_mutex_);
+    eval_engine_.clearModifiers();
+    for (const auto &mod : mod_snapshot) {
+      eval_engine_.append(mod);
+    }
+    out = eval_engine_.evaluate(cell_copy, ctx);
+    stats = eval_engine_.cacheStats();
+  }
+  {
+    const std::scoped_lock lock(mutex_);
+    last_cache_stats_ = stats;
+  }
+  return out;
 }
 
 void PipelineController::scheduleEvaluationLocked(bool immediate) {

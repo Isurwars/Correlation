@@ -193,6 +193,28 @@ TEST(SimulationDriversTests, VariableCellRelaxReducesHydrostaticStress) {
   EXPECT_LT(std::abs(final_lat - 10.0), std::abs(initial_lat - 10.0));
 }
 
+TEST(SimulationDriversTests, VariableCellRelaxPreservesMonoclinicLatticeOrientation) {
+  const Vector3<real_t> vec_a{10.5F, 0.0F, 0.0F};
+  const Vector3<real_t> vec_b{2.0F, 10.0F, 0.0F};
+  const Vector3<real_t> vec_c{0.0F, 0.0F, 10.0F};
+  Cell monoclinic(vec_a, vec_b, vec_c);
+  monoclinic.addAtom("Si", {5.0F, 5.0F, 5.0F});
+
+  const HarmonicCrystalModel model({{5.0F, 5.0F, 5.0F}},
+                                   {.spring_k = 2.0, .eq_lattice = 10.0, .cell_stiffness = 20.0});
+  GeometryOptimizationOptions opts;
+  opts.relax_cell = true;
+  opts.max_steps = 20;
+  opts.cell_step_scale = 0.02;
+
+  const auto res = GeometryOptimizer::optimize(monoclinic, model, opts);
+  ASSERT_TRUE(res.has_value()) << res.error();
+  const auto &final_lat = res.value().final_cell.latticeVectors();
+  // Column 0 (vec_a) must stay along +x (zero y, z); column 1 (vec_b) keeps its positive x tilt.
+  EXPECT_NEAR(static_cast<double>(final_lat[0].y()), 0.0, 1e-5);
+  EXPECT_GT(static_cast<double>(final_lat[1].x()), 1.0);
+}
+
 TEST(SimulationDriversTests, NveConservesTotalEnergy) {
   const std::vector<Vector3<real_t>> eq_pos = {
       {2.5, 2.5, 2.5},
