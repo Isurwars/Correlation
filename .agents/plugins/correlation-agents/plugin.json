@@ -1,0 +1,11 @@
+{
+  "name": "correlation-agents",
+  "displayName": "Correlation Specialized Agents",
+  "description": "Domain-specialized subagents for Correlation: C++23 scientific computing, numerical physics auditing, SIMD/cache profiling, sanitizer triage, Vulkan 3D, Slint MVVM, pybind11/MLIP, CMake, and adversarial code review.",
+  "version": "1.0.0",
+  "suggestedPrompts": [
+    "Audit our calculator physics and numerical stability with numerical-physics-auditor",
+    "Run ctest and clang-tidy via sanitizer-triage-analyst and summarize failures",
+    "Review my staged changes using adversarial-code-reviewer"
+  ]
+}
