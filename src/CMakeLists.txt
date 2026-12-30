@@ -330,6 +330,7 @@ add_library(correlation_lib STATIC
     simulation/GeometryOptimizer.cpp
     simulation/MDDriver.cpp
     simulation/NEBDriver.cpp
+    simulation/ActiveLearningSelector.cpp
     calculators/phonon/PhononSpectrumAnalyzer.cpp
     calculators/phonon/PhononModeAnimator.cpp
     calculators/volumetric/PlanarAverageCalculator.cpp
@@ -338,6 +339,8 @@ add_library(correlation_lib STATIC
     calculators/volumetric/IsosurfaceExtractor.cpp
     builders/StructureBuilders.cpp
     decks/InputDeckGenerators.cpp
+    decks/ConvergenceWorkflow.cpp
+    decks/HpcJobBatcher.cpp
     app/services/HubCalculationService.cpp
     analysis/DistributionFunctions.cpp
     analysis/PerFrameDistributionStore.cpp
@@ -351,6 +354,7 @@ add_library(correlation_lib STATIC
     analysis/thermo/ThermoAnalyzer.cpp
     analysis/thermo/EquationOfStateFitter.cpp
     analysis/thermo/EosWorkflow.cpp
+    analysis/thermo/ConvexHullAnalyzer.cpp
     analysis/thermo/TransportCalculator.cpp
     analysis/thermo/SpatialBinner.cpp
     analysis/thermo/ElasticConstantsCalculator.cpp
@@ -616,6 +620,7 @@ if(NOT (EMSCRIPTEN OR BUILD_WASM))
         cli/SymmetryCommand.cpp
         cli/EosCommand.cpp
         cli/WorkFunctionCommand.cpp
+        cli/ClosedLoopCommands.cpp
     )
     target_include_directories(cli_parser_obj PUBLIC
         ${PROJECT_SOURCE_DIR}/include

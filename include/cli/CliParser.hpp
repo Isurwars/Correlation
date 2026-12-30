@@ -14,6 +14,7 @@
 #pragma once
 
 #include "analysis/AnalysisTypes.hpp"
+#include "cli/ClosedLoopCommands.hpp"
 #include "cli/ConvertCommand.hpp"
 #include "cli/EosCommand.hpp"
 #include "cli/SymmetryCommand.hpp"
@@ -78,6 +79,12 @@ struct CliOptions {
   EosCommandOptions eos_options{};             ///< Options for eos subcommand.
   bool is_workfunction_command = false; ///< Flag indicating workfunction subcommand was invoked.
   WorkFunctionCommandOptions workfunction_options{}; ///< Options for workfunction subcommand.
+  bool is_converge_command = false;                  ///< Flag indicating converge subcommand.
+  ConvergeCommandOptions converge_options{};         ///< Options for converge subcommand.
+  bool is_hull_command = false;                      ///< Flag indicating hull subcommand.
+  HullCommandOptions hull_options{};                 ///< Options for hull subcommand.
+  bool is_active_learn_command = false;              ///< Flag indicating active-learn subcommand.
+  ActiveLearnCommandOptions active_learn_options{};  ///< Options for active-learn subcommand.
   correlation::mlip::MLIPBackend mlip_backend =
       correlation::mlip::MLIPBackend::Auto; ///< MLIP backend (auto, orbv3, mace, torchgnn).
   std::string mlip_model_path;              ///< Optional path to MLIP/LDOS model weight file.

@@ -8,6 +8,7 @@
  */
 
 #include "thermo_bindings.hpp"
+#include "analysis/thermo/ConvexHullAnalyzer.hpp"
 #include "analysis/thermo/ElasticConstantsCalculator.hpp"
 #include "analysis/thermo/EosWorkflow.hpp"
 #include "analysis/thermo/EquationOfStateFitter.hpp"
@@ -252,4 +253,48 @@ void init_thermo(const py::module_ &mod) {
           },
           py::arg("root_dir"), py::arg("model") = th::EosModel::BirchMurnaghan3,
           py::arg("seed") = "");
+
+  py::class_<th::PhaseEntry>(mod, "PhaseEntry")
+      .def(py::init<>())
+      .def(py::init([](std::string name, std::map<std::string, double> composition,
+                       double total_energy_ev) {
+             return th::PhaseEntry{.name = std::move(name),
+                                   .composition = std::move(composition),
+                                   .total_energy_ev = total_energy_ev};
+           }),
+           py::arg("name"), py::arg("composition"), py::arg("total_energy_ev"))
+      .def_readwrite("name", &th::PhaseEntry::name)
+      .def_readwrite("composition", &th::PhaseEntry::composition)
+      .def_readwrite("total_energy_ev", &th::PhaseEntry::total_energy_ev);
+
+  py::class_<th::HullPhaseResult>(mod, "HullPhaseResult")
+      .def_readonly("name", &th::HullPhaseResult::name)
+      .def_readonly("composition", &th::HullPhaseResult::composition)
+      .def_readonly("energy_per_atom_ev", &th::HullPhaseResult::energy_per_atom_ev)
+      .def_readonly("formation_energy_ev_per_atom",
+                    &th::HullPhaseResult::formation_energy_ev_per_atom)
+      .def_readonly("energy_above_hull_ev_per_atom",
+                    &th::HullPhaseResult::energy_above_hull_ev_per_atom)
+      .def_readonly("is_stable", &th::HullPhaseResult::is_stable)
+      .def_readonly("decomposition", &th::HullPhaseResult::decomposition);
+
+  py::class_<th::ConvexHullResult>(mod, "ConvexHullResult")
+      .def_readonly("elements", &th::ConvexHullResult::elements)
+      .def_readonly("reference_energies_ev_per_atom",
+                    &th::ConvexHullResult::reference_energies_ev_per_atom)
+      .def_readonly("entries", &th::ConvexHullResult::entries)
+      .def_readonly("stable_indices", &th::ConvexHullResult::stable_indices);
+
+  py::class_<th::ConvexHullAnalyzer>(mod, "ConvexHullAnalyzer")
+      .def_static(
+          "analyze",
+          [](const std::vector<th::PhaseEntry> &entries, double stability_tol_ev) {
+            std::expected<th::ConvexHullResult, std::string> res;
+            {
+              const py::gil_scoped_release release;
+              res = th::ConvexHullAnalyzer::analyze(entries, stability_tol_ev);
+            }
+            return unwrapOrThrow(std::move(res));
+          },
+          py::arg("entries"), py::arg("stability_tol_ev") = 1e-6);
 }

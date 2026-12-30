@@ -8,6 +8,7 @@
 
 #include "simulation_bindings.hpp"
 
+#include "simulation/ActiveLearningSelector.hpp"
 #include "simulation/GeometryOptimizer.hpp"
 #include "simulation/MDDriver.hpp"
 #include "simulation/NEBDriver.hpp"
@@ -160,10 +161,79 @@ void bindNEBDriver(const py::module_ &mod) {
           py::arg("options") = NEBOptions{});
 }
 
+void bindActiveLearning(const py::module_ &mod) {
+  py::enum_<SelectionStrategy>(mod, "SelectionStrategy")
+      .value("CommitteeUncertainty", SelectionStrategy::CommitteeUncertainty)
+      .value("StructuralDiversityFPS", SelectionStrategy::StructuralDiversityFPS);
+
+  py::enum_<ActiveLearningDeckCode>(mod, "ActiveLearningDeckCode")
+      .value("VASP", ActiveLearningDeckCode::VASP)
+      .value("CASTEP", ActiveLearningDeckCode::CASTEP);
+
+  py::class_<ActiveLearningOptions>(mod, "ActiveLearningOptions")
+      .def(py::init<>())
+      .def_readwrite("strategy", &ActiveLearningOptions::strategy)
+      .def_readwrite("num_select", &ActiveLearningOptions::num_select)
+      .def_readwrite("min_score_threshold", &ActiveLearningOptions::min_score_threshold)
+      .def_readwrite("descriptor_r_max", &ActiveLearningOptions::descriptor_r_max)
+      .def_readwrite("descriptor_bins", &ActiveLearningOptions::descriptor_bins)
+      .def_readwrite("deck_code", &ActiveLearningOptions::deck_code)
+      .def_readwrite("vasp_spec", &ActiveLearningOptions::vasp_spec)
+      .def_readwrite("castep_spec", &ActiveLearningOptions::castep_spec);
+
+  py::class_<SelectedFrame>(mod, "SelectedFrame")
+      .def(py::init<>())
+      .def_readwrite("frame_index", &SelectedFrame::frame_index)
+      .def_readwrite("score", &SelectedFrame::score)
+      .def_readwrite("energy_variance", &SelectedFrame::energy_variance)
+      .def_readwrite("max_force_variance", &SelectedFrame::max_force_variance);
+
+  py::class_<ActiveLearningResult>(mod, "ActiveLearningResult")
+      .def_readonly("selected", &ActiveLearningResult::selected)
+      .def_readonly("all_scores", &ActiveLearningResult::all_scores)
+      .def_readonly("selected_trajectory", &ActiveLearningResult::selected_trajectory);
+
+  py::class_<ActiveLearningSelector>(mod, "ActiveLearningSelector")
+      .def_static(
+          "select",
+          [](const correlation::core::Trajectory &trajectory,
+             const correlation::mlip::MLIPInterface *model, const ActiveLearningOptions &options) {
+            std::expected<ActiveLearningResult, std::string> res;
+            {
+              const py::gil_scoped_release release;
+              res = ActiveLearningSelector::select(trajectory, model, options);
+            }
+            if (!res) {
+              throw std::runtime_error(res.error());
+            }
+            return std::move(*res);
+          },
+          py::arg("trajectory"), py::arg("model") = nullptr,
+          py::arg("options") = ActiveLearningOptions{})
+      .def_static(
+          "export_decks",
+          [](const correlation::core::Trajectory &trajectory,
+             const std::vector<SelectedFrame> &selected, const std::string &output_dir,
+             const ActiveLearningOptions &options) {
+            std::expected<std::vector<std::string>, std::string> res;
+            {
+              const py::gil_scoped_release release;
+              res = ActiveLearningSelector::exportDecks(trajectory, selected, output_dir, options);
+            }
+            if (!res) {
+              throw std::runtime_error(res.error());
+            }
+            return std::move(*res);
+          },
+          py::arg("trajectory"), py::arg("selected"), py::arg("output_dir"),
+          py::arg("options") = ActiveLearningOptions{});
+}
+
 } // namespace
 
 void init_simulation(const pybind11::module_ &mod) {
   bindGeometryOptimizer(mod);
   bindMDDriver(mod);
   bindNEBDriver(mod);
+  bindActiveLearning(mod);
 }

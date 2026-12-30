@@ -29,7 +29,11 @@ void printGeneralOptions(const char *program) {
       << "       " << program
       << " eos <root_dir> [--model bm3|vinet|murnaghan] [--seed <S>] [-o <csv>]\n"
       << "       " << program
-      << " workfunction <potential_file> [--axis a|b|c] [--efermi auto|<eV>] [-o <csv>]\n\n"
+      << " workfunction <potential_file> [--axis a|b|c] [--efermi auto|<eV>] [-o <csv>]\n"
+      << "       " << program << " converge <root_dir> [--kind encut|kspacing] [--tol <meV>]\n"
+      << "       " << program << " hull <phases.csv> [--tol <eV>]\n"
+      << "       " << program
+      << " active-learn <trajectory> [-o <dir>] [--count <K>] [--code vasp|castep]\n\n"
       << "General Options:\n"
       << "  -o, --output <path>       Output base path (default: input stem)\n"
       << "  -q, --quiet               Suppress progress output\n"
@@ -371,6 +375,39 @@ bool parseArgs(std::span<const char *const> argv, CliOptions &opts) {
   wf_cmd->add_option("-o,--output", opts.workfunction_options.output_csv,
                      "Optional planar-average CSV export path");
 
+  // Configure converge subcommand
+  auto *converge_cmd =
+      app.add_subcommand("converge", "Analyze ENCUT or k-spacing convergence sweep directory");
+  converge_cmd->add_option("root_dir", opts.converge_options.root_dir, "Sweep root directory")
+      ->required();
+  converge_cmd->add_option("--kind", opts.converge_options.kind,
+                           "Sweep kind: encut (default) or kspacing");
+  converge_cmd->add_option("--tol", opts.converge_options.tolerance_mev,
+                           "Convergence tolerance in meV/atom (default: 1.0)");
+  converge_cmd->add_option("--seed", opts.converge_options.seed, "Optional file stem filter");
+
+  // Configure hull subcommand
+  auto *hull_cmd =
+      app.add_subcommand("hull", "Compute thermodynamic convex hull stability from phases CSV");
+  hull_cmd->add_option("csv_file", opts.hull_options.csv_file, "CSV (name,formula,total_energy_ev)")
+      ->required();
+  hull_cmd->add_option("--tol", opts.hull_options.stability_tol_ev,
+                       "Stability tolerance in eV/atom (default: 1e-6)");
+
+  // Configure active-learn subcommand
+  auto *al_cmd = app.add_subcommand(
+      "active-learn", "Select diverse trajectory frames and export VASP/CASTEP decks");
+  al_cmd->add_option("trajectory_file", opts.active_learn_options.trajectory_file, "Trajectory")
+      ->required();
+  al_cmd->add_option("-o,--output", opts.active_learn_options.output_dir,
+                     "Output directory for decks (default: al_decks)");
+  al_cmd->add_option("--count", opts.active_learn_options.num_select,
+                     "Number of frames to select (default: 5)");
+  al_cmd->add_option("--code", opts.active_learn_options.deck_code,
+                     "Target DFT code: vasp (default) or castep");
+  al_cmd->add_option("--scheduler", opts.active_learn_options.scheduler,
+                     "HPC batch script: slurm (default), pbs, or none");
+
   // Parse positional input file
   app.add_option("input_file", opts.input_file, "Input structure/trajectory file");
 
@@ -515,6 +552,21 @@ bool parseArgs(std::span<const char *const> argv, CliOptions &opts) {
 
   if (wf_cmd->parsed()) {
     opts.is_workfunction_command = true;
+    return true;
+  }
+
+  if (converge_cmd->parsed()) {
+    opts.is_converge_command = true;
+    return true;
+  }
+
+  if (hull_cmd->parsed()) {
+    opts.is_hull_command = true;
+    return true;
+  }
+
+  if (al_cmd->parsed()) {
+    opts.is_active_learn_command = true;
     return true;
   }
 

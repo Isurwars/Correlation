@@ -10,6 +10,8 @@
 #include "builders_decks_bindings.hpp"
 
 #include "builders/StructureBuilders.hpp"
+#include "decks/ConvergenceWorkflow.hpp"
+#include "decks/HpcJobBatcher.hpp"
 #include "decks/InputDeckGenerators.hpp"
 
 #include <pybind11/stl.h>
@@ -28,8 +30,7 @@ void bindStructureBuilders(const py::module_ &mod) {
   py::class_<SupercellBuilder>(mod, "SupercellBuilder")
       .def_static(
           "build",
-          [](const correlation::core::Cell &cell,
-             const std::array<std::array<int, 3>, 3> &matrix) {
+          [](const correlation::core::Cell &cell, const std::array<std::array<int, 3>, 3> &matrix) {
             const py::gil_scoped_release release;
             auto res = SupercellBuilder::build(cell, matrix);
             if (!res) {
@@ -262,8 +263,8 @@ void bindDeckGenerators(const py::module_ &mod) {
           [](const correlation::core::Cell &cell, const CastepDeckSpec &base_spec,
              double max_strain, int num_points) {
             const py::gil_scoped_release release;
-            auto res = WorkflowDeckGenerator::buildCastepEosTree(cell, base_spec, max_strain,
-                                                                 num_points);
+            auto res =
+                WorkflowDeckGenerator::buildCastepEosTree(cell, base_spec, max_strain, num_points);
             if (!res) {
               throw std::runtime_error(res.error());
             }
@@ -283,6 +284,113 @@ void bindDeckGenerators(const py::module_ &mod) {
             return std::move(*res);
           },
           py::arg("cell"), py::arg("base_spec") = CastepDeckSpec{}, py::arg("cutoffs_ev"));
+
+  py::enum_<ConvergenceCode>(mod, "ConvergenceCode")
+      .value("VASP", ConvergenceCode::VASP)
+      .value("CASTEP", ConvergenceCode::CASTEP);
+
+  py::enum_<ConvergenceSweepKind>(mod, "ConvergenceSweepKind")
+      .value("CutoffEnergy", ConvergenceSweepKind::CutoffEnergy)
+      .value("KpointSpacing", ConvergenceSweepKind::KpointSpacing);
+
+  py::class_<ConvergenceSweepSpec>(mod, "ConvergenceSweepSpec")
+      .def(py::init<>())
+      .def_readwrite("code", &ConvergenceSweepSpec::code)
+      .def_readwrite("kind", &ConvergenceSweepSpec::kind)
+      .def_readwrite("values", &ConvergenceSweepSpec::values)
+      .def_readwrite("vasp_base", &ConvergenceSweepSpec::vasp_base)
+      .def_readwrite("castep_base", &ConvergenceSweepSpec::castep_base);
+
+  py::class_<ConvergencePoint>(mod, "ConvergencePoint")
+      .def_readonly("parameter_value", &ConvergencePoint::parameter_value)
+      .def_readonly("total_energy_ev", &ConvergencePoint::total_energy_ev)
+      .def_readonly("energy_per_atom_ev", &ConvergencePoint::energy_per_atom_ev)
+      .def_readonly("delta_energy_mev_per_atom", &ConvergencePoint::delta_energy_mev_per_atom)
+      .def_readonly("max_force_ev_a", &ConvergencePoint::max_force_ev_a)
+      .def_readonly("source_dir", &ConvergencePoint::source_dir);
+
+  py::class_<ConvergenceAnalysisResult>(mod, "ConvergenceAnalysisResult")
+      .def_readonly("kind", &ConvergenceAnalysisResult::kind)
+      .def_readonly("points", &ConvergenceAnalysisResult::points)
+      .def_readonly("reference_value", &ConvergenceAnalysisResult::reference_value)
+      .def_readonly("energy_tolerance_mev_per_atom",
+                    &ConvergenceAnalysisResult::energy_tolerance_mev_per_atom)
+      .def_readonly("converged_value", &ConvergenceAnalysisResult::converged_value);
+
+  py::class_<ConvergenceWorkflow>(mod, "ConvergenceWorkflow")
+      .def_static(
+          "generate_sweep",
+          [](const correlation::core::Cell &cell, const ConvergenceSweepSpec &spec) {
+            std::expected<InputDeck, std::string> res;
+            {
+              const py::gil_scoped_release release;
+              res = ConvergenceWorkflow::generateSweep(cell, spec);
+            }
+            if (!res) {
+              throw std::runtime_error(res.error());
+            }
+            return std::move(*res);
+          },
+          py::arg("cell"), py::arg("spec") = ConvergenceSweepSpec{})
+      .def_static(
+          "analyze_directory",
+          [](const std::string &root_dir, ConvergenceSweepKind kind, double tol_mev,
+             const std::string &seed) {
+            std::expected<ConvergenceAnalysisResult, std::string> res;
+            {
+              const py::gil_scoped_release release;
+              res = ConvergenceWorkflow::analyzeDirectory(root_dir, kind, tol_mev, seed);
+            }
+            if (!res) {
+              throw std::runtime_error(res.error());
+            }
+            return std::move(*res);
+          },
+          py::arg("root_dir"), py::arg("kind") = ConvergenceSweepKind::CutoffEnergy,
+          py::arg("energy_tolerance_mev_per_atom") = 1.0, py::arg("seed") = "");
+
+  py::enum_<HpcScheduler>(mod, "HpcScheduler")
+      .value("Slurm", HpcScheduler::Slurm)
+      .value("PBS", HpcScheduler::PBS);
+
+  py::class_<HpcJobSpec>(mod, "HpcJobSpec")
+      .def(py::init<>())
+      .def_readwrite("scheduler", &HpcJobSpec::scheduler)
+      .def_readwrite("job_name", &HpcJobSpec::job_name)
+      .def_readwrite("partition", &HpcJobSpec::partition)
+      .def_readwrite("account", &HpcJobSpec::account)
+      .def_readwrite("nodes", &HpcJobSpec::nodes)
+      .def_readwrite("ntasks_per_node", &HpcJobSpec::ntasks_per_node)
+      .def_readwrite("cpus_per_task", &HpcJobSpec::cpus_per_task)
+      .def_readwrite("walltime", &HpcJobSpec::walltime)
+      .def_readwrite("memory_gb", &HpcJobSpec::memory_gb)
+      .def_readwrite("use_job_array", &HpcJobSpec::use_job_array)
+      .def_readwrite("module_loads", &HpcJobSpec::module_loads)
+      .def_readwrite("run_command", &HpcJobSpec::run_command);
+
+  py::class_<HpcJobBatcher>(mod, "HpcJobBatcher")
+      .def_static(
+          "generate_script",
+          [](const std::vector<std::string> &subdirs, const HpcJobSpec &spec) {
+            auto res = HpcJobBatcher::generateScript(subdirs, spec);
+            if (!res) {
+              throw std::runtime_error(res.error());
+            }
+            return std::move(*res);
+          },
+          py::arg("subdirs"), py::arg("spec") = HpcJobSpec{})
+      .def_static(
+          "write_batch_script",
+          [](const std::string &root_dir, const std::vector<std::string> &subdirs,
+             const HpcJobSpec &spec, const std::string &filename) {
+            auto res = HpcJobBatcher::writeBatchScript(root_dir, subdirs, spec, filename);
+            if (!res) {
+              throw std::runtime_error(res.error());
+            }
+            return res->string();
+          },
+          py::arg("root_dir"), py::arg("subdirs"), py::arg("spec") = HpcJobSpec{},
+          py::arg("filename") = "submit.sh");
 }
 
 } // namespace

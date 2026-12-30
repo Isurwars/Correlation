@@ -14,6 +14,7 @@
 #include "inverse/observables/IncrementalPDF.hpp"
 #include "inverse/observables/IncrementalSQ.hpp"
 #include "inverse/observables/IncrementalXRD.hpp"
+#include "mlip/MLIPInterface.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -25,11 +26,12 @@ namespace correlation::inverse {
  * @brief Live-adjustable objective weights for joint PDF + PAD + CN (+ opt-in S(Q)) fitting.
  */
 struct RMCWeights {
-  double pdf_weight{1.0}; ///< Weight for g(r) / G(r) chi^2 (default ON).
-  double pad_weight{1.0}; ///< Weight for PAD(theta) chi^2 (default ON).
-  double cn_weight{1.0};  ///< Weight for coordination-window penalty.
-  double sq_weight{0.0};  ///< Opt-in S(Q) weight (0.0 disables S(Q) evaluation).
-  double xrd_weight{0.0}; ///< Opt-in XRD I(2theta) weight (0.0 disables XRD evaluation).
+  double pdf_weight{1.0};  ///< Weight for g(r) / G(r) chi^2 (default ON).
+  double pad_weight{1.0};  ///< Weight for PAD(theta) chi^2 (default ON).
+  double cn_weight{1.0};   ///< Weight for coordination-window penalty.
+  double sq_weight{0.0};   ///< Opt-in S(Q) weight (0.0 disables S(Q) evaluation).
+  double xrd_weight{0.0};  ///< Opt-in XRD I(2theta) weight (0.0 disables XRD evaluation).
+  double mlip_weight{0.0}; ///< Opt-in Hybrid RMC MLIP energy weight (0.0 disables MLIP term).
 };
 
 /**
@@ -61,6 +63,9 @@ struct RMCConfig {
   double cooling_factor{0.75};            ///< Multiplicative temperature decay factor on stall.
   bool greedy_coldest_replica{true};      ///< Slot 0 runs T=0 greedy quench when num_replicas >= 2.
   std::uint64_t seed{1337};               ///< Base deterministic PRNG seed.
+  const mlip::MLIPInterface *mlip_model{nullptr}; ///< Optional MLIP for Hybrid RMC energy penalty.
+  double mlip_temperature_k{300.0}; ///< Physical temperature T (K) for MLIP Boltzmann factor.
+  std::size_t mlip_eval_stride{1U}; ///< Evaluate MLIP every N valid trial moves (>= 1).
 };
 
 /**
@@ -78,6 +83,7 @@ struct RMCSnapshot {
   double cn_penalty{0.0};
   double sq_chi2{0.0};
   double xrd_chi2{0.0};
+  double mlip_energy_ev{0.0};
   double acceptance_rate{0.0};
   double moves_per_second{0.0};
   std::vector<double> replica_chi2;

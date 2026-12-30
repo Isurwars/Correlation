@@ -68,6 +68,7 @@ public:
   [[nodiscard]] double cnPenalty() const noexcept { return cn_constraint_.currentPenalty(); }
   [[nodiscard]] double sqChi2() const noexcept { return sq_.currentChi2(); }
   [[nodiscard]] double xrdChi2() const noexcept { return xrd_.currentChi2(); }
+  [[nodiscard]] double mlipEnergyEv() const noexcept { return current_mlip_energy_ev_; }
 
   [[nodiscard]] std::uint64_t totalMoves() const noexcept { return total_moves_; }
   [[nodiscard]] std::uint64_t acceptedMoves() const noexcept { return accepted_moves_; }
@@ -90,11 +91,13 @@ private:
     bool use_bonds{false};
     bool use_sq{false};
     bool use_xrd{false};
+    bool use_mlip{false};
   };
 
   [[nodiscard]] MoveProposal sampleProposal();
   [[nodiscard]] MoveProposal sampleArcProposal(std::size_t atom_idx);
   [[nodiscard]] MoveProposal sampleMultiScaleDisplacement(std::size_t atom_idx);
+  [[nodiscard]] double evaluateMlipDelta(const MoveProposal &move, const RMCWeights &weights);
   void commitProposal(const MoveProposal &move, ActiveFlags flags) noexcept;
   void rejectProposal(ActiveFlags flags) noexcept;
   void adaptStepSize() noexcept;
@@ -122,6 +125,12 @@ private:
   std::uint64_t accepted_moves_{0};
   std::size_t window_moves_{0};
   std::size_t window_accepts_{0};
+
+  const mlip::MLIPInterface *mlip_model_{nullptr};
+  double mlip_beta_{1.0};
+  std::size_t mlip_eval_stride_{1U};
+  double current_mlip_energy_ev_{0.0};
+  double proposed_mlip_energy_ev_{0.0};
 };
 
 } // namespace correlation::inverse

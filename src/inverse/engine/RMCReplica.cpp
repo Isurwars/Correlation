@@ -20,6 +20,7 @@ constexpr double ADAPT_LOW_RATE = 0.25;
 constexpr double ADAPT_HIGH_RATE = 0.45;
 constexpr double ADAPT_GROW_FACTOR = 1.1;
 constexpr double ADAPT_SHRINK_FACTOR = 0.9;
+constexpr double K_BOLTZMANN_EV_K = 8.617333262e-5;
 
 [[nodiscard]] std::vector<double> defaultZeroMatrix(std::size_t num_species) {
   return std::vector<double>(num_species * num_species, 0.0);
@@ -39,13 +40,21 @@ RMCReplica::RMCReplica(PassKey /*key*/, MutableCell cell, CellList grid, BondedN
       min_step_size_(config.min_step_size), max_step_size_(config.max_step_size),
       swap_probability_((cell_.speciesCount() >= 2) ? config.swap_probability : 0.0),
       arc_move_probability_(std::clamp(config.arc_move_probability, 0.0, 1.0)),
-      adapt_interval_(std::max<std::size_t>(1, config.adapt_interval)) {
+      adapt_interval_(std::max<std::size_t>(1, config.adapt_interval)),
+      mlip_model_(config.mlip_model),
+      mlip_beta_(1.0 / (K_BOLTZMANN_EV_K * std::max(1.0, config.mlip_temperature_k))),
+      mlip_eval_stride_(std::max<std::size_t>(1U, config.mlip_eval_stride)) {
   bonds_.initialize(cell_, grid_);
   cn_constraint_.initialize(cell_, bonds_);
   pdf_.initialize(cell_, grid_);
   pad_.initialize(cell_, bonds_);
   sq_.initialize(cell_, pdf_);
   xrd_.initialize(cell_, pdf_);
+  if (mlip_model_ != nullptr) {
+    current_mlip_energy_ev_ =
+        static_cast<double>(mlip_model_->evaluate(cell_.toCell()).total_energy);
+    proposed_mlip_energy_ev_ = current_mlip_energy_ev_;
+  }
 }
 
 std::expected<std::unique_ptr<RMCReplica>, InverseError>
@@ -120,8 +129,34 @@ double RMCReplica::currentEnergy(const RMCWeights &weights) const noexcept {
   const double xrd_term = (weights.xrd_weight > 0.0 && xrd_.hasActiveTargets())
                               ? (weights.xrd_weight * xrd_.currentChi2())
                               : 0.0;
+  const double mlip_term = (weights.mlip_weight > 0.0 && mlip_model_ != nullptr)
+                               ? (weights.mlip_weight * current_mlip_energy_ev_ * mlip_beta_)
+                               : 0.0;
   return (weights.pdf_weight * pdf_.currentChi2()) + (weights.pad_weight * pad_.currentChi2()) +
-         (weights.cn_weight * cn_constraint_.currentPenalty()) + sq_term + xrd_term;
+         (weights.cn_weight * cn_constraint_.currentPenalty()) + sq_term + xrd_term + mlip_term;
+}
+
+double RMCReplica::evaluateMlipDelta(const MoveProposal &move, const RMCWeights &weights) {
+  if (mlip_model_ == nullptr || weights.mlip_weight <= 0.0) {
+    return 0.0;
+  }
+  if ((total_moves_ % mlip_eval_stride_) != 0U) {
+    proposed_mlip_energy_ev_ = current_mlip_energy_ev_;
+    return 0.0;
+  }
+  core::Cell trial_cell = cell_.toCell();
+  if (move.is_swap) {
+    const auto elem_a = trial_cell.atoms()[move.atom_index].element();
+    const auto elem_b = trial_cell.atoms()[move.swap_partner].element();
+    trial_cell.atoms()[move.atom_index].setElement(elem_b);
+    trial_cell.atoms()[move.swap_partner].setElement(elem_a);
+  } else {
+    trial_cell.atoms()[move.atom_index].setPosition({static_cast<real_t>(move.new_pos[0]),
+                                                     static_cast<real_t>(move.new_pos[1]),
+                                                     static_cast<real_t>(move.new_pos[2])});
+  }
+  proposed_mlip_energy_ev_ = static_cast<double>(mlip_model_->evaluate(trial_cell).total_energy);
+  return weights.mlip_weight * (proposed_mlip_energy_ev_ - current_mlip_energy_ev_) * mlip_beta_;
 }
 
 MoveProposal RMCReplica::sampleMultiScaleDisplacement(std::size_t atom_idx) {
@@ -267,6 +302,9 @@ void RMCReplica::commitProposal(const MoveProposal &move, ActiveFlags flags) noe
   if (!move.is_swap) {
     grid_.updateAtom(move.atom_index, cell_, move.new_pos);
   }
+  if (flags.use_mlip) {
+    current_mlip_energy_ev_ = proposed_mlip_energy_ev_;
+  }
   ++accepted_moves_;
   ++window_accepts_;
 }
@@ -291,6 +329,7 @@ double RMCReplica::estimateMedianDeltaE(const RMCWeights &weights, std::size_t n
       .use_bonds = (bonds_.maxCutoff() > 0.0),
       .use_sq = (weights.sq_weight > 0.0 && sq_.hasActiveTargets()),
       .use_xrd = (weights.xrd_weight > 0.0 && xrd_.hasActiveTargets()),
+      .use_mlip = (weights.mlip_weight > 0.0 && mlip_model_ != nullptr),
   };
   std::vector<double> abs_deltas;
   abs_deltas.reserve(num_samples);
@@ -335,6 +374,7 @@ void RMCReplica::runSteps(std::size_t num_steps, const RMCWeights &weights) {
       .use_bonds = (bonds_.maxCutoff() > 0.0),
       .use_sq = (weights.sq_weight > 0.0 && sq_.hasActiveTargets()),
       .use_xrd = (weights.xrd_weight > 0.0 && xrd_.hasActiveTargets()),
+      .use_mlip = (weights.mlip_weight > 0.0 && mlip_model_ != nullptr),
   };
 
   for (std::size_t step = 0; step < num_steps; ++step) {
@@ -360,9 +400,10 @@ void RMCReplica::runSteps(std::size_t num_steps, const RMCWeights &weights) {
       d_pad = pad_.proposeMove(cell_, bonds_);
     }
 
+    const double d_mlip = flags.use_mlip ? evaluateMlipDelta(move, weights) : 0.0;
     const double delta_e = (weights.pdf_weight * d_pdf) + (weights.pad_weight * d_pad) +
                            (weights.cn_weight * d_cn) + (weights.sq_weight * d_sq) +
-                           (weights.xrd_weight * d_xrd);
+                           (weights.xrd_weight * d_xrd) + d_mlip;
     const bool accept =
         (delta_e <= 0.0) || (temperature_ > 0.0 && unit(rng_) < std::exp(-delta_e / temperature_));
     if (accept) {

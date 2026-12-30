@@ -116,6 +116,15 @@ int main(int argc, char *argv[]) {
   if (cli.is_workfunction_command) {
     return correlation::cli::executeWorkFunction(cli.workfunction_options);
   }
+  if (cli.is_converge_command) {
+    return correlation::cli::executeConverge(cli.converge_options);
+  }
+  if (cli.is_hull_command) {
+    return correlation::cli::executeHull(cli.hull_options);
+  }
+  if (cli.is_active_learn_command) {
+    return correlation::cli::executeActiveLearn(cli.active_learn_options);
+  }
 
   // Map CLI options to ProgramOptions
   correlation::app::ProgramOptions opts;
