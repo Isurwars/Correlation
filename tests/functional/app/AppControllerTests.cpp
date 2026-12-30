@@ -535,7 +535,7 @@ TEST_F(AppControllerTests, ResetsOptionBlocksToDefaultsWhenInvoked) {
   EXPECT_EQ(opts.xrd_lambda, "1.5406");
   EXPECT_EQ(opts.xrd_theta_min, "10.0");
   EXPECT_EQ(opts.xrd_theta_max, "140.0");
-  EXPECT_EQ(opts.xrd_bin_width, "0.05");
+  EXPECT_EQ(opts.xrd_bin_width, "0.10");
   EXPECT_EQ(opts.xrd_radiation_preset, 0);
 }
 

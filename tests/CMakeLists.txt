@@ -29,8 +29,13 @@ add_executable(correlation_unit_tests
     unit/core/VolumetricGridTests.cpp
     unit/results/CalculationResultTests.cpp
     unit/results/CastepParsersTests.cpp
+    unit/results/CastepGeomMagresTests.cpp
     unit/results/LammpsParsersTests.cpp
     unit/results/VaspParsersAndDecksTests.cpp
+    unit/results/VaspTextParsersTests.cpp
+    unit/analysis/EquationOfStateFitterTests.cpp
+    unit/calculators/WorkFunctionCalculatorTests.cpp
+    unit/calculators/FatBandAnalyzerTests.cpp
     unit/calculators/ElectronicAnalyzersTests.cpp
     unit/calculators/PhononAnalyzersTests.cpp
     unit/calculators/VolumetricToolsTests.cpp
@@ -41,10 +46,12 @@ add_executable(correlation_unit_tests
     unit/readers/FileReaderTests.cpp
     unit/readers/MalformedInputTests.cpp
     unit/writers/WriterTests.cpp
+    unit/writers/CubeWriterTests.cpp
     unit/writers/RoundTripTests.cpp
     unit/writers/StructureWriterTests.cpp
     unit/readers/VaspReaderTests.cpp
     unit/readers/XdatcarReaderTests.cpp
+    unit/readers/VaspOutcarReaderTests.cpp
     unit/readers/XYZReaderTests.cpp
     unit/readers/MaceReaderTests.cpp
     unit/readers/ChgnetReaderTests.cpp

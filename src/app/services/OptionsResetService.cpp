@@ -69,7 +69,15 @@ void OptionsResetService::resetXRD(AppWindow &window) {
   opts.xrd_lambda = slint::SharedString(std::format("{:.4f}", AppDefaults::XRD_LAMBDA));
   opts.xrd_theta_min = slint::SharedString(std::format("{:.1f}", AppDefaults::XRD_THETA_MIN));
   opts.xrd_theta_max = slint::SharedString(std::format("{:.1f}", AppDefaults::XRD_THETA_MAX));
-  opts.xrd_bin_width = slint::SharedString(std::format("{:.2f}", AppDefaults::XRD_BIN_WIDTH));
+  if (opts.material_type == 2) {
+    opts.xrd_bin_width =
+        slint::SharedString(std::format("{:.2f}", AppDefaults::XRD_BIN_WIDTH_CRYSTAL));
+  } else if (opts.material_type == 1) {
+    opts.xrd_bin_width =
+        slint::SharedString(std::format("{:.2f}", AppDefaults::XRD_BIN_WIDTH_LIQUID));
+  } else {
+    opts.xrd_bin_width = slint::SharedString(std::format("{:.2f}", AppDefaults::XRD_BIN_WIDTH));
+  }
   window.set_analysis_options(opts);
 }
 

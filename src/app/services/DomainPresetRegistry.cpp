@@ -122,8 +122,10 @@ auto DomainPresetRegistry::applyPreset(DomainPresetId preset_id, ProgramOptions 
   if (preset_id == DomainPresetId::AqueousMolecularLiquids ||
       preset_id == DomainPresetId::MoltenSaltsIonicLiquids) {
     options.material_type = 1; // Liquid
+    options.xrd_params.bin_width = AppDefaults::XRD_BIN_WIDTH_LIQUID;
   } else {
     options.material_type = 0; // Amorphous
+    options.xrd_params.bin_width = AppDefaults::XRD_BIN_WIDTH;
   }
 
   // Update calculator toggles

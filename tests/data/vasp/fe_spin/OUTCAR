@@ -1,0 +1,75 @@
+ vasp.6.4.2 20Jul23 (build Jan 01 2026 00:00:00) complex
+ executed on             LinuxIFC date 2026.12.29  23:00:00
+ running    4 mpi-ranks, with    1 threads/rank
+
+ POTCAR:    PAW_PBE Fe 05Jan2001
+   VRHFIN =Fe: s p
+   TITEL  = PAW_PBE Fe 05Jan2001
+ POTCAR:    PAW_PBE Fe 05Jan2001
+
+ Dimension of arrays:
+   k-points           NKPTS =      1   k-points in BZ     NKDIM =      1   number of bands    NBANDS=     5
+   number of dos      NEDOS =    301   number of ions     NIONS =      1
+   total plane-waves  NPLWV =   1000
+
+   ions per type =       1
+
+   ISPIN  =      2    spin polarized calculation?
+   NELECT =       8.0000    total number of electrons
+   IBRION =      2    ionic relaxation
+
+ k-points in reciprocal lattice and weights: KPOINTS
+     0.00000000  0.00000000  0.00000000       1.000000
+
+--------------------------------------- Iteration      1(   1)  ---------------------------------------
+
+ E-fermi :   0.0000     XC(G=0):  -8.6418     alpha+bet : -4.7766
+
+ number of electron       8.0000000 magnetization       2.2000000
+
+ magnetization (x)
+
+# of ion       s       p       d       tot
+------------------------------------------
+    1       -0.010  -0.030    2.240    2.200
+
+  FORCE on cell =-STRESS in cart. coord.  units (eV):
+  Direction    XX          YY          ZZ          XY          YZ          ZX
+  --------------------------------------------------------------------------------------
+  Total       -0.02206    -0.02206    -0.02206     0.00000     0.00000     0.00000
+  in kB       -3.00000    -3.00000    -3.00000     0.00000     0.00000     0.00000
+  external pressure =       -3.00 kB  Pullay stress =        0.00 kB
+
+ VOLUME and BASIS-vectors are now :
+ -----------------------------------------------------------------------------
+  energy-cutoff  :      500.00
+  volume of cell :         11.78
+      direct lattice vectors                 reciprocal lattice vectors
+     -1.433500000  1.433500000  1.433500000    -0.000000000  0.348796652  0.348796652
+      1.433500000 -1.433500000  1.433500000     0.348796652  0.000000000  0.348796652
+      1.433500000  1.433500000 -1.433500000     0.348796652  0.348796652  0.000000000
+
+  length of vectors
+
+
+ POSITION                                       TOTAL-FORCE (eV/Angst)
+ -----------------------------------------------------------------------------------
+          0.00000      0.00000      0.00000         0.000000      0.000000      0.000000
+ -----------------------------------------------------------------------------------
+    total drift:                                     0.000000      0.000000      0.000000
+
+
+  FREE ENERGIE OF THE ION-ELECTRON SYSTEM (eV)
+  ---------------------------------------------------
+  free  energy   TOTEN  =        -8.31234567 eV
+
+  energy  without entropy=        -8.31200000  energy(sigma->0) =        -8.31217284
+
+
+ General timing and accounting informations for this job:
+ ========================================================
+
+                  Total CPU time used (sec):        1.234
+                            User time (sec):        1.000
+                          System time (sec):        0.234
+                         Elapsed time (sec):        1.500

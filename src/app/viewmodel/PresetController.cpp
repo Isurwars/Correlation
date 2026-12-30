@@ -98,6 +98,8 @@ void PresetController::handleMaterialTypeChanged(int type) {
         slint::SharedString(std::format("{:.2f}", AppDefaults::ANGLE_BIN_WIDTH_CRYSTAL));
     opts.dihedral_bin_width =
         slint::SharedString(std::format("{:.2f}", AppDefaults::ANGLE_BIN_WIDTH_CRYSTAL));
+    opts.xrd_bin_width =
+        slint::SharedString(std::format("{:.2f}", AppDefaults::XRD_BIN_WIDTH_CRYSTAL));
     opts.smoothing_sigma =
         slint::SharedString(std::format("{:.2f}", AppDefaults::SMOOTHING_SIGMA_CRYSTAL));
   } else if (type == 1) { // Liquid
@@ -107,6 +109,8 @@ void PresetController::handleMaterialTypeChanged(int type) {
         slint::SharedString(std::format("{:.2f}", AppDefaults::ANGLE_BIN_WIDTH_LIQUID));
     opts.dihedral_bin_width =
         slint::SharedString(std::format("{:.2f}", AppDefaults::ANGLE_BIN_WIDTH_LIQUID));
+    opts.xrd_bin_width =
+        slint::SharedString(std::format("{:.2f}", AppDefaults::XRD_BIN_WIDTH_LIQUID));
     opts.smoothing_sigma =
         slint::SharedString(std::format("{:.2f}", AppDefaults::SMOOTHING_SIGMA_LIQUID));
   } else if (type == 0) { // Amorphous (0)
@@ -115,6 +119,7 @@ void PresetController::handleMaterialTypeChanged(int type) {
     opts.angle_bin_width = slint::SharedString(std::format("{:.2f}", AppDefaults::ANGLE_BIN_WIDTH));
     opts.dihedral_bin_width =
         slint::SharedString(std::format("{:.2f}", AppDefaults::ANGLE_BIN_WIDTH));
+    opts.xrd_bin_width = slint::SharedString(std::format("{:.2f}", AppDefaults::XRD_BIN_WIDTH));
     opts.smoothing_sigma = slint::SharedString(std::format("{:.2f}", AppDefaults::SMOOTHING_SIGMA));
   }
 

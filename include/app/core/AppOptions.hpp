@@ -62,9 +62,9 @@ struct AppDefaults {
   static constexpr real_t SMOOTHING_SIGMA_CRYSTAL = static_cast<real_t>(0.01);
 
   // Liquid Defaults (broad/diffuse features)
-  static constexpr real_t R_BIN_WIDTH_LIQUID = static_cast<real_t>(0.05);
-  static constexpr real_t Q_BIN_WIDTH_LIQUID = static_cast<real_t>(0.05);
-  static constexpr real_t ANGLE_BIN_WIDTH_LIQUID = static_cast<real_t>(0.5);
+  static constexpr real_t R_BIN_WIDTH_LIQUID = static_cast<real_t>(0.03);
+  static constexpr real_t Q_BIN_WIDTH_LIQUID = static_cast<real_t>(0.03);
+  static constexpr real_t ANGLE_BIN_WIDTH_LIQUID = static_cast<real_t>(0.35);
   static constexpr real_t SMOOTHING_SIGMA_LIQUID = static_cast<real_t>(0.20);
 
   /** @brief Default smoothing kernel. */
@@ -96,7 +96,11 @@ struct AppDefaults {
   static constexpr real_t XRD_THETA_MAX =
       static_cast<real_t>(140.0); ///< Default max 2-theta in degrees.
   static constexpr real_t XRD_BIN_WIDTH =
-      static_cast<real_t>(0.05); ///< Default 2-theta bin width in degrees.
+      static_cast<real_t>(0.10); ///< Default 2-theta bin width in degrees (Amorphous).
+  static constexpr real_t XRD_BIN_WIDTH_LIQUID =
+      static_cast<real_t>(0.15); ///< Liquid 2-theta bin width in degrees.
+  static constexpr real_t XRD_BIN_WIDTH_CRYSTAL =
+      static_cast<real_t>(0.05); ///< Crystalline 2-theta bin width in degrees.
 
   // Bond Cutoff Defaults
   static constexpr real_t BOND_MIN_FACTOR =

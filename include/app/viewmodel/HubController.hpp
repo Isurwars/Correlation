@@ -45,6 +45,12 @@ public:
   /// @brief Prompts for an output folder and generates a CASTEP/LAMMPS input deck.
   void handleGenerateDeck();
 
+  /// @brief Prompts for a strain-series directory and fits an EOS on a worker thread.
+  void handleFitEos();
+
+  /// @brief Prompts for a volumetric potential file and computes work function on a worker thread.
+  void handleComputeWorkFunction();
+
   /// @brief Resets HubState to its initial empty state.
   void handleClear();
 

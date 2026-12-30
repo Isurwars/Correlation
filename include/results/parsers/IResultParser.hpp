@@ -19,6 +19,14 @@
 namespace correlation::results::parsers {
 
 /**
+ * @brief Optional parse-time controls forwarded to result parsers.
+ */
+struct ParseOptions {
+  /// Optional ion/orbital filter applied during parsing (e.g. PROCAR).
+  ProjectionFilter projection_filter{};
+};
+
+/**
  * @brief Interface for parsers that populate a CalculationResult from a simulation output file.
  *
  * Unlike BaseReader (which returns Cell/Trajectory), IResultParser merges energies, forces,
@@ -48,14 +56,31 @@ public:
   parseInto(const std::filesystem::path &path, CalculationResult &result) const = 0;
 
   /**
+   * @brief Parses the file with explicit parse-time options (defaults to ignoring options).
+   */
+  [[nodiscard]] virtual std::expected<void, std::string>
+  parseInto(const std::filesystem::path &path, CalculationResult &result,
+            const ParseOptions & /*options*/) const {
+    return parseInto(path, result);
+  }
+
+  /**
    * @brief Convenience helper returning a freshly populated CalculationResult for a single file.
    */
   [[nodiscard]] std::expected<CalculationResult, std::string>
   parse(const std::filesystem::path &path) const {
+    return parse(path, ParseOptions{});
+  }
+
+  /**
+   * @brief Convenience helper returning a freshly populated CalculationResult with ParseOptions.
+   */
+  [[nodiscard]] std::expected<CalculationResult, std::string>
+  parse(const std::filesystem::path &path, const ParseOptions &options) const {
     CalculationResult result;
     result.origin = origin();
     result.source_path = path.string();
-    auto status = parseInto(path, result);
+    auto status = parseInto(path, result, options);
     if (!status) {
       return std::unexpected(status.error());
     }

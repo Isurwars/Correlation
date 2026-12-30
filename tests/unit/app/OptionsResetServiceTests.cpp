@@ -66,7 +66,7 @@ TEST_F(OptionsResetServiceTests, ResetRDFAppliesMaterialSpecificDefaults) {
   win.set_analysis_options(opts);
   OptionsResetService::resetRDF(win);
   opts = win.get_analysis_options();
-  EXPECT_EQ(opts.r_bin_width, "0.05");
+  EXPECT_EQ(opts.r_bin_width, "0.03");
 
   // Crystal (material_type == 2)
   opts.material_type = 2;
@@ -126,7 +126,7 @@ TEST_F(OptionsResetServiceTests, ResetXRDAppliesDefaults) {
   EXPECT_EQ(opts.xrd_lambda, "1.5406");
   EXPECT_EQ(opts.xrd_theta_min, "10.0");
   EXPECT_EQ(opts.xrd_theta_max, "140.0");
-  EXPECT_EQ(opts.xrd_bin_width, "0.05");
+  EXPECT_EQ(opts.xrd_bin_width, "0.10");
 }
 
 TEST_F(OptionsResetServiceTests, ResetRingsAndSmoothingAndAdvanced) {

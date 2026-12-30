@@ -10,6 +10,7 @@
 #include "calculators/volumetric/BaderAnalyzer.hpp"
 #include "calculators/volumetric/IsosurfaceExtractor.hpp"
 #include "calculators/volumetric/PlanarAverageCalculator.hpp"
+#include "calculators/volumetric/WorkFunctionCalculator.hpp"
 
 #include <algorithm>
 #include <pybind11/numpy.h>
@@ -62,8 +63,8 @@ void init_volumetric(const py::module_ &mod) {
       .def_readonly("min_value", &vol::Slice2D::min_value)
       .def_readonly("max_value", &vol::Slice2D::max_value)
       .def_property_readonly("values", [](const vol::Slice2D &self) {
-        py::array_t<double> arr({static_cast<py::ssize_t>(self.nu),
-                                 static_cast<py::ssize_t>(self.nv)});
+        py::array_t<double> arr(
+            {static_cast<py::ssize_t>(self.nu), static_cast<py::ssize_t>(self.nv)});
         std::ranges::copy(self.values, arr.mutable_data());
         return arr;
       });
@@ -149,14 +150,10 @@ void init_volumetric(const py::module_ &mod) {
       .def_readonly("isovalue", &vol::IsosurfaceMesh::isovalue)
       .def_readonly("surface_area_a2", &vol::IsosurfaceMesh::surface_area_a2)
       .def_readonly("enclosed_volume_a3", &vol::IsosurfaceMesh::enclosed_volume_a3)
-      .def_property_readonly("vertices",
-                             [](const vol::IsosurfaceMesh &self) {
-                               return copyVec3Array(self.vertices);
-                             })
-      .def_property_readonly("normals",
-                             [](const vol::IsosurfaceMesh &self) {
-                               return copyVec3Array(self.normals);
-                             })
+      .def_property_readonly(
+          "vertices", [](const vol::IsosurfaceMesh &self) { return copyVec3Array(self.vertices); })
+      .def_property_readonly(
+          "normals", [](const vol::IsosurfaceMesh &self) { return copyVec3Array(self.normals); })
       .def_property_readonly("triangles", [](const vol::IsosurfaceMesh &self) {
         return copyVec3Array(self.triangles);
       });
@@ -173,4 +170,38 @@ void init_volumetric(const py::module_ &mod) {
             return unwrapOrThrow(std::move(res));
           },
           py::arg("grid"), py::arg("isovalue"));
+
+  py::class_<vol::WorkFunctionOptions>(mod, "WorkFunctionOptions")
+      .def(py::init<>())
+      .def_readwrite("axis", &vol::WorkFunctionOptions::axis)
+      .def_readwrite("macro_window_a", &vol::WorkFunctionOptions::macro_window_a)
+      .def_readwrite("gradient_tol_ev_a", &vol::WorkFunctionOptions::gradient_tol_ev_a)
+      .def_readwrite("min_plateau_width_a", &vol::WorkFunctionOptions::min_plateau_width_a)
+      .def_readwrite("manual_window_a", &vol::WorkFunctionOptions::manual_window_a);
+
+  py::class_<vol::WorkFunctionResult>(mod, "WorkFunctionResult")
+      .def_readonly("planar", &vol::WorkFunctionResult::planar)
+      .def_readonly("fermi_energy_ev", &vol::WorkFunctionResult::fermi_energy_ev)
+      .def_readonly("vacuum_level_ev", &vol::WorkFunctionResult::vacuum_level_ev)
+      .def_readonly("work_function_ev", &vol::WorkFunctionResult::work_function_ev)
+      .def_readonly("vacuum_window_start_a", &vol::WorkFunctionResult::vacuum_window_start_a)
+      .def_readonly("vacuum_window_end_a", &vol::WorkFunctionResult::vacuum_window_end_a)
+      .def_readonly("vacuum_std_ev", &vol::WorkFunctionResult::vacuum_std_ev)
+      .def_readonly("work_function_alt_ev", &vol::WorkFunctionResult::work_function_alt_ev)
+      .def_readonly("dipole_asymmetry_ev", &vol::WorkFunctionResult::dipole_asymmetry_ev);
+
+  py::class_<vol::WorkFunctionCalculator>(mod, "WorkFunctionCalculator")
+      .def_static(
+          "calculate",
+          [](const correlation::core::VolumetricGrid &grid, double fermi_energy_ev,
+             const vol::WorkFunctionOptions &options) {
+            std::expected<vol::WorkFunctionResult, std::string> res;
+            {
+              const py::gil_scoped_release release;
+              res = vol::WorkFunctionCalculator::calculate(grid, fermi_energy_ev, options);
+            }
+            return unwrapOrThrow(std::move(res));
+          },
+          py::arg("potential_grid"), py::arg("fermi_energy_ev"),
+          py::arg("options") = vol::WorkFunctionOptions{});
 }

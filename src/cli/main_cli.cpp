@@ -110,6 +110,12 @@ int main(int argc, char *argv[]) {
   if (cli.is_symmetry_command) {
     return correlation::cli::executeSymmetry(cli.symmetry_options);
   }
+  if (cli.is_eos_command) {
+    return correlation::cli::executeEos(cli.eos_options);
+  }
+  if (cli.is_workfunction_command) {
+    return correlation::cli::executeWorkFunction(cli.workfunction_options);
+  }
 
   // Map CLI options to ProgramOptions
   correlation::app::ProgramOptions opts;

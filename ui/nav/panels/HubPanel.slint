@@ -51,6 +51,8 @@ export component HubPanel inherits Vertical {
     callback open_calculation();
     callback analyze_symmetry();
     callback generate_deck();
+    callback fit_eos();
+    callback compute_work_function();
     callback clear_project();
 
     ScrollView {
@@ -71,7 +73,7 @@ export component HubPanel inherits Vertical {
                     }
 
                     if !root.status.has_result: MaterialText {
-                        text: "Open a CASTEP (.castep, .bands, .phonon) or LAMMPS (log.lammps) run to inspect energies, band gaps, phonons, and MD thermodynamics.";
+                        text: "Open a VASP (OUTCAR, OSZICAR, DOSCAR, PROCAR, vasprun.xml), CASTEP (.castep, .bands, .geom, .magres), LAMMPS, or .cube file.";
                         style: MaterialTypography.body_small;
                         color: MaterialPalette.on_surface_variant;
                         wrap: word-wrap;
@@ -81,8 +83,9 @@ export component HubPanel inherits Vertical {
                         spacing: MaterialStyleMetrics.spacing_6;
 
                         FilledButton {
-                            text: "Open Run";
-                            tooltip: "Browse for a CASTEP (.castep/.bands/.phonon) or LAMMPS (log.lammps) output file.";
+                            text: root.status.is_loading ? "Loading..." : "Open Run";
+                            tooltip: "Browse for a VASP, CASTEP, LAMMPS, or Gaussian .cube output file.";
+                            enabled: !root.status.is_loading;
                             horizontal-stretch: 1;
                             clicked => { root.open_calculation(); }
                         }
@@ -135,13 +138,77 @@ export component HubPanel inherits Vertical {
                     }
 
                     HubMetricRow {
+                        label: "DOS";
+                        value: root.status.dos_summary;
+                    }
+
+                    HubMetricRow {
+                        label: "Fat Bands";
+                        value: root.status.fat_bands_summary;
+                    }
+
+                    HubMetricRow {
                         label: "Phonons";
                         value: root.status.phonon_summary;
                     }
 
                     HubMetricRow {
+                        label: "Dielectric / Z*";
+                        value: root.status.dielectric_summary;
+                    }
+
+                    HubMetricRow {
+                        label: "NMR (magres)";
+                        value: root.status.nmr_summary;
+                    }
+
+                    HubMetricRow {
                         label: "MD Thermo";
                         value: root.status.thermo_summary;
+                    }
+                }
+            }
+
+            // 2b. EOS & Surface Work Function Tools
+            OutlinedCard {
+                VerticalLayout {
+                    padding: MaterialStyleMetrics.padding_10;
+                    spacing: MaterialStyleMetrics.spacing_6;
+
+                    MaterialText {
+                        text: "EOS & Work Function";
+                        style: MaterialTypography.title_small;
+                        color: MaterialPalette.on_surface;
+                    }
+
+                    HorizontalLayout {
+                        spacing: MaterialStyleMetrics.spacing_6;
+
+                        FilledButton {
+                            text: "Fit EOS Dir";
+                            tooltip: "Pick a strain-series directory to fit Birch-Murnaghan EOS.";
+                            enabled: !root.status.is_loading;
+                            horizontal-stretch: 1;
+                            clicked => { root.fit_eos(); }
+                        }
+
+                        FilledButton {
+                            text: "Work Function";
+                            tooltip: "Pick a LOCPOT / .pot_fmt / .cube grid to compute slab work function.";
+                            enabled: !root.status.is_loading;
+                            horizontal-stretch: 1;
+                            clicked => { root.compute_work_function(); }
+                        }
+                    }
+
+                    HubMetricRow {
+                        label: "EOS Fit";
+                        value: root.status.eos_summary;
+                    }
+
+                    HubMetricRow {
+                        label: "Work Function";
+                        value: root.status.work_function_summary;
                     }
                 }
             }

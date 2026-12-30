@@ -40,13 +40,13 @@ namespace {
                                            real_t bin_dx) noexcept {
   real_t effective_sigma = sigma;
   if (isAngularDistribution(name)) {
-    constexpr auto ANGULAR_DOMAIN_SCALE = static_cast<real_t>(28.0);
+    constexpr auto ANGULAR_DOMAIN_SCALE = static_cast<real_t>(14.0);
     effective_sigma = sigma * ANGULAR_DOMAIN_SCALE;
   } else if (isXrdPattern(name)) {
-    constexpr auto XRD_DOMAIN_SCALE = static_cast<real_t>(5.0);
+    constexpr auto XRD_DOMAIN_SCALE = static_cast<real_t>(9.0);
     effective_sigma = sigma * XRD_DOMAIN_SCALE;
   } else if (isStructureFactor(name)) {
-    constexpr auto SQ_DOMAIN_SCALE = static_cast<real_t>(2.0);
+    constexpr auto SQ_DOMAIN_SCALE = static_cast<real_t>(0.85);
     effective_sigma = sigma * SQ_DOMAIN_SCALE;
   }
   return std::max(bin_dx, effective_sigma);

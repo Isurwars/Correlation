@@ -1,0 +1,138 @@
+ vasp.6.4.2 20Jul23 (build Jan 01 2026 00:00:00) complex
+ executed on             LinuxIFC date 2026.12.29  23:00:00
+ running    4 mpi-ranks, with    1 threads/rank
+
+ POTCAR:    PAW_PBE Ga 05Jan2001
+ POTCAR:    PAW_PBE As 05Jan2001
+   VRHFIN =Ga: s p
+   TITEL  = PAW_PBE Ga 05Jan2001
+   VRHFIN =As: s p
+   TITEL  = PAW_PBE As 05Jan2001
+ POTCAR:    PAW_PBE Ga 05Jan2001
+ POTCAR:    PAW_PBE As 05Jan2001
+
+ Dimension of arrays:
+   k-points           NKPTS =      1   k-points in BZ     NKDIM =      1   number of bands    NBANDS=     18
+   number of dos      NEDOS =    301   number of ions     NIONS =      2
+   total plane-waves  NPLWV =   1000
+
+   ions per type =       1   1
+
+   ISPIN  =      1    spin polarized calculation?
+   NELECT =       18.0000    total number of electrons
+   IBRION =      2    ionic relaxation
+
+ k-points in reciprocal lattice and weights: KPOINTS
+     0.00000000  0.00000000  0.00000000       1.000000
+
+--------------------------------------- Iteration      1(   1)  ---------------------------------------
+
+ E-fermi :   4.1234     XC(G=0):  -8.6418     alpha+bet : -4.7766
+
+ number of electron       18.0000000 magnetization       0.0000000
+
+  FORCE on cell =-STRESS in cart. coord.  units (eV):
+  Direction    XX          YY          ZZ          XY          YZ          ZX
+  --------------------------------------------------------------------------------------
+  Total        0.01410     0.01410     0.01410     0.00000     0.00000     0.00000
+  in kB        0.50000     0.50000     0.50000     0.00000     0.00000     0.00000
+  external pressure =       0.50 kB  Pullay stress =        0.00 kB
+
+ VOLUME and BASIS-vectors are now :
+ -----------------------------------------------------------------------------
+  energy-cutoff  :      500.00
+  volume of cell :         45.18
+      direct lattice vectors                 reciprocal lattice vectors
+      0.000000000  2.826900000  2.826900000    -0.176872192  0.176872192  0.176872192
+      2.826900000  0.000000000  2.826900000     0.176872192 -0.176872192  0.176872192
+      2.826900000  2.826900000  0.000000000     0.176872192  0.176872192 -0.176872192
+
+  length of vectors
+
+
+ POSITION                                       TOTAL-FORCE (eV/Angst)
+ -----------------------------------------------------------------------------------
+          0.00000      0.00000      0.00000         0.000000      0.000000      0.000000
+          1.41345      1.41345      1.41345         0.000000      0.000000      0.000000
+ -----------------------------------------------------------------------------------
+    total drift:                                     0.000000      0.000000      0.000000
+
+
+  FREE ENERGIE OF THE ION-ELECTRON SYSTEM (eV)
+  ---------------------------------------------------
+  free  energy   TOTEN  =        -9.48765432 eV
+
+  energy  without entropy=        -9.48760000  energy(sigma->0) =        -9.48762716
+
+ MACROSCOPIC STATIC DIELECTRIC TENSOR (including local field effects in DFT)
+ ------------------------------------------------------
+     13.2041    0.0000    0.0000
+      0.0000   13.2041    0.0000
+      0.0000    0.0000   13.2041
+ ------------------------------------------------------
+
+ MACROSCOPIC STATIC DIELECTRIC TENSOR IONIC CONTRIBUTION
+ ------------------------------------------------------
+      1.8123    0.0000    0.0000
+      0.0000    1.8123    0.0000
+      0.0000    0.0000    1.8123
+ ------------------------------------------------------
+
+ BORN EFFECTIVE CHARGES (including local field effects) (in |e|, cummulative output)
+ ---------------------------------------------------------------------------------
+ ion    1
+    1     2.07120     0.00000     0.00000
+    2     0.00000     2.07120     0.00000
+    3     0.00000     0.00000     2.07120
+ ion    2
+    1    -2.06820     0.00000     0.00000
+    2     0.00000    -2.06820     0.00000
+    3     0.00000     0.00000    -2.06820
+ ---------------------------------------------------------------------------------
+
+
+ Eigenvectors and eigenvalues of the dynamical matrix
+ ----------------------------------------------------
+
+
+   1 f  =    8.012300 THz    50.342766 2PiTHz  267.261564 cm-1    33.136205 meV
+             X         Y         Z           dx          dy          dz
+      0.000000  0.000000  0.000000      0.707100    0.000000    0.000000
+      1.413450  1.413450  1.413450     -0.707100    0.000000    0.000000
+
+   2 f  =    8.012300 THz    50.342766 2PiTHz  267.261564 cm-1    33.136205 meV
+             X         Y         Z           dx          dy          dz
+      0.000000  0.000000  0.000000      0.000000    0.707100    0.000000
+      1.413450  1.413450  1.413450      0.000000   -0.707100    0.000000
+
+   3 f  =    8.012300 THz    50.342766 2PiTHz  267.261564 cm-1    33.136205 meV
+             X         Y         Z           dx          dy          dz
+      0.000000  0.000000  0.000000      0.000000    0.000000    0.707100
+      1.413450  1.413450  1.413450      0.000000    0.000000   -0.707100
+
+   4 f  =    0.012300 THz     0.077283 2PiTHz    0.410284 cm-1     0.050869 meV
+             X         Y         Z           dx          dy          dz
+      0.000000  0.000000  0.000000      0.707100    0.000000    0.000000
+      1.413450  1.413450  1.413450      0.707100    0.000000    0.000000
+
+   5 f  =    0.010100 THz     0.063460 2PiTHz    0.336900 cm-1     0.041770 meV
+             X         Y         Z           dx          dy          dz
+      0.000000  0.000000  0.000000      0.000000    0.707100    0.000000
+      1.413450  1.413450  1.413450      0.000000    0.707100    0.000000
+
+   6 f/i=    0.008700 THz     0.054664 2PiTHz    0.290201 cm-1     0.035980 meV
+             X         Y         Z           dx          dy          dz
+      0.000000  0.000000  0.000000      0.000000    0.000000    0.707100
+      1.413450  1.413450  1.413450      0.000000    0.000000    0.707100
+
+ Eigenvectors after division by SQRT(mass)
+
+
+
+ General timing and accounting informations for this job:
+ ========================================================
+
+                  Total CPU time used (sec):        1.234
+                            User time (sec):        1.000
+                          System time (sec):        0.234
+                         Elapsed time (sec):        1.500

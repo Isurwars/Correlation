@@ -8,6 +8,7 @@ add_library(readers_obj OBJECT
     readers/CarReader.cpp
     readers/CellReader.cpp
     readers/CastepMdReader.cpp
+    readers/CastepGeomReader.cpp
     readers/CifReader.cpp
     readers/GromacsReader.cpp
     readers/LammpsDumpReader.cpp
@@ -15,6 +16,7 @@ add_library(readers_obj OBJECT
     readers/OutmolReader.cpp
     readers/PdbReader.cpp
     readers/VaspReader.cpp
+    readers/VaspOutcarReader.cpp
     readers/XdatcarReader.cpp
     readers/FileReader.cpp
     readers/ReaderFactory.cpp
@@ -166,6 +168,7 @@ set(WRITERS_SOURCES
     writers/ExportBundleWriter.cpp
     writers/FileWriter.cpp
     writers/MeshExporter.cpp
+    writers/CubeWriter.cpp
     writers/WriterFactory.cpp
     writers/structure/StructureWriterFactory.cpp
     writers/structure/PoscarWriter.cpp
@@ -307,17 +310,26 @@ add_library(correlation_lib STATIC
     results/parsers/CastepPdosParser.cpp
     results/parsers/CastepPhononParser.cpp
     results/parsers/CastepDensityReader.cpp
+    results/parsers/CastepGeomParser.cpp
+    results/parsers/CastepMagresParser.cpp
+    results/parsers/CubeVolumetricReader.cpp
     results/parsers/LammpsLogParser.cpp
     results/parsers/LammpsFixAveParser.cpp
     results/parsers/VasprunParser.cpp
     results/parsers/VaspVolumetricReader.cpp
+    results/parsers/VaspOutcarParser.cpp
+    results/parsers/VaspOszicarParser.cpp
+    results/parsers/VaspDoscarParser.cpp
+    results/parsers/VaspProcarParser.cpp
     calculators/electronic/BandGapCalculator.cpp
     calculators/electronic/DosAnalyzer.cpp
+    calculators/electronic/FatBandAnalyzer.cpp
     calculators/electronic/BandStructureAnalyzer.cpp
     calculators/phonon/PhononThermodynamics.cpp
     calculators/phonon/PhononSpectrumAnalyzer.cpp
     calculators/phonon/PhononModeAnimator.cpp
     calculators/volumetric/PlanarAverageCalculator.cpp
+    calculators/volumetric/WorkFunctionCalculator.cpp
     calculators/volumetric/BaderAnalyzer.cpp
     calculators/volumetric/IsosurfaceExtractor.cpp
     builders/StructureBuilders.cpp
@@ -333,6 +345,8 @@ add_library(correlation_lib STATIC
     analysis/CorrelationEngine.cpp
     analysis/StructuralElectronicCorrelation.cpp
     analysis/thermo/ThermoAnalyzer.cpp
+    analysis/thermo/EquationOfStateFitter.cpp
+    analysis/thermo/EosWorkflow.cpp
     analysis/thermo/TransportCalculator.cpp
     analysis/thermo/SpatialBinner.cpp
     analysis/thermo/ElasticConstantsCalculator.cpp
@@ -595,6 +609,8 @@ if(NOT (EMSCRIPTEN OR BUILD_WASM))
         cli/CliParser.cpp
         cli/ConvertCommand.cpp
         cli/SymmetryCommand.cpp
+        cli/EosCommand.cpp
+        cli/WorkFunctionCommand.cpp
     )
     target_include_directories(cli_parser_obj PUBLIC
         ${PROJECT_SOURCE_DIR}/include

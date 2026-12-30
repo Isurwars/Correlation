@@ -12,6 +12,7 @@
 #include "calculators/electronic/BandGapCalculator.hpp"
 #include "calculators/electronic/BandStructureAnalyzer.hpp"
 #include "calculators/electronic/DosAnalyzer.hpp"
+#include "calculators/electronic/FatBandAnalyzer.hpp"
 #include "calculators/phonon/PhononModeAnimator.hpp"
 #include "calculators/phonon/PhononSpectrumAnalyzer.hpp"
 #include "calculators/phonon/PhononThermodynamics.hpp"
@@ -122,8 +123,9 @@ void bindElectronicAnalyzers(const py::module_ &mod) {
   py::class_<BandStructureAnalyzer>(mod, "BandStructureAnalyzer")
       .def_static(
           "analyze",
-          [](const correlation::results::ElectronicBands &bands, const correlation::core::Cell &cell,
-             bool align_fermi, const correlation::core::kspace::KPath *kpath,
+          [](const correlation::results::ElectronicBands &bands,
+             const correlation::core::Cell &cell, bool align_fermi,
+             const correlation::core::kspace::KPath *kpath,
              const correlation::results::PdosWeights *pdos) {
             const py::gil_scoped_release release;
             auto res = BandStructureAnalyzer::analyze(bands, cell, align_fermi, kpath, pdos);
@@ -230,4 +232,73 @@ void bindPhononAnalyzers(const py::module_ &mod) {
 void init_electronic_phonon(pybind11::module_ &mod) {
   bindElectronicAnalyzers(mod);
   bindPhononAnalyzers(mod);
+
+  namespace py = pybind11;
+  using namespace correlation::calculators::electronic;
+
+  py::class_<FatBandGroup>(mod, "FatBandGroup")
+      .def(py::init<>())
+      .def(py::init([](std::string name, std::vector<int> ions, std::vector<std::string> orbitals) {
+             return FatBandGroup{
+                 .name = std::move(name), .ions = std::move(ions), .orbitals = std::move(orbitals)};
+           }),
+           py::arg("name"), py::arg("ions") = std::vector<int>{},
+           py::arg("orbitals") = std::vector<std::string>{})
+      .def_readwrite("name", &FatBandGroup::name)
+      .def_readwrite("ions", &FatBandGroup::ions)
+      .def_readwrite("orbitals", &FatBandGroup::orbitals);
+
+  py::class_<FatBandResult>(mod, "FatBandResult")
+      .def_readonly("num_spins", &FatBandResult::num_spins)
+      .def_readonly("num_kpoints", &FatBandResult::num_kpoints)
+      .def_readonly("num_bands", &FatBandResult::num_bands)
+      .def_readonly("fermi_energy_ev", &FatBandResult::fermi_energy_ev)
+      .def_readonly("k_distances", &FatBandResult::k_distances)
+      .def_readonly("energies_ev", &FatBandResult::energies_ev)
+      .def_readonly("group_names", &FatBandResult::group_names)
+      .def_readonly("weights", &FatBandResult::weights)
+      .def("weight", &FatBandResult::weight, py::arg("group"), py::arg("spin"), py::arg("kpt"),
+           py::arg("band"));
+
+  py::class_<ProjectedDosResult>(mod, "ProjectedDosResult")
+      .def_readonly("energies_ev", &ProjectedDosResult::energies_ev)
+      .def_readonly("group_names", &ProjectedDosResult::group_names)
+      .def_readonly("dos", &ProjectedDosResult::dos);
+
+  py::class_<FatBandAnalyzer>(mod, "FatBandAnalyzer")
+      .def_static(
+          "compute_fat_bands",
+          [](const correlation::results::ElectronicBands &bands,
+             const correlation::results::ProjectionStore &projections,
+             const std::vector<FatBandGroup> &groups) {
+            std::expected<FatBandResult, std::string> res;
+            {
+              const py::gil_scoped_release release;
+              res = FatBandAnalyzer::computeFatBands(bands, projections, groups);
+            }
+            if (!res) {
+              throw std::runtime_error(res.error());
+            }
+            return std::move(*res);
+          },
+          py::arg("bands"), py::arg("projections"), py::arg("groups"))
+      .def_static(
+          "compute_projected_dos",
+          [](const correlation::results::ElectronicBands &bands,
+             const correlation::results::ProjectionStore &projections,
+             const std::vector<FatBandGroup> &groups, double sigma_ev, double emin_ev,
+             double emax_ev, size_t num_points) {
+            std::expected<ProjectedDosResult, std::string> res;
+            {
+              const py::gil_scoped_release release;
+              res = FatBandAnalyzer::computeProjectedDos(bands, projections, groups, sigma_ev,
+                                                         emin_ev, emax_ev, num_points);
+            }
+            if (!res) {
+              throw std::runtime_error(res.error());
+            }
+            return std::move(*res);
+          },
+          py::arg("bands"), py::arg("projections"), py::arg("groups"), py::arg("sigma_ev") = 0.1,
+          py::arg("emin_ev") = -10.0, py::arg("emax_ev") = 10.0, py::arg("num_points") = 501U);
 }

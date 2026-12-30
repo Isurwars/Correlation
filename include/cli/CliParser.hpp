@@ -15,7 +15,9 @@
 
 #include "analysis/AnalysisTypes.hpp"
 #include "cli/ConvertCommand.hpp"
+#include "cli/EosCommand.hpp"
 #include "cli/SymmetryCommand.hpp"
+#include "cli/WorkFunctionCommand.hpp"
 #include "math/Smoothing.hpp"
 #include "mlip/MLIPModelFactory.hpp"
 
@@ -72,6 +74,10 @@ struct CliOptions {
   ConvertOptions convert_options{};            ///< Options for convert subcommand.
   bool is_symmetry_command = false;            ///< Flag indicating symmetry subcommand was invoked.
   SymmetryOptions symmetry_options{};          ///< Options for symmetry subcommand.
+  bool is_eos_command = false;                 ///< Flag indicating eos subcommand was invoked.
+  EosCommandOptions eos_options{};             ///< Options for eos subcommand.
+  bool is_workfunction_command = false; ///< Flag indicating workfunction subcommand was invoked.
+  WorkFunctionCommandOptions workfunction_options{}; ///< Options for workfunction subcommand.
   correlation::mlip::MLIPBackend mlip_backend =
       correlation::mlip::MLIPBackend::Auto; ///< MLIP backend (auto, orbv3, mace, torchgnn).
   std::string mlip_model_path;              ///< Optional path to MLIP/LDOS model weight file.

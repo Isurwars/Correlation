@@ -72,4 +72,43 @@ TEST(CalculationResultTests, FindGridAndThermoSeries) {
   EXPECT_FALSE(ts.hasColumn("Press"));
 }
 
+TEST(CalculationResultTests, DielectricDosAndProjectionStore) {
+  DielectricData diel;
+  diel.born_charges = {
+      {{{2.07, 0.0, 0.0}, {0.0, 2.07, 0.0}, {0.0, 0.0, 2.07}}},
+      {{{-2.06, 0.0, 0.0}, {0.0, -2.06, 0.0}, {0.0, 0.0, -2.06}}},
+  };
+  EXPECT_NEAR(diel.bornAcousticSumRuleResidual(), 0.01, 1e-12);
+
+  DosData dos;
+  dos.num_spins = 2;
+  dos.num_ions = 1;
+  dos.energies_ev = {-1.0, 0.0, 1.0};
+  dos.orbital_labels = {"s", "p"};
+  dos.partial_dos = {
+      0.1F, 0.2F, 0.3F, // spin 0, s
+      0.4F, 0.5F, 0.6F, // spin 0, p
+      0.7F, 0.8F, 0.9F, // spin 1, s
+      1.0F, 1.1F, 1.2F, // spin 1, p
+  };
+  EXPECT_FLOAT_EQ(dos.partial(0, 1, 0, 2), 0.9F);
+  EXPECT_THROW((void)dos.partial(1, 0, 0, 0), std::out_of_range);
+
+  ProjectionStore proj;
+  proj.num_spins = 1;
+  proj.num_kpoints = 2;
+  proj.num_bands = 2;
+  proj.num_ions = 2;
+  proj.num_orbitals = 2;
+  proj.kept_ions = {0, 2};
+  proj.orbital_labels = {"s", "p"};
+  proj.data.assign(16U, 0.0F);
+  proj.data[4U] = 0.25F; // k=0, b=1, ion=0, s
+  proj.data[7U] = 0.50F; // k=0, b=1, ion=1, p
+  EXPECT_FLOAT_EQ(proj.at(0, 0, 1, 0, 0), 0.25F);
+  EXPECT_NEAR(proj.stateSum(0, 0, 1), 0.75, 1e-6);
+  EXPECT_EQ(proj.memoryBytes(), 16U * sizeof(float));
+  EXPECT_THROW((void)proj.at(0, 0, 1, 2, 0), std::out_of_range);
+}
+
 } // namespace correlation::results

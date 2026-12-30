@@ -29,9 +29,15 @@ struct HubProjectSummary {
   std::string total_energy_ev{"—"};
   std::string fermi_energy_ev{"—"};
   std::string band_gap_summary{"—"};
+  std::string dos_summary{"—"};
+  std::string fat_bands_summary{"—"};
   std::string phonon_summary{"—"};
+  std::string dielectric_summary{"—"};
+  std::string nmr_summary{"—"};
   std::string thermo_summary{"—"};
-  std::string status_message{"Open a CASTEP/LAMMPS run or generate an input deck."};
+  std::string eos_summary{"—"};
+  std::string work_function_summary{"—"};
+  std::string status_message{"Open a VASP/CASTEP/LAMMPS/Cube run or generate an input deck."};
 };
 
 /**
@@ -85,6 +91,19 @@ public:
   [[nodiscard]] static std::expected<std::string, std::string>
   generateDeck(const core::Cell &cell, const HubDeckRequest &request,
                const std::filesystem::path &output_dir);
+
+  /**
+   * @brief Scans strain subdirectories and fits an equation of state, returning a formatted
+   * summary.
+   */
+  [[nodiscard]] static std::expected<std::string, std::string>
+  fitEosDirectory(const std::filesystem::path &root_dir, int model_index = 0);
+
+  /**
+   * @brief Computes slab work function from a potential file (LOCPOT/.pot_fmt/.cube).
+   */
+  [[nodiscard]] static std::expected<std::string, std::string>
+  computeWorkFunction(const std::filesystem::path &potential_path, size_t axis = 2U);
 };
 
 } // namespace correlation::app

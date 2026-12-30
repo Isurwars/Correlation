@@ -177,8 +177,8 @@ export component RMCPanel inherits Rectangle {
                         primary_tooltip: root.status.running
                             ? "Stop the running Parallel Tempering RMC solver."
                             : (root.status.has_targets
-                                ? "Start Reverse Monte Carlo optimization against the active targets."
-                                : "Set target curves below before starting RMC.");
+                            ? "Start Reverse Monte Carlo optimization against the active targets."
+                            : "Set target curves below before starting RMC.");
                         primary_enabled: root.status.running || root.status.has_targets;
                         secondary_text: "Reset";
                         secondary_tooltip: "Reset solver telemetry and best-fit state.";
@@ -447,7 +447,6 @@ export component RMCPanel inherits Rectangle {
                         step: 0.5;
                         minimum: 2.0;
                         maximum: 50.0;
-                        decimals: 1;
                         tooltip_text: "Maximum pair distance for RMC g(r) evaluation (should be ≤ L/2).";
                     }
 

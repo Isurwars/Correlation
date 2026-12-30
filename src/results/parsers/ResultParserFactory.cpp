@@ -10,11 +10,18 @@
 
 #include "results/parsers/CastepBandsParser.hpp"
 #include "results/parsers/CastepDensityReader.hpp"
+#include "results/parsers/CastepGeomParser.hpp"
+#include "results/parsers/CastepMagresParser.hpp"
 #include "results/parsers/CastepOutputParser.hpp"
 #include "results/parsers/CastepPdosParser.hpp"
 #include "results/parsers/CastepPhononParser.hpp"
+#include "results/parsers/CubeVolumetricReader.hpp"
 #include "results/parsers/LammpsFixAveParser.hpp"
 #include "results/parsers/LammpsLogParser.hpp"
+#include "results/parsers/VaspDoscarParser.hpp"
+#include "results/parsers/VaspOszicarParser.hpp"
+#include "results/parsers/VaspOutcarParser.hpp"
+#include "results/parsers/VaspProcarParser.hpp"
 #include "results/parsers/VaspVolumetricReader.hpp"
 #include "results/parsers/VasprunParser.hpp"
 
@@ -34,21 +41,33 @@ namespace {
   return ext;
 }
 
+[[nodiscard]] std::string upperFilename(const std::filesystem::path &path) {
+  std::string name = path.filename().string();
+  std::ranges::transform(name, name.begin(),
+                         [](unsigned char chr) { return static_cast<char>(std::toupper(chr)); });
+  return name;
+}
+
 [[nodiscard]] int filePriority(const std::filesystem::path &path) {
   const std::string ext = lowerExtension(path);
-  if (ext == ".castep") {
+  const std::string fname = upperFilename(path);
+  if (ext == ".castep" || fname == "VASPRUN.XML") {
     return 0;
   }
-  if (ext == ".bands") {
+  if (fname == "OUTCAR" || fname.ends_with(".OUTCAR") || ext == ".geom") {
     return 1;
   }
-  if (ext == ".pdos_weights" || ext == ".pdos_bin") {
+  if (fname == "OSZICAR" || fname.ends_with(".OSZICAR") || ext == ".bands") {
     return 2;
   }
-  if (ext == ".phonon" || ext == ".phonon_dos") {
+  if (fname == "DOSCAR" || fname.ends_with(".DOSCAR") || ext == ".pdos_weights" ||
+      ext == ".pdos_bin") {
     return 3;
   }
-  return 4;
+  if (fname == "PROCAR" || fname.ends_with(".PROCAR") || ext == ".phonon" || ext == ".phonon_dos") {
+    return 4;
+  }
+  return 5;
 }
 
 } // namespace
@@ -59,9 +78,16 @@ ResultParserFactory::ResultParserFactory() {
   registerParser(std::make_unique<CastepPdosParser>());
   registerParser(std::make_unique<CastepPhononParser>());
   registerParser(std::make_unique<CastepDensityReader>());
+  registerParser(std::make_unique<CastepGeomParser>());
+  registerParser(std::make_unique<CastepMagresParser>());
+  registerParser(std::make_unique<CubeVolumetricReader>());
   registerParser(std::make_unique<LammpsLogParser>());
   registerParser(std::make_unique<LammpsFixAveParser>());
   registerParser(std::make_unique<VasprunParser>());
+  registerParser(std::make_unique<VaspOutcarParser>());
+  registerParser(std::make_unique<VaspOszicarParser>());
+  registerParser(std::make_unique<VaspDoscarParser>());
+  registerParser(std::make_unique<VaspProcarParser>());
   registerParser(std::make_unique<VaspVolumetricReader>());
 }
 
@@ -92,7 +118,8 @@ ResultParserFactory::findParser(const std::filesystem::path &path) const noexcep
 }
 
 std::expected<CalculationResult, std::string>
-ResultParserFactory::parseFile(const std::filesystem::path &path) const {
+ResultParserFactory::parseFile(const std::filesystem::path &path,
+                               const ParseOptions &options) const {
   if (!std::filesystem::exists(path)) {
     return std::unexpected("ResultParserFactory::parseFile: file does not exist: " + path.string());
   }
@@ -101,11 +128,12 @@ ResultParserFactory::parseFile(const std::filesystem::path &path) const {
     return std::unexpected("ResultParserFactory::parseFile: no parser registered for " +
                            path.string());
   }
-  return parser->parse(path);
+  return parser->parse(path, options);
 }
 
 std::expected<CalculationResult, std::string>
-ResultParserFactory::parseDirectory(const std::filesystem::path &dir, std::string_view seed) const {
+ResultParserFactory::parseDirectory(const std::filesystem::path &dir, std::string_view seed,
+                                    const ParseOptions &options) const {
   if (!std::filesystem::is_directory(dir)) {
     return std::unexpected("ResultParserFactory::parseDirectory: not a directory: " + dir.string());
   }
@@ -147,7 +175,7 @@ ResultParserFactory::parseDirectory(const std::filesystem::path &dir, std::strin
     if (merged.origin == CodeOrigin::Unknown) {
       merged.origin = parser->origin();
     }
-    auto status = parser->parseInto(file, merged);
+    auto status = parser->parseInto(file, merged, options);
     if (!status) {
       return std::unexpected("Failed parsing " + file.filename().string() + ": " + status.error());
     }

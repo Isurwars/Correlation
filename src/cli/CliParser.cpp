@@ -25,7 +25,11 @@ void printGeneralOptions(const char *program) {
       << "Correlation — Structural Analysis Tool (CLI Mode)\n"
       << "Usage: " << program << " <input_file> [options]\n"
       << "       " << program << " convert <input_file> <output_file> [options]\n"
-      << "       " << program << " symmetry <input_file> [--symprec <f>] [--kpath] [--wyckoffs]\n\n"
+      << "       " << program << " symmetry <input_file> [--symprec <f>] [--kpath] [--wyckoffs]\n"
+      << "       " << program
+      << " eos <root_dir> [--model bm3|vinet|murnaghan] [--seed <S>] [-o <csv>]\n"
+      << "       " << program
+      << " workfunction <potential_file> [--axis a|b|c] [--efermi auto|<eV>] [-o <csv>]\n\n"
       << "General Options:\n"
       << "  -o, --output <path>       Output base path (default: input stem)\n"
       << "  -q, --quiet               Suppress progress output\n"
@@ -342,6 +346,31 @@ bool parseArgs(std::span<const char *const> argv, CliOptions &opts) {
   symmetry_cmd->add_flag("--wyckoffs", opts.symmetry_options.show_wyckoffs,
                          "Print Wyckoff letter and equivalent-atom index per atom");
 
+  // Configure eos subcommand
+  auto *eos_cmd = app.add_subcommand("eos", "Fit equation of state across strain subdirectories");
+  eos_cmd->add_option("root_dir", opts.eos_options.root_dir, "Root directory of strain runs")
+      ->required();
+  eos_cmd->add_option("--model", opts.eos_options.model,
+                      "EOS model: bm3 (default), vinet, murnaghan");
+  eos_cmd->add_option("--seed", opts.eos_options.seed, "Optional file stem filter");
+  eos_cmd->add_option("-o,--output", opts.eos_options.output_csv, "Optional CSV export path");
+
+  // Configure workfunction subcommand
+  auto *wf_cmd =
+      app.add_subcommand("workfunction", "Compute slab work function from potential grid");
+  wf_cmd
+      ->add_option("input_file", opts.workfunction_options.input_file,
+                   "Volumetric potential file (LOCPOT, .pot_fmt, .cube)")
+      ->required();
+  wf_cmd->add_option("--axis", opts.workfunction_options.axis,
+                     "Slab normal axis: a, b, c (default: c)");
+  wf_cmd->add_option("--efermi", opts.workfunction_options.efermi,
+                     "Fermi energy in eV or 'auto' (default: auto)");
+  wf_cmd->add_option("--macro-window", opts.workfunction_options.macro_window_a,
+                     "Macroscopic smoothing window in Angstroms (default: 0)");
+  wf_cmd->add_option("-o,--output", opts.workfunction_options.output_csv,
+                     "Optional planar-average CSV export path");
+
   // Parse positional input file
   app.add_option("input_file", opts.input_file, "Input structure/trajectory file");
 
@@ -476,6 +505,16 @@ bool parseArgs(std::span<const char *const> argv, CliOptions &opts) {
 
   if (symmetry_cmd->parsed()) {
     opts.is_symmetry_command = true;
+    return true;
+  }
+
+  if (eos_cmd->parsed()) {
+    opts.is_eos_command = true;
+    return true;
+  }
+
+  if (wf_cmd->parsed()) {
+    opts.is_workfunction_command = true;
     return true;
   }
 

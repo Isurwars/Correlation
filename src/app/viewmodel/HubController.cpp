@@ -13,6 +13,7 @@
 #include <array>
 #include <filesystem>
 #include <nfd.h>
+#include <thread>
 
 namespace correlation::app {
 
@@ -34,31 +35,48 @@ void HubController::registerCallbacks() {
   hub.on_hub_open_calculation([this] { handleOpenCalculation(); });
   hub.on_hub_analyze_symmetry([this] { handleAnalyzeSymmetry(); });
   hub.on_hub_generate_deck([this] { handleGenerateDeck(); });
+  hub.on_hub_fit_eos([this] { handleFitEos(); });
+  hub.on_hub_compute_work_function([this] { handleComputeWorkFunction(); });
   hub.on_hub_clear([this] { handleClear(); });
 }
 
 void HubController::handleOpenCalculation() {
   nfdchar_t *out_path = nullptr;
   constexpr std::array<nfdfilteritem_t, 2> FILTERS = {{
-      {.name = "CASTEP / LAMMPS Outputs",
-       .spec = "castep,bands,phonon,phonon_dos,den_fmt,lammps,log,txt"},
+      {.name = "VASP / CASTEP / LAMMPS / Cube",
+       .spec = "castep,bands,phonon,phonon_dos,geom,magres,den_fmt,xml,cube,cub,lammps,log,txt"},
       {.name = "All Files", .spec = "*"},
   }};
-  const nfdresult_t res =
-      NFD_OpenDialog(&out_path, FILTERS.data(), static_cast<nfdfiltersize_t>(FILTERS.size()),
-                     nullptr);
+  const nfdresult_t res = NFD_OpenDialog(&out_path, FILTERS.data(),
+                                         static_cast<nfdfiltersize_t>(FILTERS.size()), nullptr);
   if (res != NFD_OKAY || out_path == nullptr) {
     return;
   }
   const std::filesystem::path selected(out_path);
   NFD_FreePath(out_path);
 
-  const auto summary = HubCalculationService::loadAndSummarize(selected);
-  if (!summary.has_value()) {
-    setStatusMessage("Parse failed: " + summary.error());
-    return;
-  }
-  applySummaryToUi(summary.value());
+  auto status = window_.global<HubState>().get_status();
+  status.is_loading = true;
+  status.status_message = slint::SharedString("Parsing " + selected.filename().string() + "...");
+  window_.global<HubState>().set_status(status);
+
+  const auto alive = alive_;
+  std::thread([this, alive, selected] {
+    const auto summary = HubCalculationService::loadAndSummarize(selected);
+    slint::invoke_from_event_loop([this, alive, summary] {
+      if (!alive->load(std::memory_order_acquire)) {
+        return;
+      }
+      auto cur = window_.global<HubState>().get_status();
+      cur.is_loading = false;
+      window_.global<HubState>().set_status(cur);
+      if (!summary.has_value()) {
+        setStatusMessage("Parse failed: " + summary.error());
+        return;
+      }
+      applySummaryToUi(summary.value());
+    });
+  }).detach();
 }
 
 void HubController::handleAnalyzeSymmetry() {
@@ -115,19 +133,100 @@ void HubController::handleGenerateDeck() {
   hub.set_status(status);
 }
 
+void HubController::handleFitEos() {
+  nfdchar_t *out_dir = nullptr;
+  const nfdresult_t res = NFD_PickFolder(&out_dir, nullptr);
+  if (res != NFD_OKAY || out_dir == nullptr) {
+    return;
+  }
+  const std::filesystem::path root_dir(out_dir);
+  NFD_FreePath(out_dir);
+
+  auto status = window_.global<HubState>().get_status();
+  status.is_loading = true;
+  status.status_message =
+      slint::SharedString("Fitting EOS in " + root_dir.filename().string() + "...");
+  window_.global<HubState>().set_status(status);
+
+  const auto alive = alive_;
+  std::thread([this, alive, root_dir] {
+    const auto eos_res = HubCalculationService::fitEosDirectory(root_dir, 0);
+    slint::invoke_from_event_loop([this, alive, eos_res] {
+      if (!alive->load(std::memory_order_acquire)) {
+        return;
+      }
+      auto cur = window_.global<HubState>().get_status();
+      cur.is_loading = false;
+      if (!eos_res.has_value()) {
+        cur.status_message = slint::SharedString("EOS fit failed: " + eos_res.error());
+      } else {
+        cur.eos_summary = slint::SharedString(eos_res.value());
+        cur.status_message = slint::SharedString("EOS: " + eos_res.value());
+      }
+      window_.global<HubState>().set_status(cur);
+    });
+  }).detach();
+}
+
+void HubController::handleComputeWorkFunction() {
+  nfdchar_t *out_path = nullptr;
+  constexpr std::array<nfdfilteritem_t, 2> FILTERS = {{
+      {.name = "Volumetric Potential (LOCPOT / Cube)", .spec = "locpot,pot_fmt,cube,cub"},
+      {.name = "All Files", .spec = "*"},
+  }};
+  const nfdresult_t res = NFD_OpenDialog(&out_path, FILTERS.data(),
+                                         static_cast<nfdfiltersize_t>(FILTERS.size()), nullptr);
+  if (res != NFD_OKAY || out_path == nullptr) {
+    return;
+  }
+  const std::filesystem::path pot_path(out_path);
+  NFD_FreePath(out_path);
+
+  auto status = window_.global<HubState>().get_status();
+  status.is_loading = true;
+  status.status_message = slint::SharedString("Computing work function...");
+  window_.global<HubState>().set_status(status);
+
+  const auto alive = alive_;
+  std::thread([this, alive, pot_path] {
+    const auto wf_res = HubCalculationService::computeWorkFunction(pot_path, 2U);
+    slint::invoke_from_event_loop([this, alive, wf_res] {
+      if (!alive->load(std::memory_order_acquire)) {
+        return;
+      }
+      auto cur = window_.global<HubState>().get_status();
+      cur.is_loading = false;
+      if (!wf_res.has_value()) {
+        cur.status_message = slint::SharedString("Work function failed: " + wf_res.error());
+      } else {
+        cur.work_function_summary = slint::SharedString(wf_res.value());
+        cur.status_message = slint::SharedString("Work function: " + wf_res.value());
+      }
+      window_.global<HubState>().set_status(cur);
+    });
+  }).detach();
+}
+
 void HubController::handleClear() { applySummaryToUi(HubProjectSummary{}); }
 
 void HubController::applySummaryToUi(const HubProjectSummary &summary) {
   auto status = window_.global<HubState>().get_status();
   status.has_result = summary.has_result;
+  status.is_loading = false;
   status.origin_label = slint::SharedString(summary.origin_label);
   status.source_path = slint::SharedString(summary.source_path);
   status.converged_label = slint::SharedString(summary.converged_label);
   status.total_energy_ev = slint::SharedString(summary.total_energy_ev);
   status.fermi_energy_ev = slint::SharedString(summary.fermi_energy_ev);
   status.band_gap_summary = slint::SharedString(summary.band_gap_summary);
+  status.dos_summary = slint::SharedString(summary.dos_summary);
+  status.fat_bands_summary = slint::SharedString(summary.fat_bands_summary);
   status.phonon_summary = slint::SharedString(summary.phonon_summary);
+  status.dielectric_summary = slint::SharedString(summary.dielectric_summary);
+  status.nmr_summary = slint::SharedString(summary.nmr_summary);
   status.thermo_summary = slint::SharedString(summary.thermo_summary);
+  status.eos_summary = slint::SharedString(summary.eos_summary);
+  status.work_function_summary = slint::SharedString(summary.work_function_summary);
   status.status_message = slint::SharedString(summary.status_message);
   window_.global<HubState>().set_status(status);
 }

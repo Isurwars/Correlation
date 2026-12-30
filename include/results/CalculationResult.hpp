@@ -163,6 +163,119 @@ struct ThermoSeries {
 };
 
 /**
+ * @brief Macroscopic dielectric tensors and Born effective charges (e.g. VASP LEPSILON/DFPT).
+ */
+struct DielectricData {
+  /// High-frequency (electronic / clamped-ion) dielectric tensor.
+  std::optional<std::array<std::array<double, 3>, 3>> epsilon_electronic;
+  /// Ionic contribution to the static dielectric tensor.
+  std::optional<std::array<std::array<double, 3>, 3>> epsilon_ionic;
+  /// Total static dielectric tensor (electronic + ionic when both are available).
+  std::optional<std::array<std::array<double, 3>, 3>> epsilon_static;
+  /// Born effective charge tensors Z* (in |e|) per atom.
+  std::vector<std::array<std::array<double, 3>, 3>> born_charges;
+
+  /**
+   * @brief Maximum absolute element of the acoustic sum-rule residual sum_i Z*_i.
+   */
+  [[nodiscard]] double bornAcousticSumRuleResidual() const noexcept;
+};
+
+/**
+ * @brief Per-atom solid-state NMR shielding and electric field gradient (EFG) tensors.
+ */
+struct NmrAtomData {
+  std::string species;
+  int atom_index{0};
+  std::optional<std::array<std::array<double, 3>, 3>> shielding_tensor;
+  std::optional<double> shielding_iso;
+  std::optional<double> shielding_aniso;
+  std::optional<double> shielding_asym;
+  std::optional<std::array<std::array<double, 3>, 3>> efg_tensor;
+  std::optional<double> efg_vzz;
+  std::optional<double> efg_asym;
+  std::optional<double> quadrupole_cq_mhz;
+};
+
+/**
+ * @brief Solid-state NMR parameters parsed from e.g. CASTEP `.magres`.
+ */
+struct NmrData {
+  std::string shielding_units{"ppm"};
+  std::string efg_units{"au"};
+  std::vector<NmrAtomData> atoms;
+};
+
+/**
+ * @brief Electronic density of states (total, integrated, and optional site/orbital-projected).
+ */
+struct DosData {
+  int num_spins{1};
+  double fermi_energy_ev{0.0};
+  std::vector<double> energies_ev;
+  /// Total DOS per spin channel: shape [num_spins][nedos].
+  std::vector<std::vector<double>> total_dos;
+  /// Integrated DOS per spin channel: shape [num_spins][nedos].
+  std::vector<std::vector<double>> integrated_dos;
+  int num_ions{0};
+  std::vector<std::string> orbital_labels;
+  /// Dense float32 partial DOS: layout [((ion * num_spins + spin) * num_orbitals + orb) * nedos +
+  /// e].
+  std::vector<float> partial_dos;
+
+  /**
+   * @brief Bounds-checked partial DOS lookup.
+   */
+  [[nodiscard]] float partial(int ion, int spin, int orbital, size_t energy_idx) const;
+};
+
+/**
+ * @brief Parse-time selection filter to bound memory on multi-GB orbital projection files.
+ */
+struct ProjectionFilter {
+  /// Zero-based ion indices to retain (empty retains all ions).
+  std::vector<int> ions;
+  /// Orbital names to retain (e.g. "s", "px", or shell "p" when sum_m=true; empty retains all).
+  std::vector<std::string> orbitals;
+  /// When true, sum m-resolved sub-orbitals into l-shells (s, p, d, f) during parsing.
+  bool sum_m{false};
+};
+
+/**
+ * @brief Compact float32 SoA store for k/band/ion/orbital wave-function projections (e.g. PROCAR).
+ */
+struct ProjectionStore {
+  int num_spins{1};
+  int num_kpoints{0};
+  int num_bands{0};
+  int num_ions{0};
+  int num_orbitals{0};
+  /// Zero-based original ion index for each stored ion slot (size = num_ions).
+  std::vector<int> kept_ions;
+  /// Label for each stored orbital slot (size = num_orbitals).
+  std::vector<std::string> orbital_labels;
+  /// Dense float32 values: layout [(((spin * num_kpoints + k) * num_bands + b) * num_ions + i) *
+  /// num_orbitals + o].
+  std::vector<float> data;
+
+  /**
+   * @brief Bounds-checked projection weight lookup.
+   */
+  [[nodiscard]] float at(int spin, int kpt, int band, int ion, int orbital) const;
+
+  /**
+   * @brief Sum of stored projection weights for a single (spin, kpt, band) state in double
+   * precision.
+   */
+  [[nodiscard]] double stateSum(int spin, int kpt, int band) const;
+
+  /**
+   * @brief Approximate heap size of the dense projection buffer in bytes.
+   */
+  [[nodiscard]] size_t memoryBytes() const noexcept { return data.size() * sizeof(float); }
+};
+
+/**
  * @brief Unified container aggregating all parsed outputs of a calculation directory or file.
  */
 struct CalculationResult {
@@ -179,12 +292,17 @@ struct CalculationResult {
 
   std::vector<math::Vector3<double>> forces_ev_a;
   std::vector<double> mulliken_charges;
+  std::vector<double> hirshfeld_charges;
   std::vector<double> magnetic_moments;
   std::vector<IonicStep> ionic_history;
 
   std::optional<ElectronicBands> bands;
   std::optional<PdosWeights> pdos;
+  std::optional<DosData> dos;
+  std::optional<ProjectionStore> projections;
   std::optional<PhononData> phonons;
+  std::optional<DielectricData> dielectric;
+  std::optional<NmrData> nmr;
   std::vector<core::VolumetricGrid> grids;
   std::vector<ThermoSeries> thermo_runs;
   std::optional<core::Trajectory> trajectory;
@@ -192,7 +310,11 @@ struct CalculationResult {
 
   [[nodiscard]] bool hasBands() const noexcept { return bands.has_value(); }
   [[nodiscard]] bool hasPdos() const noexcept { return pdos.has_value(); }
+  [[nodiscard]] bool hasDos() const noexcept { return dos.has_value(); }
+  [[nodiscard]] bool hasProjections() const noexcept { return projections.has_value(); }
   [[nodiscard]] bool hasPhonons() const noexcept { return phonons.has_value(); }
+  [[nodiscard]] bool hasDielectric() const noexcept { return dielectric.has_value(); }
+  [[nodiscard]] bool hasNmr() const noexcept { return nmr.has_value(); }
   [[nodiscard]] bool hasGrids() const noexcept { return !grids.empty(); }
   [[nodiscard]] bool hasTrajectory() const noexcept { return trajectory.has_value(); }
 

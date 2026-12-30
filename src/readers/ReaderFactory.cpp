@@ -46,6 +46,9 @@ std::string_view sniffFormatFromLine(std::string_view uline) {
   if (uline.contains("NEQUIP") || uline.contains("NEQUIP_ENERGY")) {
     return ".nequip";
   }
+  if (uline.contains("VASP.") || uline.contains("POTCAR:")) {
+    return ".outcar";
+  }
   return "";
 }
 

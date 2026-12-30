@@ -141,6 +141,9 @@ BaseReader *findReaderForFile(const std::string &filename) {
   if (basename == "xdatcar") {
     return ReaderFactory::instance().getReaderForExtension(".xdatcar");
   }
+  if (basename == "outcar" || basename.starts_with("outcar.")) {
+    return ReaderFactory::instance().getReaderForExtension(".outcar");
+  }
   if (isLammpsDumpBasename(filename) || hasLammpsDumpHeader(filename)) {
     return ReaderFactory::instance().getReaderForExtension(".dump");
   }

@@ -41,21 +41,24 @@ public:
    * @brief Parses a single calculation output file using the matching registered parser.
    */
   [[nodiscard]] std::expected<CalculationResult, std::string>
-  parseFile(const std::filesystem::path &path) const;
+  parseFile(const std::filesystem::path &path, const ParseOptions &options = {}) const;
 
   /**
    * @brief Scans a calculation directory and merges all recognized outputs for a seed.
    *
    * When `seed` is non-empty, only files whose stem equals `seed` are parsed (e.g.
    * `mp-149.castep`, `mp-149.bands`, `mp-149.pdos_weights`). When `seed` is empty, all
-   * recognized output files in `dir` are merged in deterministic order (primary `.castep` first).
+   * recognized output files in `dir` are merged in deterministic order (primary `.castep` or
+   * `vasprun.xml` -> `OUTCAR` -> `OSZICAR` -> `DOSCAR` -> `PROCAR` first).
    *
    * @param[in] dir Directory containing calculation output files.
    * @param[in] seed Optional file stem filter.
+   * @param[in] options Optional parse-time filter controls.
    * @return Aggregated CalculationResult on success, or diagnostic error if nothing matched.
    */
   [[nodiscard]] std::expected<CalculationResult, std::string>
-  parseDirectory(const std::filesystem::path &dir, std::string_view seed = {}) const;
+  parseDirectory(const std::filesystem::path &dir, std::string_view seed = {},
+                 const ParseOptions &options = {}) const;
 
   [[nodiscard]] const std::vector<std::unique_ptr<IResultParser>> &parsers() const noexcept {
     return parsers_;

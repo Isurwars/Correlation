@@ -31,6 +31,7 @@ enum class Section : uint8_t {
   Forces,
   Stress,
   Mulliken,
+  Hirshfeld,
 };
 
 struct ParseState {
@@ -42,6 +43,7 @@ struct ParseState {
   std::vector<std::array<double, 3>> stress_rows;
   std::vector<double> mulliken_charges;
   std::vector<double> mulliken_spins;
+  std::vector<double> hirshfeld_charges;
   std::vector<ScfStep> current_scf;
   std::optional<double> final_energy;
   std::optional<double> corrected_energy;
@@ -249,6 +251,31 @@ void parseMullikenLine(std::string_view clean, ParseState &st) {
   }
 }
 
+void parseHirshfeldLine(std::string_view clean, ParseState &state) {
+  if (clean.empty() || clean.contains("======")) {
+    if (!state.hirshfeld_charges.empty()) {
+      state.section = Section::None;
+    }
+    return;
+  }
+  if (clean.contains("Species") || clean.contains("------")) {
+    return;
+  }
+  const auto tokens = splitWhitespace(clean);
+  if (tokens.size() < 3U) {
+    if (!state.hirshfeld_charges.empty()) {
+      state.section = Section::None;
+    }
+    return;
+  }
+  if (tokens[1].empty() || std::isdigit(static_cast<unsigned char>(tokens[1][0])) == 0) {
+    return;
+  }
+  if (const auto chg = parseDoubleToken(tokens[2])) {
+    state.hirshfeld_charges.push_back(*chg);
+  }
+}
+
 void parseMetadataScalars(std::string_view clean, CalculationResult &result) {
   if (clean.find("CASTEP version") != std::string_view::npos) {
     std::string ver(clean);
@@ -325,6 +352,9 @@ void detectSectionStart(std::string_view clean, ParseState &st) {
     st.section = Section::Mulliken;
     st.mulliken_charges.clear();
     st.mulliken_spins.clear();
+  } else if (clean.find("Hirshfeld Analysis") != std::string_view::npos) {
+    st.section = Section::Hirshfeld;
+    st.hirshfeld_charges.clear();
   }
 }
 
@@ -346,6 +376,9 @@ void dispatchActiveSection(std::string_view clean, ParseState &st) {
     return;
   case Section::Mulliken:
     parseMullikenLine(clean, st);
+    return;
+  case Section::Hirshfeld:
+    parseHirshfeldLine(clean, st);
     return;
   }
 }
@@ -380,6 +413,9 @@ void finalizeResult(const ParseState &st, CalculationResult &result) {
   }
   if (!st.mulliken_spins.empty()) {
     result.magnetic_moments = st.mulliken_spins;
+  }
+  if (!st.hirshfeld_charges.empty()) {
+    result.hirshfeld_charges = st.hirshfeld_charges;
   }
 
   if (!st.current_scf.empty() || result.total_energy_ev.has_value()) {

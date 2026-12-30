@@ -70,8 +70,8 @@ TEST(DistributionPostProcessorTests, StructureFactorScalesEffectiveSigma) {
   DistributionPostProcessor::smooth(hist_spatial, "RDF", static_cast<real_t>(0.1));
   DistributionPostProcessor::smooth(hist_sq, "S_q", static_cast<real_t>(0.1));
 
-  // S(Q) smoothing with 2.0x domain scale flattens the peak more than spatial smoothing
-  EXPECT_LT(hist_sq.smoothed_partials["Total"][2], hist_spatial.smoothed_partials["Total"][2]);
+  // S(Q) smoothing with 0.85x domain scale preserves sharper peaks than spatial smoothing
+  EXPECT_GT(hist_sq.smoothed_partials["Total"][2], hist_spatial.smoothed_partials["Total"][2]);
 }
 
 TEST(DistributionPostProcessorTests, MatchesAliasedAndFormattedNamesForScaling) {
@@ -124,8 +124,8 @@ TEST(DistributionPostProcessorTests, CpuAndGpuSqAndXrdUseIdenticalScaling) {
 
   EXPECT_EQ(h_sq_cpu.smoothed_partials["Total"], h_sq_gpu.smoothed_partials["Total"]);
   EXPECT_EQ(h_xrd_cpu.smoothed_partials["Total"], h_xrd_gpu.smoothed_partials["Total"]);
-  EXPECT_LT(h_xrd_cpu.smoothed_partials["Total"][2], h_sq_cpu.smoothed_partials["Total"][2]);
-  EXPECT_LT(h_sq_cpu.smoothed_partials["Total"][2], h_rdf.smoothed_partials["Total"][2]);
+  EXPECT_LT(h_xrd_cpu.smoothed_partials["Total"][2], h_rdf.smoothed_partials["Total"][2]);
+  EXPECT_GT(h_sq_cpu.smoothed_partials["Total"][2], h_rdf.smoothed_partials["Total"][2]);
 }
 
 TEST(DistributionPostProcessorTests, SmoothAllOperatesOnHistogramMap) {

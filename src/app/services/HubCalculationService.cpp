@@ -7,9 +7,11 @@
  */
 
 #include "app/services/HubCalculationService.hpp"
+#include "analysis/thermo/EosWorkflow.hpp"
 #include "analysis/thermo/ThermoAnalyzer.hpp"
 #include "calculators/electronic/BandGapCalculator.hpp"
 #include "calculators/phonon/PhononThermodynamics.hpp"
+#include "calculators/volumetric/WorkFunctionCalculator.hpp"
 #include "core/symmetry/SymmetryService.hpp"
 #include "decks/InputDeckGenerators.hpp"
 #include "results/parsers/ResultParserFactory.hpp"
@@ -87,8 +89,8 @@ namespace {
     return std::to_string(nmodes) + " modes";
   }
   const auto &pt300 = thermo->points.front();
-  return std::to_string(nmodes) + " modes, Cv(300K)=" +
-         formatDouble(pt300.heat_capacity_j_per_mol_k, 1) + " J/mol·K";
+  return std::to_string(nmodes) +
+         " modes, Cv(300K)=" + formatDouble(pt300.heat_capacity_j_per_mol_k, 1) + " J/mol·K";
 }
 
 [[nodiscard]] std::string summarizeThermo(const std::vector<results::ThermoSeries> &runs) {
@@ -96,8 +98,8 @@ namespace {
     return "—";
   }
   const auto &first_run = runs.front();
-  std::string out = std::to_string(runs.size()) + " run(s), " +
-                    std::to_string(first_run.rowCount()) + " rows";
+  std::string out =
+      std::to_string(runs.size()) + " run(s), " + std::to_string(first_run.rowCount()) + " rows";
   const auto stats = analysis::thermo::ThermoAnalyzer::analyzeSeries(first_run, true);
   if (stats.has_value() && !stats->empty()) {
     out += ", eq@" + std::to_string(stats->front().equilibration_index);
@@ -137,8 +139,7 @@ namespace {
 
 } // namespace
 
-HubProjectSummary
-HubCalculationService::summarizeResult(const results::CalculationResult &result) {
+HubProjectSummary HubCalculationService::summarizeResult(const results::CalculationResult &result) {
   HubProjectSummary summary;
   summary.has_result = true;
   summary.origin_label = originToString(result.origin);
@@ -154,8 +155,44 @@ HubCalculationService::summarizeResult(const results::CalculationResult &result)
   if (result.bands.has_value()) {
     summary.band_gap_summary = summarizeBands(result.bands.value());
   }
+  if (result.dos.has_value()) {
+    const auto &dos = *result.dos;
+    summary.dos_summary = std::to_string(dos.energies_ev.size()) + " pts, " +
+                          std::to_string(dos.num_spins) + " spin" +
+                          (dos.num_ions > 0 ? ", " + std::to_string(dos.num_ions) + " ions" : "");
+  }
+  if (result.projections.has_value()) {
+    const auto &proj = *result.projections;
+    const double kilobytes = static_cast<double>(proj.memoryBytes()) / 1024.0;
+    summary.fat_bands_summary =
+        std::to_string(proj.num_kpoints) + "k x " + std::to_string(proj.num_bands) + "b x " +
+        std::to_string(proj.num_ions) + "i (" + formatDouble(kilobytes, 1) + " KB)";
+  }
   if (result.phonons.has_value()) {
     summary.phonon_summary = summarizePhonons(result.phonons.value());
+  }
+  if (result.dielectric.has_value()) {
+    const auto &diel = *result.dielectric;
+    std::string d_str;
+    if (diel.epsilon_electronic.has_value()) {
+      const auto &eps = *diel.epsilon_electronic;
+      const double avg = (eps[0][0] + eps[1][1] + eps[2][2]) / 3.0;
+      d_str = "eps_inf=" + formatDouble(avg, 2);
+    }
+    if (!diel.born_charges.empty()) {
+      if (!d_str.empty()) {
+        d_str += ", ";
+      }
+      d_str += std::to_string(diel.born_charges.size()) +
+               " Z* (ASR=" + formatDouble(diel.bornAcousticSumRuleResidual(), 3) + ")";
+    }
+    if (!d_str.empty()) {
+      summary.dielectric_summary = std::move(d_str);
+    }
+  }
+  if (result.nmr.has_value() && !result.nmr->atoms.empty()) {
+    summary.nmr_summary =
+        std::to_string(result.nmr->atoms.size()) + " sites (" + result.nmr->shielding_units + ")";
   }
   if (!result.thermo_runs.empty()) {
     summary.thermo_summary = summarizeThermo(result.thermo_runs);
@@ -172,8 +209,8 @@ HubCalculationService::loadAndSummarize(const std::filesystem::path &path) {
   }
 
   const auto &factory = results::parsers::ResultParserFactory::instance();
-  auto parsed = std::filesystem::is_directory(path) ? factory.parseDirectory(path)
-                                                    : factory.parseFile(path);
+  auto parsed =
+      std::filesystem::is_directory(path) ? factory.parseDirectory(path) : factory.parseFile(path);
   if (!parsed.has_value()) {
     return std::unexpected(parsed.error());
   }
@@ -224,6 +261,55 @@ HubCalculationService::generateDeck(const core::Cell &cell, const HubDeckRequest
     return std::unexpected(write_res.error());
   }
   return "Wrote " + std::to_string(deck_res->files.size()) + " file(s) to " + output_dir.string();
+}
+
+std::expected<std::string, std::string>
+HubCalculationService::fitEosDirectory(const std::filesystem::path &root_dir, int model_index) {
+  auto model = analysis::thermo::EosModel::BirchMurnaghan3;
+  if (model_index == 1) {
+    model = analysis::thermo::EosModel::Vinet;
+  } else if (model_index == 2) {
+    model = analysis::thermo::EosModel::Murnaghan;
+  }
+  const auto res = analysis::thermo::EosWorkflow::fitDirectory(root_dir, model);
+  if (!res) {
+    return std::unexpected(res.error());
+  }
+  const auto &fit = res->fit;
+  return "V0=" + formatDouble(fit.v0_a3, 2) + " A^3, B0=" + formatDouble(fit.b0_gpa, 1) +
+         " GPa, B0'=" + formatDouble(fit.b0_prime, 2);
+}
+
+std::expected<std::string, std::string>
+HubCalculationService::computeWorkFunction(const std::filesystem::path &potential_path,
+                                           size_t axis) {
+  const auto &factory = results::parsers::ResultParserFactory::instance();
+  const auto parsed = factory.parseFile(potential_path);
+  if (!parsed || parsed->grids.empty()) {
+    return std::unexpected(parsed ? "No volumetric grid in file." : parsed.error());
+  }
+  double efermi = parsed->fermi_energy_ev.value_or(0.0);
+  if (!parsed->fermi_energy_ev.has_value()) {
+    const auto dir = potential_path.parent_path();
+    for (const auto *companion : {"OUTCAR", "vasprun.xml", "DOSCAR"}) {
+      const auto cand = dir / companion;
+      if (std::filesystem::exists(cand)) {
+        if (auto comp = factory.parseFile(cand); comp && comp->fermi_energy_ev.has_value()) {
+          efermi = *comp->fermi_energy_ev;
+          break;
+        }
+      }
+    }
+  }
+  calculators::volumetric::WorkFunctionOptions opts{};
+  opts.axis = axis;
+  const auto wf_res = calculators::volumetric::WorkFunctionCalculator::calculate(
+      parsed->grids.front(), efermi, opts);
+  if (!wf_res) {
+    return std::unexpected(wf_res.error());
+  }
+  return "Phi=" + formatDouble(wf_res->work_function_ev, 3) +
+         " eV (V_vac=" + formatDouble(wf_res->vacuum_level_ev, 2) + " eV)";
 }
 
 } // namespace correlation::app

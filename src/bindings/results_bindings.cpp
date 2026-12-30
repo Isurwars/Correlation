@@ -65,11 +65,10 @@ void bindElectronicAndPhononTypes(const py::module_ &mod) {
       .def_readonly("kpoint_weights", &ElectronicBands::kpoint_weights)
       .def("eigenvalue", &ElectronicBands::eigenvalue)
       .def("eigenvalues_numpy", [](const ElectronicBands &bands) {
-        return py::array_t<double>(
-            {static_cast<py::ssize_t>(bands.num_spins),
-             static_cast<py::ssize_t>(bands.num_kpoints),
-             static_cast<py::ssize_t>(bands.num_bands)},
-            bands.eigenvalues_ev.data());
+        return py::array_t<double>({static_cast<py::ssize_t>(bands.num_spins),
+                                    static_cast<py::ssize_t>(bands.num_kpoints),
+                                    static_cast<py::ssize_t>(bands.num_bands)},
+                                   bands.eigenvalues_ev.data());
       });
 
   py::class_<PdosWeights>(mod, "PdosWeights")
@@ -82,10 +81,8 @@ void bindElectronicAndPhononTypes(const py::module_ &mod) {
       .def("weight", &PdosWeights::weight)
       .def("weights_numpy", [](const PdosWeights &pdos) {
         return py::array_t<double>(
-            {static_cast<py::ssize_t>(pdos.num_spins),
-             static_cast<py::ssize_t>(pdos.num_kpoints),
-             static_cast<py::ssize_t>(pdos.num_bands),
-             static_cast<py::ssize_t>(pdos.num_orbitals)},
+            {static_cast<py::ssize_t>(pdos.num_spins), static_cast<py::ssize_t>(pdos.num_kpoints),
+             static_cast<py::ssize_t>(pdos.num_bands), static_cast<py::ssize_t>(pdos.num_orbitals)},
             pdos.weights.data());
       });
 
@@ -123,40 +120,116 @@ void bindCalculationResult(py::module_ &mod) {
       .def_readonly("stress", &CalculationResult::stress)
       .def_readonly("forces_ev_a", &CalculationResult::forces_ev_a)
       .def_readonly("mulliken_charges", &CalculationResult::mulliken_charges)
+      .def_readonly("hirshfeld_charges", &CalculationResult::hirshfeld_charges)
       .def_readonly("magnetic_moments", &CalculationResult::magnetic_moments)
       .def_readonly("ionic_history", &CalculationResult::ionic_history)
       .def_readonly("bands", &CalculationResult::bands)
       .def_readonly("pdos", &CalculationResult::pdos)
+      .def_readonly("dos", &CalculationResult::dos)
+      .def_readonly("projections", &CalculationResult::projections)
       .def_readonly("phonons", &CalculationResult::phonons)
+      .def_readonly("dielectric", &CalculationResult::dielectric)
+      .def_readonly("nmr", &CalculationResult::nmr)
       .def_readonly("grids", &CalculationResult::grids)
       .def_readonly("thermo_runs", &CalculationResult::thermo_runs)
       .def_readonly("trajectory", &CalculationResult::trajectory)
       .def_readonly("metadata", &CalculationResult::metadata)
       .def("max_force_magnitude", &CalculationResult::maxForceMagnitude);
 
+  py::class_<DielectricData>(mod, "DielectricData")
+      .def_readonly("epsilon_electronic", &DielectricData::epsilon_electronic)
+      .def_readonly("epsilon_ionic", &DielectricData::epsilon_ionic)
+      .def_readonly("epsilon_static", &DielectricData::epsilon_static)
+      .def_readonly("born_charges", &DielectricData::born_charges)
+      .def("born_asr_residual", &DielectricData::bornAcousticSumRuleResidual);
+
+  py::class_<NmrAtomData>(mod, "NmrAtomData")
+      .def_readonly("species", &NmrAtomData::species)
+      .def_readonly("atom_index", &NmrAtomData::atom_index)
+      .def_readonly("shielding_tensor", &NmrAtomData::shielding_tensor)
+      .def_readonly("shielding_iso", &NmrAtomData::shielding_iso)
+      .def_readonly("shielding_aniso", &NmrAtomData::shielding_aniso)
+      .def_readonly("shielding_asym", &NmrAtomData::shielding_asym)
+      .def_readonly("efg_tensor", &NmrAtomData::efg_tensor)
+      .def_readonly("efg_vzz", &NmrAtomData::efg_vzz)
+      .def_readonly("efg_asym", &NmrAtomData::efg_asym)
+      .def_readonly("quadrupole_cq_mhz", &NmrAtomData::quadrupole_cq_mhz);
+
+  py::class_<NmrData>(mod, "NmrData")
+      .def_readonly("shielding_units", &NmrData::shielding_units)
+      .def_readonly("efg_units", &NmrData::efg_units)
+      .def_readonly("atoms", &NmrData::atoms);
+
+  py::class_<DosData>(mod, "DosData")
+      .def_readonly("num_spins", &DosData::num_spins)
+      .def_readonly("fermi_energy_ev", &DosData::fermi_energy_ev)
+      .def_readonly("energies_ev", &DosData::energies_ev)
+      .def_readonly("total_dos", &DosData::total_dos)
+      .def_readonly("integrated_dos", &DosData::integrated_dos)
+      .def_readonly("num_ions", &DosData::num_ions)
+      .def_readonly("orbital_labels", &DosData::orbital_labels)
+      .def("partial", &DosData::partial, py::arg("ion"), py::arg("spin"), py::arg("orbital"),
+           py::arg("energy_idx"));
+
+  py::class_<ProjectionFilter>(mod, "ProjectionFilter")
+      .def(py::init<>())
+      .def_readwrite("ions", &ProjectionFilter::ions)
+      .def_readwrite("orbitals", &ProjectionFilter::orbitals)
+      .def_readwrite("sum_m", &ProjectionFilter::sum_m);
+
+  using parsers::ParseOptions;
+
+  py::class_<ParseOptions>(mod, "ParseOptions")
+      .def(py::init<>())
+      .def_readwrite("projection_filter", &ParseOptions::projection_filter);
+
+  py::class_<ProjectionStore>(mod, "ProjectionStore")
+      .def_readonly("num_spins", &ProjectionStore::num_spins)
+      .def_readonly("num_kpoints", &ProjectionStore::num_kpoints)
+      .def_readonly("num_bands", &ProjectionStore::num_bands)
+      .def_readonly("num_ions", &ProjectionStore::num_ions)
+      .def_readonly("num_orbitals", &ProjectionStore::num_orbitals)
+      .def_readonly("kept_ions", &ProjectionStore::kept_ions)
+      .def_readonly("orbital_labels", &ProjectionStore::orbital_labels)
+      .def("at", &ProjectionStore::at, py::arg("spin"), py::arg("kpt"), py::arg("band"),
+           py::arg("ion"), py::arg("orbital"))
+      .def("state_sum", &ProjectionStore::stateSum, py::arg("spin"), py::arg("kpt"),
+           py::arg("band"))
+      .def("memory_bytes", &ProjectionStore::memoryBytes)
+      .def_property_readonly(
+          "data_view",
+          [](const py::object &self_obj) {
+            const auto &self = self_obj.cast<const ProjectionStore &>();
+            const std::vector<py::ssize_t> shape = {
+                self.num_spins, self.num_kpoints, self.num_bands, self.num_ions, self.num_orbitals};
+            return py::array_t<float>(shape, self.data.data(), self_obj);
+          },
+          "Zero-copy float32 NumPy view of shape (spins, kpoints, bands, ions, orbitals).");
+
   mod.def(
       "parse_calculation_file",
-      [](const std::string &path) {
+      [](const std::string &path, const ParseOptions &options) {
         const py::gil_scoped_release release;
-        auto res = ResultParserFactory::instance().parseFile(path);
+        auto res = ResultParserFactory::instance().parseFile(path, options);
         if (!res) {
           throw std::runtime_error(res.error());
         }
         return std::move(*res);
       },
-      py::arg("path"), "Parse a single DFT/MD calculation output file into a CalculationResult.");
+      py::arg("path"), py::arg("options") = ParseOptions{},
+      "Parse a single DFT/MD calculation output file into a CalculationResult.");
 
   mod.def(
       "parse_calculation_dir",
-      [](const std::string &dir, const std::string &seed) {
+      [](const std::string &dir, const std::string &seed, const ParseOptions &options) {
         const py::gil_scoped_release release;
-        auto res = ResultParserFactory::instance().parseDirectory(dir, seed);
+        auto res = ResultParserFactory::instance().parseDirectory(dir, seed, options);
         if (!res) {
           throw std::runtime_error(res.error());
         }
         return std::move(*res);
       },
-      py::arg("dir"), py::arg("seed") = "",
+      py::arg("dir"), py::arg("seed") = "", py::arg("options") = ParseOptions{},
       "Scan a calculation directory and merge all companion outputs into a CalculationResult.");
 }
 
