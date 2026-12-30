@@ -326,6 +326,10 @@ add_library(correlation_lib STATIC
     calculators/electronic/FatBandAnalyzer.cpp
     calculators/electronic/BandStructureAnalyzer.cpp
     calculators/phonon/PhononThermodynamics.cpp
+    calculators/phonon/InfraredRamanCalculator.cpp
+    simulation/GeometryOptimizer.cpp
+    simulation/MDDriver.cpp
+    simulation/NEBDriver.cpp
     calculators/phonon/PhononSpectrumAnalyzer.cpp
     calculators/phonon/PhononModeAnimator.cpp
     calculators/volumetric/PlanarAverageCalculator.cpp

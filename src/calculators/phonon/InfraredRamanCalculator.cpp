@@ -1,0 +1,119 @@
+/**
+ * @file InfraredRamanCalculator.cpp
+ * @brief Implementation of Born-charge IR intensity and Lorentzian-broadened IR/Raman spectra.
+ * @copyright Copyright © 2013-2026 Isaías Rodríguez (isurwars@gmail.com)
+ * @par License
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+#include "calculators/phonon/InfraredRamanCalculator.hpp"
+
+#include <array>
+#include <cmath>
+#include <numbers>
+#include <vector>
+
+namespace correlation::calculators::phonon {
+
+namespace {
+
+using Mat3 = std::array<std::array<double, 3>, 3>;
+
+[[nodiscard]] std::vector<Mat3> prepareBornCharges(const std::vector<Mat3> &raw, bool enforce_asr) {
+  std::vector<Mat3> born = raw;
+  if (!enforce_asr || born.empty()) {
+    return born;
+  }
+  Mat3 mean{};
+  for (const auto &tensor : born) {
+    for (std::size_t row = 0U; row < 3U; ++row) {
+      for (std::size_t col = 0U; col < 3U; ++col) {
+        mean.at(row).at(col) += tensor.at(row).at(col);
+      }
+    }
+  }
+  const auto inv_n = 1.0 / static_cast<double>(born.size());
+  for (auto &tensor : born) {
+    for (std::size_t row = 0U; row < 3U; ++row) {
+      for (std::size_t col = 0U; col < 3U; ++col) {
+        tensor.at(row).at(col) -= mean.at(row).at(col) * inv_n;
+      }
+    }
+  }
+  return born;
+}
+
+[[nodiscard]] double computeModeIrIntensity(const results::PhononMode &mode,
+                                            const std::vector<Mat3> &born,
+                                            std::span<const double> masses) noexcept {
+  if (mode.eigenvectors.size() != born.size() || masses.size() != born.size()) {
+    return mode.ir_intensity.value_or(0.0);
+  }
+  std::array<double, 3> dipole{0.0, 0.0, 0.0};
+  for (std::size_t atom = 0U; atom < born.size(); ++atom) {
+    const double inv_sqrt_m = masses[atom] > 0.0 ? 1.0 / std::sqrt(masses[atom]) : 0.0;
+    const auto &evec = mode.eigenvectors[atom];
+    for (std::size_t alpha = 0U; alpha < 3U; ++alpha) {
+      for (std::size_t beta = 0U; beta < 3U; ++beta) {
+        dipole.at(alpha) += born[atom].at(alpha).at(beta) * evec.at(beta).real() * inv_sqrt_m;
+      }
+    }
+  }
+  return dipole[0] * dipole[0] + dipole[1] * dipole[1] + dipole[2] * dipole[2];
+}
+
+void addLorentzianPeak(double center_cm1, double intensity, double half_gamma,
+                       const std::vector<double> &grid, std::vector<double> &spectrum) noexcept {
+  if (intensity <= 0.0 || center_cm1 <= 0.0) {
+    return;
+  }
+  const double pref = (intensity * half_gamma) / std::numbers::pi;
+  const double hg2 = half_gamma * half_gamma;
+  for (std::size_t idx = 0U; idx < grid.size(); ++idx) {
+    const double diff = grid[idx] - center_cm1;
+    spectrum[idx] += pref / (diff * diff + hg2);
+  }
+}
+
+} // namespace
+
+std::expected<VibrationalSpectrumResult, std::string> InfraredRamanCalculator::calculate(
+    const results::PhononData &phonons, const results::DielectricData &dielectric,
+    std::span<const double> atomic_masses_da, const VibrationalSpectrumOptions &options) {
+  if (phonons.modes_by_qpoint.empty() || phonons.modes_by_qpoint.front().empty()) {
+    return std::unexpected("InfraredRamanCalculator: PhononData contains no Gamma-point modes.");
+  }
+  if (options.fwhm_cm1 <= 0.0 || options.freq_max_cm1 <= options.freq_min_cm1 ||
+      options.num_points < 2U) {
+    return std::unexpected("InfraredRamanCalculator: invalid frequency grid or FWHM.");
+  }
+
+  const auto &gamma_modes = phonons.modes_by_qpoint.front();
+  const auto born = prepareBornCharges(dielectric.born_charges, options.enforce_acoustic_sum_rule);
+
+  VibrationalSpectrumResult out{};
+  out.frequencies_cm1.resize(options.num_points);
+  const double step =
+      (options.freq_max_cm1 - options.freq_min_cm1) / static_cast<double>(options.num_points - 1U);
+  for (std::size_t idx = 0U; idx < options.num_points; ++idx) {
+    out.frequencies_cm1[idx] = options.freq_min_cm1 + static_cast<double>(idx) * step;
+  }
+  out.ir_spectrum.assign(options.num_points, 0.0);
+  out.raman_spectrum.assign(options.num_points, 0.0);
+
+  const double half_gamma = 0.5 * options.fwhm_cm1;
+  for (const auto &mode : gamma_modes) {
+    const double ir_val = !born.empty() ? computeModeIrIntensity(mode, born, atomic_masses_da)
+                                        : mode.ir_intensity.value_or(0.0);
+    const double raman_val = mode.raman_activity.value_or(0.0);
+    out.mode_frequencies_cm1.push_back(mode.frequency_cm1);
+    out.ir_intensities.push_back(ir_val);
+    out.raman_activities.push_back(raman_val);
+    addLorentzianPeak(mode.frequency_cm1, ir_val, half_gamma, out.frequencies_cm1, out.ir_spectrum);
+    addLorentzianPeak(mode.frequency_cm1, raman_val, half_gamma, out.frequencies_cm1,
+                      out.raman_spectrum);
+  }
+  return out;
+}
+
+} // namespace correlation::calculators::phonon

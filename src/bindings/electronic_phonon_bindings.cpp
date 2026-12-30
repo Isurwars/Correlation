@@ -13,6 +13,7 @@
 #include "calculators/electronic/BandStructureAnalyzer.hpp"
 #include "calculators/electronic/DosAnalyzer.hpp"
 #include "calculators/electronic/FatBandAnalyzer.hpp"
+#include "calculators/phonon/InfraredRamanCalculator.hpp"
 #include "calculators/phonon/PhononModeAnimator.hpp"
 #include "calculators/phonon/PhononSpectrumAnalyzer.hpp"
 #include "calculators/phonon/PhononThermodynamics.hpp"
@@ -138,8 +139,9 @@ void bindElectronicAnalyzers(const py::module_ &mod) {
           py::arg("kpath") = nullptr, py::arg("pdos") = nullptr)
       .def_static(
           "effective_mass",
-          [](const BandStructureData &bs, int spin, int band_idx, int kpt_idx) {
-            auto res = BandStructureAnalyzer::effectiveMass(bs, spin, band_idx, kpt_idx);
+          [](const BandStructureData &band_structure, int spin, int band_idx, int kpt_idx) {
+            auto res =
+                BandStructureAnalyzer::effectiveMass(band_structure, spin, band_idx, kpt_idx);
             if (!res) {
               throw std::runtime_error(res.error());
             }
@@ -225,11 +227,49 @@ void bindPhononAnalyzers(const py::module_ &mod) {
             return std::move(*res);
           },
           py::arg("cell"), py::arg("phonons"), py::arg("settings") = ModeAnimationSettings{});
+
+  py::class_<VibrationalSpectrumOptions>(mod, "VibrationalSpectrumOptions")
+      .def(py::init<>())
+      .def_readwrite("fwhm_cm1", &VibrationalSpectrumOptions::fwhm_cm1)
+      .def_readwrite("freq_min_cm1", &VibrationalSpectrumOptions::freq_min_cm1)
+      .def_readwrite("freq_max_cm1", &VibrationalSpectrumOptions::freq_max_cm1)
+      .def_readwrite("num_points", &VibrationalSpectrumOptions::num_points)
+      .def_readwrite("enforce_acoustic_sum_rule",
+                     &VibrationalSpectrumOptions::enforce_acoustic_sum_rule);
+
+  py::class_<VibrationalSpectrumResult>(mod, "VibrationalSpectrumResult")
+      .def_readonly("mode_frequencies_cm1", &VibrationalSpectrumResult::mode_frequencies_cm1)
+      .def_readonly("ir_intensities", &VibrationalSpectrumResult::ir_intensities)
+      .def_readonly("raman_activities", &VibrationalSpectrumResult::raman_activities)
+      .def_readonly("frequencies_cm1", &VibrationalSpectrumResult::frequencies_cm1)
+      .def_readonly("ir_spectrum", &VibrationalSpectrumResult::ir_spectrum)
+      .def_readonly("raman_spectrum", &VibrationalSpectrumResult::raman_spectrum);
+
+  py::class_<InfraredRamanCalculator>(mod, "InfraredRamanCalculator")
+      .def_static(
+          "calculate",
+          [](const correlation::results::PhononData &phonons,
+             const correlation::results::DielectricData &dielectric,
+             const std::vector<double> &atomic_masses_da,
+             const VibrationalSpectrumOptions &options) {
+            std::expected<VibrationalSpectrumResult, std::string> res;
+            {
+              const py::gil_scoped_release release;
+              res = InfraredRamanCalculator::calculate(phonons, dielectric, atomic_masses_da,
+                                                       options);
+            }
+            if (!res) {
+              throw std::runtime_error(res.error());
+            }
+            return std::move(*res);
+          },
+          py::arg("phonons"), py::arg("dielectric"), py::arg("atomic_masses_da"),
+          py::arg("options") = VibrationalSpectrumOptions{});
 }
 
 } // namespace
 
-void init_electronic_phonon(pybind11::module_ &mod) {
+void init_electronic_phonon(const pybind11::module_ &mod) {
   bindElectronicAnalyzers(mod);
   bindPhononAnalyzers(mod);
 

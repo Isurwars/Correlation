@@ -13,15 +13,16 @@
  */
 
 #include "analysis_bindings.hpp"
+#include "builders_decks_bindings.hpp"
 #include "calculator_bindings.hpp"
 #include "core_bindings.hpp"
+#include "electronic_phonon_bindings.hpp"
 #include "io_bindings.hpp"
 #include "math_bindings.hpp"
 #include "mlip_bindings.hpp"
-#include "builders_decks_bindings.hpp"
-#include "electronic_phonon_bindings.hpp"
 #include "pipeline_bindings.hpp"
 #include "results_bindings.hpp"
+#include "simulation_bindings.hpp"
 #include "symmetry_bindings.hpp"
 #include "thermo_bindings.hpp"
 #include "volumetric_bindings.hpp"
@@ -56,4 +57,5 @@ PYBIND11_MODULE(_correlation, mod) {
   init_builders_decks(mod);
   init_volumetric(mod);
   init_thermo(mod);
+  init_simulation(mod);
 }

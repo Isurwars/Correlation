@@ -107,6 +107,8 @@ add_executable(correlation_unit_tests
     unit/calculators/MLIPCalculatorTests.cpp
     unit/calculators/EliashbergCalculatorTests.cpp
     unit/calculators/FrozenPhononCalculatorTests.cpp
+    unit/calculators/InfraredRamanCalculatorTests.cpp
+    unit/simulation/SimulationDriversTests.cpp
     unit/calculators/SpinChargeCorrelationTests.cpp
     unit/calculators/LDOSPostProcessorTests.cpp
     unit/calculators/TDOSCalculatorTests.cpp

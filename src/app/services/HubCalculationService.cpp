@@ -10,6 +10,7 @@
 #include "analysis/thermo/EosWorkflow.hpp"
 #include "analysis/thermo/ThermoAnalyzer.hpp"
 #include "calculators/electronic/BandGapCalculator.hpp"
+#include "calculators/phonon/InfraredRamanCalculator.hpp"
 #include "calculators/phonon/PhononThermodynamics.hpp"
 #include "calculators/volumetric/WorkFunctionCalculator.hpp"
 #include "core/symmetry/SymmetryService.hpp"
@@ -93,6 +94,41 @@ namespace {
          " modes, Cv(300K)=" + formatDouble(pt300.heat_capacity_j_per_mol_k, 1) + " J/mol·K";
 }
 
+[[nodiscard]] std::string summarizeDielectric(const results::DielectricData &diel,
+                                              const std::optional<results::PhononData> &phonons) {
+  std::string out;
+  if (diel.epsilon_electronic.has_value()) {
+    const auto &eps = *diel.epsilon_electronic;
+    const double avg = (eps[0][0] + eps[1][1] + eps[2][2]) / 3.0;
+    out = "eps_inf=" + formatDouble(avg, 2);
+  }
+  if (diel.born_charges.empty()) {
+    return out;
+  }
+  if (!out.empty()) {
+    out += ", ";
+  }
+  out += std::to_string(diel.born_charges.size()) +
+         " Z* (ASR=" + formatDouble(diel.bornAcousticSumRuleResidual(), 3) + ")";
+  if (!phonons.has_value()) {
+    return out;
+  }
+  const std::vector<double> unit_masses(diel.born_charges.size(), 1.0);
+  const auto ir_res =
+      calculators::phonon::InfraredRamanCalculator::calculate(*phonons, diel, unit_masses);
+  if (!ir_res.has_value()) {
+    return out;
+  }
+  size_t ir_active = 0U;
+  for (const double intensity : ir_res->ir_intensities) {
+    if (intensity > 1e-3) {
+      ++ir_active;
+    }
+  }
+  out += ", " + std::to_string(ir_active) + " IR-active";
+  return out;
+}
+
 [[nodiscard]] std::string summarizeThermo(const std::vector<results::ThermoSeries> &runs) {
   if (runs.empty()) {
     return "—";
@@ -172,21 +208,8 @@ HubProjectSummary HubCalculationService::summarizeResult(const results::Calculat
     summary.phonon_summary = summarizePhonons(result.phonons.value());
   }
   if (result.dielectric.has_value()) {
-    const auto &diel = *result.dielectric;
-    std::string d_str;
-    if (diel.epsilon_electronic.has_value()) {
-      const auto &eps = *diel.epsilon_electronic;
-      const double avg = (eps[0][0] + eps[1][1] + eps[2][2]) / 3.0;
-      d_str = "eps_inf=" + formatDouble(avg, 2);
-    }
-    if (!diel.born_charges.empty()) {
-      if (!d_str.empty()) {
-        d_str += ", ";
-      }
-      d_str += std::to_string(diel.born_charges.size()) +
-               " Z* (ASR=" + formatDouble(diel.bornAcousticSumRuleResidual(), 3) + ")";
-    }
-    if (!d_str.empty()) {
+    if (std::string d_str = summarizeDielectric(*result.dielectric, result.phonons);
+        !d_str.empty()) {
       summary.dielectric_summary = std::move(d_str);
     }
   }

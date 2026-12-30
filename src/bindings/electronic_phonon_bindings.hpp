@@ -10,4 +10,4 @@
 
 #include <pybind11/pybind11.h>
 
-void init_electronic_phonon(pybind11::module_ &mod);
+void init_electronic_phonon(const pybind11::module_ &mod);
