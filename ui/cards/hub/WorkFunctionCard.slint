@@ -1,0 +1,50 @@
+// Correlation - Liquid and Amorphous Solid Analysis Tool
+// Copyright © 2013-2026 Isaías Rodríguez (isurwars@gmail.com)
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import {
+    FilledButton,
+    MaterialPalette,
+    MaterialStyleMetrics,
+    MaterialTypography,
+    MaterialText,
+    OutlinedCard,
+} from "../../material/material.slint";
+
+export component WorkFunctionCard inherits OutlinedCard {
+    in property <string> work_function_summary: "—";
+    in property <bool> is_loading: false;
+    callback compute_work_function();
+
+    VerticalLayout {
+        padding: MaterialStyleMetrics.padding_10;
+        spacing: MaterialStyleMetrics.spacing_6;
+
+        MaterialText {
+            text: "Slab Work Function";
+            style: MaterialTypography.title_small;
+            color: MaterialPalette.on_surface;
+        }
+
+        FilledButton {
+            text: "Compute Work Function...";
+            tooltip: "Pick a LOCPOT, .pot_fmt, or .cube volumetric potential grid.";
+            enabled: !root.is_loading;
+            clicked => { root.compute_work_function(); }
+        }
+
+        HorizontalLayout {
+            alignment: space-between;
+            MaterialText {
+                text: "Phi / V_vac";
+                style: MaterialTypography.body_small;
+                color: MaterialPalette.on_surface_variant;
+            }
+            MaterialText {
+                text: root.work_function_summary;
+                style: MaterialTypography.label_medium;
+                color: MaterialPalette.on_surface;
+            }
+        }
+    }
+}

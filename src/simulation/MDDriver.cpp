@@ -152,6 +152,23 @@ void applyNoseHooverStep(const std::vector<double> &masses, const MDOptions &opt
   nh_xi += half_dt * (2.0 * (ke_after - target_ke) / q_mass);
 }
 
+void scaleCellIsotropically(double scale, core::Cell &cell, std::vector<double> &positions) {
+  const auto &lat = cell.latticeVectors();
+  const auto scale_r = static_cast<real_t>(scale);
+  core::Cell scaled(lat[0] * scale_r, lat[1] * scale_r, lat[2] * scale_r);
+  const auto &atoms = cell.atoms();
+  for (std::size_t idx = 0U; idx < atoms.size(); ++idx) {
+    positions[idx * 3U + 0U] *= scale;
+    positions[idx * 3U + 1U] *= scale;
+    positions[idx * 3U + 2U] *= scale;
+    scaled.addAtom(atoms[idx].element().symbol, {static_cast<real_t>(positions[idx * 3U + 0U]),
+                                                 static_cast<real_t>(positions[idx * 3U + 1U]),
+                                                 static_cast<real_t>(positions[idx * 3U + 2U])});
+  }
+  scaled.properties() = cell.properties();
+  cell = std::move(scaled);
+}
+
 void applyBerendsenBarostat(const mlip::MLIPOutput &out, double kinetic_ev, const MDOptions &opts,
                             core::Cell &cell, std::vector<double> &positions) {
   const auto vol = static_cast<double>(cell.volume());
@@ -166,24 +183,37 @@ void applyBerendsenBarostat(const mlip::MLIPOutput &out, double kinetic_ev, cons
   const double mu_cubed = 1.0 - (opts.timestep_fs / opts.barostat_tau_fs) *
                                     opts.compressibility_inv_gpa * (opts.pressure_gpa - inst_p);
   const double scale = std::cbrt(std::clamp(mu_cubed, 0.94, 1.06));
+  scaleCellIsotropically(scale, cell, positions);
+}
 
-  const auto &lat = cell.latticeVectors();
-  const auto scale_r = static_cast<real_t>(scale);
-  const math::Vector3<real_t> vec_a = lat[0] * scale_r;
-  const math::Vector3<real_t> vec_b = lat[1] * scale_r;
-  const math::Vector3<real_t> vec_c = lat[2] * scale_r;
-  core::Cell scaled(vec_a, vec_b, vec_c);
-  const auto &atoms = cell.atoms();
-  for (std::size_t idx = 0U; idx < atoms.size(); ++idx) {
-    positions[idx * 3U + 0U] *= scale;
-    positions[idx * 3U + 1U] *= scale;
-    positions[idx * 3U + 2U] *= scale;
-    scaled.addAtom(atoms[idx].element().symbol, {static_cast<real_t>(positions[idx * 3U + 0U]),
-                                                 static_cast<real_t>(positions[idx * 3U + 1U]),
-                                                 static_cast<real_t>(positions[idx * 3U + 2U])});
+void applyMtkBarostat(const mlip::MLIPOutput &out, double kinetic_ev, std::size_t natoms,
+                      const MDOptions &opts, double nh_xi, double &barostat_vel, core::Cell &cell,
+                      std::vector<double> &positions, std::vector<double> &velocities) {
+  const auto vol = static_cast<double>(cell.volume());
+  if (vol <= 0.0 || opts.barostat_tau_fs <= 0.0) {
+    return;
   }
-  scaled.properties() = cell.properties();
-  cell = std::move(scaled);
+  const double dof = natoms > 1U ? static_cast<double>(3U * natoms - 3U) : 3.0;
+  const double kbt = K_BOLTZMANN_EV_K * std::max(opts.temperature_k, 1.0);
+  const double w_mass =
+      std::max(1e-4, (dof + 3.0) * kbt * opts.barostat_tau_fs * opts.barostat_tau_fs);
+
+  const auto &stress = out.stress;
+  const double virial_p =
+      -static_cast<double>(stress[0][0] + stress[1][1] + stress[2][2]) * K_EV_A3_TO_GPA / 3.0;
+  const double kinetic_p = (2.0 * kinetic_ev / (3.0 * vol)) * K_EV_A3_TO_GPA;
+  const double delta_p_ev_a3 = (virial_p + kinetic_p - opts.pressure_gpa) / K_EV_A3_TO_GPA;
+
+  const double mtk_force = 3.0 * vol * delta_p_ev_a3 + (6.0 * kinetic_ev / dof);
+  barostat_vel = (barostat_vel + opts.timestep_fs * (mtk_force / w_mass)) *
+                 std::exp(-nh_xi * opts.timestep_fs);
+  const double d_eps = std::clamp(barostat_vel * opts.timestep_fs, -0.02, 0.02);
+  const double scale = std::exp(d_eps);
+  scaleCellIsotropically(scale, cell, positions);
+  const double vel_scale = std::exp(-(1.0 + 3.0 / dof) * d_eps);
+  for (double &vel_comp : velocities) {
+    vel_comp *= vel_scale;
+  }
 }
 
 void halfKickVelocities(const mlip::MLIPOutput &out, const std::vector<double> &masses,
@@ -218,15 +248,16 @@ void loadInitialVelocities(const core::Cell &initial_cell, const std::vector<dou
 
 void advanceMdStep(const mlip::MLIPInterface &model, const std::vector<double> &masses,
                    const MDOptions &options, double half_dt, std::mt19937_64 &rng, double &nh_xi,
-                   std::vector<double> &positions, std::vector<double> &velocities,
-                   core::Cell &cell, mlip::MLIPOutput &out) {
+                   double &barostat_vel, std::vector<double> &positions,
+                   std::vector<double> &velocities, core::Cell &cell, mlip::MLIPOutput &out) {
   halfKickVelocities(out, masses, half_dt, velocities);
   for (std::size_t idx = 0U; idx < positions.size(); ++idx) {
     positions[idx] += half_dt * velocities[idx];
   }
   if (options.ensemble == MDEnsemble::NVTLangevin || options.ensemble == MDEnsemble::NPTBerendsen) {
     applyLangevinStep(masses, options, rng, velocities);
-  } else if (options.ensemble == MDEnsemble::NVTNoseHoover) {
+  } else if (options.ensemble == MDEnsemble::NVTNoseHoover ||
+             options.ensemble == MDEnsemble::NPTMTK) {
     applyNoseHooverStep(masses, options, nh_xi, velocities);
   }
   for (std::size_t idx = 0U; idx < positions.size(); ++idx) {
@@ -239,6 +270,12 @@ void advanceMdStep(const mlip::MLIPInterface &model, const std::vector<double> &
   if (options.ensemble == MDEnsemble::NPTBerendsen) {
     const double ekin_now = computeKineticEnergyEv(velocities, masses);
     applyBerendsenBarostat(out, ekin_now, options, cell, positions);
+    writeStateToCell(positions, velocities, cell);
+    out = model.evaluate(cell);
+  } else if (options.ensemble == MDEnsemble::NPTMTK) {
+    const double ekin_now = computeKineticEnergyEv(velocities, masses);
+    applyMtkBarostat(out, ekin_now, masses.size(), options, nh_xi, barostat_vel, cell, positions,
+                     velocities);
     writeStateToCell(positions, velocities, cell);
     out = model.evaluate(cell);
   } else {
@@ -274,6 +311,7 @@ std::expected<MDResult, std::string> MDDriver::run(const core::Cell &initial_cel
   const int stride = std::max(1, options.trajectory_stride);
   const double half_dt = 0.5 * options.timestep_fs;
   double nh_xi = 0.0;
+  double barostat_vel = 0.0;
 
   mlip::MLIPOutput out = model.evaluate(cell);
   double initial_total_e = 0.0;
@@ -313,7 +351,8 @@ std::expected<MDResult, std::string> MDDriver::run(const core::Cell &initial_cel
       break;
     }
 
-    advanceMdStep(model, masses, options, half_dt, rng, nh_xi, positions, velocities, cell, out);
+    advanceMdStep(model, masses, options, half_dt, rng, nh_xi, barostat_vel, positions, velocities,
+                  cell, out);
   }
 
   const auto n_samples = static_cast<double>(options.num_steps + 1);

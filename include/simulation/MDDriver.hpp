@@ -27,7 +27,8 @@ enum class MDEnsemble : std::uint8_t {
   NVE,           ///< Microcanonical Velocity-Verlet.
   NVTLangevin,   ///< Canonical BAOAB Langevin thermostat.
   NVTNoseHoover, ///< Canonical Nosé-Hoover thermostat.
-  NPTBerendsen   ///< Isothermal-isobaric Langevin + Berendsen isotropic barostat.
+  NPTBerendsen,  ///< Isothermal-isobaric Langevin + Berendsen isotropic barostat.
+  NPTMTK         ///< Isothermal-isobaric Martyna-Tobias-Klein (MTK) Nosé-Hoover barostat.
 };
 
 /**

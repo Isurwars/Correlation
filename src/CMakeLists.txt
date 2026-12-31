@@ -169,6 +169,7 @@ set(WRITERS_SOURCES
     writers/FileWriter.cpp
     writers/MeshExporter.cpp
     writers/CubeWriter.cpp
+    writers/PhonopyExporter.cpp
     writers/WriterFactory.cpp
     writers/structure/StructureWriterFactory.cpp
     writers/structure/PoscarWriter.cpp
@@ -307,6 +308,7 @@ add_library(correlation_lib STATIC
     results/parsers/ResultParserFactory.cpp
     results/parsers/CastepOutputParser.cpp
     results/parsers/CastepBandsParser.cpp
+    results/parsers/CastepBinaryParsers.cpp
     results/parsers/CastepPdosParser.cpp
     results/parsers/CastepPhononParser.cpp
     results/parsers/CastepDensityReader.cpp
@@ -325,6 +327,7 @@ add_library(correlation_lib STATIC
     calculators/electronic/DosAnalyzer.cpp
     calculators/electronic/FatBandAnalyzer.cpp
     calculators/electronic/BandStructureAnalyzer.cpp
+    calculators/electronic/OpticalPropertiesCalculator.cpp
     calculators/phonon/PhononThermodynamics.cpp
     calculators/phonon/InfraredRamanCalculator.cpp
     simulation/GeometryOptimizer.cpp

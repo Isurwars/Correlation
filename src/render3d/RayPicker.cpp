@@ -160,4 +160,87 @@ CameraHudMetrics computeCameraHudMetrics(const Camera3D &camera, float viewport_
   return metrics;
 }
 
+std::optional<std::array<float, 2>>
+projectWorldToViewport(const Camera3D &camera, const math::Vector3<float> &world_pos) noexcept {
+  const CameraBasis basis = buildCameraBasis(camera);
+  const math::Vector3<float> rel = world_pos - basis.eye;
+  const float depth = math::dot(rel, basis.forward);
+  if (!camera.isOrthographic() && depth <= 1e-4F) {
+    return std::nullopt;
+  }
+  const float cam_x = math::dot(rel, basis.right);
+  const float cam_y = math::dot(rel, basis.up);
+
+  float ndc_x = 0.0F;
+  float ndc_y = 0.0F;
+  if (camera.isOrthographic()) {
+    ndc_x = cam_x / basis.half_width;
+    ndc_y = cam_y / basis.half_height;
+  } else {
+    const float scale = camera.distance() / depth;
+    ndc_x = (cam_x * scale) / basis.half_width;
+    ndc_y = (cam_y * scale) / basis.half_height;
+  }
+  return std::array<float, 2>{0.5F * (ndc_x + 1.0F), 0.5F * (1.0F - ndc_y)};
+}
+
+namespace {
+
+[[nodiscard]] bool pointInPolygon(const std::array<float, 2> &pt,
+                                  std::span<const std::array<float, 2>> poly) noexcept {
+  bool inside = false;
+  const std::size_t n_verts = poly.size();
+  for (std::size_t curr = 0U, prev = n_verts - 1U; curr < n_verts; prev = curr++) {
+    const float yi = poly[curr][1];
+    const float yj = poly[prev][1];
+    const float xi = poly[curr][0];
+    const float xj = poly[prev][0];
+    const bool crosses = ((yi > pt[1]) != (yj > pt[1]));
+    if (crosses) {
+      const float x_int = ((xj - xi) * (pt[1] - yi) / (yj - yi)) + xi;
+      if (pt[0] < x_int) {
+        inside = !inside;
+      }
+    }
+  }
+  return inside;
+}
+
+} // namespace
+
+std::vector<std::size_t> pickAtomsInLasso(const Camera3D &camera, const Scene3D &scene,
+                                          std::span<const std::array<float, 2>> polygon_norm) {
+  std::vector<std::size_t> hits;
+  if (polygon_norm.size() < 3U) {
+    return hits;
+  }
+  const auto &atoms = scene.atoms();
+  for (std::size_t idx = 0U; idx < atoms.size(); ++idx) {
+    if (atoms[idx].dim_factor <= 0.0F && atoms[idx].halo_color.a == 0) {
+      continue;
+    }
+    const auto proj = projectWorldToViewport(camera, atoms[idx].position);
+    if (proj.has_value() && pointInPolygon(proj.value(), polygon_norm)) {
+      hits.push_back(idx);
+    }
+  }
+  return hits;
+}
+
+std::vector<std::size_t> pickAtomsInBox(const Camera3D &camera, const Scene3D &scene,
+                                        std::array<float, 2> corner_a,
+                                        std::array<float, 2> corner_b) {
+  const float min_x = std::min(corner_a[0], corner_b[0]);
+  const float max_x = std::max(corner_a[0], corner_b[0]);
+  const float min_y = std::min(corner_a[1], corner_b[1]);
+  const float max_y = std::max(corner_a[1], corner_b[1]);
+  const std::array<std::array<float, 2>, 4> box = {
+      std::array<float, 2>{min_x, min_y},
+      std::array<float, 2>{max_x, min_y},
+      std::array<float, 2>{max_x, max_y},
+      std::array<float, 2>{min_x, max_y},
+  };
+  return pickAtomsInLasso(camera, scene, box);
+}
+
 } // namespace correlation::render3d

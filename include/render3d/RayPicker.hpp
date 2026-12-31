@@ -14,7 +14,9 @@
 #include <array>
 #include <cstddef>
 #include <optional>
+#include <span>
 #include <string>
+#include <vector>
 
 namespace correlation::render3d {
 
@@ -49,5 +51,27 @@ struct CameraHudMetrics {
  */
 [[nodiscard]] CameraHudMetrics computeCameraHudMetrics(const Camera3D &camera,
                                                        float viewport_height_px);
+
+/**
+ * @brief Projects a 3D world position onto normalized viewport coordinates in [0, 1] x [0, 1].
+ * @return Normalized (x, y) if in front of the camera, or std::nullopt if behind the camera.
+ */
+[[nodiscard]] std::optional<std::array<float, 2>>
+projectWorldToViewport(const Camera3D &camera, const math::Vector3<float> &world_pos) noexcept;
+
+/**
+ * @brief Selects all visible atoms whose projected 2D centers lie inside a closed viewport lasso.
+ * @param[in] polygon_norm Ordered normalized [0, 1]^2 polygon vertices (>= 3 vertices).
+ */
+[[nodiscard]] std::vector<std::size_t>
+pickAtomsInLasso(const Camera3D &camera, const Scene3D &scene,
+                 std::span<const std::array<float, 2>> polygon_norm);
+
+/**
+ * @brief Selects all visible atoms whose projected 2D centers lie inside a viewport rectangle.
+ */
+[[nodiscard]] std::vector<std::size_t> pickAtomsInBox(const Camera3D &camera, const Scene3D &scene,
+                                                      std::array<float, 2> corner_a,
+                                                      std::array<float, 2> corner_b);
 
 } // namespace correlation::render3d

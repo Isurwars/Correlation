@@ -10,6 +10,7 @@
 
 #include "analysis/AnalysisTypes.hpp"
 #include "core/Cell.hpp"
+#include "core/Trajectory.hpp"
 #include "render3d/ElementColors.hpp"
 #include <array>
 #include <memory>
@@ -99,6 +100,20 @@ struct ViewportAnnotation {
   std::string text;
   RgbaColor color{.r = 240, .g = 240, .b = 240, .a = 255};
   bool screen_space{false};
+};
+
+/**
+ * @struct ColorLegendOverlay
+ * @brief Screen-space color bar legend metadata for property-colored 3D viewports.
+ */
+struct ColorLegendOverlay {
+  bool visible{false};
+  std::string title;
+  std::string min_label{"0.0"};
+  std::string max_label{"1.0"};
+  RgbaColor low_color{.r = 68, .g = 1, .b = 84, .a = 255};
+  RgbaColor mid_color{.r = 33, .g = 145, .b = 140, .a = 255};
+  RgbaColor high_color{.r = 253, .g = 231, .b = 37, .a = 255};
 };
 
 /**
@@ -503,7 +518,7 @@ public:
    */
   void applyPropertyOverrides(const core::Cell &cell);
 
-  /** @name 3D Viewport Annotations */
+  /** @name 3D Viewport Annotations, Trajectory Lines & Legend */
   ///@{
   void addAnnotation(ViewportAnnotation annotation) {
     annotations_.push_back(std::move(annotation));
@@ -512,6 +527,13 @@ public:
   [[nodiscard]] const std::vector<ViewportAnnotation> &annotations() const noexcept {
     return annotations_;
   }
+  void addAtomLabels(const core::Cell &cell, std::span<const std::size_t> atom_indices);
+  void addTrajectoryLines(const core::Trajectory &trajectory,
+                          std::span<const std::size_t> atom_indices, std::size_t max_frames = 200U,
+                          RgbaColor color = {.r = 255, .g = 196, .b = 64, .a = 220},
+                          bool unwrap_pbc = true);
+  void setColorLegend(ColorLegendOverlay legend) { color_legend_ = std::move(legend); }
+  [[nodiscard]] const ColorLegendOverlay &colorLegend() const noexcept { return color_legend_; }
   ///@}
 
 private:
@@ -523,6 +545,7 @@ private:
   std::vector<MeshInstance> meshes_;
   std::vector<ArrowInstance> arrows_;
   std::vector<ViewportAnnotation> annotations_;
+  ColorLegendOverlay color_legend_{};
   SlicePlaneConfig slice_plane_;
   math::Vector3<float> bounds_min_{0.0F, 0.0F, 0.0F};
   math::Vector3<float> bounds_max_{0.0F, 0.0F, 0.0F};

@@ -9,6 +9,7 @@
 #include "results/parsers/ResultParserFactory.hpp"
 
 #include "results/parsers/CastepBandsParser.hpp"
+#include "results/parsers/CastepBinaryParsers.hpp"
 #include "results/parsers/CastepDensityReader.hpp"
 #include "results/parsers/CastepGeomParser.hpp"
 #include "results/parsers/CastepMagresParser.hpp"
@@ -76,6 +77,8 @@ ResultParserFactory::ResultParserFactory() {
   registerParser(std::make_unique<CastepOutputParser>());
   registerParser(std::make_unique<CastepBandsParser>());
   registerParser(std::make_unique<CastepPdosParser>());
+  registerParser(std::make_unique<CastepPdosBinParser>());
+  registerParser(std::make_unique<CastepElnesBinParser>());
   registerParser(std::make_unique<CastepPhononParser>());
   registerParser(std::make_unique<CastepDensityReader>());
   registerParser(std::make_unique<CastepGeomParser>());

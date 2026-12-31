@@ -1,0 +1,50 @@
+// Correlation - Liquid and Amorphous Solid Analysis Tool
+// Copyright © 2013-2026 Isaías Rodríguez (isurwars@gmail.com)
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import {
+    FilledButton,
+    MaterialPalette,
+    MaterialStyleMetrics,
+    MaterialTypography,
+    MaterialText,
+    OutlinedCard,
+} from "../../material/material.slint";
+
+export component EosCard inherits OutlinedCard {
+    in property <string> eos_summary: "—";
+    in property <bool> is_loading: false;
+    callback fit_eos();
+
+    VerticalLayout {
+        padding: MaterialStyleMetrics.padding_10;
+        spacing: MaterialStyleMetrics.spacing_6;
+
+        MaterialText {
+            text: "Equation of State (EOS)";
+            style: MaterialTypography.title_small;
+            color: MaterialPalette.on_surface;
+        }
+
+        FilledButton {
+            text: "Fit EOS Directory...";
+            tooltip: "Pick a strain-series directory to fit Birch-Murnaghan EOS.";
+            enabled: !root.is_loading;
+            clicked => { root.fit_eos(); }
+        }
+
+        HorizontalLayout {
+            alignment: space-between;
+            MaterialText {
+                text: "Fit Result";
+                style: MaterialTypography.body_small;
+                color: MaterialPalette.on_surface_variant;
+            }
+            MaterialText {
+                text: root.eos_summary;
+                style: MaterialTypography.label_medium;
+                color: MaterialPalette.on_surface;
+            }
+        }
+    }
+}

@@ -182,7 +182,102 @@ createCalculatorModifier(std::string_view type_id) {
       type_id == "modifier.compute_property" || type_id == "modifier.freeze_property") {
     return "Coloring";
   }
+  if (type_id.starts_with("analysis.")) {
+    return "Analysis";
+  }
   return "Geometry";
+}
+
+void fillAnalysisItemParams(const pipeline::IModifier &mod, PipelineModifierItem &item) {
+  if (const auto *disp = dynamic_cast<const pipeline::DisplacementVectorsModifier *>(&mod)) {
+    item.has_flag = true;
+    item.flag_label = "Use PBC";
+    item.flag_value = disp->params().use_pbc;
+    item.has_param1 = true;
+    item.param1_label = "Arrow Scale";
+    item.param1_value = disp->params().arrow_scale;
+    item.summary = slint::SharedString(std::format("scale {:.2f}", disp->params().arrow_scale));
+  } else if (const auto *bonds = dynamic_cast<const pipeline::CreateBondsModifier *>(&mod)) {
+    item.has_param1 = true;
+    item.param1_label = "Cutoff (Å)";
+    item.param1_value = static_cast<float>(bonds->params().uniform_cutoff);
+    item.has_flag = true;
+    item.flag_label = "Element Radii";
+    item.flag_value = bonds->params().use_element_radii;
+    item.summary =
+        slint::SharedString(std::format("rc = {:.2f} Å", bonds->params().uniform_cutoff));
+  } else if (const auto *hist = dynamic_cast<const pipeline::HistogramModifier *>(&mod)) {
+    item.has_text = true;
+    item.text_label = "Property";
+    item.text_value = slint::SharedString(hist->params().property_name);
+    item.has_param1 = true;
+    item.param1_label = "Bins";
+    item.param1_value = static_cast<float>(hist->params().num_bins);
+    item.summary = slint::SharedString(
+        std::format("{} ({} bins)", hist->params().property_name, hist->params().num_bins));
+  } else if (const auto *sbin = dynamic_cast<const pipeline::SpatialBinningModifier *>(&mod)) {
+    item.has_text = true;
+    item.text_label = "Property";
+    item.text_value = slint::SharedString(sbin->params().property_name);
+    item.has_param1 = true;
+    item.param1_label = "Axis (0-2)";
+    item.param1_value = static_cast<float>(sbin->params().axis);
+    item.has_param2 = true;
+    item.param2_label = "Bins";
+    item.param2_value = static_cast<float>(sbin->params().num_bins);
+    item.summary = slint::SharedString(
+        std::format("axis {}, {} bins", sbin->params().axis, sbin->params().num_bins));
+  } else if (const auto *tavg = dynamic_cast<const pipeline::TimeAveragingModifier *>(&mod)) {
+    item.has_text = true;
+    item.text_label = "Property";
+    item.text_value = slint::SharedString(tavg->params().property_name);
+    item.has_param1 = true;
+    item.param1_label = "Stride";
+    item.param1_value = static_cast<float>(tavg->params().stride);
+    item.summary = slint::SharedString(
+        std::format("{} (stride {})", tavg->params().property_name, tavg->params().stride));
+  } else if (const auto *tser = dynamic_cast<const pipeline::TimeSeriesModifier *>(&mod)) {
+    item.has_text = true;
+    item.text_label = "Quantity";
+    item.text_value = slint::SharedString(tser->params().quantity);
+    item.has_param1 = true;
+    item.param1_label = "Stride";
+    item.param1_value = static_cast<float>(tser->params().stride);
+    item.summary = slint::SharedString(
+        std::format("{} (stride {})", tser->params().quantity, tser->params().stride));
+  } else if (dynamic_cast<const pipeline::UnwrapTrajectoriesModifier *>(&mod) != nullptr) {
+    item.summary = "Cumulative PBC unwrap";
+  }
+}
+
+void applyAnalysisParamUpdate(pipeline::IModifier &mod, double param1, double param2,
+                              const std::string &text_val, bool flag_val) {
+  if (auto *disp = dynamic_cast<pipeline::DisplacementVectorsModifier *>(&mod)) {
+    disp->params().use_pbc = flag_val;
+    disp->params().arrow_scale = static_cast<float>(std::clamp(param1, 0.05, 50.0));
+  } else if (auto *bonds = dynamic_cast<pipeline::CreateBondsModifier *>(&mod)) {
+    bonds->params().uniform_cutoff = std::clamp(param1, 0.5, 10.0);
+    bonds->params().use_element_radii = flag_val;
+  } else if (auto *hist = dynamic_cast<pipeline::HistogramModifier *>(&mod)) {
+    if (!text_val.empty()) {
+      hist->params().property_name = text_val;
+    }
+    hist->params().num_bins = static_cast<int>(std::clamp(std::lround(param1), 2L, 1000L));
+  } else if (auto *sbin = dynamic_cast<pipeline::SpatialBinningModifier *>(&mod)) {
+    sbin->params().property_name = text_val;
+    sbin->params().axis = static_cast<int>(std::clamp(std::lround(param1), 0L, 2L));
+    sbin->params().num_bins = static_cast<int>(std::clamp(std::lround(param2), 2L, 1000L));
+  } else if (auto *tavg = dynamic_cast<pipeline::TimeAveragingModifier *>(&mod)) {
+    if (!text_val.empty()) {
+      tavg->params().property_name = text_val;
+    }
+    tavg->params().stride = static_cast<int>(std::clamp(std::lround(param1), 1L, 1000L));
+  } else if (auto *tser = dynamic_cast<pipeline::TimeSeriesModifier *>(&mod)) {
+    if (!text_val.empty()) {
+      tser->params().quantity = text_val;
+    }
+    tser->params().stride = static_cast<int>(std::clamp(std::lround(param1), 1L, 1000L));
+  }
 }
 
 void fillCalculatorItemParams(const pipeline::IModifier &mod, PipelineModifierItem &item) {
@@ -320,6 +415,7 @@ void fillCoreItemParams(const pipeline::IModifier &mod, PipelineModifierItem &it
   item.enabled = mod.isEnabled();
   fillCalculatorItemParams(mod, item);
   fillCoreItemParams(mod, item);
+  fillAnalysisItemParams(mod, item);
   return item;
 }
 
@@ -503,6 +599,7 @@ bool PipelineController::addModifier(std::string_view type_id) {
   }
   {
     const std::scoped_lock lock(mutex_);
+    pushUndoSnapshotLocked();
     engine_.append(std::move(modifier));
     scheduleEvaluationLocked(false);
   }
@@ -530,7 +627,9 @@ void PipelineController::moveModifier(int from_index, int to_index) {
     if (from_index < 0 || to_index < 0) {
       return;
     }
+    pushUndoSnapshotLocked();
     if (!engine_.move(static_cast<std::size_t>(from_index), static_cast<std::size_t>(to_index))) {
+      undo_stack_.pop_back();
       return;
     }
     scheduleEvaluationLocked(false);
@@ -541,7 +640,9 @@ void PipelineController::moveModifier(int from_index, int to_index) {
 void PipelineController::removeModifier(int index) {
   {
     const std::scoped_lock lock(mutex_);
+    pushUndoSnapshotLocked();
     if (index < 0 || !engine_.remove(static_cast<std::size_t>(index))) {
+      undo_stack_.pop_back();
       return;
     }
     scheduleEvaluationLocked(false);
@@ -559,6 +660,7 @@ void PipelineController::updateModifierParams(int index, double param1, double p
     if (const auto mod = engine_.modifierAt(static_cast<std::size_t>(index))) {
       applyCalculatorParamUpdate(*mod, param1, param2, flag_val);
       applyCoreParamUpdate(*mod, param1, param2, text_val, flag_val);
+      applyAnalysisParamUpdate(*mod, param1, param2, text_val, flag_val);
       scheduleEvaluationLocked(false);
     }
   }
@@ -568,10 +670,88 @@ void PipelineController::updateModifierParams(int index, double param1, double p
 void PipelineController::clearPipeline() {
   {
     const std::scoped_lock lock(mutex_);
+    pushUndoSnapshotLocked();
     engine_.clearModifiers();
     scheduleEvaluationLocked(true);
   }
   syncModifiersToWindow();
+}
+
+void PipelineController::pushUndoSnapshotLocked() {
+  constexpr std::size_t MAX_HISTORY = 50U;
+  std::vector<std::shared_ptr<pipeline::IModifier>> snap;
+  const std::size_t count = engine_.modifierCount();
+  snap.reserve(count);
+  for (std::size_t idx = 0U; idx < count; ++idx) {
+    if (auto mod = engine_.modifierAt(idx)) {
+      snap.push_back(std::move(mod));
+    }
+  }
+  if (undo_stack_.size() >= MAX_HISTORY) {
+    undo_stack_.erase(undo_stack_.begin());
+  }
+  undo_stack_.push_back(std::move(snap));
+  redo_stack_.clear();
+}
+
+void PipelineController::restoreSnapshotLocked(
+    const std::vector<std::shared_ptr<pipeline::IModifier>> &snapshot) {
+  engine_.clearModifiers();
+  for (const auto &mod : snapshot) {
+    engine_.append(mod);
+  }
+}
+
+bool PipelineController::undo() {
+  {
+    const std::scoped_lock lock(mutex_);
+    if (undo_stack_.empty()) {
+      return false;
+    }
+    std::vector<std::shared_ptr<pipeline::IModifier>> current;
+    for (std::size_t idx = 0U; idx < engine_.modifierCount(); ++idx) {
+      if (auto mod = engine_.modifierAt(idx)) {
+        current.push_back(std::move(mod));
+      }
+    }
+    redo_stack_.push_back(std::move(current));
+    restoreSnapshotLocked(undo_stack_.back());
+    undo_stack_.pop_back();
+    scheduleEvaluationLocked(true);
+  }
+  syncModifiersToWindow();
+  return true;
+}
+
+bool PipelineController::redo() {
+  {
+    const std::scoped_lock lock(mutex_);
+    if (redo_stack_.empty()) {
+      return false;
+    }
+    std::vector<std::shared_ptr<pipeline::IModifier>> current;
+    for (std::size_t idx = 0U; idx < engine_.modifierCount(); ++idx) {
+      if (auto mod = engine_.modifierAt(idx)) {
+        current.push_back(std::move(mod));
+      }
+    }
+    undo_stack_.push_back(std::move(current));
+    restoreSnapshotLocked(redo_stack_.back());
+    redo_stack_.pop_back();
+    scheduleEvaluationLocked(true);
+  }
+  syncModifiersToWindow();
+  return true;
+}
+
+bool PipelineController::canUndo() const {
+  const std::scoped_lock lock(mutex_);
+  return !undo_stack_.empty();
+}
+
+bool PipelineController::canRedo() const {
+  const std::scoped_lock lock(mutex_);
+  return !redo_stack_.empty();
 }
 
 void PipelineController::clearCache() {

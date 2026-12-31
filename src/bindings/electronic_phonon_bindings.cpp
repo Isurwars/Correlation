@@ -13,10 +13,12 @@
 #include "calculators/electronic/BandStructureAnalyzer.hpp"
 #include "calculators/electronic/DosAnalyzer.hpp"
 #include "calculators/electronic/FatBandAnalyzer.hpp"
+#include "calculators/electronic/OpticalPropertiesCalculator.hpp"
 #include "calculators/phonon/InfraredRamanCalculator.hpp"
 #include "calculators/phonon/PhononModeAnimator.hpp"
 #include "calculators/phonon/PhononSpectrumAnalyzer.hpp"
 #include "calculators/phonon/PhononThermodynamics.hpp"
+#include "writers/PhonopyExporter.hpp"
 
 #include <pybind11/numpy.h>
 #include <pybind11/stl.h>
@@ -341,4 +343,72 @@ void init_electronic_phonon(const pybind11::module_ &mod) {
           },
           py::arg("bands"), py::arg("projections"), py::arg("groups"), py::arg("sigma_ev") = 0.1,
           py::arg("emin_ev") = -10.0, py::arg("emax_ev") = 10.0, py::arg("num_points") = 501U);
+
+  py::class_<OpticalPropertiesResult>(mod, "OpticalPropertiesResult")
+      .def_readonly("energies_ev", &OpticalPropertiesResult::energies_ev)
+      .def_readonly("epsilon1", &OpticalPropertiesResult::epsilon1)
+      .def_readonly("epsilon2", &OpticalPropertiesResult::epsilon2)
+      .def_readonly("refractive_index", &OpticalPropertiesResult::refractive_index)
+      .def_readonly("extinction_k", &OpticalPropertiesResult::extinction_k)
+      .def_readonly("absorption_cm1", &OpticalPropertiesResult::absorption_cm1)
+      .def_readonly("reflectivity", &OpticalPropertiesResult::reflectivity)
+      .def_readonly("eels_loss", &OpticalPropertiesResult::eels_loss)
+      .def_readonly("static_dielectric_eps0", &OpticalPropertiesResult::static_dielectric_eps0)
+      .def_readonly("f_sum_integral_ev2", &OpticalPropertiesResult::f_sum_integral_ev2);
+
+  py::class_<OpticalPropertiesCalculator>(mod, "OpticalPropertiesCalculator")
+      .def_static(
+          "from_dielectric",
+          [](const std::vector<double> &energies_ev, const std::vector<double> &eps1,
+             const std::vector<double> &eps2) {
+            std::expected<OpticalPropertiesResult, std::string> res;
+            {
+              const py::gil_scoped_release release;
+              res = OpticalPropertiesCalculator::fromDielectric(energies_ev, eps1, eps2);
+            }
+            if (!res) {
+              throw std::runtime_error(res.error());
+            }
+            return std::move(*res);
+          },
+          py::arg("energies_ev"), py::arg("epsilon1"), py::arg("epsilon2"))
+      .def_static(
+          "from_imaginary_dielectric",
+          [](const std::vector<double> &energies_ev, const std::vector<double> &eps2,
+             double broadening_ev) {
+            std::expected<OpticalPropertiesResult, std::string> res;
+            {
+              const py::gil_scoped_release release;
+              res = OpticalPropertiesCalculator::fromImaginaryDielectric(energies_ev, eps2,
+                                                                         broadening_ev);
+            }
+            if (!res) {
+              throw std::runtime_error(res.error());
+            }
+            return std::move(*res);
+          },
+          py::arg("energies_ev"), py::arg("epsilon2"), py::arg("broadening_ev") = 0.01);
+
+  py::class_<correlation::writers::PhonopyExporter>(mod, "PhonopyExporter")
+      .def_static(
+          "write_force_constants",
+          [](const std::string &path, const std::vector<double> &fc, size_t num_atoms) {
+            const auto res =
+                correlation::writers::PhonopyExporter::writeForceConstants(path, fc, num_atoms);
+            if (!res) {
+              throw std::runtime_error(res.error());
+            }
+          },
+          py::arg("path"), py::arg("force_constants"), py::arg("num_atoms"))
+      .def_static(
+          "write_band_yaml",
+          [](const std::string &path, const correlation::results::PhononData &phonons,
+             const correlation::core::Cell *cell) {
+            const auto res =
+                correlation::writers::PhonopyExporter::writeBandYaml(path, phonons, cell);
+            if (!res) {
+              throw std::runtime_error(res.error());
+            }
+          },
+          py::arg("path"), py::arg("phonons"), py::arg("cell") = nullptr);
 }

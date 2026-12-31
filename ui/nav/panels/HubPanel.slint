@@ -16,6 +16,12 @@ import {
 } from "../../material/material.slint";
 import { HubStatusState } from "../../Types.slint";
 import { ValidatedField } from "../../cards/common/ValidatedField.slint";
+import { DosCard } from "../../cards/hub/DosCard.slint";
+import { FatBandCard } from "../../cards/hub/FatBandCard.slint";
+import { EosCard } from "../../cards/hub/EosCard.slint";
+import { WorkFunctionCard } from "../../cards/hub/WorkFunctionCard.slint";
+import { NmrTableCard } from "../../cards/hub/NmrTableCard.slint";
+import { DielectricCard } from "../../cards/hub/DielectricCard.slint";
 
 component HubMetricRow inherits HorizontalLayout {
     in property <string> label;
@@ -120,97 +126,37 @@ export component HubPanel inherits Vertical {
                 }
             }
 
-            // 2. Electronic, Phonon & Thermo Summary
-            OutlinedCard {
-                VerticalLayout {
-                    padding: MaterialStyleMetrics.padding_10;
-                    spacing: MaterialStyleMetrics.spacing_6;
-
-                    MaterialText {
-                        text: "Electronic, Phonon & Thermo";
-                        style: MaterialTypography.title_small;
-                        color: MaterialPalette.on_surface;
-                    }
-
-                    HubMetricRow {
-                        label: "Band Gap";
-                        value: root.status.band_gap_summary;
-                    }
-
-                    HubMetricRow {
-                        label: "DOS";
-                        value: root.status.dos_summary;
-                    }
-
-                    HubMetricRow {
-                        label: "Fat Bands";
-                        value: root.status.fat_bands_summary;
-                    }
-
-                    HubMetricRow {
-                        label: "Phonons";
-                        value: root.status.phonon_summary;
-                    }
-
-                    HubMetricRow {
-                        label: "Dielectric / Z*";
-                        value: root.status.dielectric_summary;
-                    }
-
-                    HubMetricRow {
-                        label: "NMR (magres)";
-                        value: root.status.nmr_summary;
-                    }
-
-                    HubMetricRow {
-                        label: "MD Thermo";
-                        value: root.status.thermo_summary;
-                    }
-                }
+            // 2. Content-aware Electronic, Phonon, Dielectric, NMR & Thermo Cards
+            DosCard {
+                band_gap_summary: root.status.band_gap_summary;
+                dos_summary: root.status.dos_summary;
+                fermi_energy_ev: root.status.fermi_energy_ev;
             }
 
-            // 2b. EOS & Surface Work Function Tools
-            OutlinedCard {
-                VerticalLayout {
-                    padding: MaterialStyleMetrics.padding_10;
-                    spacing: MaterialStyleMetrics.spacing_6;
+            if root.status.fat_bands_summary != "—": FatBandCard {
+                fat_bands_summary: root.status.fat_bands_summary;
+            }
 
-                    MaterialText {
-                        text: "EOS & Work Function";
-                        style: MaterialTypography.title_small;
-                        color: MaterialPalette.on_surface;
-                    }
+            if root.status.dielectric_summary != "—" || root.status.phonon_summary != "—": DielectricCard {
+                dielectric_summary: root.status.dielectric_summary;
+                phonon_summary: root.status.phonon_summary;
+            }
 
-                    HorizontalLayout {
-                        spacing: MaterialStyleMetrics.spacing_6;
+            if root.status.nmr_summary != "—": NmrTableCard {
+                nmr_summary: root.status.nmr_summary;
+            }
 
-                        FilledButton {
-                            text: "Fit EOS Dir";
-                            tooltip: "Pick a strain-series directory to fit Birch-Murnaghan EOS.";
-                            enabled: !root.status.is_loading;
-                            horizontal-stretch: 1;
-                            clicked => { root.fit_eos(); }
-                        }
+            // 2b. EOS & Surface Work Function Cards
+            EosCard {
+                eos_summary: root.status.eos_summary;
+                is_loading: root.status.is_loading;
+                fit_eos => { root.fit_eos(); }
+            }
 
-                        FilledButton {
-                            text: "Work Function";
-                            tooltip: "Pick a LOCPOT / .pot_fmt / .cube grid to compute slab work function.";
-                            enabled: !root.status.is_loading;
-                            horizontal-stretch: 1;
-                            clicked => { root.compute_work_function(); }
-                        }
-                    }
-
-                    HubMetricRow {
-                        label: "EOS Fit";
-                        value: root.status.eos_summary;
-                    }
-
-                    HubMetricRow {
-                        label: "Work Function";
-                        value: root.status.work_function_summary;
-                    }
-                }
+            WorkFunctionCard {
+                work_function_summary: root.status.work_function_summary;
+                is_loading: root.status.is_loading;
+                compute_work_function => { root.compute_work_function(); }
             }
 
             // 3. Symmetry & Structure Diagnostics

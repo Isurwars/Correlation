@@ -311,4 +311,74 @@ void Scene3D::addMesh(MeshInstance mesh) { meshes_.push_back(std::move(mesh)); }
 
 void Scene3D::addArrow(const ArrowInstance &arrow) { arrows_.push_back(arrow); }
 
+void Scene3D::addAtomLabels(const core::Cell &cell, std::span<const std::size_t> atom_indices) {
+  const auto &atoms = cell.atoms();
+  for (const std::size_t idx : atom_indices) {
+    if (idx >= atoms.size()) {
+      continue;
+    }
+    const auto &atom = atoms[idx];
+    const auto pos = atom.position();
+    ViewportAnnotation label{};
+    label.kind = ViewportAnnotation::Kind::TextLabel;
+    label.world_position = {static_cast<float>(pos.x()), static_cast<float>(pos.y()),
+                            static_cast<float>(pos.z())};
+    label.text = atom.element().symbol + " #" + std::to_string(idx);
+    annotations_.push_back(std::move(label));
+  }
+}
+
+void Scene3D::addTrajectoryLines(const core::Trajectory &trajectory,
+                                 std::span<const std::size_t> atom_indices, std::size_t max_frames,
+                                 RgbaColor color, bool unwrap_pbc) {
+  const auto &frames = trajectory.getFrames();
+  const std::size_t nframes = std::min(frames.size(), max_frames);
+  if (nframes < 2U) {
+    return;
+  }
+  const std::size_t natoms = frames.front().atomCount();
+  std::vector<std::size_t> targets;
+  if (atom_indices.empty()) {
+    targets.resize(natoms);
+    for (std::size_t idx = 0U; idx < natoms; ++idx) {
+      targets[idx] = idx;
+    }
+  } else {
+    targets.assign(atom_indices.begin(), atom_indices.end());
+  }
+
+  for (const std::size_t atom_idx : targets) {
+    if (atom_idx >= natoms) {
+      continue;
+    }
+    auto cur_pos = frames[0].atoms()[atom_idx].position();
+    math::Vector3<double> unwrapped{static_cast<double>(cur_pos.x()),
+                                    static_cast<double>(cur_pos.y()),
+                                    static_cast<double>(cur_pos.z())};
+    for (std::size_t f_idx = 1U; f_idx < nframes; ++f_idx) {
+      if (atom_idx >= frames[f_idx].atomCount()) {
+        break;
+      }
+      const auto next_raw = frames[f_idx].atoms()[atom_idx].position();
+      const auto prev_raw = frames[f_idx - 1U].atoms()[atom_idx].position();
+      const math::Vector3<float> seg_start{static_cast<float>(unwrapped.x()),
+                                           static_cast<float>(unwrapped.y()),
+                                           static_cast<float>(unwrapped.z())};
+      if (unwrap_pbc) {
+        const auto delta = frames[f_idx].minimumImage(next_raw - prev_raw);
+        unwrapped.x() += static_cast<double>(delta.x());
+        unwrapped.y() += static_cast<double>(delta.y());
+        unwrapped.z() += static_cast<double>(delta.z());
+      } else {
+        unwrapped = {static_cast<double>(next_raw.x()), static_cast<double>(next_raw.y()),
+                     static_cast<double>(next_raw.z())};
+      }
+      const math::Vector3<float> seg_end{static_cast<float>(unwrapped.x()),
+                                         static_cast<float>(unwrapped.y()),
+                                         static_cast<float>(unwrapped.z())};
+      guide_lines_.push_back(LineSegment{.start = seg_start, .end = seg_end, .color = color});
+    }
+  }
+}
+
 } // namespace correlation::render3d

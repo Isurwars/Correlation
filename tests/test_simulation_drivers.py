@@ -119,3 +119,15 @@ def test_python_infrared_raman_calculator_binding() -> None:
     assert hasattr(corr, "InfraredRamanCalculator")
     assert hasattr(corr, "VibrationalSpectrumOptions")
     assert hasattr(corr, "VibrationalSpectrumResult")
+
+
+def test_python_optical_properties_and_mtk_npt() -> None:
+    energies = np.linspace(0.0, 20.0, 201)
+    eps2 = 5.0 * np.exp(-0.5 * ((energies - 4.0) / 0.6) ** 2)
+    opt = corr.OpticalPropertiesCalculator.from_imaginary_dielectric(
+        energies.tolist(), eps2.tolist(), 0.05
+    )
+    assert opt.static_dielectric_eps0 > 1.2
+    assert opt.f_sum_integral_ev2 > 5.0
+    assert hasattr(corr.MDEnsemble, "NPTMTK")
+    assert hasattr(corr, "PhonopyExporter")

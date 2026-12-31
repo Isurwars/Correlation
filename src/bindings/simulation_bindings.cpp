@@ -77,7 +77,8 @@ void bindMDDriver(const py::module_ &mod) {
       .value("NVE", MDEnsemble::NVE)
       .value("NVTLangevin", MDEnsemble::NVTLangevin)
       .value("NVTNoseHoover", MDEnsemble::NVTNoseHoover)
-      .value("NPTBerendsen", MDEnsemble::NPTBerendsen);
+      .value("NPTBerendsen", MDEnsemble::NPTBerendsen)
+      .value("NPTMTK", MDEnsemble::NPTMTK);
 
   py::class_<MDOptions>(mod, "MDOptions")
       .def(py::init<>())

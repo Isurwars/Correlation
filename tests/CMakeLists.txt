@@ -108,6 +108,7 @@ add_executable(correlation_unit_tests
     unit/calculators/EliashbergCalculatorTests.cpp
     unit/calculators/FrozenPhononCalculatorTests.cpp
     unit/calculators/InfraredRamanCalculatorTests.cpp
+    unit/calculators/OpticalAndPhonopyTests.cpp
     unit/simulation/SimulationDriversTests.cpp
     unit/simulation/ClosedLoopTests.cpp
     unit/calculators/SpinChargeCorrelationTests.cpp
