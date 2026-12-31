@@ -160,6 +160,7 @@ add_executable(correlation_unit_tests
     unit/render3d/MiniPlotRendererTests.cpp
     unit/render3d/PublicationRayTracerTests.cpp
     unit/render3d/MultiViewportTimelineTests.cpp
+    unit/render3d/VolumetricSceneAdapterTests.cpp
     unit/analysis/CorrelationEngineTests.cpp
     unit/analysis/CutoffSanityCheckerTests.cpp
     unit/analysis/DistributionPostProcessorTests.cpp
@@ -173,6 +174,7 @@ add_executable(correlation_unit_tests
     unit/pipeline/AnalysisModifiersTests.cpp
     unit/app/AnalysisDispatcherTests.cpp
     unit/app/BondCutoffMapperTests.cpp
+    unit/app/HubPlotAdapterTests.cpp
     unit/app/BondCutoffServiceTests.cpp
     unit/app/DomainPresetRegistryTests.cpp
     unit/app/PhysicsServiceTests.cpp

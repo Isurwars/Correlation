@@ -60,6 +60,8 @@ class modifiers:  # noqa: N801
     UnwrapTrajectories = _corr.UnwrapTrajectoriesModifier
     TimeAveraging = _corr.TimeAveragingModifier
     TimeSeries = _corr.TimeSeriesModifier
+    Voronoi = _corr.VoronoiAnalysisModifier
+    ClusterAnalysis = _corr.ClusterAnalysisModifier
     PythonScript = _corr.PythonScriptModifier
 
 

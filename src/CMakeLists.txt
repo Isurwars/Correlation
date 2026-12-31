@@ -269,6 +269,7 @@ set(RENDER3D_SOURCES
     render3d/CameraTimeline.cpp
     render3d/MultiViewportRenderer.cpp
     render3d/VideoExporter.cpp
+    render3d/VolumetricSceneAdapter.cpp
 )
 
 if(CORRELATION_HAS_VULKAN)
@@ -481,6 +482,8 @@ add_library(app_services_obj OBJECT
     app/services/ValidationRuleService.cpp
     app/core/SettingsManager.cpp
     app/formatters/BondCutoffMapper.cpp
+    app/formatters/HubPlotAdapter.cpp
+    app/formatters/PipelineTablePlotAdapter.cpp
     app/formatters/PlotExportService.cpp
 )
 target_include_directories(app_services_obj PUBLIC
@@ -619,7 +622,9 @@ if(NOT (EMSCRIPTEN OR BUILD_WASM))
     # CLI Parser (OBJECT library — shared with tests)
     add_library(cli_parser_obj OBJECT
         cli/CliParser.cpp
+        cli/BuildCommand.cpp
         cli/ConvertCommand.cpp
+        cli/DeckCommand.cpp
         cli/SymmetryCommand.cpp
         cli/EosCommand.cpp
         cli/WorkFunctionCommand.cpp

@@ -59,18 +59,6 @@ public:
             const correlation::analysis::StructureAnalyzer *neighbors = nullptr,
             bool use_radical = false);
 
-private:
-  /**
-   * @struct BinRange
-   * @brief Describes the binning range for a Voronoi metric histogram.
-   */
-  struct BinRange {
-    real_t bin_width{0.0}; ///< Width of individual histogram bins.
-    size_t num_bins{0};    ///< Total number of histogram bins.
-    real_t range_min{0.0}; ///< Lower bound of histogram range.
-    real_t range_max{0.0}; ///< Upper bound of histogram range.
-  };
-
   /**
    * @struct CellData
    * @brief Aggregated metric data extracted from all Voronoi cells in a configuration.
@@ -85,6 +73,18 @@ private:
   /// Build the Voronoi tessellation and extract per-atom cell data.
   [[nodiscard]] static CellData computeVoronoiCells(const correlation::core::Cell &cell,
                                                     bool use_radical = false);
+
+private:
+  /**
+   * @struct BinRange
+   * @brief Describes the binning range for a Voronoi metric histogram.
+   */
+  struct BinRange {
+    real_t bin_width{0.0}; ///< Width of individual histogram bins.
+    size_t num_bins{0};    ///< Total number of histogram bins.
+    real_t range_min{0.0}; ///< Lower bound of histogram range.
+    real_t range_max{0.0}; ///< Upper bound of histogram range.
+  };
 
   /// Build the signature frequency map and return sorted signatures + description.
   [[nodiscard]] static std::pair<std::vector<std::pair<std::string, int>>, std::string>

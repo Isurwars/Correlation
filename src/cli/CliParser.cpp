@@ -301,6 +301,39 @@ bool validateOptions(const CliOptions &opts) {
          validateSimulationAndOutputOptions(opts) && validatePhononOptions(opts) &&
          validateMlipOptions(opts);
 }
+
+[[nodiscard]] correlation::math::KernelType parseSmoothingKernel(std::string kernel_str) {
+  std::ranges::transform(kernel_str, kernel_str.begin(), [](unsigned char character) {
+    return static_cast<char>(std::tolower(character));
+  });
+  static const std::map<std::string_view, correlation::math::KernelType> KERNEL_MAP = {
+      {"gaussian", correlation::math::KernelType::Gaussian},
+      {"gauss", correlation::math::KernelType::Gaussian},
+      {"bump", correlation::math::KernelType::Bump},
+      {"triweight", correlation::math::KernelType::Triweight},
+      {"epanechnikov", correlation::math::KernelType::Epanechnikov},
+      {"epan", correlation::math::KernelType::Epanechnikov},
+      {"cosine", correlation::math::KernelType::Cosine},
+      {"cos", correlation::math::KernelType::Cosine},
+      {"biweight", correlation::math::KernelType::Biweight},
+  };
+  if (const auto iter = KERNEL_MAP.find(kernel_str); iter != KERNEL_MAP.end()) {
+    return iter->second;
+  }
+  std::cerr << "Warning: Unknown kernel type '" << kernel_str << "', defaulting to gaussian\n";
+  return correlation::math::KernelType::Gaussian;
+}
+
+[[nodiscard]] bool
+markParsedSubcommand(std::span<const std::pair<const CLI::App *, bool *>> subcommands) noexcept {
+  return std::ranges::any_of(subcommands, [](const auto &entry) {
+    if (entry.first != nullptr && entry.first->parsed()) {
+      *entry.second = true;
+      return true;
+    }
+    return false;
+  });
+}
 } // namespace
 
 bool parseArgs(std::span<const char *const> argv, CliOptions &opts) {
@@ -407,6 +440,57 @@ bool parseArgs(std::span<const char *const> argv, CliOptions &opts) {
                      "Target DFT code: vasp (default) or castep");
   al_cmd->add_option("--scheduler", opts.active_learn_options.scheduler,
                      "HPC batch script: slurm (default), pbs, or none");
+
+  // Configure build subcommand
+  auto *build_cmd = app.add_subcommand(
+      "build", "Build supercells, slabs, point defects, amorphous boxes, or strained cells");
+  build_cmd->add_option("input_file", opts.build_options.input_file,
+                        "Source structure file (optional when --amorphous is set)");
+  build_cmd->add_option("-o,--output", opts.build_options.output_file, "Destination structure file")
+      ->required();
+  build_cmd->add_option("--to", opts.build_options.to_format,
+                        "Optional destination format override (poscar, cell, cif, extxyz)");
+  build_cmd->add_option("--supercell", opts.build_options.supercell,
+                        "Diagonal supercell replication (na nb nc)");
+  build_cmd->add_option("--slab", opts.build_options.slab_miller,
+                        "Cleave surface slab along Miller indices (h k l)");
+  build_cmd->add_option("--layers", opts.build_options.slab_layers, "Slab layers (default: 4)");
+  build_cmd->add_option("--vacuum", opts.build_options.slab_vacuum_a,
+                        "Slab vacuum thickness in Angstroms (default: 12.0)");
+  build_cmd->add_option("--vacancy", opts.build_options.vacancy_index,
+                        "0-based atom index to delete as vacancy");
+  build_cmd->add_option("--substitute", opts.build_options.substitute_spec,
+                        "Substitute atom as idx:Elem (e.g. 0:Ge)");
+  build_cmd->add_option("--interstitial", opts.build_options.interstitial_spec,
+                        "Insert interstitial as Elem:auto or Elem:fx,fy,fz");
+  build_cmd->add_option("--amorphous", opts.build_options.amorphous_spec,
+                        "Pack amorphous box from composition El1:N1,El2:N2");
+  build_cmd->add_option("--density", opts.build_options.amorphous_density,
+                        "Target mass density in g/cm^3 (default: 2.2)");
+  build_cmd->add_option("--min-dist", opts.build_options.amorphous_min_dist,
+                        "Minimum interatomic distance in Angstroms (default: 1.5)");
+  build_cmd->add_option("--seed", opts.build_options.seed, "RNG seed (default: 42)");
+  build_cmd->add_option("--strain", opts.build_options.isotropic_strain,
+                        "Isotropic linear strain (e.g. 0.02 for +2%)");
+
+  // Configure deck subcommand
+  auto *deck_cmd =
+      app.add_subcommand("deck", "Generate ready-to-run VASP, CASTEP, or LAMMPS input decks");
+  deck_cmd->add_option("input_file", opts.deck_options.input_file, "Source structure file")
+      ->required();
+  deck_cmd->add_option("-o,--output", opts.deck_options.output_dir,
+                       "Destination directory (default: deck)");
+  deck_cmd->add_option("--code", opts.deck_options.code,
+                       "Target code: vasp (default), castep, or lammps");
+  deck_cmd->add_option("--preset", opts.deck_options.preset,
+                       "Preset: static, relax, bands, dos, phonon, aimd, min, nvt, npt, melt");
+  deck_cmd->add_option("--seed", opts.deck_options.seed_name, "Seed filename (default: run)");
+  deck_cmd->add_option("--encut,--cutoff", opts.deck_options.cutoff_ev,
+                       "Plane-wave cutoff energy in eV (default: 520.0)");
+  deck_cmd->add_option("--kspacing", opts.deck_options.kspacing,
+                       "Reciprocal-space k-spacing in 1/A (default: 0.04)");
+  deck_cmd->add_option("--temp", opts.deck_options.temperature_k,
+                       "Target temperature in K (default: 300.0)");
 
   // Parse positional input file
   app.add_option("input_file", opts.input_file, "Input structure/trajectory file");
@@ -535,38 +619,18 @@ bool parseArgs(std::span<const char *const> argv, CliOptions &opts) {
     return false;
   }
 
-  if (convert_cmd->parsed()) {
-    opts.is_convert_command = true;
-    return true;
-  }
-
-  if (symmetry_cmd->parsed()) {
-    opts.is_symmetry_command = true;
-    return true;
-  }
-
-  if (eos_cmd->parsed()) {
-    opts.is_eos_command = true;
-    return true;
-  }
-
-  if (wf_cmd->parsed()) {
-    opts.is_workfunction_command = true;
-    return true;
-  }
-
-  if (converge_cmd->parsed()) {
-    opts.is_converge_command = true;
-    return true;
-  }
-
-  if (hull_cmd->parsed()) {
-    opts.is_hull_command = true;
-    return true;
-  }
-
-  if (al_cmd->parsed()) {
-    opts.is_active_learn_command = true;
+  const std::array<std::pair<const CLI::App *, bool *>, 9> subcommands = {{
+      {convert_cmd, &opts.is_convert_command},
+      {symmetry_cmd, &opts.is_symmetry_command},
+      {eos_cmd, &opts.is_eos_command},
+      {wf_cmd, &opts.is_workfunction_command},
+      {converge_cmd, &opts.is_converge_command},
+      {hull_cmd, &opts.is_hull_command},
+      {al_cmd, &opts.is_active_learn_command},
+      {build_cmd, &opts.is_build_command},
+      {deck_cmd, &opts.is_deck_command},
+  }};
+  if (markParsedSubcommand(subcommands)) {
     return true;
   }
 
@@ -583,26 +647,7 @@ bool parseArgs(std::span<const char *const> argv, CliOptions &opts) {
     opts.min_frame = std::max(opts.min_frame, 0);
   }
 
-  // Process smoothing kernel string (case insensitive, fallback to gaussian)
-  std::ranges::transform(k_str, k_str.begin(), [](unsigned char character) {
-    return static_cast<char>(std::tolower(character));
-  });
-  if (k_str == "gaussian" || k_str == "gauss") {
-    opts.smoothing_kernel = correlation::math::KernelType::Gaussian;
-  } else if (k_str == "bump") {
-    opts.smoothing_kernel = correlation::math::KernelType::Bump;
-  } else if (k_str == "triweight") {
-    opts.smoothing_kernel = correlation::math::KernelType::Triweight;
-  } else if (k_str == "epanechnikov" || k_str == "epan") {
-    opts.smoothing_kernel = correlation::math::KernelType::Epanechnikov;
-  } else if (k_str == "cosine" || k_str == "cos") {
-    opts.smoothing_kernel = correlation::math::KernelType::Cosine;
-  } else if (k_str == "biweight") {
-    opts.smoothing_kernel = correlation::math::KernelType::Biweight;
-  } else {
-    std::cerr << "Warning: Unknown kernel type '" << k_str << "', defaulting to gaussian\n";
-    opts.smoothing_kernel = correlation::math::KernelType::Gaussian;
-  }
+  opts.smoothing_kernel = parseSmoothingKernel(std::move(k_str));
 
   // Missing input file check
   if (opts.input_file.empty()) {

@@ -125,6 +125,12 @@ int main(int argc, char *argv[]) {
   if (cli.is_active_learn_command) {
     return correlation::cli::executeActiveLearn(cli.active_learn_options);
   }
+  if (cli.is_build_command) {
+    return correlation::cli::executeBuild(cli.build_options);
+  }
+  if (cli.is_deck_command) {
+    return correlation::cli::executeDeck(cli.deck_options);
+  }
 
   // Map CLI options to ProgramOptions
   correlation::app::ProgramOptions opts;

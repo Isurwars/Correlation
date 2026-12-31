@@ -154,6 +154,12 @@ createCalculatorModifier(std::string_view type_id) {
   if (type_id == "analysis.time_series") {
     return std::make_shared<pipeline::TimeSeriesModifier>();
   }
+  if (type_id == "analysis.voronoi") {
+    return std::make_shared<pipeline::VoronoiAnalysisModifier>();
+  }
+  if (type_id == "analysis.cluster") {
+    return std::make_shared<pipeline::ClusterAnalysisModifier>();
+  }
   return nullptr;
 }
 
@@ -247,6 +253,20 @@ void fillAnalysisItemParams(const pipeline::IModifier &mod, PipelineModifierItem
         std::format("{} (stride {})", tser->params().quantity, tser->params().stride));
   } else if (dynamic_cast<const pipeline::UnwrapTrajectoriesModifier *>(&mod) != nullptr) {
     item.summary = "Cumulative PBC unwrap";
+  } else if (const auto *voro = dynamic_cast<const pipeline::VoronoiAnalysisModifier *>(&mod)) {
+    item.has_flag = true;
+    item.flag_label = "Radical (Laguerre)";
+    item.flag_value = voro->params().use_radical;
+    item.summary = voro->params().use_radical ? "Radical Voronoi" : "Standard Voronoi";
+  } else if (const auto *clus = dynamic_cast<const pipeline::ClusterAnalysisModifier *>(&mod)) {
+    item.has_param1 = true;
+    item.param1_label = "Cutoff (Å)";
+    item.param1_value = static_cast<float>(clus->params().cutoff);
+    item.has_flag = true;
+    item.flag_label = "Only Selected";
+    item.flag_value = clus->params().only_selected;
+    item.summary =
+        slint::SharedString(std::format("rc = {:.2f} Å", clus->params().cutoff));
   }
 }
 
@@ -277,6 +297,11 @@ void applyAnalysisParamUpdate(pipeline::IModifier &mod, double param1, double pa
       tser->params().quantity = text_val;
     }
     tser->params().stride = static_cast<int>(std::clamp(std::lround(param1), 1L, 1000L));
+  } else if (auto *voro = dynamic_cast<pipeline::VoronoiAnalysisModifier *>(&mod)) {
+    voro->params().use_radical = flag_val;
+  } else if (auto *clus = dynamic_cast<pipeline::ClusterAnalysisModifier *>(&mod)) {
+    clus->params().cutoff = std::clamp(param1, 0.5, 20.0);
+    clus->params().only_selected = flag_val;
   }
 }
 

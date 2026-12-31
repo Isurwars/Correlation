@@ -42,7 +42,6 @@ component HubMetricRow inherits HorizontalLayout {
         color: MaterialPalette.on_surface;
         horizontal-stretch: 1;
         horizontal-alignment: right;
-        overflow: elide;
         vertical-alignment: center;
     }
 }
@@ -219,6 +218,18 @@ export component HubPanel inherits Vertical {
                         Chip {
                             horizontal-stretch: 1;
                             chip_height: 30px;
+                            label: "VASP";
+                            selected: root.deck_code_index == 2;
+                            tooltip_text: "Generate VASP POSCAR, INCAR, KPOINTS, and POTCAR.spec.";
+                            clicked => {
+                                root.deck_code_index = 2;
+                                root.deck_preset_index = 0;
+                            }
+                        }
+
+                        Chip {
+                            horizontal-stretch: 1;
+                            chip_height: 30px;
                             label: "LAMMPS";
                             selected: root.deck_code_index == 1;
                             tooltip_text: "Generate LAMMPS data and input script.";
@@ -235,28 +246,59 @@ export component HubPanel inherits Vertical {
                         Chip {
                             horizontal-stretch: 1;
                             chip_height: 28px;
-                            label: root.deck_code_index == 0 ? "SinglePt" : "Min";
+                            label: root.deck_code_index == 0 ? "SinglePt" : (root.deck_code_index == 2 ? "Static" : "Min");
                             selected: root.deck_preset_index == 0;
-                            tooltip_text: root.deck_code_index == 0 ? "Single-point DFT energy calculation." : "Energy minimization.";
+                            tooltip_text: root.deck_code_index == 1 ? "Energy minimization." : "Single-point DFT energy calculation.";
                             clicked => { root.deck_preset_index = 0; }
                         }
 
                         Chip {
                             horizontal-stretch: 1;
                             chip_height: 28px;
-                            label: root.deck_code_index == 0 ? "GeomOpt" : "NVT";
+                            label: root.deck_code_index == 0 ? "GeomOpt" : (root.deck_code_index == 2 ? "Relax" : "NVT");
                             selected: root.deck_preset_index == 1;
-                            tooltip_text: root.deck_code_index == 0 ? "Geometry optimization." : "Canonical (NVT) molecular dynamics.";
+                            tooltip_text: root.deck_code_index == 1 ? "Canonical (NVT) molecular dynamics." : "Geometry optimization / ionic relaxation.";
                             clicked => { root.deck_preset_index = 1; }
                         }
 
                         Chip {
                             horizontal-stretch: 1;
                             chip_height: 28px;
-                            label: root.deck_code_index == 0 ? "Bands" : "NPT";
+                            label: root.deck_code_index == 1 ? "NPT" : "Bands";
                             selected: root.deck_preset_index == 2;
-                            tooltip_text: root.deck_code_index == 0 ? "Electronic band structure & DOS." : "Isothermal-isobaric (NPT) molecular dynamics.";
+                            tooltip_text: root.deck_code_index == 1 ? "Isothermal-isobaric (NPT) molecular dynamics." : "Electronic band structure & DOS.";
                             clicked => { root.deck_preset_index = 2; }
+                        }
+                    }
+
+                    if root.deck_code_index != 1: HorizontalLayout {
+                        spacing: MaterialStyleMetrics.spacing_4;
+
+                        Chip {
+                            horizontal-stretch: 1;
+                            chip_height: 28px;
+                            label: "DOS";
+                            selected: root.deck_preset_index == 3;
+                            tooltip_text: "Electronic density of states calculation.";
+                            clicked => { root.deck_preset_index = 3; }
+                        }
+
+                        Chip {
+                            horizontal-stretch: 1;
+                            chip_height: 28px;
+                            label: "Phonon";
+                            selected: root.deck_preset_index == 4;
+                            tooltip_text: "Harmonic phonon dispersion & thermodynamics.";
+                            clicked => { root.deck_preset_index = 4; }
+                        }
+
+                        Chip {
+                            horizontal-stretch: 1;
+                            chip_height: 28px;
+                            label: "AIMD";
+                            selected: root.deck_preset_index == 5;
+                            tooltip_text: "Ab initio molecular dynamics.";
+                            clicked => { root.deck_preset_index = 5; }
                         }
                     }
 
@@ -267,7 +309,7 @@ export component HubPanel inherits Vertical {
                         tooltip_text: "Base filename used for generated input deck files.";
                     }
 
-                    if root.deck_code_index == 0: ValidatedField {
+                    if root.deck_code_index == 0 || root.deck_code_index == 2: ValidatedField {
                         label: "Cutoff Energy (eV)";
                         text <=> root.deck_cutoff_ev;
                         stepper: true;
@@ -276,7 +318,7 @@ export component HubPanel inherits Vertical {
                         maximum: 2000.0;
                         tooltip_text: "Plane-wave basis cutoff energy in eV.";
                     }
-                    if root.deck_code_index == 0: ValidatedField {
+                    if root.deck_code_index == 0 || root.deck_code_index == 2: ValidatedField {
                         label: "K-Spacing (1/Å)";
                         text <=> root.deck_kspacing;
                         stepper: true;
@@ -297,7 +339,7 @@ export component HubPanel inherits Vertical {
 
                     FilledButton {
                         text: "Generate Input Deck...";
-                        tooltip: "Export a ready-to-run CASTEP or LAMMPS input deck from the loaded structure.";
+                        tooltip: "Export a ready-to-run CASTEP, VASP, or LAMMPS input deck from the loaded structure.";
                         enabled: root.deck_seed_name != "";
                         clicked => { root.generate_deck(); }
                     }

@@ -512,6 +512,18 @@ void writeGeometryModifierParams(const IModifier &mod, std::ostringstream &oss) 
   }
 }
 
+void writeTopologyAnalysisParams(const IModifier &mod, std::ostringstream &oss) {
+  if (const auto *voro = dynamic_cast<const VoronoiAnalysisModifier *>(&mod)) {
+    oss << "\"use_radical\": " << (voro->params().use_radical ? "true" : "false")
+        << ", \"table_name\": " << escapeJsonString(voro->params().table_name);
+  } else if (const auto *clus = dynamic_cast<const ClusterAnalysisModifier *>(&mod)) {
+    oss << "\"cutoff\": " << clus->params().cutoff
+        << ", \"sort_by_size\": " << (clus->params().sort_by_size ? "true" : "false")
+        << ", \"only_selected\": " << (clus->params().only_selected ? "true" : "false")
+        << ", \"table_name\": " << escapeJsonString(clus->params().table_name);
+  }
+}
+
 void writeAnalysisModifierParams(const IModifier &mod, std::ostringstream &oss) {
   if (const auto *disp = dynamic_cast<const DisplacementVectorsModifier *>(&mod)) {
     oss << "\"reference_frame\": " << disp->params().reference_frame
@@ -550,6 +562,8 @@ void writeAnalysisModifierParams(const IModifier &mod, std::ostringstream &oss) 
         << ", \"end_frame\": " << tser->params().end_frame
         << ", \"stride\": " << tser->params().stride
         << ", \"table_name\": " << escapeJsonString(tser->params().table_name);
+  } else {
+    writeTopologyAnalysisParams(mod, oss);
   }
 }
 
@@ -776,6 +790,20 @@ deserializeAnalysisModifier(std::string_view type_id, const JsonDom &dom, std::s
     params.stride = static_cast<int>(dom.getDouble(p_idx, "stride", 1.0));
     params.table_name = dom.getString(p_idx, "table_name", "time_series");
     return std::make_shared<TimeSeriesModifier>(std::move(params));
+  }
+  if (type_id == "analysis.voronoi") {
+    VoronoiAnalysisParams params;
+    params.use_radical = dom.getBool(p_idx, "use_radical", false);
+    params.table_name = dom.getString(p_idx, "table_name", "voronoi");
+    return std::make_shared<VoronoiAnalysisModifier>(std::move(params));
+  }
+  if (type_id == "analysis.cluster") {
+    ClusterAnalysisParams params;
+    params.cutoff = dom.getDouble(p_idx, "cutoff", 3.2);
+    params.sort_by_size = dom.getBool(p_idx, "sort_by_size", true);
+    params.only_selected = dom.getBool(p_idx, "only_selected", false);
+    params.table_name = dom.getString(p_idx, "table_name", "clusters");
+    return std::make_shared<ClusterAnalysisModifier>(std::move(params));
   }
   return nullptr;
 }

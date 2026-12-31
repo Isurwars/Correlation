@@ -194,6 +194,23 @@ resolveAtomicMasses(const std::optional<core::Trajectory> &trajectory, std::size
   }
 }
 
+[[nodiscard]] decks::VaspPreset mapVaspPreset(int preset_index) noexcept {
+  switch (preset_index) {
+  case 1:
+    return decks::VaspPreset::Relax;
+  case 2:
+    return decks::VaspPreset::BandStructure;
+  case 3:
+    return decks::VaspPreset::Dos;
+  case 4:
+    return decks::VaspPreset::Phonon;
+  case 5:
+    return decks::VaspPreset::AIMD;
+  default:
+    return decks::VaspPreset::Static;
+  }
+}
+
 } // namespace
 
 HubProjectSummary HubCalculationService::summarizeResult(const results::CalculationResult &result) {
@@ -291,6 +308,13 @@ HubCalculationService::generateDeck(const core::Cell &cell, const HubDeckRequest
     spec.kpoint_mp_spacing = request.kpoint_mp_spacing;
     spec.md_temperature_k = request.temperature_k;
     deck_res = decks::CastepDeckGenerator::generate(cell, spec);
+  } else if (request.code_index == 2) {
+    decks::VaspDeckSpec spec;
+    spec.preset = mapVaspPreset(request.preset_index);
+    spec.encut_ev = request.cutoff_energy_ev;
+    spec.kpoint_spacing = request.kpoint_mp_spacing;
+    spec.md_temperature_k = request.temperature_k;
+    deck_res = decks::VaspDeckGenerator::generate(cell, spec);
   } else {
     decks::LammpsDeckSpec spec;
     spec.seed_name = request.seed_name.empty() ? "run" : request.seed_name;

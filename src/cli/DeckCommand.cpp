@@ -1,0 +1,140 @@
+/**
+ * @file DeckCommand.cpp
+ * @brief Implementation of the `correlation-cli deck` subcommand.
+ * @copyright Copyright © 2013-2026 Isaías Rodríguez (isurwars@gmail.com)
+ * @par License
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+#include "cli/DeckCommand.hpp"
+#include "decks/InputDeckGenerators.hpp"
+#include "readers/FileReader.hpp"
+
+#include <algorithm>
+#include <cctype>
+#include <iostream>
+#include <string>
+
+namespace correlation::cli {
+
+namespace {
+
+[[nodiscard]] std::string toLowerCopy(std::string_view input) {
+  std::string out(input);
+  std::ranges::transform(out, out.begin(),
+                         [](unsigned char chr) { return static_cast<char>(std::tolower(chr)); });
+  return out;
+}
+
+[[nodiscard]] decks::VaspPreset parseVaspPreset(std::string_view name) {
+  const std::string low = toLowerCopy(name);
+  if (low == "relax" || low == "geomopt" || low == "opt") {
+    return decks::VaspPreset::Relax;
+  }
+  if (low == "bands" || low == "band") {
+    return decks::VaspPreset::BandStructure;
+  }
+  if (low == "dos") {
+    return decks::VaspPreset::Dos;
+  }
+  if (low == "phonon" || low == "phonons") {
+    return decks::VaspPreset::Phonon;
+  }
+  if (low == "aimd" || low == "md") {
+    return decks::VaspPreset::AIMD;
+  }
+  return decks::VaspPreset::Static;
+}
+
+[[nodiscard]] decks::CastepPreset parseCastepPreset(std::string_view name) {
+  const std::string low = toLowerCopy(name);
+  if (low == "relax" || low == "geomopt" || low == "opt") {
+    return decks::CastepPreset::GeometryOptimization;
+  }
+  if (low == "bands" || low == "band") {
+    return decks::CastepPreset::BandStructure;
+  }
+  if (low == "dos") {
+    return decks::CastepPreset::Dos;
+  }
+  if (low == "phonon" || low == "phonons") {
+    return decks::CastepPreset::Phonon;
+  }
+  if (low == "aimd" || low == "md") {
+    return decks::CastepPreset::AIMD;
+  }
+  return decks::CastepPreset::SinglePoint;
+}
+
+[[nodiscard]] decks::LammpsPreset parseLammpsPreset(std::string_view name) {
+  const std::string low = toLowerCopy(name);
+  if (low == "nvt") {
+    return decks::LammpsPreset::NVT;
+  }
+  if (low == "npt") {
+    return decks::LammpsPreset::NPT;
+  }
+  if (low == "melt" || low == "meltquench") {
+    return decks::LammpsPreset::MeltQuench;
+  }
+  return decks::LammpsPreset::Minimize;
+}
+
+} // namespace
+
+int executeDeck(const DeckCommandOptions &opts) {
+  try {
+    const auto cell_res = readers::readStructureExpected(opts.input_file);
+    if (!cell_res) {
+      std::cerr << "Error: " << cell_res.error() << "\n";
+      return 1;
+    }
+
+    const std::string code = toLowerCopy(opts.code);
+    std::expected<decks::InputDeck, std::string> deck_res;
+
+    if (code == "vasp") {
+      decks::VaspDeckSpec spec{};
+      spec.preset = parseVaspPreset(opts.preset);
+      spec.encut_ev = opts.cutoff_ev;
+      spec.kpoint_spacing = opts.kspacing;
+      spec.md_temperature_k = opts.temperature_k;
+      deck_res = decks::VaspDeckGenerator::generate(*cell_res, spec);
+    } else if (code == "castep") {
+      decks::CastepDeckSpec spec{};
+      spec.seed_name = opts.seed_name;
+      spec.preset = parseCastepPreset(opts.preset);
+      spec.cutoff_energy_ev = opts.cutoff_ev;
+      spec.kpoint_mp_spacing = opts.kspacing;
+      spec.md_temperature_k = opts.temperature_k;
+      deck_res = decks::CastepDeckGenerator::generate(*cell_res, spec);
+    } else if (code == "lammps") {
+      decks::LammpsDeckSpec spec{};
+      spec.seed_name = opts.seed_name;
+      spec.preset = parseLammpsPreset(opts.preset);
+      spec.temperature_k = opts.temperature_k;
+      deck_res = decks::LammpsDeckGenerator::generate(*cell_res, spec);
+    } else {
+      std::cerr << "Error: unsupported --code '" << opts.code
+                << "' (expected vasp, castep, or lammps)\n";
+      return 1;
+    }
+
+    if (!deck_res) {
+      std::cerr << "Error: " << deck_res.error() << "\n";
+      return 1;
+    }
+    if (const auto write_res = deck_res->writeToDirectory(opts.output_dir); !write_res) {
+      std::cerr << "Error: " << write_res.error() << "\n";
+      return 1;
+    }
+    std::cout << "Generated " << deck_res->files.size() << " " << code << " deck file(s) in '"
+              << opts.output_dir << "'\n";
+    return 0;
+  } catch (const std::exception &e) {
+    std::cerr << "Error: " << e.what() << "\n";
+    return 1;
+  }
+}
+
+} // namespace correlation::cli

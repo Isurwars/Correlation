@@ -72,6 +72,18 @@ TEST(HubCalculationServiceTests, GeneratesCastepAndLammpsDecksToDirectory) {
   EXPECT_TRUE(std::filesystem::exists(tmp_dir / "lammps" / "in.si_md"));
   EXPECT_TRUE(std::filesystem::exists(tmp_dir / "lammps" / "si_md.data"));
 
+  HubDeckRequest vasp_req;
+  vasp_req.code_index = 2;
+  vasp_req.preset_index = 1; // Relax
+  vasp_req.cutoff_energy_ev = 520.0;
+  vasp_req.kpoint_mp_spacing = 0.04;
+  const auto vasp_res = HubCalculationService::generateDeck(cell, vasp_req, tmp_dir / "vasp");
+  ASSERT_TRUE(vasp_res.has_value()) << vasp_res.error();
+  EXPECT_TRUE(std::filesystem::exists(tmp_dir / "vasp" / "POSCAR"));
+  EXPECT_TRUE(std::filesystem::exists(tmp_dir / "vasp" / "INCAR"));
+  EXPECT_TRUE(std::filesystem::exists(tmp_dir / "vasp" / "KPOINTS"));
+  EXPECT_TRUE(std::filesystem::exists(tmp_dir / "vasp" / "POTCAR.spec"));
+
   std::filesystem::remove_all(tmp_dir);
 }
 

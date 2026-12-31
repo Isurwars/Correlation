@@ -8,11 +8,14 @@
 
 #include "pipeline/AnalysisModifiers.hpp"
 
+#include "calculators/spatial/CellListTraversal.hpp"
+#include "calculators/spatial/VoronoiCalculator.hpp"
 #include "physics/PhysicalData.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <numeric>
 #include <string>
 #include <utility>
 #include <vector>
@@ -586,6 +589,303 @@ void TimeSeriesModifier::apply(PipelineState &state, const EvalContext &ctx) con
   table.columns[params_.quantity] = std::move(values);
 
   state.mutableTables().insert_or_assign(params_.table_name, std::move(table));
+}
+
+// ============================================================================
+// VoronoiAnalysisModifier
+// ============================================================================
+
+std::uint64_t VoronoiAnalysisModifier::paramHash() const noexcept {
+  std::uint64_t seed = fnv1a64(typeId());
+  seed = hashCombine64(seed, static_cast<std::uint64_t>(params_.use_radical ? 1U : 0U));
+  seed = hashCombine64(seed, fnv1a64(params_.table_name));
+  return seed;
+}
+
+void VoronoiAnalysisModifier::apply(PipelineState &state, const EvalContext & /*ctx*/) const {
+  auto &cell = state.mutableCell();
+  const std::size_t natoms = cell.atomCount();
+  if (natoms == 0U) {
+    return;
+  }
+
+  const auto vdata = calculators::VoronoiCalculator::computeVoronoiCells(cell, params_.use_radical);
+  const std::size_t count = std::min(natoms, vdata.volumes.size());
+
+  auto &vol_col =
+      cell.properties().addColumn("Voronoi Volume", core::PropertyType::Float32, natoms, {}, "A^3");
+  auto &sph_col =
+      cell.properties().addColumn("Voronoi Sphericity", core::PropertyType::Float32, natoms);
+  auto &cn_col = cell.properties().addColumn("Voronoi Coordination", core::PropertyType::Int32,
+                                             natoms, {}, "count");
+  const auto vol_span = vol_col.asFloat32();
+  const auto sph_span = sph_col.asFloat32();
+  const auto cn_span = cn_col.asInt32();
+  std::ranges::fill(vol_span, 0.0F);
+  std::ranges::fill(sph_span, 0.0F);
+  std::ranges::fill(cn_span, 0);
+
+  std::vector<double> col_idx(count, 0.0);
+  std::vector<double> col_vol(count, 0.0);
+  std::vector<double> col_cn(count, 0.0);
+  std::vector<double> col_sph(count, 0.0);
+
+  double total_volume = 0.0;
+  double total_cn = 0.0;
+  for (std::size_t idx = 0U; idx < count; ++idx) {
+    const auto vol = static_cast<double>(vdata.volumes[idx]);
+    const auto sph =
+        idx < vdata.sphericities.size() ? static_cast<double>(vdata.sphericities[idx]) : 0.0;
+    const int coord_num = idx < vdata.coordination_numbers.size() ? vdata.coordination_numbers[idx] : 0;
+
+    vol_span[idx] = static_cast<float>(vol);
+    sph_span[idx] = static_cast<float>(sph);
+    cn_span[idx] = static_cast<std::int32_t>(coord_num);
+
+    col_idx[idx] = static_cast<double>(idx);
+    col_vol[idx] = vol;
+    col_cn[idx] = static_cast<double>(coord_num);
+    col_sph[idx] = sph;
+
+    total_volume += vol;
+    total_cn += static_cast<double>(coord_num);
+  }
+
+  DataTable table{};
+  table.title = params_.use_radical ? "Radical Voronoi Analysis" : "Voronoi Analysis";
+  table.x_label = "Atom Index";
+  table.y_label = "Voronoi Volume (A^3)";
+  table.column_names = {"atom_index", "volume_a3", "coordination", "sphericity"};
+  table.columns["atom_index"] = std::move(col_idx);
+  table.columns["volume_a3"] = std::move(col_vol);
+  table.columns["coordination"] = std::move(col_cn);
+  table.columns["sphericity"] = std::move(col_sph);
+  state.mutableTables().insert_or_assign(params_.table_name, std::move(table));
+
+  state.setAttribute("voronoi.total_volume", total_volume);
+  state.setAttribute("voronoi.mean_volume",
+                     count > 0U ? total_volume / static_cast<double>(count) : 0.0);
+  state.setAttribute("voronoi.mean_coordination",
+                     count > 0U ? total_cn / static_cast<double>(count) : 0.0);
+}
+
+// ============================================================================
+// ClusterAnalysisModifier
+// ============================================================================
+
+namespace {
+
+[[nodiscard]] std::size_t findRoot(std::vector<std::size_t> &parent, std::size_t node) noexcept {
+  while (parent[node] != node) {
+    parent[node] = parent[parent[node]];
+    node = parent[node];
+  }
+  return node;
+}
+
+void uniteSets(std::vector<std::size_t> &parent, std::vector<std::size_t> &sizes, std::size_t idx_a,
+               std::size_t idx_b) noexcept {
+  std::size_t root_a = findRoot(parent, idx_a);
+  std::size_t root_b = findRoot(parent, idx_b);
+  if (root_a == root_b) {
+    return;
+  }
+  if (sizes[root_a] < sizes[root_b]) {
+    std::swap(root_a, root_b);
+  }
+  parent[root_b] = root_a;
+  sizes[root_a] += sizes[root_b];
+}
+
+struct ClusterMetric {
+  std::size_t root{0U};
+  std::vector<std::size_t> members;
+  std::array<double, 3> com{0.0, 0.0, 0.0};
+  double rg{0.0};
+};
+
+[[nodiscard]] ClusterMetric computeClusterGeometry(const core::Cell &cell,
+                                                   std::size_t root,
+                                                   std::vector<std::size_t> members) {
+  ClusterMetric metric{};
+  metric.root = root;
+  metric.members = std::move(members);
+  if (metric.members.empty()) {
+    return metric;
+  }
+
+  const auto &atoms = cell.atoms();
+  const auto &anchor = atoms[metric.members.front()].position();
+  const auto &lat = cell.latticeVectors();
+  const auto &inv_lat = cell.inverseLatticeVectors();
+
+  std::vector<std::array<double, 3>> unwrapped;
+  unwrapped.reserve(metric.members.size());
+  double sum_x = 0.0;
+  double sum_y = 0.0;
+  double sum_z = 0.0;
+
+  for (const std::size_t idx : metric.members) {
+    const auto delta = atoms[idx].position() - anchor;
+    auto dfrac = inv_lat * delta;
+    dfrac.x() -= std::round(dfrac.x());
+    dfrac.y() -= std::round(dfrac.y());
+    dfrac.z() -= std::round(dfrac.z());
+    const auto mic = lat * dfrac;
+    const std::array<double, 3> pos{
+        static_cast<double>(anchor.x() + mic.x()),
+        static_cast<double>(anchor.y() + mic.y()),
+        static_cast<double>(anchor.z() + mic.z()),
+    };
+    sum_x += pos[0];
+    sum_y += pos[1];
+    sum_z += pos[2];
+    unwrapped.push_back(pos);
+  }
+
+  const auto inv_n = 1.0 / static_cast<double>(unwrapped.size());
+  metric.com = {sum_x * inv_n, sum_y * inv_n, sum_z * inv_n};
+
+  double rg2 = 0.0;
+  for (const auto &pos : unwrapped) {
+    const double delta_x = pos[0] - metric.com[0];
+    const double delta_y = pos[1] - metric.com[1];
+    const double delta_z = pos[2] - metric.com[2];
+    rg2 += delta_x * delta_x + delta_y * delta_y + delta_z * delta_z;
+  }
+  metric.rg = std::sqrt(rg2 * inv_n);
+  return metric;
+}
+
+[[nodiscard]] std::vector<std::uint8_t> buildClusterActiveMask(const core::Cell &cell,
+                                                               bool only_selected) {
+  const std::size_t natoms = cell.atomCount();
+  std::vector<std::uint8_t> active(natoms, 1U);
+  if (!only_selected) {
+    return active;
+  }
+  const auto *sel = cell.properties().find("Selection");
+  if (sel == nullptr) {
+    return active;
+  }
+  const auto sel_span = sel->tryAs<std::uint8_t>();
+  if (!sel_span.has_value() || sel_span->size() != natoms) {
+    return active;
+  }
+  for (std::size_t idx = 0U; idx < natoms; ++idx) {
+    active[idx] = ((*sel_span)[idx] != 0U) ? 1U : 0U;
+  }
+  return active;
+}
+
+} // namespace
+
+std::uint64_t ClusterAnalysisModifier::paramHash() const noexcept {
+  std::uint64_t seed = fnv1a64(typeId());
+  seed = hashDouble(seed, params_.cutoff);
+  seed = hashCombine64(seed, static_cast<std::uint64_t>(params_.sort_by_size ? 1U : 0U));
+  seed = hashCombine64(seed, static_cast<std::uint64_t>(params_.only_selected ? 1U : 0U));
+  seed = hashCombine64(seed, fnv1a64(params_.table_name));
+  return seed;
+}
+
+void ClusterAnalysisModifier::apply(PipelineState &state, const EvalContext & /*ctx*/) const {
+  auto &cell = state.mutableCell();
+  const std::size_t natoms = cell.atomCount();
+  if (natoms == 0U || params_.cutoff <= 0.0) {
+    return;
+  }
+
+  const auto active = buildClusterActiveMask(cell, params_.only_selected);
+
+  std::vector<std::size_t> parent(natoms, 0U);
+  std::ranges::iota(parent, 0U);
+  std::vector<std::size_t> sizes(natoms, 1U);
+
+  const auto cutoff_r = static_cast<real_t>(params_.cutoff);
+  calculators::detail::forEachPairWithin(
+      cell, cutoff_r, true,
+      [&](std::size_t atom_a, std::size_t atom_b, real_t /*r2*/,
+          const math::Vector3<real_t> & /*rij*/) {
+        if (active[atom_a] != 0U && active[atom_b] != 0U) {
+          uniteSets(parent, sizes, atom_a, atom_b);
+        }
+      });
+
+  std::map<std::size_t, std::vector<std::size_t>> grouped;
+  for (std::size_t idx = 0U; idx < natoms; ++idx) {
+    if (active[idx] != 0U) {
+      grouped[findRoot(parent, idx)].push_back(idx);
+    }
+  }
+
+  std::vector<ClusterMetric> clusters;
+  clusters.reserve(grouped.size());
+  for (auto &[root, members] : grouped) {
+    clusters.push_back(computeClusterGeometry(cell, root, std::move(members)));
+  }
+
+  if (params_.sort_by_size) {
+    std::ranges::sort(clusters, [](const ClusterMetric &lhs, const ClusterMetric &rhs) {
+      if (lhs.members.size() != rhs.members.size()) {
+        return lhs.members.size() > rhs.members.size();
+      }
+      return lhs.root < rhs.root;
+    });
+  }
+
+  auto &id_col = cell.properties().addColumn("Cluster", core::PropertyType::Int32, natoms);
+  auto &sz_col = cell.properties().addColumn("Cluster Size", core::PropertyType::Int32, natoms);
+  const auto atom_cluster_id = id_col.asInt32();
+  const auto atom_cluster_size = sz_col.asInt32();
+  std::ranges::fill(atom_cluster_id, 0);
+  std::ranges::fill(atom_cluster_size, 0);
+
+  std::vector<double> col_id;
+  std::vector<double> col_size;
+  std::vector<double> col_cx;
+  std::vector<double> col_cy;
+  std::vector<double> col_cz;
+  std::vector<double> col_rg;
+  col_id.reserve(clusters.size());
+  col_size.reserve(clusters.size());
+  col_cx.reserve(clusters.size());
+  col_cy.reserve(clusters.size());
+  col_cz.reserve(clusters.size());
+  col_rg.reserve(clusters.size());
+
+  std::size_t largest = 0U;
+  for (std::size_t cidx = 0U; cidx < clusters.size(); ++cidx) {
+    const auto cid = static_cast<std::int32_t>(cidx + 1U);
+    const auto csize = static_cast<std::int32_t>(clusters[cidx].members.size());
+    largest = std::max(largest, clusters[cidx].members.size());
+    for (const std::size_t aidx : clusters[cidx].members) {
+      atom_cluster_id[aidx] = cid;
+      atom_cluster_size[aidx] = csize;
+    }
+    col_id.push_back(static_cast<double>(cid));
+    col_size.push_back(static_cast<double>(csize));
+    col_cx.push_back(clusters[cidx].com[0]);
+    col_cy.push_back(clusters[cidx].com[1]);
+    col_cz.push_back(clusters[cidx].com[2]);
+    col_rg.push_back(clusters[cidx].rg);
+  }
+
+  DataTable table{};
+  table.title = "Cluster Analysis";
+  table.x_label = "Cluster ID";
+  table.y_label = "Cluster Size (atoms)";
+  table.column_names = {"cluster_id", "size", "com_x", "com_y", "com_z", "rg"};
+  table.columns["cluster_id"] = std::move(col_id);
+  table.columns["size"] = std::move(col_size);
+  table.columns["com_x"] = std::move(col_cx);
+  table.columns["com_y"] = std::move(col_cy);
+  table.columns["com_z"] = std::move(col_cz);
+  table.columns["rg"] = std::move(col_rg);
+  state.mutableTables().insert_or_assign(params_.table_name, std::move(table));
+
+  state.setAttribute("cluster.count", static_cast<double>(clusters.size()));
+  state.setAttribute("cluster.largest_size", static_cast<double>(largest));
 }
 
 } // namespace correlation::pipeline

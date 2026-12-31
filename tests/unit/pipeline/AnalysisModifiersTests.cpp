@@ -97,7 +97,64 @@ TEST(AnalysisModifiersTests, UnwrapTimeAveragingAndTimeSeriesWorkAcrossTrajector
   EXPECT_NEAR(series.columns.at("Energy")[2], -12.0, 1e-6);
 }
 
-TEST(AnalysisModifiersTests, SerializerRoundTripsAllSevenModifiers) {
+TEST(AnalysisModifiersTests, VoronoiAnalysisConservesTotalVolumeAndPopulatesTable) {
+  core::Cell cell({10.0F, 10.0F, 10.0F, 90.0F, 90.0F, 90.0F});
+  // 2x2x2 simple cubic lattice of 8 atoms in 10x10x10 A^3 -> each Voronoi volume = 125 A^3
+  for (int ix = 0; ix < 2; ++ix) {
+    for (int iy = 0; iy < 2; ++iy) {
+      for (int iz = 0; iz < 2; ++iz) {
+        cell.addAtom("Si",
+                     {2.5F + 5.0F * static_cast<float>(ix), 2.5F + 5.0F * static_cast<float>(iy),
+                      2.5F + 5.0F * static_cast<float>(iz)});
+      }
+    }
+  }
+
+  PipelineEngine engine;
+  engine.append(std::make_shared<VoronoiAnalysisModifier>());
+  const auto state = engine.evaluate(cell);
+
+  ASSERT_NE(state.cell().properties().find("Voronoi Volume"), nullptr);
+  ASSERT_NE(state.cell().properties().find("Voronoi Coordination"), nullptr);
+  ASSERT_TRUE(state.hasTable("voronoi"));
+  EXPECT_EQ(state.tables().at("voronoi").rowCount(), 8U);
+
+  const double total_vol = state.getAttribute<double>("voronoi.total_volume").value_or(0.0);
+  EXPECT_NEAR(total_vol, static_cast<double>(cell.volume()), 1e-2);
+  EXPECT_NEAR(state.getAttribute<double>("voronoi.mean_volume").value_or(0.0), 125.0, 1e-2);
+  EXPECT_NEAR(state.getAttribute<double>("voronoi.mean_coordination").value_or(0.0), 6.0, 1e-2);
+}
+
+TEST(AnalysisModifiersTests, ClusterAnalysisGroupsPeriodicClustersAndComputesRg) {
+  core::Cell cell({20.0F, 20.0F, 20.0F, 90.0F, 90.0F, 90.0F});
+  // Cluster 1 (3 atoms): (1,1,1), (2.5,1,1), (19.5,1,1) across PBC
+  cell.addAtom("Si", {1.0F, 1.0F, 1.0F});
+  cell.addAtom("Si", {2.5F, 1.0F, 1.0F});
+  cell.addAtom("Si", {19.5F, 1.0F, 1.0F});
+  // Cluster 2 (1 isolated atom): (10,10,10)
+  cell.addAtom("Si", {10.0F, 10.0F, 10.0F});
+
+  PipelineEngine engine;
+  engine.append(
+      std::make_shared<ClusterAnalysisModifier>(ClusterAnalysisParams{.cutoff = 2.0}));
+  const auto state = engine.evaluate(cell);
+
+  ASSERT_NE(state.cell().properties().find("Cluster"), nullptr);
+  ASSERT_NE(state.cell().properties().find("Cluster Size"), nullptr);
+  ASSERT_TRUE(state.hasTable("clusters"));
+
+  EXPECT_DOUBLE_EQ(state.getAttribute<double>("cluster.count").value_or(0.0), 2.0);
+  EXPECT_DOUBLE_EQ(state.getAttribute<double>("cluster.largest_size").value_or(0.0), 3.0);
+
+  const auto &tbl = state.tables().at("clusters");
+  ASSERT_EQ(tbl.rowCount(), 2U);
+  EXPECT_DOUBLE_EQ(tbl.columns.at("size")[0], 3.0);
+  EXPECT_DOUBLE_EQ(tbl.columns.at("size")[1], 1.0);
+  EXPECT_GT(tbl.columns.at("rg")[0], 0.5);
+  EXPECT_NEAR(tbl.columns.at("rg")[1], 0.0, 1e-6);
+}
+
+TEST(AnalysisModifiersTests, SerializerRoundTripsAllNineModifiers) {
   PipelineEngine engine;
   engine.append(std::make_shared<DisplacementVectorsModifier>());
   engine.append(std::make_shared<CreateBondsModifier>());
@@ -106,13 +163,18 @@ TEST(AnalysisModifiersTests, SerializerRoundTripsAllSevenModifiers) {
   engine.append(std::make_shared<UnwrapTrajectoriesModifier>());
   engine.append(std::make_shared<TimeAveragingModifier>());
   engine.append(std::make_shared<TimeSeriesModifier>());
+  engine.append(std::make_shared<VoronoiAnalysisModifier>(
+      VoronoiAnalysisParams{.use_radical = true, .table_name = "voro_tbl"}));
+  engine.append(std::make_shared<ClusterAnalysisModifier>(
+      ClusterAnalysisParams{.cutoff = 2.8, .sort_by_size = true, .only_selected = true}));
 
   const std::string json = PipelineSerializer::toJson(engine, "traj.xyz", 1U);
   const auto parsed = PipelineSerializer::fromJson(json);
   ASSERT_TRUE(parsed.has_value()) << parsed.error();
-  ASSERT_EQ(parsed.value().modifiers.size(), 7U);
+  ASSERT_EQ(parsed.value().modifiers.size(), 9U);
   EXPECT_EQ(parsed.value().modifiers[0]->typeId(), "analysis.displacement_vectors");
-  EXPECT_EQ(parsed.value().modifiers[6]->typeId(), "analysis.time_series");
+  EXPECT_EQ(parsed.value().modifiers[7]->typeId(), "analysis.voronoi");
+  EXPECT_EQ(parsed.value().modifiers[8]->typeId(), "analysis.cluster");
 }
 
 } // namespace

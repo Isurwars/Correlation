@@ -14,8 +14,10 @@
 #pragma once
 
 #include "analysis/AnalysisTypes.hpp"
+#include "cli/BuildCommand.hpp"
 #include "cli/ClosedLoopCommands.hpp"
 #include "cli/ConvertCommand.hpp"
+#include "cli/DeckCommand.hpp"
 #include "cli/EosCommand.hpp"
 #include "cli/SymmetryCommand.hpp"
 #include "cli/WorkFunctionCommand.hpp"
@@ -85,6 +87,10 @@ struct CliOptions {
   HullCommandOptions hull_options{};                 ///< Options for hull subcommand.
   bool is_active_learn_command = false;              ///< Flag indicating active-learn subcommand.
   ActiveLearnCommandOptions active_learn_options{};  ///< Options for active-learn subcommand.
+  bool is_build_command = false;                     ///< Flag indicating build subcommand.
+  BuildCommandOptions build_options{};               ///< Options for build subcommand.
+  bool is_deck_command = false;                      ///< Flag indicating deck subcommand.
+  DeckCommandOptions deck_options{};                 ///< Options for deck subcommand.
   correlation::mlip::MLIPBackend mlip_backend =
       correlation::mlip::MLIPBackend::Auto; ///< MLIP backend (auto, orbv3, mace, torchgnn).
   std::string mlip_model_path;              ///< Optional path to MLIP/LDOS model weight file.

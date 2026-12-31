@@ -13,7 +13,7 @@ Built for modern HPC clusters and workstations, `Correlation` combines multi-ven
 ## 📑 Table of Contents
 - [`Correlation`: Atomistic Structural, Dynamic \& Inverse Analysis Suite](#correlation-atomistic-structural-dynamic--inverse-analysis-suite)
   - [📑 Table of Contents](#-table-of-contents)
-  - [✨ What's New in v5.1](#-whats-new-in-v51)
+  - [✨ What's New in v5.2](#-whats-new-in-v52)
   - [🌟 Key Capabilities](#-key-capabilities)
     - [📊 Scientific Calculator Suite (7 Canonical Groups)](#-scientific-calculator-suite-7-canonical-groups)
     - [🔄 Inverse Modeling: Reverse Monte Carlo + Parallel Tempering](#-inverse-modeling-reverse-monte-carlo--parallel-tempering)
@@ -40,9 +40,11 @@ Built for modern HPC clusters and workstations, `Correlation` combines multi-ven
 
 ---
 
-## ✨ What's New in v5.1
+## ✨ What's New in v5.2
 
-* **Calculation Hub (Panel 8), DFT/MD Result Parsers & Deck Wizards:** Unified CASTEP (`.castep`, `.bands`, `.phonon`, density), LAMMPS (`log.lammps`, `fix ave`), and VASP (`vasprun.xml`, volumetric) result dashboards, input deck generators, and Python bindings.
+* **Optical Properties, CASTEP Binaries, Phonopy & Closed-Loop Workflows:** Kramers–Kronig optical constants ($n, k, \alpha, R$, EELS), CASTEP `.pdos_bin`/`.elnes_bin` binary parsers, Phonopy exporter, IR/Raman spectra, convex hull & convergence workflows, and `correlation-cli build` / `deck` subcommands.
+* **OVITO-Parity Pipeline, Voronoi/Cluster Modifiers & Volumetric 3D Adapter:** Composable `VoronoiAnalysisModifier` and `ClusterAnalysisModifier`, Python script modifiers, unified Hub/Pipeline-to-2D-plotter adapters, and `VolumetricSceneAdapter` for positive/negative isosurface meshes in `Scene3D`.
+* **Calculation Hub (Panel 8), DFT/MD Result Parsers & Deck Wizards:** Unified CASTEP (`.castep`, `.bands`, `.phonon`, density, `.magres`), VASP (`OUTCAR`, `OSZICAR`, `DOSCAR`, `PROCAR`, `vasprun.xml`, volumetric), and LAMMPS (`log.lammps`, `fix ave`) result dashboards and input deck generators (CASTEP, VASP, LAMMPS).
 * **Symmetry Analysis, Volumetric Tools & Structure Builders:** Vendored `spglib` space-group & Wyckoff detection, automatic k-path generation (`correlation-cli symmetry`), Bader charge / isosurface / planar-average volumetric analysis, and atomistic builders for supercells, slabs, defects, amorphous cells, and strain series.
 * **Electronic/Phonon Spectra, Thermodynamics & Transport:** Electronic band/DOS and phonon spectrum calculators alongside MD equilibration detection and transport property modules.
 * **Guided New-User UI/UX Overhaul:** Labelled Material 3 navigation rail grouped into **Workflow / Inspectors / Studios** (with compact toggle), window-wide drag-and-drop, auto-detected chemistry **Domain Templates** in Setup, persistent Workflow Stepper through Export, `ValidatedField`/`Chip` studio parity, and dismissible 2D plot interaction hints.

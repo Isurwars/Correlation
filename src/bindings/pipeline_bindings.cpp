@@ -569,6 +569,26 @@ void init_pipeline(py::module_ &mod) {
       mod, "TimeSeriesModifier")
       .def(py::init<TimeSeriesParams>(), py::arg("params") = TimeSeriesParams{});
 
+  py::class_<VoronoiAnalysisParams>(mod, "VoronoiAnalysisParams")
+      .def(py::init<>())
+      .def_readwrite("use_radical", &VoronoiAnalysisParams::use_radical)
+      .def_readwrite("table_name", &VoronoiAnalysisParams::table_name);
+
+  py::class_<VoronoiAnalysisModifier, IModifier, std::shared_ptr<VoronoiAnalysisModifier>>(
+      mod, "VoronoiAnalysisModifier")
+      .def(py::init<VoronoiAnalysisParams>(), py::arg("params") = VoronoiAnalysisParams{});
+
+  py::class_<ClusterAnalysisParams>(mod, "ClusterAnalysisParams")
+      .def(py::init<>())
+      .def_readwrite("cutoff", &ClusterAnalysisParams::cutoff)
+      .def_readwrite("sort_by_size", &ClusterAnalysisParams::sort_by_size)
+      .def_readwrite("only_selected", &ClusterAnalysisParams::only_selected)
+      .def_readwrite("table_name", &ClusterAnalysisParams::table_name);
+
+  py::class_<ClusterAnalysisModifier, IModifier, std::shared_ptr<ClusterAnalysisModifier>>(
+      mod, "ClusterAnalysisModifier")
+      .def(py::init<ClusterAnalysisParams>(), py::arg("params") = ClusterAnalysisParams{});
+
   py::class_<PythonScriptModifier, IModifier, std::shared_ptr<PythonScriptModifier>>(
       mod, "PythonScriptModifier",
       "Wraps a Python callable fn(frame_index, pipeline_state) as a PipelineEngine modifier.")

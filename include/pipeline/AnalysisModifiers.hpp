@@ -236,4 +236,64 @@ private:
   TimeSeriesParams params_;
 };
 
+/**
+ * @brief Parameters for VoronoiAnalysisModifier.
+ */
+struct VoronoiAnalysisParams {
+  bool use_radical{false};
+  std::string table_name{"voronoi"};
+};
+
+/**
+ * @class VoronoiAnalysisModifier
+ * @brief Computes per-atom Voronoi cell volume, coordination number, and sphericity, plus a
+ *        per-atom summary DataTable.
+ */
+class VoronoiAnalysisModifier final : public IModifier {
+public:
+  explicit VoronoiAnalysisModifier(VoronoiAnalysisParams params = {}) : params_(std::move(params)) {}
+
+  [[nodiscard]] std::string_view typeId() const noexcept override { return "analysis.voronoi"; }
+  [[nodiscard]] std::string_view displayName() const override { return "Voronoi Analysis"; }
+  [[nodiscard]] std::uint64_t paramHash() const noexcept override;
+  void apply(PipelineState &state, const EvalContext &ctx) const override;
+
+  [[nodiscard]] const VoronoiAnalysisParams &params() const noexcept { return params_; }
+  [[nodiscard]] VoronoiAnalysisParams &params() noexcept { return params_; }
+
+private:
+  VoronoiAnalysisParams params_;
+};
+
+/**
+ * @brief Parameters for ClusterAnalysisModifier.
+ */
+struct ClusterAnalysisParams {
+  double cutoff{3.2};
+  bool sort_by_size{true};
+  bool only_selected{false};
+  std::string table_name{"clusters"};
+};
+
+/**
+ * @class ClusterAnalysisModifier
+ * @brief Groups connected atoms within cutoff into clusters, writing per-atom Cluster ID / Size
+ *        columns and a cluster summary DataTable (size, COM, radius of gyration).
+ */
+class ClusterAnalysisModifier final : public IModifier {
+public:
+  explicit ClusterAnalysisModifier(ClusterAnalysisParams params = {}) : params_(std::move(params)) {}
+
+  [[nodiscard]] std::string_view typeId() const noexcept override { return "analysis.cluster"; }
+  [[nodiscard]] std::string_view displayName() const override { return "Cluster Analysis"; }
+  [[nodiscard]] std::uint64_t paramHash() const noexcept override;
+  void apply(PipelineState &state, const EvalContext &ctx) const override;
+
+  [[nodiscard]] const ClusterAnalysisParams &params() const noexcept { return params_; }
+  [[nodiscard]] ClusterAnalysisParams &params() noexcept { return params_; }
+
+private:
+  ClusterAnalysisParams params_;
+};
+
 } // namespace correlation::pipeline

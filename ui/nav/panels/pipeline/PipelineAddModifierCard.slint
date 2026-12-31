@@ -270,5 +270,19 @@ export component PipelineAddModifierCard inherits OutlinedCard {
             id_3: "modifier.replicate";
             add_modifier(id) => { root.add_modifier(id); }
         }
+
+        if root.active_category == 0 || root.active_category == 1: ResponsiveFourButtons {
+            enabled: root.enabled;
+            single_column: root.compact;
+            label_0: "Voronoi";
+            id_0: "analysis.voronoi";
+            label_1: "Clusters";
+            id_1: "analysis.cluster";
+            label_2: "Wrap PBC";
+            id_2: "modifier.wrap_unwrap_pbc";
+            label_3: "Slice";
+            id_3: "modifier.slice_plane";
+            add_modifier(id) => { root.add_modifier(id); }
+        }
     }
 }

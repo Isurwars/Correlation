@@ -36,18 +36,19 @@ export component WorkFunctionCard inherits OutlinedCard {
         HorizontalLayout {
             alignment: space-between;
             spacing: MaterialStyleMetrics.spacing_6;
+
             MaterialText {
                 text: "Phi / V_vac";
                 style: MaterialTypography.body_small;
                 color: MaterialPalette.on_surface_variant;
             }
+
             MaterialText {
                 text: root.work_function_summary;
                 style: MaterialTypography.label_medium;
                 color: MaterialPalette.on_surface;
                 horizontal-stretch: 1;
                 horizontal-alignment: right;
-                overflow: elide;
             }
         }
     }
