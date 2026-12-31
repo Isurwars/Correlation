@@ -44,4 +44,20 @@ public:
   parseInto(const std::filesystem::path &path, CalculationResult &target) const override;
 };
 
+/**
+ * @class CastepOmeBinParser
+ * @brief Parses CASTEP Fortran unformatted `.ome_bin` optical matrix elements and band gradients.
+ */
+class CastepOmeBinParser final : public IResultParser {
+public:
+  [[nodiscard]] bool canParse(const std::filesystem::path &path) const override;
+  [[nodiscard]] std::string_view name() const noexcept override { return "CASTEP .ome_bin"; }
+  [[nodiscard]] CodeOrigin origin() const noexcept override { return CodeOrigin::CASTEP; }
+  [[nodiscard]] std::vector<std::string> supportedExtensions() const override {
+    return {".ome_bin"};
+  }
+  [[nodiscard]] std::expected<void, std::string>
+  parseInto(const std::filesystem::path &path, CalculationResult &target) const override;
+};
+
 } // namespace correlation::results::parsers

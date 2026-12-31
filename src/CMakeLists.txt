@@ -323,6 +323,7 @@ add_library(correlation_lib STATIC
     results/parsers/VaspOutcarParser.cpp
     results/parsers/VaspOszicarParser.cpp
     results/parsers/VaspDoscarParser.cpp
+    results/parsers/VaspEigenvalParser.cpp
     results/parsers/VaspProcarParser.cpp
     calculators/electronic/BandGapCalculator.cpp
     calculators/electronic/DosAnalyzer.cpp
@@ -343,6 +344,7 @@ add_library(correlation_lib STATIC
     calculators/volumetric/IsosurfaceExtractor.cpp
     builders/StructureBuilders.cpp
     decks/InputDeckGenerators.cpp
+    decks/PotcarAssembler.cpp
     decks/ConvergenceWorkflow.cpp
     decks/HpcJobBatcher.cpp
     app/services/HubCalculationService.cpp
@@ -625,6 +627,7 @@ if(NOT (EMSCRIPTEN OR BUILD_WASM))
         cli/BuildCommand.cpp
         cli/ConvertCommand.cpp
         cli/DeckCommand.cpp
+        cli/Phase2Commands.cpp
         cli/SymmetryCommand.cpp
         cli/EosCommand.cpp
         cli/WorkFunctionCommand.cpp

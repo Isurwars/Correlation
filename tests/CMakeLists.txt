@@ -33,6 +33,7 @@ add_executable(correlation_unit_tests
     unit/results/LammpsParsersTests.cpp
     unit/results/VaspParsersAndDecksTests.cpp
     unit/results/VaspTextParsersTests.cpp
+    unit/results/Phase2VaspCastepTests.cpp
     unit/analysis/EquationOfStateFitterTests.cpp
     unit/calculators/WorkFunctionCalculatorTests.cpp
     unit/calculators/FatBandAnalyzerTests.cpp

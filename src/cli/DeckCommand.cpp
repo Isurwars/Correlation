@@ -8,6 +8,7 @@
 
 #include "cli/DeckCommand.hpp"
 #include "decks/InputDeckGenerators.hpp"
+#include "decks/PotcarAssembler.hpp"
 #include "readers/FileReader.hpp"
 
 #include <algorithm>
@@ -130,6 +131,32 @@ int executeDeck(const DeckCommandOptions &opts) {
     }
     std::cout << "Generated " << deck_res->files.size() << " " << code << " deck file(s) in '"
               << opts.output_dir << "'\n";
+
+    if (code == "vasp" && !opts.potcar_root.empty()) {
+      std::vector<std::string> species;
+      for (const auto &atom : cell_res->atoms()) {
+        const std::string &sym = atom.element().symbol;
+        if (std::ranges::find(species, sym) == species.end()) {
+          species.push_back(sym);
+        }
+      }
+      const std::string prof_low = toLowerCopy(opts.potcar_profile);
+      decks::PotcarProfile profile = decks::PotcarProfile::Recommended;
+      if (prof_low == "standard") {
+        profile = decks::PotcarProfile::Standard;
+      } else if (prof_low == "gw") {
+        profile = decks::PotcarProfile::GW;
+      }
+      const auto pot_path = std::filesystem::path(opts.output_dir) / "POTCAR";
+      const auto pot_res =
+          decks::PotcarAssembler::assembleToFile(species, pot_path, opts.potcar_root, profile);
+      if (!pot_res) {
+        std::cerr << "Error: " << pot_res.error() << "\n";
+        return 1;
+      }
+      std::cout << "Assembled local POTCAR (" << pot_res->resolved_dirs.size()
+                << " species, max ENMAX=" << pot_res->max_enmax_ev << " eV)\n";
+    }
     return 0;
   } catch (const std::exception &e) {
     std::cerr << "Error: " << e.what() << "\n";

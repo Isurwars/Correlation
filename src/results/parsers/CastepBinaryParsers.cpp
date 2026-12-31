@@ -331,4 +331,43 @@ std::expected<void, std::string> CastepElnesBinParser::parseInto(const std::file
   return {};
 }
 
+bool CastepOmeBinParser::canParse(const std::filesystem::path &path) const {
+  return lowerExt(path) == ".ome_bin";
+}
+
+std::expected<void, std::string> CastepOmeBinParser::parseInto(const std::filesystem::path &path,
+                                                               CalculationResult &target) const {
+  auto bytes_res = loadBinaryFile(path);
+  if (!bytes_res.has_value()) {
+    return std::unexpected(bytes_res.error());
+  }
+  FortranRecordReader reader(std::move(bytes_res.value()));
+
+  std::vector<char> rec;
+  std::size_t record_count = 0U;
+  std::size_t total_complex = 0U;
+  double version = 0.0;
+  if (reader.readRecord(rec)) {
+    ++record_count;
+    if (rec.size() >= 8U) {
+      version = reader.unpackF64(rec, 0U);
+    }
+  }
+  while (reader.readRecord(rec)) {
+    ++record_count;
+    total_complex += rec.size() / 16U;
+  }
+  if (record_count == 0U) {
+    return std::unexpected("CastepOmeBinParser: no valid Fortran records in " + path.string());
+  }
+
+  if (target.origin == CodeOrigin::Unknown) {
+    target.origin = CodeOrigin::CASTEP;
+  }
+  target.metadata["ome_bin_version"] = std::to_string(version);
+  target.metadata["ome_bin_records"] = std::to_string(record_count);
+  target.metadata["ome_bin_complex_elements"] = std::to_string(total_complex);
+  return {};
+}
+
 } // namespace correlation::results::parsers

@@ -155,6 +155,14 @@ class VaspDeckGenerator {
 public:
   [[nodiscard]] static std::expected<InputDeck, std::string> generate(const core::Cell &cell,
                                                                       const VaspDeckSpec &spec = {});
+
+  /**
+   * @brief Generates a VASP HSE06 hybrid-functional zero-weighted KPOINTS file combining
+   *        a uniform SCF mesh (weight 1) with a Setyawan-Curtarolo high-symmetry k-path (weight 0).
+   */
+  [[nodiscard]] static std::expected<std::string, std::string>
+  generateHse06Kpoints(const core::Cell &cell, double scf_kspacing = 0.05,
+                       int points_per_segment = 15);
 };
 
 /**
@@ -175,6 +183,20 @@ public:
   [[nodiscard]] static std::expected<InputDeck, std::string>
   buildCastepCutoffTree(const core::Cell &cell, const CastepDeckSpec &base_spec,
                         const std::vector<double> &cutoffs_ev);
+
+  /**
+   * @brief Generates a VASP equation-of-state (EOS) directory tree `eos_00/`..`eos_NN/`.
+   */
+  [[nodiscard]] static std::expected<InputDeck, std::string>
+  buildVaspEosTree(const core::Cell &cell, const VaspDeckSpec &base_spec, double max_strain = 0.04,
+                   int num_points = 5);
+
+  /**
+   * @brief Generates a VASP plane-wave cutoff convergence tree `encut_<E>/`.
+   */
+  [[nodiscard]] static std::expected<InputDeck, std::string>
+  buildVaspCutoffTree(const core::Cell &cell, const VaspDeckSpec &base_spec,
+                      const std::vector<double> &cutoffs_ev);
 };
 
 } // namespace correlation::decks

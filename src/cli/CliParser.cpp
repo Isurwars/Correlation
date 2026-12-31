@@ -491,6 +491,44 @@ bool parseArgs(std::span<const char *const> argv, CliOptions &opts) {
                        "Reciprocal-space k-spacing in 1/A (default: 0.04)");
   deck_cmd->add_option("--temp", opts.deck_options.temperature_k,
                        "Target temperature in K (default: 300.0)");
+  deck_cmd->add_option("--potcar-root", opts.deck_options.potcar_root,
+                       "Optional local VASP_PP_PATH directory for automatic POTCAR assembly");
+  deck_cmd->add_option("--potcar-profile", opts.deck_options.potcar_profile,
+                       "POTCAR profile: recommended (default), standard, or gw");
+
+  // Configure volumetric-diff subcommand
+  auto *vdiff_cmd = app.add_subcommand(
+      "volumetric-diff", "Compute charge-density difference (total - sum(subsystems)) to .cube");
+  vdiff_cmd->add_option("total_file", opts.volumetric_diff_options.total_file, "Combined grid")
+      ->required();
+  vdiff_cmd
+      ->add_option("sub_files", opts.volumetric_diff_options.sub_files,
+                   "One or more subsystem grids to subtract")
+      ->required();
+  vdiff_cmd->add_option("-o,--output", opts.volumetric_diff_options.output_cube,
+                        "Output .cube path (default: diff.cube)");
+
+  // Configure bader subcommand
+  auto *bader_cmd =
+      app.add_subcommand("bader", "Run periodic steepest-ascent Bader charge partitioning");
+  bader_cmd->add_option("input_file", opts.bader_options.input_file, "Charge density grid file")
+      ->required();
+  bader_cmd->add_option("--vacuum-tol", opts.bader_options.vacuum_tolerance,
+                        "Vacuum cutoff density threshold (default: 1e-6)");
+  bader_cmd->add_option("-o,--output", opts.bader_options.output_csv,
+                        "Optional CSV export path for per-atom Bader charges");
+
+  // Configure pipeline subcommand
+  auto *pipe_cmd =
+      app.add_subcommand("pipeline", "Evaluate a saved .corr modifier pipeline headlessly");
+  pipe_cmd->add_option("session_file", opts.pipeline_options.session_file, ".corr session file")
+      ->required();
+  pipe_cmd->add_option("--input", opts.pipeline_options.input_override,
+                       "Optional override for structure/trajectory file path");
+  pipe_cmd->add_option("--frame", opts.pipeline_options.frame_index,
+                       "0-based frame index to evaluate (default: 0)");
+  pipe_cmd->add_option("-o,--output", opts.pipeline_options.output_dir,
+                       "Optional directory to export DataTable CSV files");
 
   // Parse positional input file
   app.add_option("input_file", opts.input_file, "Input structure/trajectory file");
@@ -619,7 +657,7 @@ bool parseArgs(std::span<const char *const> argv, CliOptions &opts) {
     return false;
   }
 
-  const std::array<std::pair<const CLI::App *, bool *>, 9> subcommands = {{
+  const std::array<std::pair<const CLI::App *, bool *>, 12> subcommands = {{
       {convert_cmd, &opts.is_convert_command},
       {symmetry_cmd, &opts.is_symmetry_command},
       {eos_cmd, &opts.is_eos_command},
@@ -629,6 +667,9 @@ bool parseArgs(std::span<const char *const> argv, CliOptions &opts) {
       {al_cmd, &opts.is_active_learn_command},
       {build_cmd, &opts.is_build_command},
       {deck_cmd, &opts.is_deck_command},
+      {vdiff_cmd, &opts.is_volumetric_diff_command},
+      {bader_cmd, &opts.is_bader_command},
+      {pipe_cmd, &opts.is_pipeline_command},
   }};
   if (markParsedSubcommand(subcommands)) {
     return true;

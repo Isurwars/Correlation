@@ -24,6 +24,8 @@ struct DeckCommandOptions {
   double cutoff_ev{520.0};         ///< Plane-wave cutoff energy in eV.
   double kspacing{0.04};           ///< Reciprocal-space k-point spacing (1/Angstrom).
   double temperature_k{300.0};     ///< Target thermostat temperature in Kelvin.
+  std::string potcar_root;         ///< Optional local VASP_PP_PATH root for POTCAR assembly.
+  std::string potcar_profile{"recommended"}; ///< POTCAR profile: standard, recommended, gw.
 };
 
 /**

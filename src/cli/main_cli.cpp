@@ -86,27 +86,10 @@ void populateActiveCalculators(const correlation::cli::CliOptions &cli,
   }
 }
 
-} // namespace
-
-int main(int argc, char *argv[]) {
-  correlation::cli::CliOptions cli;
-  if (!correlation::cli::parseArgs(argc, argv, cli)) {
-    return 1;
-  }
-
-  if (cli.show_help) {
-    return 0;
-  }
-
-  if (cli.show_version) {
-    std::cout << "Correlation version " << CORRELATION_VERSION_STRING << "\n";
-    return 0;
-  }
-
+[[nodiscard]] std::optional<int> dispatchSubcommand(const correlation::cli::CliOptions &cli) {
   if (cli.is_convert_command) {
     return correlation::cli::executeConvert(cli.convert_options);
   }
-
   if (cli.is_symmetry_command) {
     return correlation::cli::executeSymmetry(cli.symmetry_options);
   }
@@ -130,6 +113,38 @@ int main(int argc, char *argv[]) {
   }
   if (cli.is_deck_command) {
     return correlation::cli::executeDeck(cli.deck_options);
+  }
+  if (cli.is_volumetric_diff_command) {
+    return correlation::cli::executeVolumetricDiff(cli.volumetric_diff_options);
+  }
+  if (cli.is_bader_command) {
+    return correlation::cli::executeBader(cli.bader_options);
+  }
+  if (cli.is_pipeline_command) {
+    return correlation::cli::executePipeline(cli.pipeline_options);
+  }
+  return std::nullopt;
+}
+
+} // namespace
+
+int main(int argc, char *argv[]) {
+  correlation::cli::CliOptions cli;
+  if (!correlation::cli::parseArgs(argc, argv, cli)) {
+    return 1;
+  }
+
+  if (cli.show_help) {
+    return 0;
+  }
+
+  if (cli.show_version) {
+    std::cout << "Correlation version " << CORRELATION_VERSION_STRING << "\n";
+    return 0;
+  }
+
+  if (const auto sub_rc = dispatchSubcommand(cli); sub_rc.has_value()) {
+    return *sub_rc;
   }
 
   // Map CLI options to ProgramOptions

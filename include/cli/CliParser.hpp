@@ -19,6 +19,7 @@
 #include "cli/ConvertCommand.hpp"
 #include "cli/DeckCommand.hpp"
 #include "cli/EosCommand.hpp"
+#include "cli/Phase2Commands.hpp"
 #include "cli/SymmetryCommand.hpp"
 #include "cli/WorkFunctionCommand.hpp"
 #include "math/Smoothing.hpp"
@@ -91,6 +92,12 @@ struct CliOptions {
   BuildCommandOptions build_options{};               ///< Options for build subcommand.
   bool is_deck_command = false;                      ///< Flag indicating deck subcommand.
   DeckCommandOptions deck_options{};                 ///< Options for deck subcommand.
+  bool is_volumetric_diff_command = false;           ///< Flag for volumetric-diff subcommand.
+  VolumetricDiffOptions volumetric_diff_options{};   ///< Options for volumetric-diff subcommand.
+  bool is_bader_command = false;                     ///< Flag for bader subcommand.
+  BaderCommandOptions bader_options{};               ///< Options for bader subcommand.
+  bool is_pipeline_command = false;                  ///< Flag for pipeline subcommand.
+  PipelineCommandOptions pipeline_options{};         ///< Options for pipeline subcommand.
   correlation::mlip::MLIPBackend mlip_backend =
       correlation::mlip::MLIPBackend::Auto; ///< MLIP backend (auto, orbv3, mace, torchgnn).
   std::string mlip_model_path;              ///< Optional path to MLIP/LDOS model weight file.

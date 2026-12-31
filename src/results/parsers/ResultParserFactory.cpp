@@ -20,6 +20,7 @@
 #include "results/parsers/LammpsFixAveParser.hpp"
 #include "results/parsers/LammpsLogParser.hpp"
 #include "results/parsers/VaspDoscarParser.hpp"
+#include "results/parsers/VaspEigenvalParser.hpp"
 #include "results/parsers/VaspOszicarParser.hpp"
 #include "results/parsers/VaspOutcarParser.hpp"
 #include "results/parsers/VaspProcarParser.hpp"
@@ -79,6 +80,7 @@ ResultParserFactory::ResultParserFactory() {
   registerParser(std::make_unique<CastepPdosParser>());
   registerParser(std::make_unique<CastepPdosBinParser>());
   registerParser(std::make_unique<CastepElnesBinParser>());
+  registerParser(std::make_unique<CastepOmeBinParser>());
   registerParser(std::make_unique<CastepPhononParser>());
   registerParser(std::make_unique<CastepDensityReader>());
   registerParser(std::make_unique<CastepGeomParser>());
@@ -90,6 +92,7 @@ ResultParserFactory::ResultParserFactory() {
   registerParser(std::make_unique<VaspOutcarParser>());
   registerParser(std::make_unique<VaspOszicarParser>());
   registerParser(std::make_unique<VaspDoscarParser>());
+  registerParser(std::make_unique<VaspEigenvalParser>());
   registerParser(std::make_unique<VaspProcarParser>());
   registerParser(std::make_unique<VaspVolumetricReader>());
 }

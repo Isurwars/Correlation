@@ -507,4 +507,97 @@ WorkflowDeckGenerator::buildCastepCutoffTree(const core::Cell &cell,
   return tree;
 }
 
+std::expected<std::string, std::string>
+VaspDeckGenerator::generateHse06Kpoints(const core::Cell &cell, double scf_kspacing,
+                                        int points_per_segment) {
+  if (cell.isEmpty() || scf_kspacing <= 0.0 || points_per_segment <= 0) {
+    return std::unexpected("VaspDeckGenerator::generateHse06Kpoints: invalid cell or parameters.");
+  }
+  const auto kpath_res = core::kspace::KPathGenerator::generate(cell, points_per_segment);
+  if (!kpath_res) {
+    return std::unexpected(kpath_res.error());
+  }
+
+  const auto &lat = cell.latticeVectors();
+  const auto mesh_dim = [&](size_t axis) {
+    const auto len_a = static_cast<double>(math::norm(lat[axis]));
+    return std::max(1, static_cast<int>(std::ceil(len_a > 1e-6 ? 1.0 / (len_a * scf_kspacing) : 1.0)));
+  };
+  const int nkx = mesh_dim(0U);
+  const int nky = mesh_dim(1U);
+  const int nkz = mesh_dim(2U);
+
+  std::vector<std::array<double, 4>> entries;
+  entries.reserve(static_cast<size_t>(nkx * nky * nkz) + kpath_res->sampled_kpoints.size());
+  for (int ix = 0; ix < nkx; ++ix) {
+    for (int iy = 0; iy < nky; ++iy) {
+      for (int iz = 0; iz < nkz; ++iz) {
+        entries.push_back({static_cast<double>(ix) / static_cast<double>(nkx),
+                           static_cast<double>(iy) / static_cast<double>(nky),
+                           static_cast<double>(iz) / static_cast<double>(nkz), 1.0});
+      }
+    }
+  }
+  for (const auto &kpt : kpath_res->sampled_kpoints) {
+    entries.push_back({kpt[0], kpt[1], kpt[2], 0.0});
+  }
+
+  std::ostringstream oss;
+  oss << "HSE06 zero-weighted hybrid band-structure KPOINTS (Correlation)\n"
+      << entries.size() << "\nReciprocal\n"
+      << std::fixed << std::setprecision(8);
+  for (const auto &row : entries) {
+    oss << "  " << std::setw(12) << row[0] << "  " << std::setw(12) << row[1] << "  "
+        << std::setw(12) << row[2] << "  " << std::setw(8) << row[3] << "\n";
+  }
+  return oss.str();
+}
+
+std::expected<InputDeck, std::string>
+WorkflowDeckGenerator::buildVaspEosTree(const core::Cell &cell, const VaspDeckSpec &base_spec,
+                                        double max_strain, int num_points) {
+  auto series = builders::StrainSeriesBuilder::buildEosSeries(cell, max_strain, num_points);
+  if (!series) {
+    return std::unexpected(series.error());
+  }
+
+  InputDeck tree;
+  for (size_t idx = 0U; idx < series->size(); ++idx) {
+    auto sub_deck = VaspDeckGenerator::generate((*series)[idx].second, base_spec);
+    if (!sub_deck) {
+      return std::unexpected(sub_deck.error());
+    }
+    std::ostringstream dir_oss;
+    dir_oss << "eos_" << std::setw(2) << std::setfill('0') << idx;
+    const std::string prefix = dir_oss.str() + "/";
+    for (const auto &[fname, content] : sub_deck->files) {
+      tree.files[prefix + fname] = content;
+    }
+  }
+  return tree;
+}
+
+std::expected<InputDeck, std::string>
+WorkflowDeckGenerator::buildVaspCutoffTree(const core::Cell &cell, const VaspDeckSpec &base_spec,
+                                           const std::vector<double> &cutoffs_ev) {
+  if (cutoffs_ev.empty()) {
+    return std::unexpected("WorkflowDeckGenerator: cutoffs_ev list is empty.");
+  }
+
+  InputDeck tree;
+  for (const double encut : cutoffs_ev) {
+    VaspDeckSpec spec = base_spec;
+    spec.encut_ev = encut;
+    auto sub_deck = VaspDeckGenerator::generate(cell, spec);
+    if (!sub_deck) {
+      return std::unexpected(sub_deck.error());
+    }
+    const std::string prefix = "encut_" + std::to_string(static_cast<int>(std::llround(encut))) + "/";
+    for (const auto &[fname, content] : sub_deck->files) {
+      tree.files[prefix + fname] = content;
+    }
+  }
+  return tree;
+}
+
 } // namespace correlation::decks

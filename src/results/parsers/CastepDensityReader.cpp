@@ -99,7 +99,7 @@ void parseDensityHeaderLine(std::string_view clean, DensityHeader &hdr) {
 }
 
 [[nodiscard]] std::pair<std::string, std::string> gridMetaFromExtension(std::string_view ext) {
-  if (ext == ".pot_fmt") {
+  if (ext == ".pot_fmt" || ext == ".cst_esp") {
     return {"electrostatic_potential", "eV"};
   }
   if (ext == ".elf_fmt") {
@@ -165,7 +165,7 @@ void parseVoxelLine(std::string_view clean, const std::array<size_t, 3> &dims,
 
 bool CastepDensityReader::canParse(const std::filesystem::path &path) const {
   const std::string ext = lowerExtension(path);
-  return ext == ".den_fmt" || ext == ".pot_fmt" || ext == ".elf_fmt";
+  return ext == ".den_fmt" || ext == ".pot_fmt" || ext == ".cst_esp" || ext == ".elf_fmt";
 }
 
 std::expected<void, std::string> CastepDensityReader::parseInto(const std::filesystem::path &path,
@@ -216,7 +216,14 @@ std::expected<void, std::string> CastepDensityReader::parseInto(const std::files
   }
 
   const core::Cell grid_cell = buildGridCell(hdr, result);
-  const auto [grid_name, units] = gridMetaFromExtension(lowerExtension(path));
+  const std::string ext = lowerExtension(path);
+  const auto [grid_name, units] = gridMetaFromExtension(ext);
+  if (ext == ".cst_esp") {
+    constexpr double HARTREE_TO_EV = 27.211386245988;
+    for (double &val : primary) {
+      val *= HARTREE_TO_EV;
+    }
+  }
   result.grids.emplace_back(grid_cell, hdr.dims, std::move(primary), grid_name, units);
   if (has_spin) {
     result.grids.emplace_back(grid_cell, hdr.dims, std::move(spin), "spin_density", "e/A^3");
