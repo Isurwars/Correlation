@@ -11,3 +11,4 @@ This directory contains lightweight Architecture Decision Records for the `Corre
 | [0003](0003-mlip-gnn-interatomic-potentials.md) | Machine Learning Interatomic Potentials (MLIP) & GNN Descriptors | Accepted | 2026-08-28 |
 | [0004](0004-pure-python-ecosystem-adapters.md) | Pure Python Ecosystem Adapters (ASE & Pymatgen) over Pybind11 | Accepted | 2026-09-06 |
 | [0005](0005-webassembly-browser-deployment.md) | WebAssembly & Cross-Platform Browser Deployment via Emscripten | Accepted | 2026-09-06 |
+| [0006](0006-projection-store-and-streaming-parsers.md) | Float32 SoA ProjectionStore & Streaming DFT Result Parsers | Accepted | 2026-12-29 |

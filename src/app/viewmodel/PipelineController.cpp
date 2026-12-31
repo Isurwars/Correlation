@@ -614,6 +614,7 @@ void PipelineController::toggleModifier(int index, bool enabled) {
       return;
     }
     if (const auto mod = engine_.modifierAt(static_cast<std::size_t>(index))) {
+      pushUndoSnapshotLocked();
       mod->setEnabled(enabled);
       scheduleEvaluationLocked(false);
     }
@@ -658,6 +659,7 @@ void PipelineController::updateModifierParams(int index, double param1, double p
       return;
     }
     if (const auto mod = engine_.modifierAt(static_cast<std::size_t>(index))) {
+      pushUndoSnapshotLocked();
       applyCalculatorParamUpdate(*mod, param1, param2, flag_val);
       applyCoreParamUpdate(*mod, param1, param2, text_val, flag_val);
       applyAnalysisParamUpdate(*mod, param1, param2, text_val, flag_val);
@@ -679,14 +681,8 @@ void PipelineController::clearPipeline() {
 
 void PipelineController::pushUndoSnapshotLocked() {
   constexpr std::size_t MAX_HISTORY = 50U;
-  std::vector<std::shared_ptr<pipeline::IModifier>> snap;
-  const std::size_t count = engine_.modifierCount();
-  snap.reserve(count);
-  for (std::size_t idx = 0U; idx < count; ++idx) {
-    if (auto mod = engine_.modifierAt(idx)) {
-      snap.push_back(std::move(mod));
-    }
-  }
+  std::string snap =
+      pipeline::PipelineSerializer::toJson(engine_, source_path_, active_frame_index_);
   if (undo_stack_.size() >= MAX_HISTORY) {
     undo_stack_.erase(undo_stack_.begin());
   }
@@ -694,11 +690,14 @@ void PipelineController::pushUndoSnapshotLocked() {
   redo_stack_.clear();
 }
 
-void PipelineController::restoreSnapshotLocked(
-    const std::vector<std::shared_ptr<pipeline::IModifier>> &snapshot) {
+void PipelineController::restoreSnapshotLocked(std::string_view snapshot_json) {
+  auto parsed = pipeline::PipelineSerializer::fromJson(snapshot_json);
+  if (!parsed.has_value()) {
+    return;
+  }
   engine_.clearModifiers();
-  for (const auto &mod : snapshot) {
-    engine_.append(mod);
+  for (auto &mod : parsed->modifiers) {
+    engine_.append(std::move(mod));
   }
 }
 
@@ -708,13 +707,8 @@ bool PipelineController::undo() {
     if (undo_stack_.empty()) {
       return false;
     }
-    std::vector<std::shared_ptr<pipeline::IModifier>> current;
-    for (std::size_t idx = 0U; idx < engine_.modifierCount(); ++idx) {
-      if (auto mod = engine_.modifierAt(idx)) {
-        current.push_back(std::move(mod));
-      }
-    }
-    redo_stack_.push_back(std::move(current));
+    redo_stack_.push_back(
+        pipeline::PipelineSerializer::toJson(engine_, source_path_, active_frame_index_));
     restoreSnapshotLocked(undo_stack_.back());
     undo_stack_.pop_back();
     scheduleEvaluationLocked(true);
@@ -729,13 +723,8 @@ bool PipelineController::redo() {
     if (redo_stack_.empty()) {
       return false;
     }
-    std::vector<std::shared_ptr<pipeline::IModifier>> current;
-    for (std::size_t idx = 0U; idx < engine_.modifierCount(); ++idx) {
-      if (auto mod = engine_.modifierAt(idx)) {
-        current.push_back(std::move(mod));
-      }
-    }
-    undo_stack_.push_back(std::move(current));
+    undo_stack_.push_back(
+        pipeline::PipelineSerializer::toJson(engine_, source_path_, active_frame_index_));
     restoreSnapshotLocked(redo_stack_.back());
     redo_stack_.pop_back();
     scheduleEvaluationLocked(true);
@@ -804,6 +793,8 @@ bool PipelineController::loadSession(const std::filesystem::path &file_path) {
   }
   {
     const std::scoped_lock lock(mutex_);
+    undo_stack_.clear();
+    redo_stack_.clear();
     engine_.clearModifiers();
     for (auto &mod : loaded->modifiers) {
       engine_.append(std::move(mod));
@@ -829,20 +820,14 @@ pipeline::PipelineState PipelineController::evaluateNow() {
   std::shared_ptr<const core::Trajectory> traj_copy;
   std::size_t frame_idx = 0U;
   std::uint64_t src_id = 0U;
-  std::vector<std::shared_ptr<pipeline::IModifier>> mod_snapshot;
+  std::string stack_json;
   {
     const std::scoped_lock lock(mutex_);
     cell_copy = source_cell_;
     traj_copy = source_trajectory_;
     frame_idx = active_frame_index_;
     src_id = source_id_counter_;
-    const std::size_t count = engine_.modifierCount();
-    mod_snapshot.reserve(count);
-    for (std::size_t idx = 0U; idx < count; ++idx) {
-      if (auto mod = engine_.modifierAt(idx)) {
-        mod_snapshot.push_back(std::move(mod));
-      }
-    }
+    stack_json = pipeline::PipelineSerializer::toJson(engine_, source_path_, active_frame_index_);
   }
   if (cell_copy.isEmpty()) {
     return pipeline::PipelineState{};
@@ -860,13 +845,16 @@ pipeline::PipelineState PipelineController::evaluateNow() {
       .analysis_settings = {},
       .progress_callback = nullptr,
   };
+  auto cloned = pipeline::PipelineSerializer::fromJson(stack_json);
   pipeline::PipelineState out;
   pipeline::PipelineCacheStats stats{};
   {
     const std::scoped_lock eval_lock(eval_mutex_);
     eval_engine_.clearModifiers();
-    for (const auto &mod : mod_snapshot) {
-      eval_engine_.append(mod);
+    if (cloned.has_value()) {
+      for (auto &mod : cloned->modifiers) {
+        eval_engine_.append(std::move(mod));
+      }
     }
     out = eval_engine_.evaluate(cell_copy, ctx);
     stats = eval_engine_.cacheStats();
@@ -914,7 +902,13 @@ void PipelineController::workerLoop() {
       break;
     }
     syncStatusToWindow(true, 0U, 0U, 0U, 0U, "Evaluating pipeline...");
-    const pipeline::PipelineState result = evaluateNow();
+    pipeline::PipelineState result;
+    try {
+      result = evaluateNow();
+    } catch (const std::exception &ex) {
+      syncStatusToWindow(false, 0U, 0U, 0U, 0U, std::string("Pipeline error: ") + ex.what());
+      continue;
+    }
     {
       const std::scoped_lock lock(mutex_);
       if (gen < requested_generation_) {
@@ -922,7 +916,8 @@ void PipelineController::workerLoop() {
       }
       completed_generation_ = gen;
     }
-    if (!result.cell().isEmpty() && on_state_ready_) {
+    if (!stop_worker_.load(std::memory_order_relaxed) && !result.cell().isEmpty() &&
+        on_state_ready_) {
       on_state_ready_(result);
     }
     const std::size_t atoms = result.cell().atomCount();
@@ -935,8 +930,12 @@ void PipelineController::workerLoop() {
 
 void PipelineController::syncModifiersToWindow() {
   std::vector<PipelineModifierItem> items;
+  bool can_undo_now = false;
+  bool can_redo_now = false;
   {
     const std::scoped_lock lock(mutex_);
+    can_undo_now = !undo_stack_.empty();
+    can_redo_now = !redo_stack_.empty();
     items.reserve(engine_.modifierCount());
     for (std::size_t idx = 0U; idx < engine_.modifierCount(); ++idx) {
       if (const auto mod = engine_.modifierAt(idx)) {
@@ -944,9 +943,12 @@ void PipelineController::syncModifiersToWindow() {
       }
     }
   }
-  safeInvokeOnWindow([this, items = std::move(items)] {
+  safeInvokeOnWindow([this, items = std::move(items), can_undo_now, can_redo_now] {
     const auto model = std::make_shared<slint::VectorModel<PipelineModifierItem>>(items);
-    window_.global<PipelineState>().set_pipeline_modifiers(model);
+    const auto &pstate = window_.global<PipelineState>();
+    pstate.set_pipeline_modifiers(model);
+    pstate.set_can_undo(can_undo_now);
+    pstate.set_can_redo(can_redo_now);
   });
 }
 

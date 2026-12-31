@@ -644,7 +644,6 @@ if(NOT (EMSCRIPTEN OR BUILD_WASM))
         ${PROJECT_SOURCE_DIR}/include
     )
     target_compile_definitions(correlation-cli PRIVATE _USE_MATH_DEFINES)
-    target_link_libraries(correlation-cli PRIVATE correlation_simd_options)
     bundle_windows_dlls(correlation-cli)
     install(TARGETS correlation-cli RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT correlation)
 
@@ -661,7 +660,7 @@ endif()
 #------------------------------------------------------------------
 correlation_enable_warnings(
     readers_obj calculators_obj writers_obj mlip_obj plotters_obj render3d_obj
-    app_services_obj cli_parser_obj correlation_lib)
+    app_services_obj cli_parser_obj correlation_lib correlation_inverse correlation-cli)
 
 # Suppress shadow warnings on Slint-generated AppWindow C++ code by omitting -Wshadow
 if(TARGET app_gui_obj)

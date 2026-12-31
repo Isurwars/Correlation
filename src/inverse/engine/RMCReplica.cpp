@@ -26,6 +26,18 @@ constexpr double K_BOLTZMANN_EV_K = 8.617333262e-5;
   return std::vector<double>(num_species * num_species, 0.0);
 }
 
+// Experimental chi^2 scales by 1/temperature; MLIP term already carries physical beta =
+// 1/(kB*T_mlip).
+[[nodiscard]] bool shouldAcceptMove(double d_chi2, double d_mlip, double temperature,
+                                    std::mt19937_64 &rng,
+                                    std::uniform_real_distribution<double> &unit) {
+  if (temperature <= 0.0) {
+    return (d_chi2 + d_mlip) <= 0.0;
+  }
+  const double log_accept = -(d_chi2 / temperature) - d_mlip;
+  return log_accept >= 0.0 || unit(rng) < std::exp(log_accept);
+}
+
 } // namespace
 
 RMCReplica::RMCReplica(PassKey /*key*/, MutableCell cell, CellList grid, BondedNeighborList bonds,
@@ -138,10 +150,6 @@ double RMCReplica::currentEnergy(const RMCWeights &weights) const noexcept {
 
 double RMCReplica::evaluateMlipDelta(const MoveProposal &move, const RMCWeights &weights) {
   if (mlip_model_ == nullptr || weights.mlip_weight <= 0.0) {
-    return 0.0;
-  }
-  if ((total_moves_ % mlip_eval_stride_) != 0U) {
-    proposed_mlip_energy_ev_ = current_mlip_energy_ev_;
     return 0.0;
   }
   core::Cell trial_cell = cell_.toCell();
@@ -350,9 +358,10 @@ double RMCReplica::estimateMedianDeltaE(const RMCWeights &weights, std::size_t n
       d_cn = cn_constraint_.proposeMove(cell_, bonds_);
       d_pad = pad_.proposeMove(cell_, bonds_);
     }
+    const double d_mlip = flags.use_mlip ? evaluateMlipDelta(move, weights) : 0.0;
     const double delta_e = (weights.pdf_weight * d_pdf) + (weights.pad_weight * d_pad) +
                            (weights.cn_weight * d_cn) + (weights.sq_weight * d_sq) +
-                           (weights.xrd_weight * d_xrd);
+                           (weights.xrd_weight * d_xrd) + d_mlip;
     rejectProposal(flags);
     const double abs_de = std::abs(delta_e);
     if (std::isfinite(abs_de) && abs_de > 1e-15) {
@@ -400,13 +409,11 @@ void RMCReplica::runSteps(std::size_t num_steps, const RMCWeights &weights) {
       d_pad = pad_.proposeMove(cell_, bonds_);
     }
 
+    const double d_chi2 = (weights.pdf_weight * d_pdf) + (weights.pad_weight * d_pad) +
+                          (weights.cn_weight * d_cn) + (weights.sq_weight * d_sq) +
+                          (weights.xrd_weight * d_xrd);
     const double d_mlip = flags.use_mlip ? evaluateMlipDelta(move, weights) : 0.0;
-    const double delta_e = (weights.pdf_weight * d_pdf) + (weights.pad_weight * d_pad) +
-                           (weights.cn_weight * d_cn) + (weights.sq_weight * d_sq) +
-                           (weights.xrd_weight * d_xrd) + d_mlip;
-    const bool accept =
-        (delta_e <= 0.0) || (temperature_ > 0.0 && unit(rng_) < std::exp(-delta_e / temperature_));
-    if (accept) {
+    if (shouldAcceptMove(d_chi2, d_mlip, temperature_, rng_, unit)) {
       commitProposal(move, flags);
     } else {
       rejectProposal(flags);

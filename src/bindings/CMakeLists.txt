@@ -28,14 +28,9 @@ if(BUILD_PYTHON_BINDINGS)
 
     target_link_libraries(_correlation PRIVATE "$<LINK_LIBRARY:WHOLE_ARCHIVE,correlation_lib>")
 
-    # Match the C++ standard used by correlation_lib
+    # Match the C++ standard and warning policy used by correlation_lib
     set_target_properties(_correlation PROPERTIES CXX_STANDARD 23)
-
-    # If SIMD is enabled, compile the module with the same SIMD flags to match ABI
-    if (CORRELATION_SIMD_FLAGS)
-        separate_arguments(SIMD_FLAGS_LIST NATIVE_COMMAND "${CORRELATION_SIMD_FLAGS}")
-        target_compile_options(_correlation PRIVATE ${SIMD_FLAGS_LIST})
-    endif()
+    correlation_enable_warnings(_correlation)
 
     # Install rule for scikit-build-core packaging
     install(TARGETS _correlation DESTINATION correlation)

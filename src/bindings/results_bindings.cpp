@@ -187,10 +187,7 @@ void bindCalculationResult(py::module_ &mod) {
             const std::vector<py::ssize_t> shape = {
                 self.num_spins, self.num_kpoints, self.num_bands, self.num_ions, self.num_orbitals};
             py::array_t<float> arr(shape, self.data.data(), self_obj);
-            auto &flags = py::detail::array_proxy(arr.ptr())->flags;
-            flags = static_cast<int>(
-                static_cast<unsigned int>(flags) &
-                ~static_cast<unsigned int>(py::detail::npy_api::NPY_ARRAY_WRITEABLE_));
+            arr.attr("setflags")(py::arg("write") = false);
             return arr;
           },
           "Zero-copy read-only float32 NumPy view of shape (spins, kpoints, bands, ions, "

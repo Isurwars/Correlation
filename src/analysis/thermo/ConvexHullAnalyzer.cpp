@@ -243,8 +243,10 @@ normalizeEntries(const std::vector<PhaseEntry> &entries, const std::vector<std::
 [[nodiscard]] HullPhaseResult buildPhaseResult(const std::vector<PhaseEntry> &entries,
                                                const NormalizedPhase &phase, const HullEval &eval,
                                                double stability_tol_ev) {
-  const double e_above = std::max(0.0, phase.form_energy - eval.hull_energy);
-  const bool stable = (e_above <= stability_tol_ev);
+  const bool valid_hull = std::isfinite(eval.hull_energy);
+  const double e_above = valid_hull ? std::max(0.0, phase.form_energy - eval.hull_energy)
+                                    : std::numeric_limits<double>::infinity();
+  const bool stable = valid_hull && (e_above <= stability_tol_ev);
   HullPhaseResult res{};
   res.name = entries[phase.orig_idx].name;
   res.composition = entries[phase.orig_idx].composition;
@@ -254,11 +256,18 @@ normalizeEntries(const std::vector<PhaseEntry> &entries, const std::vector<std::
   res.is_stable = stable;
   if (stable) {
     res.decomposition[res.name] = 1.0;
-  } else {
+  } else if (valid_hull) {
+    double weight_sum = 0.0;
     for (std::size_t col = 0U; col < eval.simplex_size; ++col) {
       if (eval.weights.at(col) > 1e-8) {
         const std::string &vname = entries[eval.simplex_verts.at(col)].name;
         res.decomposition[vname] += eval.weights.at(col);
+        weight_sum += eval.weights.at(col);
+      }
+    }
+    if (weight_sum > 1e-12) {
+      for (auto &[phase_name, frac] : res.decomposition) {
+        frac /= weight_sum;
       }
     }
   }
@@ -271,6 +280,9 @@ std::expected<ConvexHullResult, std::string>
 ConvexHullAnalyzer::analyze(const std::vector<PhaseEntry> &entries, double stability_tol_ev) {
   if (entries.empty()) {
     return std::unexpected("ConvexHullAnalyzer: entries list is empty.");
+  }
+  if (!std::isfinite(stability_tol_ev) || stability_tol_ev < 0.0) {
+    return std::unexpected("ConvexHullAnalyzer: stability_tol_ev must be finite and >= 0.");
   }
   const auto elems_res = collectElements(entries);
   if (!elems_res.has_value()) {

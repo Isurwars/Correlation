@@ -26,6 +26,7 @@ export component DielectricCard inherits OutlinedCard {
 
         HorizontalLayout {
             alignment: space-between;
+            spacing: MaterialStyleMetrics.spacing_6;
             MaterialText {
                 text: "Dielectric / IR";
                 style: MaterialTypography.body_small;
@@ -35,11 +36,15 @@ export component DielectricCard inherits OutlinedCard {
                 text: root.dielectric_summary;
                 style: MaterialTypography.label_medium;
                 color: MaterialPalette.on_surface;
+                horizontal-stretch: 1;
+                horizontal-alignment: right;
+                overflow: elide;
             }
         }
 
         HorizontalLayout {
             alignment: space-between;
+            spacing: MaterialStyleMetrics.spacing_6;
             MaterialText {
                 text: "Phonons";
                 style: MaterialTypography.body_small;
@@ -49,6 +54,9 @@ export component DielectricCard inherits OutlinedCard {
                 text: root.phonon_summary;
                 style: MaterialTypography.label_medium;
                 color: MaterialPalette.on_surface;
+                horizontal-stretch: 1;
+                horizontal-alignment: right;
+                overflow: elide;
             }
         }
     }

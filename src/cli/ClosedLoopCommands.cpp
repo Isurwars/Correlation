@@ -52,11 +52,18 @@ namespace {
   return comp;
 }
 
-[[nodiscard]] std::vector<analysis::thermo::PhaseEntry> loadHullCsv(const std::string &path) {
-  std::vector<analysis::thermo::PhaseEntry> entries;
+[[nodiscard]] std::expected<std::vector<analysis::thermo::PhaseEntry>, std::string>
+loadHullCsv(const std::string &path) {
   std::ifstream input(path);
+  if (!input.is_open()) {
+    return std::unexpected("Failed to open CSV file: " + path);
+  }
+  std::vector<analysis::thermo::PhaseEntry> entries;
   std::string line;
   while (std::getline(input, line)) {
+    if (!line.empty() && line.back() == '\r') {
+      line.pop_back();
+    }
     if (line.empty() || line.starts_with('#')) {
       continue;
     }
@@ -87,6 +94,10 @@ namespace {
 } // namespace
 
 int executeConverge(const ConvergeCommandOptions &opts) {
+  if (opts.kind != "encut" && opts.kind != "kspacing") {
+    std::cerr << "Error: invalid --kind '" << opts.kind << "' (expected 'encut' or 'kspacing').\n";
+    return 1;
+  }
   const auto kind = (opts.kind == "kspacing") ? decks::ConvergenceSweepKind::KpointSpacing
                                               : decks::ConvergenceSweepKind::CutoffEnergy;
   const auto res = decks::ConvergenceWorkflow::analyzeDirectory(opts.root_dir, kind,
@@ -112,8 +123,13 @@ int executeConverge(const ConvergeCommandOptions &opts) {
 }
 
 int executeHull(const HullCommandOptions &opts) {
-  const auto entries = loadHullCsv(opts.csv_file);
-  const auto res = analysis::thermo::ConvexHullAnalyzer::analyze(entries, opts.stability_tol_ev);
+  const auto entries_res = loadHullCsv(opts.csv_file);
+  if (!entries_res.has_value()) {
+    std::cerr << "Error: " << entries_res.error() << "\n";
+    return 1;
+  }
+  const auto res =
+      analysis::thermo::ConvexHullAnalyzer::analyze(entries_res.value(), opts.stability_tol_ev);
   if (!res.has_value()) {
     std::cerr << "Error: " << res.error() << "\n";
     return 1;
@@ -129,6 +145,16 @@ int executeHull(const HullCommandOptions &opts) {
 }
 
 int executeActiveLearn(const ActiveLearnCommandOptions &opts) {
+  if (opts.deck_code != "vasp" && opts.deck_code != "castep") {
+    std::cerr << "Error: invalid --code '" << opts.deck_code
+              << "' (expected 'vasp' or 'castep').\n";
+    return 1;
+  }
+  if (opts.scheduler != "slurm" && opts.scheduler != "pbs" && opts.scheduler != "none") {
+    std::cerr << "Error: invalid --scheduler '" << opts.scheduler
+              << "' (expected 'slurm', 'pbs', or 'none').\n";
+    return 1;
+  }
   try {
     const core::Trajectory traj =
         readers::readTrajectory(opts.trajectory_file, readers::FileType::Unknown, nullptr);

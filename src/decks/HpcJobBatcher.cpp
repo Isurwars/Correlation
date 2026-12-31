@@ -8,12 +8,19 @@
 
 #include "decks/HpcJobBatcher.hpp"
 
+#include <algorithm>
 #include <fstream>
+#include <locale>
 #include <sstream>
 
 namespace correlation::decks {
 
 namespace {
+
+[[nodiscard]] bool hasUnsafeControlChars(std::string_view text) noexcept {
+  return std::ranges::any_of(
+      text, [](char chr) noexcept { return chr == '\n' || chr == '\r' || chr == '\0'; });
+}
 
 void writeSlurmHeader(std::ostringstream &oss, std::size_t count, const HpcJobSpec &spec) {
   oss << "#SBATCH --job-name=" << spec.job_name << "\n";
@@ -71,8 +78,18 @@ HpcJobBatcher::generateScript(const std::vector<std::string> &subdirs, const Hpc
   if (spec.run_command.empty()) {
     return std::unexpected("HpcJobBatcher: run_command must not be empty.");
   }
+  if (hasUnsafeControlChars(spec.job_name) || hasUnsafeControlChars(spec.partition) ||
+      hasUnsafeControlChars(spec.account) || hasUnsafeControlChars(spec.walltime)) {
+    return std::unexpected("HpcJobBatcher: header fields must not contain newlines or NUL bytes.");
+  }
+  for (const auto &dir : subdirs) {
+    if (hasUnsafeControlChars(dir)) {
+      return std::unexpected("HpcJobBatcher: subdirectory names must not contain newlines.");
+    }
+  }
 
   std::ostringstream oss;
+  oss.imbue(std::locale::classic());
   oss << "#!/usr/bin/env bash\n";
   if (spec.scheduler == HpcScheduler::Slurm) {
     writeSlurmHeader(oss, subdirs.size(), spec);
@@ -125,10 +142,11 @@ HpcJobBatcher::writeBatchScript(const std::filesystem::path &root_dir,
     return std::unexpected("HpcJobBatcher: failed to create directory: " + dir_ec.message());
   }
   std::filesystem::path out_path = root_dir / filename;
-  std::ofstream out(out_path);
+  std::ofstream out(out_path, std::ios::binary);
   if (!out.is_open()) {
     return std::unexpected("HpcJobBatcher: failed to open " + out_path.string());
   }
+  out.imbue(std::locale::classic());
   out << script.value();
   if (!out.good()) {
     return std::unexpected("HpcJobBatcher: failed writing " + out_path.string());

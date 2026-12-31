@@ -103,7 +103,7 @@ private:
   [[nodiscard]] bool waitForPendingEvaluation(std::uint64_t &out_generation);
   void scheduleEvaluationLocked(bool immediate = false);
   void pushUndoSnapshotLocked();
-  void restoreSnapshotLocked(const std::vector<std::shared_ptr<pipeline::IModifier>> &snapshot);
+  void restoreSnapshotLocked(std::string_view snapshot_json);
   void syncModifiersToWindow();
   void syncStatusToWindow(bool evaluating, std::size_t atoms, std::size_t selected,
                           std::size_t mesh_tris, std::size_t disloc_segs,
@@ -122,8 +122,8 @@ private:
   pipeline::PipelineEngine engine_;
   pipeline::PipelineEngine eval_engine_;
   pipeline::PipelineCacheStats last_cache_stats_{};
-  std::vector<std::vector<std::shared_ptr<pipeline::IModifier>>> undo_stack_;
-  std::vector<std::vector<std::shared_ptr<pipeline::IModifier>>> redo_stack_;
+  std::vector<std::string> undo_stack_;
+  std::vector<std::string> redo_stack_;
   core::Cell source_cell_;
   std::shared_ptr<const core::Trajectory> source_trajectory_;
   std::string source_path_;

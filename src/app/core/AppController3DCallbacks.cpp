@@ -552,6 +552,44 @@ void AppController::registerRenderStudioCallbacks() {
   });
 }
 
+namespace {
+
+void registerPipelineSessionCallbacks(const ::AppWindow &window, PipelineController *controller) {
+  window.global<PipelineState>().on_pipeline_save_session([controller] {
+    if (controller == nullptr) {
+      return;
+    }
+    constexpr std::array<nfdfilteritem_t, 1> K_FILTERS{
+        {{.name = "Correlation Pipeline Session", .spec = "corr"}},
+    };
+    nfdu8char_t *out_path = nullptr;
+    if (NFD_SaveDialog(&out_path, K_FILTERS.data(), static_cast<nfdfiltersize_t>(K_FILTERS.size()),
+                       nullptr, "session.corr") == NFD_OKAY &&
+        out_path != nullptr) {
+      static_cast<void>(controller->saveSession(out_path));
+      NFD_FreePath(out_path);
+    }
+  });
+
+  window.global<PipelineState>().on_pipeline_load_session([controller] {
+    if (controller == nullptr) {
+      return;
+    }
+    constexpr std::array<nfdfilteritem_t, 1> K_FILTERS{
+        {{.name = "Correlation Pipeline Session", .spec = "corr"}},
+    };
+    nfdu8char_t *out_path = nullptr;
+    if (NFD_OpenDialog(&out_path, K_FILTERS.data(), static_cast<nfdfiltersize_t>(K_FILTERS.size()),
+                       nullptr) == NFD_OKAY &&
+        out_path != nullptr) {
+      static_cast<void>(controller->loadSession(out_path));
+      NFD_FreePath(out_path);
+    }
+  });
+}
+
+} // namespace
+
 void AppController::registerPipelineCallbacks() {
   window_.global<PipelineState>().on_pipeline_add_modifier(
       [this](const slint::SharedString &type_id) {
@@ -600,37 +638,19 @@ void AppController::registerPipelineCallbacks() {
     }
   });
 
-  window_.global<PipelineState>().on_pipeline_save_session([this] {
-    if (pipeline_controller_ == nullptr) {
-      return;
-    }
-    constexpr std::array<nfdfilteritem_t, 1> K_FILTERS{
-        {{.name = "Correlation Pipeline Session", .spec = "corr"}},
-    };
-    nfdu8char_t *out_path = nullptr;
-    if (NFD_SaveDialog(&out_path, K_FILTERS.data(), static_cast<nfdfiltersize_t>(K_FILTERS.size()),
-                       nullptr, "session.corr") == NFD_OKAY &&
-        out_path != nullptr) {
-      static_cast<void>(pipeline_controller_->saveSession(out_path));
-      NFD_FreePath(out_path);
+  window_.global<PipelineState>().on_pipeline_undo([this] {
+    if (pipeline_controller_ != nullptr) {
+      static_cast<void>(pipeline_controller_->undo());
     }
   });
 
-  window_.global<PipelineState>().on_pipeline_load_session([this] {
-    if (pipeline_controller_ == nullptr) {
-      return;
-    }
-    constexpr std::array<nfdfilteritem_t, 1> K_FILTERS{
-        {{.name = "Correlation Pipeline Session", .spec = "corr"}},
-    };
-    nfdu8char_t *out_path = nullptr;
-    if (NFD_OpenDialog(&out_path, K_FILTERS.data(), static_cast<nfdfiltersize_t>(K_FILTERS.size()),
-                       nullptr) == NFD_OKAY &&
-        out_path != nullptr) {
-      static_cast<void>(pipeline_controller_->loadSession(out_path));
-      NFD_FreePath(out_path);
+  window_.global<PipelineState>().on_pipeline_redo([this] {
+    if (pipeline_controller_ != nullptr) {
+      static_cast<void>(pipeline_controller_->redo());
     }
   });
+
+  registerPipelineSessionCallbacks(window_, pipeline_controller_.get());
 }
 
 } // namespace correlation::app

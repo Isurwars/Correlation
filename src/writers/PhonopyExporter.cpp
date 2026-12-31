@@ -8,9 +8,11 @@
 
 #include "writers/PhonopyExporter.hpp"
 
+#include <array>
 #include <cmath>
 #include <fstream>
 #include <iomanip>
+#include <locale>
 
 namespace correlation::writers {
 
@@ -44,6 +46,29 @@ void writeModeYaml(std::ofstream &out, std::size_t band_idx, const results::Phon
   }
 }
 
+[[nodiscard]] double computeReciprocalStep(const std::array<double, 3> &prev_q,
+                                           const std::array<double, 3> &curr_q,
+                                           const core::Cell *cell) noexcept {
+  const double dq0 = curr_q[0] - prev_q[0];
+  const double dq1 = curr_q[1] - prev_q[1];
+  const double dq2 = curr_q[2] - prev_q[2];
+  if (cell == nullptr || cell->volume() <= 0.0) {
+    return std::sqrt(dq0 * dq0 + dq1 * dq1 + dq2 * dq2);
+  }
+  // Phonopy reciprocal lattice B = (A^-1)^T in 1/A (without 2*pi).
+  const auto &inv_lat = cell->inverseLatticeVectors();
+  const double cart_x = static_cast<double>(inv_lat[0][0]) * dq0 +
+                        static_cast<double>(inv_lat[0][1]) * dq1 +
+                        static_cast<double>(inv_lat[0][2]) * dq2;
+  const double cart_y = static_cast<double>(inv_lat[1][0]) * dq0 +
+                        static_cast<double>(inv_lat[1][1]) * dq1 +
+                        static_cast<double>(inv_lat[1][2]) * dq2;
+  const double cart_z = static_cast<double>(inv_lat[2][0]) * dq0 +
+                        static_cast<double>(inv_lat[2][1]) * dq1 +
+                        static_cast<double>(inv_lat[2][2]) * dq2;
+  return std::sqrt(cart_x * cart_x + cart_y * cart_y + cart_z * cart_z);
+}
+
 } // namespace
 
 std::expected<void, std::string>
@@ -62,6 +87,7 @@ PhonopyExporter::writeForceConstants(const std::filesystem::path &path,
   if (!out.is_open()) {
     return std::unexpected("PhonopyExporter: failed to open " + path.string());
   }
+  out.imbue(std::locale::classic());
   out << num_atoms << " " << num_atoms << "\n";
   out << std::fixed << std::setprecision(10);
   for (std::size_t atom_i = 0U; atom_i < num_atoms; ++atom_i) {
@@ -92,15 +118,16 @@ std::expected<void, std::string> PhonopyExporter::writeBandYaml(const std::files
   if (!out.is_open()) {
     return std::unexpected("PhonopyExporter: failed to open " + path.string());
   }
+  out.imbue(std::locale::classic());
 
-  const std::size_t nq = phonons.modes_by_qpoint.size();
+  const std::size_t num_qpoints = phonons.modes_by_qpoint.size();
   const std::size_t natoms =
       (cell != nullptr) ? cell->atomCount() : (phonons.modes_by_qpoint.front().size() / 3U);
 
   out << std::fixed << std::setprecision(8);
-  out << "nqpoint: " << nq << "\n";
+  out << "nqpoint: " << num_qpoints << "\n";
   out << "npath: 1\n";
-  out << "segment_nqpoint:\n- " << nq << "\n";
+  out << "segment_nqpoint:\n- " << num_qpoints << "\n";
   out << "natom: " << natoms << "\n";
   if (cell != nullptr && !cell->isEmpty()) {
     writeLatticeYaml(out, *cell);
@@ -108,15 +135,11 @@ std::expected<void, std::string> PhonopyExporter::writeBandYaml(const std::files
   out << "phonon:\n";
 
   double cum_dist = 0.0;
-  for (std::size_t q_idx = 0U; q_idx < nq; ++q_idx) {
+  for (std::size_t q_idx = 0U; q_idx < num_qpoints; ++q_idx) {
     const std::array<double, 3> qpt =
         (q_idx < phonons.qpoints.size()) ? phonons.qpoints[q_idx] : std::array<double, 3>{0, 0, 0};
     if (q_idx > 0U && q_idx < phonons.qpoints.size()) {
-      const auto &prev = phonons.qpoints[q_idx - 1U];
-      const double dqx = qpt[0] - prev[0];
-      const double dqy = qpt[1] - prev[1];
-      const double dqz = qpt[2] - prev[2];
-      cum_dist += std::sqrt(dqx * dqx + dqy * dqy + dqz * dqz);
+      cum_dist += computeReciprocalStep(phonons.qpoints[q_idx - 1U], qpt, cell);
     }
     out << "- q-position: [ " << qpt[0] << ", " << qpt[1] << ", " << qpt[2] << " ]\n";
     out << "  distance: " << cum_dist << "\n";

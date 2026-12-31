@@ -122,15 +122,32 @@ void HubController::handleAnalyzeSymmetry() {
     setStatusMessage("Load a structure first to run symmetry analysis.");
     return;
   }
-  const auto sym = HubCalculationService::summarizeSymmetry(traj->getFrames().front());
+  const core::Cell cell_copy = traj->getFrames().front();
   auto status = window_.global<HubState>().get_status();
-  if (!sym.has_value()) {
-    status.status_message = slint::SharedString("Symmetry failed: " + sym.error());
-  } else {
-    status.symmetry_summary = slint::SharedString(sym.value());
-    status.status_message = slint::SharedString("Symmetry detected: " + sym.value());
-  }
+  status.is_loading = true;
+  status.status_message = slint::SharedString("Analyzing crystallographic symmetry...");
   window_.global<HubState>().set_status(status);
+
+  const auto alive = alive_;
+  const std::uint64_t gen = request_gen_.fetch_add(1U, std::memory_order_acq_rel) + 1U;
+  enqueueTask([this, alive, gen, cell_copy] {
+    const auto sym = HubCalculationService::summarizeSymmetry(cell_copy);
+    slint::invoke_from_event_loop([this, alive, gen, sym] {
+      if (!alive->load(std::memory_order_acquire) ||
+          request_gen_.load(std::memory_order_acquire) != gen) {
+        return;
+      }
+      auto cur = window_.global<HubState>().get_status();
+      cur.is_loading = false;
+      if (!sym.has_value()) {
+        cur.status_message = slint::SharedString("Symmetry failed: " + sym.error());
+      } else {
+        cur.symmetry_summary = slint::SharedString(sym.value());
+        cur.status_message = slint::SharedString("Symmetry detected: " + sym.value());
+      }
+      window_.global<HubState>().set_status(cur);
+    });
+  });
 }
 
 void HubController::handleGenerateDeck() {
@@ -157,17 +174,33 @@ void HubController::handleGenerateDeck() {
   req.kpoint_mp_spacing = parseDoubleOr(std::string(hub.get_deck_kspacing()), 0.04);
   req.temperature_k = parseDoubleOr(std::string(hub.get_deck_temp_k()), 300.0);
 
-  const auto gen_res =
-      HubCalculationService::generateDeck(traj->getFrames().front(), req, target_dir);
+  const core::Cell cell_copy = traj->getFrames().front();
   auto status = hub.get_status();
-  if (!gen_res.has_value()) {
-    status.deck_status = slint::SharedString("Error");
-    status.status_message = slint::SharedString(gen_res.error());
-  } else {
-    status.deck_status = slint::SharedString(gen_res.value());
-    status.status_message = slint::SharedString(gen_res.value());
-  }
+  status.is_loading = true;
+  status.status_message = slint::SharedString("Generating input deck...");
   hub.set_status(status);
+
+  const auto alive = alive_;
+  const std::uint64_t gen = request_gen_.fetch_add(1U, std::memory_order_acq_rel) + 1U;
+  enqueueTask([this, alive, gen, cell_copy, req, target_dir] {
+    const auto gen_res = HubCalculationService::generateDeck(cell_copy, req, target_dir);
+    slint::invoke_from_event_loop([this, alive, gen, gen_res] {
+      if (!alive->load(std::memory_order_acquire) ||
+          request_gen_.load(std::memory_order_acquire) != gen) {
+        return;
+      }
+      auto cur = window_.global<HubState>().get_status();
+      cur.is_loading = false;
+      if (!gen_res.has_value()) {
+        cur.deck_status = slint::SharedString("Error");
+        cur.status_message = slint::SharedString(gen_res.error());
+      } else {
+        cur.deck_status = slint::SharedString(gen_res.value());
+        cur.status_message = slint::SharedString(gen_res.value());
+      }
+      window_.global<HubState>().set_status(cur);
+    });
+  });
 }
 
 void HubController::handleFitEos() {
@@ -248,7 +281,10 @@ void HubController::handleComputeWorkFunction() {
   });
 }
 
-void HubController::handleClear() { applySummaryToUi(HubProjectSummary{}); }
+void HubController::handleClear() {
+  request_gen_.fetch_add(1U, std::memory_order_acq_rel);
+  applySummaryToUi(HubProjectSummary{});
+}
 
 void HubController::applySummaryToUi(const HubProjectSummary &summary) {
   auto status = window_.global<HubState>().get_status();
@@ -268,6 +304,8 @@ void HubController::applySummaryToUi(const HubProjectSummary &summary) {
   status.thermo_summary = slint::SharedString(summary.thermo_summary);
   status.eos_summary = slint::SharedString(summary.eos_summary);
   status.work_function_summary = slint::SharedString(summary.work_function_summary);
+  status.symmetry_summary = slint::SharedString("—");
+  status.deck_status = slint::SharedString("Ready");
   status.status_message = slint::SharedString(summary.status_message);
   window_.global<HubState>().set_status(status);
 }

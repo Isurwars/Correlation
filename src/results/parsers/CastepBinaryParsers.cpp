@@ -10,9 +10,11 @@
 
 #include <algorithm>
 #include <bit>
+#include <cctype>
 #include <cstdint>
 #include <cstring>
 #include <fstream>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -75,6 +77,8 @@ public:
     return swap_bytes_ ? swapEndian(val) : val;
   }
 
+  [[nodiscard]] std::size_t totalBytes() const noexcept { return buf_.size(); }
+
 private:
   [[nodiscard]] std::uint32_t readU32(std::size_t pos) const noexcept {
     std::uint32_t val = 0U;
@@ -117,13 +121,13 @@ loadBinaryFile(const std::filesystem::path &path) {
   if (!input.is_open()) {
     return std::unexpected("CastepBinaryParsers: failed to open " + path.string());
   }
-  const auto sz = input.tellg();
-  if (sz <= 0) {
+  const auto file_size = input.tellg();
+  if (file_size <= 0) {
     return std::unexpected("CastepBinaryParsers: empty binary file " + path.string());
   }
-  std::vector<char> buf(static_cast<std::size_t>(sz));
+  std::vector<char> buf(static_cast<std::size_t>(file_size));
   input.seekg(0, std::ios::beg);
-  if (!input.read(buf.data(), sz)) {
+  if (!input.read(buf.data(), file_size)) {
     return std::unexpected("CastepBinaryParsers: read failure on " + path.string());
   }
   return buf;
@@ -151,37 +155,78 @@ loadBinaryFile(const std::filesystem::path &path) {
   return true;
 }
 
-void readPdosWeightsLoop(FortranRecordReader &reader, PdosWeights &pdos) {
+[[nodiscard]] std::expected<void, std::string>
+readSpinBandWeights(FortranRecordReader &reader, PdosWeights &pdos, int kpt, int spin) {
+  std::int32_t spin_id = 0;
+  std::int32_t nbands_k = 0;
+  if (!readIntRecord(reader, spin_id) || !readIntRecord(reader, nbands_k)) {
+    return std::unexpected("CastepPdosBinParser: truncated spin/band count record.");
+  }
   const auto n_orbs_u = static_cast<std::size_t>(pdos.num_orbitals);
+  const int limit = std::min(nbands_k, pdos.num_bands);
+  for (int band = 0; band < limit; ++band) {
+    std::vector<char> w_rec;
+    if (!reader.readRecord(w_rec) || w_rec.size() < n_orbs_u * 8U) {
+      return std::unexpected("CastepPdosBinParser: truncated PDOS weight record.");
+    }
+    const std::size_t base =
+        (((static_cast<std::size_t>(spin) * static_cast<std::size_t>(pdos.num_kpoints) +
+           static_cast<std::size_t>(kpt)) *
+              static_cast<std::size_t>(pdos.num_bands) +
+          static_cast<std::size_t>(band)) *
+         n_orbs_u);
+    for (std::size_t orb = 0U; orb < n_orbs_u; ++orb) {
+      pdos.weights[base + orb] = reader.unpackF64(w_rec, orb * 8U);
+    }
+  }
+  for (int extra = limit; extra < nbands_k; ++extra) {
+    std::vector<char> discard;
+    if (!reader.readRecord(discard)) {
+      return std::unexpected("CastepPdosBinParser: truncated excess band record.");
+    }
+  }
+  return {};
+}
+
+[[nodiscard]] std::expected<void, std::string> readPdosWeightsLoop(FortranRecordReader &reader,
+                                                                   PdosWeights &pdos) {
   for (int kpt = 0; kpt < pdos.num_kpoints; ++kpt) {
     std::vector<char> kpt_rec;
     if (!reader.readRecord(kpt_rec)) {
-      break;
+      return std::unexpected("CastepPdosBinParser: truncated k-point record.");
     }
     for (int spin = 0; spin < pdos.num_spins; ++spin) {
-      std::int32_t spin_id = 0;
-      std::int32_t nbands_k = 0;
-      if (!readIntRecord(reader, spin_id) || !readIntRecord(reader, nbands_k)) {
-        break;
-      }
-      const int limit = std::min(nbands_k, pdos.num_bands);
-      for (int band = 0; band < limit; ++band) {
-        std::vector<char> w_rec;
-        if (!reader.readRecord(w_rec) || w_rec.size() < n_orbs_u * 8U) {
-          break;
-        }
-        const std::size_t base =
-            (((static_cast<std::size_t>(spin) * static_cast<std::size_t>(pdos.num_kpoints) +
-               static_cast<std::size_t>(kpt)) *
-                  static_cast<std::size_t>(pdos.num_bands) +
-              static_cast<std::size_t>(band)) *
-             n_orbs_u);
-        for (std::size_t orb = 0U; orb < n_orbs_u; ++orb) {
-          pdos.weights[base + orb] = reader.unpackF64(w_rec, orb * 8U);
-        }
+      if (const auto res = readSpinBandWeights(reader, pdos, kpt, spin); !res.has_value()) {
+        return res;
       }
     }
   }
+  return {};
+}
+
+[[nodiscard]] std::optional<std::size_t> checkedWeightCount(std::size_t n_spins, std::size_t n_kpts,
+                                                            std::size_t n_bands, std::size_t n_orbs,
+                                                            std::size_t max_doubles) noexcept {
+  constexpr std::size_t MAX_SZ = std::numeric_limits<std::size_t>::max();
+  if (n_spins == 0U || n_kpts == 0U || n_bands == 0U || n_orbs == 0U) {
+    return std::nullopt;
+  }
+  if (n_spins > MAX_SZ / n_kpts) {
+    return std::nullopt;
+  }
+  const std::size_t sk_prod = n_spins * n_kpts;
+  if (sk_prod > MAX_SZ / n_bands) {
+    return std::nullopt;
+  }
+  const std::size_t skb_prod = sk_prod * n_bands;
+  if (skb_prod > MAX_SZ / n_orbs) {
+    return std::nullopt;
+  }
+  const std::size_t total = skb_prod * n_orbs;
+  if (total > max_doubles) {
+    return std::nullopt;
+  }
+  return total;
 }
 
 } // namespace
@@ -237,10 +282,16 @@ std::expected<void, std::string> CastepPdosBinParser::parseInto(const std::files
   for (std::size_t idx = 0U; idx < n_orbs_u; ++idx) {
     pdos.orbital_atom_index[idx] = std::max(0, ion_indices[idx] - 1);
   }
-  pdos.weights.assign(static_cast<std::size_t>(num_spins) * static_cast<std::size_t>(num_kpts) *
-                          static_cast<std::size_t>(max_bands) * n_orbs_u,
-                      0.0);
-  readPdosWeightsLoop(reader, pdos);
+  const auto total_weights =
+      checkedWeightCount(static_cast<std::size_t>(num_spins), static_cast<std::size_t>(num_kpts),
+                         static_cast<std::size_t>(max_bands), n_orbs_u, reader.totalBytes() / 8U);
+  if (!total_weights.has_value()) {
+    return std::unexpected("CastepPdosBinParser: weight matrix dimensions exceed file size.");
+  }
+  pdos.weights.assign(total_weights.value(), 0.0);
+  if (const auto loop_res = readPdosWeightsLoop(reader, pdos); !loop_res.has_value()) {
+    return std::unexpected(loop_res.error());
+  }
 
   if (target.origin == CodeOrigin::Unknown) {
     target.origin = CodeOrigin::CASTEP;

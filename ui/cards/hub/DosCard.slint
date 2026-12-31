@@ -27,6 +27,7 @@ export component DosCard inherits OutlinedCard {
 
         HorizontalLayout {
             alignment: space-between;
+            spacing: MaterialStyleMetrics.spacing_6;
             MaterialText {
                 text: "Band Gap";
                 style: MaterialTypography.body_small;
@@ -36,11 +37,15 @@ export component DosCard inherits OutlinedCard {
                 text: root.band_gap_summary;
                 style: MaterialTypography.label_medium;
                 color: MaterialPalette.on_surface;
+                horizontal-stretch: 1;
+                horizontal-alignment: right;
+                overflow: elide;
             }
         }
 
         HorizontalLayout {
             alignment: space-between;
+            spacing: MaterialStyleMetrics.spacing_6;
             MaterialText {
                 text: "DOS Grid";
                 style: MaterialTypography.body_small;
@@ -50,11 +55,15 @@ export component DosCard inherits OutlinedCard {
                 text: root.dos_summary;
                 style: MaterialTypography.label_medium;
                 color: MaterialPalette.on_surface;
+                horizontal-stretch: 1;
+                horizontal-alignment: right;
+                overflow: elide;
             }
         }
 
         HorizontalLayout {
             alignment: space-between;
+            spacing: MaterialStyleMetrics.spacing_6;
             MaterialText {
                 text: "Fermi Level";
                 style: MaterialTypography.body_small;
@@ -64,6 +73,9 @@ export component DosCard inherits OutlinedCard {
                 text: root.fermi_energy_ev;
                 style: MaterialTypography.label_medium;
                 color: MaterialPalette.on_surface;
+                horizontal-stretch: 1;
+                horizontal-alignment: right;
+                overflow: elide;
             }
         }
     }

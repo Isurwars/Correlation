@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iomanip>
+#include <limits>
 #include <sstream>
 
 namespace correlation::simulation {
@@ -67,18 +68,26 @@ namespace {
 [[nodiscard]] SelectedFrame scoreUncertaintyFrame(std::size_t frame_idx, const core::Cell &cell,
                                                   const mlip::MLIPInterface &model) {
   const mlip::MLIPOutput out = model.evaluate(cell);
-  const auto e_var = std::max(0.0, static_cast<double>(out.energy_variance));
+  const auto raw_e_var = static_cast<double>(out.energy_variance);
+  const double e_var = (std::isfinite(raw_e_var) && raw_e_var > 0.0) ? raw_e_var : 0.0;
   double max_f_var = 0.0;
   for (const real_t fvar : out.force_variances) {
-    max_f_var = std::max(max_f_var, static_cast<double>(fvar));
+    const auto val = static_cast<double>(fvar);
+    if (std::isfinite(val) && val > max_f_var) {
+      max_f_var = val;
+    }
   }
-  double score = std::sqrt(max_f_var) + std::sqrt(e_var);
+  const double inv_natoms = 1.0 / static_cast<double>(std::max<std::size_t>(1U, cell.atomCount()));
+  double score = std::sqrt(max_f_var) + (std::sqrt(e_var) * inv_natoms);
   if (score <= 0.0) {
     for (const auto &force : out.forces) {
       const auto fx_val = static_cast<double>(force.x());
       const auto fy_val = static_cast<double>(force.y());
       const auto fz_val = static_cast<double>(force.z());
-      score = std::max(score, std::sqrt(fx_val * fx_val + fy_val * fy_val + fz_val * fz_val));
+      const double f_mag = std::sqrt(fx_val * fx_val + fy_val * fy_val + fz_val * fz_val);
+      if (std::isfinite(f_mag)) {
+        score = std::max(score, f_mag);
+      }
     }
   }
   return SelectedFrame{.frame_index = frame_idx,

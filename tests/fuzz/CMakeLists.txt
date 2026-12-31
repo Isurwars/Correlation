@@ -105,5 +105,7 @@ add_fuzz_target(fuzz_local_entropy calc_local_entropy)
 # Results parsers & pipeline serializer
 add_fuzz_target(fuzz_lammps_results      results_lammps)
 add_fuzz_target(fuzz_vasprun             results_vasp)
+add_fuzz_target(fuzz_vasp_text           results_vasp)
 add_fuzz_target(fuzz_castep_results      results_castep)
+add_fuzz_target(fuzz_castep_geom_magres  results_castep)
 add_fuzz_target(fuzz_pipeline_serializer pipeline_serializer)

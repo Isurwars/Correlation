@@ -40,6 +40,9 @@ component HubMetricRow inherits HorizontalLayout {
         text: root.value;
         style: MaterialTypography.label_medium;
         color: MaterialPalette.on_surface;
+        horizontal-stretch: 1;
+        horizontal-alignment: right;
+        overflow: elide;
         vertical-alignment: center;
     }
 }
@@ -62,7 +65,9 @@ export component HubPanel inherits Vertical {
     callback clear_project();
 
     ScrollView {
-        VerticalLayout {
+        content_height: hub_content.preferred-height;
+
+        hub_content := VerticalLayout {
             padding: MaterialStyleMetrics.padding_8;
             spacing: MaterialStyleMetrics.spacing_8;
 

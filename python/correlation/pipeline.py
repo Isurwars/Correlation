@@ -19,6 +19,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Any
+import warnings
 
 import numpy as np
 
@@ -83,18 +84,24 @@ class Pipeline:
     def engine(self) -> _corr.PipelineEngine:
         return self._engine
 
-    def _sync_cpp_modifiers(self, include_python: bool = True) -> None:
+    def _sync_cpp_modifiers(self, include_python: bool = True) -> int:
         self._engine.clear_modifiers()
+        skipped_py = 0
         for item in self.modifiers:
             if isinstance(item, _corr.IModifier):
                 if not include_python and item.type_id == "modifier.python_script":
+                    skipped_py += 1
                     continue
                 self._engine.append(item)
             elif callable(item):
                 if include_python:
-                    self._engine.append(_corr.PythonScriptModifier(item))
+                    display = getattr(item, "__name__", "Python Script")
+                    self._engine.append(_corr.PythonScriptModifier(item, display, id(item)))
+                else:
+                    skipped_py += 1
             else:
                 raise TypeError(f"Unsupported modifier type: {type(item)!r}")
+        return skipped_py
 
     def compute(self, frame: int = 0) -> _corr.PipelineState:
         """Evaluates the modifier stack on the requested frame with prefix LRU caching."""
@@ -105,8 +112,17 @@ class Pipeline:
 
     def save(self, file_path: str | Path, frame_index: int = 0) -> None:
         """Saves C++ modifiers in this pipeline to a `.corr` JSON session file."""
-        self._sync_cpp_modifiers(include_python=False)
-        _corr.save_pipeline_session(str(file_path), self._engine, self._source_path, frame_index)
+        skipped = self._sync_cpp_modifiers(include_python=False)
+        if skipped > 0:
+            warnings.warn(
+                f"Skipped {skipped} non-serializable Python modifier(s) when saving {file_path}.",
+                UserWarning,
+                stacklevel=2,
+            )
+        try:
+            _corr.save_pipeline_session(str(file_path), self._engine, self._source_path, frame_index)
+        finally:
+            self._sync_cpp_modifiers(include_python=True)
 
     @classmethod
     def load(

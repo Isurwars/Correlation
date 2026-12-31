@@ -370,9 +370,9 @@ if(BUILD_PYTHON_BINDINGS)
         COMMAND "${Python3_EXECUTABLE}" -m pytest "${CMAKE_CURRENT_SOURCE_DIR}/test_disorder_descriptors.py"
     )
 
-    # Make the .so importable without installing.
+    # Make the .so importable without installing (cross-platform path list separator).
     set_tests_properties(PythonBindings PythonDisorderDescriptors PROPERTIES
-        ENVIRONMENT  "PYTHONPATH=${CORRELATION_PY_DIR}:${PROJECT_SOURCE_DIR}/python"
+        ENVIRONMENT_MODIFICATION "PYTHONPATH=path_list_prepend:${PROJECT_SOURCE_DIR}/python;PYTHONPATH=path_list_prepend:${CORRELATION_PY_DIR}"
         DEPENDS      _correlation
         LABELS       "python;bindings"
     )
@@ -391,11 +391,32 @@ if(BUILD_PYTHON_BINDINGS)
             NAME PythonHypothesisProperties
             COMMAND "${Python3_EXECUTABLE}" -m pytest "${CMAKE_CURRENT_SOURCE_DIR}/test_properties_hypothesis.py"
         )
-        set_tests_properties(PythonWorkflowParity PythonHypothesisProperties PROPERTIES
-            ENVIRONMENT  "PYTHONPATH=${CORRELATION_PY_DIR}:${PROJECT_SOURCE_DIR}/python"
-            DEPENDS      _correlation
-            LABELS       "python;workflow"
+        add_test(
+            NAME PythonVaspCastepParsers
+            COMMAND "${Python3_EXECUTABLE}" -m pytest "${CMAKE_CURRENT_SOURCE_DIR}/test_vasp_castep_parsers.py"
         )
+        add_test(
+            NAME PythonOvitoModifiers
+            COMMAND "${Python3_EXECUTABLE}" -m pytest "${CMAKE_CURRENT_SOURCE_DIR}/test_ovito_modifiers.py"
+        )
+        add_test(
+            NAME PythonSimulationDrivers
+            COMMAND "${Python3_EXECUTABLE}" -m pytest "${CMAKE_CURRENT_SOURCE_DIR}/test_simulation_drivers.py"
+        )
+        add_test(
+            NAME PythonClosedLoop
+            COMMAND "${Python3_EXECUTABLE}" -m pytest "${CMAKE_CURRENT_SOURCE_DIR}/test_closed_loop.py"
+        )
+        set_tests_properties(
+            PythonWorkflowParity PythonHypothesisProperties
+            PythonVaspCastepParsers PythonOvitoModifiers
+            PythonSimulationDrivers PythonClosedLoop
+            PROPERTIES
+                ENVIRONMENT_MODIFICATION "PYTHONPATH=path_list_prepend:${PROJECT_SOURCE_DIR}/python;PYTHONPATH=path_list_prepend:${CORRELATION_PY_DIR}"
+                DEPENDS      _correlation
+                LABELS       "python;workflow"
+        )
+        set_tests_properties(PythonHypothesisProperties PROPERTIES SKIP_RETURN_CODE 5)
     endif()
 endif()
 

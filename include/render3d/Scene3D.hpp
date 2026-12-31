@@ -13,6 +13,7 @@
 #include "core/Trajectory.hpp"
 #include "render3d/ElementColors.hpp"
 #include <array>
+#include <cstdint>
 #include <memory>
 #include <span>
 #include <string>

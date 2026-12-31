@@ -44,7 +44,10 @@ struct CameraBasis {
 [[nodiscard]] CameraBasis buildCameraBasis(const Camera3D &camera) noexcept {
   const math::Vector3<float> eye = camera.eyePosition();
   const math::Vector3<float> forward = safeNormalize(camera.target() - eye);
-  const math::Vector3<float> world_up{0.0F, 1.0F, 0.0F};
+  math::Vector3<float> world_up{0.0F, 1.0F, 0.0F};
+  if (std::abs(math::dot(forward, world_up)) > 0.999F) {
+    world_up = {0.0F, 0.0F, 1.0F};
+  }
   const math::Vector3<float> right = safeNormalize(math::cross(forward, world_up));
   const math::Vector3<float> cam_up = safeNormalize(math::cross(right, forward));
 
@@ -160,9 +163,11 @@ CameraHudMetrics computeCameraHudMetrics(const Camera3D &camera, float viewport_
   return metrics;
 }
 
-std::optional<std::array<float, 2>>
-projectWorldToViewport(const Camera3D &camera, const math::Vector3<float> &world_pos) noexcept {
-  const CameraBasis basis = buildCameraBasis(camera);
+namespace {
+
+[[nodiscard]] std::optional<std::array<float, 2>>
+projectWithBasis(const Camera3D &camera, const CameraBasis &basis,
+                 const math::Vector3<float> &world_pos) noexcept {
   const math::Vector3<float> rel = world_pos - basis.eye;
   const float depth = math::dot(rel, basis.forward);
   if (!camera.isOrthographic() && depth <= 1e-4F) {
@@ -184,21 +189,28 @@ projectWorldToViewport(const Camera3D &camera, const math::Vector3<float> &world
   return std::array<float, 2>{0.5F * (ndc_x + 1.0F), 0.5F * (1.0F - ndc_y)};
 }
 
+} // namespace
+
+std::optional<std::array<float, 2>>
+projectWorldToViewport(const Camera3D &camera, const math::Vector3<float> &world_pos) noexcept {
+  return projectWithBasis(camera, buildCameraBasis(camera), world_pos);
+}
+
 namespace {
 
-[[nodiscard]] bool pointInPolygon(const std::array<float, 2> &pt,
+[[nodiscard]] bool pointInPolygon(const std::array<float, 2> &point,
                                   std::span<const std::array<float, 2>> poly) noexcept {
   bool inside = false;
   const std::size_t n_verts = poly.size();
   for (std::size_t curr = 0U, prev = n_verts - 1U; curr < n_verts; prev = curr++) {
-    const float yi = poly[curr][1];
-    const float yj = poly[prev][1];
-    const float xi = poly[curr][0];
-    const float xj = poly[prev][0];
-    const bool crosses = ((yi > pt[1]) != (yj > pt[1]));
+    const float curr_y = poly[curr][1];
+    const float prev_y = poly[prev][1];
+    const float curr_x = poly[curr][0];
+    const float prev_x = poly[prev][0];
+    const bool crosses = ((curr_y > point[1]) != (prev_y > point[1]));
     if (crosses) {
-      const float x_int = ((xj - xi) * (pt[1] - yi) / (yj - yi)) + xi;
-      if (pt[0] < x_int) {
+      const float x_int = ((prev_x - curr_x) * (point[1] - curr_y) / (prev_y - curr_y)) + curr_x;
+      if (point[0] < x_int) {
         inside = !inside;
       }
     }
@@ -214,12 +226,13 @@ std::vector<std::size_t> pickAtomsInLasso(const Camera3D &camera, const Scene3D 
   if (polygon_norm.size() < 3U) {
     return hits;
   }
+  const CameraBasis basis = buildCameraBasis(camera);
   const auto &atoms = scene.atoms();
   for (std::size_t idx = 0U; idx < atoms.size(); ++idx) {
     if (atoms[idx].dim_factor <= 0.0F && atoms[idx].halo_color.a == 0) {
       continue;
     }
-    const auto proj = projectWorldToViewport(camera, atoms[idx].position);
+    const auto proj = projectWithBasis(camera, basis, atoms[idx].position);
     if (proj.has_value() && pointInPolygon(proj.value(), polygon_norm)) {
       hits.push_back(idx);
     }

@@ -46,11 +46,16 @@ public:
       : callback_(std::move(callback)), name_(std::move(display_name)), version_tag_(version_tag) {}
 
   ~PythonScriptModifier() noexcept override {
-    if (Py_IsInitialized() != 0 && callback_) {
-      const PyGILState_STATE gstate = PyGILState_Ensure();
-      Py_XDECREF(callback_.release().ptr());
-      PyGILState_Release(gstate);
+    if (!callback_) {
+      return;
     }
+    if (Py_IsInitialized() == 0 || Py_IsFinalizing() != 0) {
+      static_cast<void>(callback_.release());
+      return;
+    }
+    const PyGILState_STATE gstate = PyGILState_Ensure();
+    Py_XDECREF(callback_.release().ptr());
+    PyGILState_Release(gstate);
   }
 
   PythonScriptModifier(const PythonScriptModifier &) = delete;
@@ -66,7 +71,11 @@ public:
   [[nodiscard]] std::uint64_t paramHash() const noexcept override {
     std::uint64_t seed = fnv1a64(typeId());
     seed = hashCombine64(seed, fnv1a64(name_));
-    seed = hashCombine64(seed, version_tag_);
+    const std::uint64_t tag =
+        (version_tag_ != 0U)
+            ? version_tag_
+            : static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>(callback_.ptr()));
+    seed = hashCombine64(seed, tag);
     return seed;
   }
 
@@ -103,10 +112,7 @@ void init_pipeline(py::module_ &mod) {
             }
             const auto &vec = iter->second;
             py::array_t<double> arr(static_cast<py::ssize_t>(vec.size()), vec.data(), self_obj);
-            auto &flags = py::detail::array_proxy(arr.ptr())->flags;
-            flags = static_cast<int>(
-                static_cast<unsigned int>(flags) &
-                ~static_cast<unsigned int>(py::detail::npy_api::NPY_ARRAY_WRITEABLE_));
+            arr.attr("setflags")(py::arg("write") = false);
             return arr;
           },
           py::arg("name"), "Zero-copy read-only float64 NumPy view of a DataTable column.");

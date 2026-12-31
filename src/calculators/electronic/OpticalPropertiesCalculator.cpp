@@ -47,6 +47,11 @@ OpticalPropertiesCalculator::fromDielectric(std::span<const double> energies_ev,
   if (epsilon1.size() != energies_ev.size() || epsilon2.size() != energies_ev.size()) {
     return std::unexpected("OpticalPropertiesCalculator: spectrum array sizes must match.");
   }
+  for (std::size_t idx = 0U; idx < energies_ev.size(); ++idx) {
+    if (!std::isfinite(epsilon1[idx]) || !std::isfinite(epsilon2[idx])) {
+      return std::unexpected("OpticalPropertiesCalculator: dielectric inputs must be finite.");
+    }
+  }
 
   const std::size_t count = energies_ev.size();
   OpticalPropertiesResult out{};
@@ -82,8 +87,7 @@ OpticalPropertiesCalculator::fromDielectric(std::span<const double> energies_ev,
     const double r_den = (ref_n + 1.0) * (ref_n + 1.0) + ext_k * ext_k;
     out.reflectivity[idx] = r_den > 1e-18 ? (r_num / r_den) : 0.0;
 
-    const double eps_norm2 = eps1 * eps1 + eps2 * eps2;
-    out.eels_loss[idx] = eps_norm2 > 1e-18 ? (eps2 / eps_norm2) : 0.0;
+    out.eels_loss[idx] = (eps_abs > 1e-18) ? ((eps2 / eps_abs) / eps_abs) : 0.0;
 
     if (idx > 0U) {
       const double step = energies_ev[idx] - energies_ev[idx - 1U];
@@ -111,6 +115,11 @@ OpticalPropertiesCalculator::fromImaginaryDielectric(std::span<const double> ene
   if (!std::isfinite(broadening_ev) || broadening_ev <= 0.0) {
     return std::unexpected("OpticalPropertiesCalculator: broadening_ev must be > 0.");
   }
+  for (const double val : epsilon2) {
+    if (!std::isfinite(val)) {
+      return std::unexpected("OpticalPropertiesCalculator: epsilon2 contains non-finite values.");
+    }
+  }
 
   const std::size_t count = energies_ev.size();
   std::vector<double> weights(count, 0.0);
@@ -129,11 +138,10 @@ OpticalPropertiesCalculator::fromImaginaryDielectric(std::span<const double> ene
     for (std::size_t in_j = 0U; in_j < count; ++in_j) {
       const double omega_p = energies_ev[in_j];
       const double wp2 = omega_p * omega_p;
-      const double diff = wp2 - omega2;
-      // Regularized Cauchy principal value kernel: (wp^2 - w^2) / ((wp^2 - w^2)^2 + 4*w^2*eta^2 +
-      // eta^4)
-      const double denom = diff * diff + 4.0 * omega2 * eta2 + eta2 * eta2;
-      integral += weights[in_j] * omega_p * std::max(0.0, epsilon2[in_j]) * (diff / denom);
+      const double shifted = wp2 - omega2 + eta2;
+      // Exact causal complex-shift KK kernel: Re[1 / (wp^2 - (w + i*eta)^2)]
+      const double denom = shifted * shifted + 4.0 * omega2 * eta2;
+      integral += weights[in_j] * omega_p * std::max(0.0, epsilon2[in_j]) * (shifted / denom);
     }
     eps1[out_i] = 1.0 + pref * integral;
   }

@@ -283,7 +283,8 @@ void bindDeckGenerators(const py::module_ &mod) {
             }
             return std::move(*res);
           },
-          py::arg("cell"), py::arg("base_spec") = CastepDeckSpec{}, py::arg("cutoffs_ev"));
+          py::arg("cell"), py::arg("base_spec") = CastepDeckSpec{}, py::kw_only(),
+          py::arg("cutoffs_ev"));
 
   py::enum_<ConvergenceCode>(mod, "ConvergenceCode")
       .value("VASP", ConvergenceCode::VASP)
@@ -383,7 +384,11 @@ void bindDeckGenerators(const py::module_ &mod) {
           "write_batch_script",
           [](const std::string &root_dir, const std::vector<std::string> &subdirs,
              const HpcJobSpec &spec, const std::string &filename) {
-            auto res = HpcJobBatcher::writeBatchScript(root_dir, subdirs, spec, filename);
+            std::expected<std::filesystem::path, std::string> res;
+            {
+              const py::gil_scoped_release release;
+              res = HpcJobBatcher::writeBatchScript(root_dir, subdirs, spec, filename);
+            }
             if (!res) {
               throw std::runtime_error(res.error());
             }

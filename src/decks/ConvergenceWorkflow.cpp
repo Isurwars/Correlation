@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iomanip>
+#include <locale>
 #include <sstream>
 
 namespace correlation::decks {
@@ -21,6 +22,7 @@ namespace {
 
 [[nodiscard]] std::string formatSweepSubdir(ConvergenceSweepKind kind, double value) {
   std::ostringstream oss;
+  oss.imbue(std::locale::classic());
   if (kind == ConvergenceSweepKind::CutoffEnergy) {
     oss << "encut_" << std::fixed << std::setprecision(0) << value;
   } else {
@@ -29,14 +31,16 @@ namespace {
   return oss.str();
 }
 
-[[nodiscard]] std::optional<double> parseSubdirParameter(const std::string &dirname) {
-  const std::size_t sep = dirname.rfind('_');
-  if (sep == std::string::npos || sep + 1U >= dirname.size()) {
+[[nodiscard]] std::optional<double> parseSubdirParameter(const std::string &dirname,
+                                                         ConvergenceSweepKind kind) {
+  const std::string_view expected_prefix =
+      (kind == ConvergenceSweepKind::CutoffEnergy) ? "encut_" : "kspacing_";
+  if (!dirname.starts_with(expected_prefix)) {
     return std::nullopt;
   }
   try {
     std::size_t parsed_len = 0U;
-    const std::string num_str = dirname.substr(sep + 1U);
+    const std::string num_str = dirname.substr(expected_prefix.size());
     const double val = std::stod(num_str, &parsed_len);
     if (parsed_len == num_str.size() && std::isfinite(val) && val > 0.0) {
       return val;
@@ -65,7 +69,9 @@ findFirstConvergedValue(const std::vector<ConvergencePoint> &points, double tol_
   if (points.size() < 2U) {
     return std::nullopt;
   }
-  for (std::size_t idx = 0U; idx < points.size(); ++idx) {
+  // Stop before points.back() (the reference point where dE == 0 identically) so convergence
+  // requires at least two consecutive tightest points within tolerance.
+  for (std::size_t idx = 0U; idx + 1U < points.size(); ++idx) {
     bool all_within = true;
     for (std::size_t tail = idx; tail < points.size(); ++tail) {
       if (std::abs(points[tail].delta_energy_mev_per_atom) > tol_mev) {
@@ -131,17 +137,18 @@ std::expected<ConvergenceAnalysisResult, std::string>
 ConvergenceWorkflow::analyzeDirectory(const std::filesystem::path &root_dir,
                                       ConvergenceSweepKind kind,
                                       double energy_tolerance_mev_per_atom, std::string_view seed) {
-  if (!std::filesystem::is_directory(root_dir)) {
+  std::error_code dir_ec;
+  if (!std::filesystem::is_directory(root_dir, dir_ec) || dir_ec) {
     return std::unexpected("ConvergenceWorkflow: not a directory: " + root_dir.string());
   }
   if (!std::isfinite(energy_tolerance_mev_per_atom) || energy_tolerance_mev_per_atom <= 0.0) {
     return std::unexpected("ConvergenceWorkflow: energy tolerance must be > 0.");
   }
 
-  std::error_code dir_ec;
   std::vector<std::filesystem::path> subdirs;
   for (const auto &entry : std::filesystem::directory_iterator(root_dir, dir_ec)) {
-    if (entry.is_directory()) {
+    std::error_code entry_ec;
+    if (entry.is_directory(entry_ec) && !entry_ec) {
       subdirs.push_back(entry.path());
     }
   }
@@ -156,7 +163,7 @@ ConvergenceWorkflow::analyzeDirectory(const std::filesystem::path &root_dir,
 
   for (const auto &subdir : subdirs) {
     const std::string dirname = subdir.filename().string();
-    const auto param_opt = parseSubdirParameter(dirname);
+    const auto param_opt = parseSubdirParameter(dirname, kind);
     if (!param_opt.has_value()) {
       continue;
     }

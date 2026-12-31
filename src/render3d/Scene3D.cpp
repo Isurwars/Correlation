@@ -31,9 +31,9 @@ void Scene3D::clear() noexcept {
   polyhedra_.clear();
   meshes_.clear();
   arrows_.clear();
+  annotations_.clear();
+  color_legend_ = ColorLegendOverlay{};
   slice_plane_ = SlicePlaneConfig{};
-  guide_lines_.clear();
-  polyhedra_.clear();
   bounds_min_ = math::Vector3<float>(0.0F, 0.0F, 0.0F);
   bounds_max_ = math::Vector3<float>(0.0F, 0.0F, 0.0F);
   has_lattice_ = false;

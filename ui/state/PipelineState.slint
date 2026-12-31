@@ -12,6 +12,8 @@ import {
 export global PipelineState {
     in-out property <[PipelineModifierItem]> pipeline_modifiers: [];
     in-out property <PipelineStatusState> pipeline_status;
+    in-out property <bool> can_undo: false;
+    in-out property <bool> can_redo: false;
 
     callback pipeline_add_modifier(string);
     callback pipeline_toggle_modifier(int, bool);
@@ -20,6 +22,8 @@ export global PipelineState {
     callback pipeline_update_modifier_params(int, float, float, string, bool);
     callback pipeline_clear();
     callback pipeline_clear_cache();
+    callback pipeline_undo();
+    callback pipeline_redo();
     callback pipeline_save_session();
     callback pipeline_load_session();
 }

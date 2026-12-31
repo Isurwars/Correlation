@@ -359,12 +359,19 @@ void init_electronic_phonon(const pybind11::module_ &mod) {
   py::class_<OpticalPropertiesCalculator>(mod, "OpticalPropertiesCalculator")
       .def_static(
           "from_dielectric",
-          [](const std::vector<double> &energies_ev, const std::vector<double> &eps1,
-             const std::vector<double> &eps2) {
+          [](const py::array_t<double, py::array::c_style | py::array::forcecast> &energies_arr,
+             const py::array_t<double, py::array::c_style | py::array::forcecast> &eps1_arr,
+             const py::array_t<double, py::array::c_style | py::array::forcecast> &eps2_arr) {
+            const std::span<const double> e_span(energies_arr.data(),
+                                                 static_cast<size_t>(energies_arr.size()));
+            const std::span<const double> e1_span(eps1_arr.data(),
+                                                  static_cast<size_t>(eps1_arr.size()));
+            const std::span<const double> e2_span(eps2_arr.data(),
+                                                  static_cast<size_t>(eps2_arr.size()));
             std::expected<OpticalPropertiesResult, std::string> res;
             {
               const py::gil_scoped_release release;
-              res = OpticalPropertiesCalculator::fromDielectric(energies_ev, eps1, eps2);
+              res = OpticalPropertiesCalculator::fromDielectric(e_span, e1_span, e2_span);
             }
             if (!res) {
               throw std::runtime_error(res.error());
@@ -374,12 +381,17 @@ void init_electronic_phonon(const pybind11::module_ &mod) {
           py::arg("energies_ev"), py::arg("epsilon1"), py::arg("epsilon2"))
       .def_static(
           "from_imaginary_dielectric",
-          [](const std::vector<double> &energies_ev, const std::vector<double> &eps2,
+          [](const py::array_t<double, py::array::c_style | py::array::forcecast> &energies_arr,
+             const py::array_t<double, py::array::c_style | py::array::forcecast> &eps2_arr,
              double broadening_ev) {
+            const std::span<const double> e_span(energies_arr.data(),
+                                                 static_cast<size_t>(energies_arr.size()));
+            const std::span<const double> e2_span(eps2_arr.data(),
+                                                  static_cast<size_t>(eps2_arr.size()));
             std::expected<OpticalPropertiesResult, std::string> res;
             {
               const py::gil_scoped_release release;
-              res = OpticalPropertiesCalculator::fromImaginaryDielectric(energies_ev, eps2,
+              res = OpticalPropertiesCalculator::fromImaginaryDielectric(e_span, e2_span,
                                                                          broadening_ev);
             }
             if (!res) {
@@ -392,9 +404,17 @@ void init_electronic_phonon(const pybind11::module_ &mod) {
   py::class_<correlation::writers::PhonopyExporter>(mod, "PhonopyExporter")
       .def_static(
           "write_force_constants",
-          [](const std::string &path, const std::vector<double> &fc, size_t num_atoms) {
-            const auto res =
-                correlation::writers::PhonopyExporter::writeForceConstants(path, fc, num_atoms);
+          [](const std::string &path,
+             const py::array_t<double, py::array::c_style | py::array::forcecast> &fc_arr,
+             size_t num_atoms) {
+            const std::span<const double> fc_span(fc_arr.data(),
+                                                  static_cast<size_t>(fc_arr.size()));
+            std::expected<void, std::string> res;
+            {
+              const py::gil_scoped_release release;
+              res = correlation::writers::PhonopyExporter::writeForceConstants(path, fc_span,
+                                                                               num_atoms);
+            }
             if (!res) {
               throw std::runtime_error(res.error());
             }
@@ -404,8 +424,11 @@ void init_electronic_phonon(const pybind11::module_ &mod) {
           "write_band_yaml",
           [](const std::string &path, const correlation::results::PhononData &phonons,
              const correlation::core::Cell *cell) {
-            const auto res =
-                correlation::writers::PhonopyExporter::writeBandYaml(path, phonons, cell);
+            std::expected<void, std::string> res;
+            {
+              const py::gil_scoped_release release;
+              res = correlation::writers::PhonopyExporter::writeBandYaml(path, phonons, cell);
+            }
             if (!res) {
               throw std::runtime_error(res.error());
             }

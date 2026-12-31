@@ -25,6 +25,7 @@ export component FatBandCard inherits OutlinedCard {
 
         HorizontalLayout {
             alignment: space-between;
+            spacing: MaterialStyleMetrics.spacing_6;
             MaterialText {
                 text: "Projections";
                 style: MaterialTypography.body_small;
@@ -34,6 +35,9 @@ export component FatBandCard inherits OutlinedCard {
                 text: root.fat_bands_summary;
                 style: MaterialTypography.label_medium;
                 color: MaterialPalette.on_surface;
+                horizontal-stretch: 1;
+                horizontal-alignment: right;
+                overflow: elide;
             }
         }
     }

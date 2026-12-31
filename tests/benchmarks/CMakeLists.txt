@@ -26,6 +26,13 @@ target_link_libraries(correlation_benchmarks PRIVATE
 )
 correlation_enable_warnings(correlation_benchmarks)
 
+add_executable(procar_parse_benchmark
+    ProcarParseBenchmark.cpp
+)
+target_include_directories(procar_parse_benchmark PRIVATE ${CMAKE_SOURCE_DIR}/include)
+target_link_libraries(procar_parse_benchmark PRIVATE correlation_lib)
+correlation_enable_warnings(procar_parse_benchmark)
+
 if(BUILD_WITH_CUDA)
     set_target_properties(correlation_benchmarks PROPERTIES CUDA_STANDARD 20)
 endif()

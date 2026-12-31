@@ -1,6 +1,13 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+## [5.2.0] - 2026-12-31
+
+- **Parser Parity & Post-Processing:** Added streaming `LineScanner`, VASP (`OUTCAR`, `OSZICAR`, `DOSCAR`, `PROCAR` with parse-time `ProjectionFilter` and float32 SoA `ProjectionStore`), CASTEP (`.geom`, `.magres`, Hirshfeld, binary `.pdos_bin`/`.elnes_bin`), Gaussian `.cube` I/O, `EquationOfStateFitter` + `EosWorkflow`, `WorkFunctionCalculator`, `FatBandAnalyzer`, CLI `eos`/`workfunction` subcommands, and 6 modular Material 3 Calculation Hub cards (`DosCard`, `FatBandCard`, `EosCard`, `WorkFunctionCard`, `NmrTableCard`, `DielectricCard`).
+- **OVITO Modifier Pipeline & 3D Viewport Parity:** Added CoW `DataTable` on `PipelineState`, 7 composable C++23 analysis modifiers (`DisplacementVectors`, `CreateBonds`, `Histogram`, `SpatialBinning`, `UnwrapTrajectories`, `TimeAveraging`, `TimeSeries`), `PythonScriptModifier` trampoline + `pipeline.py` exports, `PipelineController` deep-cloned Undo/Redo stack + GUI parameter editors, and 3D viewport polygon lasso selection, atom labels, and PBC-unwrapped trajectory lines.
+- **ML Compute & Spectroscopy:** Added `GeometryOptimizer` (FIRE, L-BFGS, variable-cell), `MDDriver` (NVE, NVT Langevin/Nosé–Hoover, NPT Berendsen/MTK), `NEBDriver` (CI-NEB), `InfraredRamanCalculator` (Born $Z^*$ IR/Raman), `OpticalPropertiesCalculator` (Kramers–Kronig $\varepsilon(\omega), n, k, \alpha, R, L$), and `PhonopyExporter` (`FORCE_CONSTANTS`, `band.yaml`).
+- **Closed-Loop Active Learning & Workflows:** Added Hybrid RMC + MLIP energy term (`RMCReplica`), `ActiveLearningSelector` (committee uncertainty + FPS diversity → VASP/CASTEP decks), `ConvergenceWorkflow` (`ENCUT`/`k-spacing` sweep & analyzer), `HpcJobBatcher` (Slurm/PBS job arrays), `ConvexHullAnalyzer` (1–4 component exact lower hull), and CLI `converge`, `hull`, `active-learn` subcommands.
+
 ## [5.1.1] - 2026-12-28
 
 ### 🐛 Bug Fixes & Testing
