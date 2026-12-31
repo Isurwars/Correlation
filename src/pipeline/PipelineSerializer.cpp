@@ -11,6 +11,7 @@
 #include "pipeline/AnalysisModifiers.hpp"
 #include "pipeline/CalculatorModifierAdapter.hpp"
 #include "pipeline/CoreModifiers.hpp"
+#include "pipeline/Phase3Modifiers.hpp"
 
 #include <array>
 #include <cctype>
@@ -512,6 +513,33 @@ void writeGeometryModifierParams(const IModifier &mod, std::ostringstream &oss) 
   }
 }
 
+void writePhase3ModifierParams(const IModifier &mod, std::ostringstream &oss) {
+  if (const auto *smooth = dynamic_cast<const SmoothTrajectoryModifier *>(&mod)) {
+    oss << "\"window_size\": " << smooth->params().window_size
+        << ", \"use_pbc\": " << (smooth->params().use_pbc ? "true" : "false");
+  } else if (const auto *coord = dynamic_cast<const CoordinationAnalysisModifier *>(&mod)) {
+    oss << "\"cutoff\": " << coord->params().cutoff
+        << ", \"num_bins\": " << coord->params().num_bins
+        << ", \"table_name\": " << escapeJsonString(coord->params().table_name);
+  } else if (const auto *lines = dynamic_cast<const TrajectoryLinesModifier *>(&mod)) {
+    oss << "\"start_frame\": " << lines->params().start_frame
+        << ", \"end_frame\": " << lines->params().end_frame
+        << ", \"stride\": " << lines->params().stride
+        << ", \"only_selected\": " << (lines->params().only_selected ? "true" : "false")
+        << ", \"tube_radius\": " << lines->params().tube_radius;
+  } else if (const auto *manual = dynamic_cast<const ManualSelectionModifier *>(&mod)) {
+    oss << "\"atom_indices\": [";
+    const auto &indices = manual->atomIndices();
+    for (std::size_t pos = 0U; pos < indices.size(); ++pos) {
+      if (pos > 0U) {
+        oss << ", ";
+      }
+      oss << indices[pos];
+    }
+    oss << "]";
+  }
+}
+
 void writeTopologyAnalysisParams(const IModifier &mod, std::ostringstream &oss) {
   if (const auto *voro = dynamic_cast<const VoronoiAnalysisModifier *>(&mod)) {
     oss << "\"use_radical\": " << (voro->params().use_radical ? "true" : "false")
@@ -521,6 +549,8 @@ void writeTopologyAnalysisParams(const IModifier &mod, std::ostringstream &oss) 
         << ", \"sort_by_size\": " << (clus->params().sort_by_size ? "true" : "false")
         << ", \"only_selected\": " << (clus->params().only_selected ? "true" : "false")
         << ", \"table_name\": " << escapeJsonString(clus->params().table_name);
+  } else {
+    writePhase3ModifierParams(mod, oss);
   }
 }
 
@@ -808,6 +838,65 @@ deserializeAnalysisModifier(std::string_view type_id, const JsonDom &dom, std::s
   return nullptr;
 }
 
+[[nodiscard]] std::shared_ptr<IModifier>
+deserializePhase3Modifier(std::string_view type_id, const JsonDom &dom, std::size_t p_idx) {
+  if (type_id == "analysis.smooth_trajectory") {
+    SmoothTrajectoryParams params;
+    params.window_size = static_cast<int>(dom.getDouble(p_idx, "window_size", 3.0));
+    params.use_pbc = dom.getBool(p_idx, "use_pbc", true);
+    return std::make_shared<SmoothTrajectoryModifier>(params);
+  }
+  if (type_id == "analysis.coordination_analysis") {
+    CoordinationAnalysisParams params;
+    params.cutoff = dom.getDouble(p_idx, "cutoff", 3.2);
+    params.num_bins = static_cast<int>(dom.getDouble(p_idx, "num_bins", 50.0));
+    params.table_name = dom.getString(p_idx, "table_name", "coordination_rdf");
+    return std::make_shared<CoordinationAnalysisModifier>(std::move(params));
+  }
+  if (type_id == "analysis.trajectory_lines") {
+    TrajectoryLinesParams params;
+    params.start_frame = static_cast<int>(dom.getDouble(p_idx, "start_frame", 0.0));
+    params.end_frame = static_cast<int>(dom.getDouble(p_idx, "end_frame", -1.0));
+    params.stride = static_cast<int>(dom.getDouble(p_idx, "stride", 1.0));
+    params.only_selected = dom.getBool(p_idx, "only_selected", false);
+    params.tube_radius = dom.getFloat(p_idx, "tube_radius", 0.05F);
+    return std::make_shared<TrajectoryLinesModifier>(params);
+  }
+  if (type_id == "modifier.manual_selection") {
+    std::vector<std::size_t> indices;
+    if (const auto *arr = dom.field(p_idx, "atom_indices");
+        arr != nullptr && arr->kind == JsonNode::Kind::Array) {
+      for (const std::size_t elem_idx : arr->array_items) {
+        if (dom.at(elem_idx).kind == JsonNode::Kind::Number && dom.at(elem_idx).num_val >= 0.0) {
+          indices.push_back(static_cast<std::size_t>(dom.at(elem_idx).num_val));
+        }
+      }
+    }
+    return std::make_shared<ManualSelectionModifier>(std::move(indices));
+  }
+  return nullptr;
+}
+
+void parseEmbeddedScripts(const JsonDom &dom, PipelineSession &session) {
+  const auto *scripts_arr = dom.field(0U, "embedded_scripts");
+  if (scripts_arr == nullptr || scripts_arr->kind != JsonNode::Kind::Array) {
+    return;
+  }
+  for (const std::size_t s_idx : scripts_arr->array_items) {
+    EmbeddedScriptEntry entry{};
+    entry.name = dom.getString(s_idx, "name", "Python Script");
+    entry.source = dom.getString(s_idx, "source");
+    const std::string digest_str = dom.getString(s_idx, "digest_fnv1a64", "0");
+    try {
+      entry.digest_fnv1a64 = static_cast<std::uint64_t>(std::stoull(digest_str));
+    } catch (...) {
+      entry.digest_fnv1a64 = 0U;
+    }
+    entry.trusted = false; // Always require explicit user trust after load
+    session.embedded_scripts.push_back(std::move(entry));
+  }
+}
+
 } // namespace
 
 std::string PipelineSerializer::toJson(const PipelineSession &session) {
@@ -831,6 +920,20 @@ std::string PipelineSerializer::toJson(const PipelineSession &session) {
     writeAnalysisModifierParams(*mod, oss);
     oss << "}}";
     if (idx + 1U < session.modifiers.size()) {
+      oss << ",";
+    }
+    oss << "\n";
+  }
+  oss << "  ],\n";
+  oss << "  \"embedded_scripts\": [\n";
+  for (std::size_t idx = 0U; idx < session.embedded_scripts.size(); ++idx) {
+    const auto &script = session.embedded_scripts[idx];
+    const std::uint64_t digest =
+        script.digest_fnv1a64 != 0U ? script.digest_fnv1a64 : fnv1a64(script.source);
+    oss << R"(    {"name": )" << escapeJsonString(script.name) << R"(, "source": )"
+        << escapeJsonString(script.source) << R"(, "digest_fnv1a64": ")" << digest
+        << R"(", "trusted": false})";
+    if (idx + 1U < session.embedded_scripts.size()) {
       oss << ",";
     }
     oss << "\n";
@@ -880,12 +983,16 @@ PipelineSerializer::fromJson(std::string_view json_text) {
         mod = deserializeAnalysisModifier(type_id, dom, p_idx);
       }
       if (mod == nullptr) {
+        mod = deserializePhase3Modifier(type_id, dom, p_idx);
+      }
+      if (mod == nullptr) {
         return std::unexpected("Unknown modifier type_id in .corr session: '" + type_id + "'");
       }
       mod->setEnabled(enabled);
       session.modifiers.push_back(std::move(mod));
     }
   }
+  parseEmbeddedScripts(dom, session);
   return session;
 }
 

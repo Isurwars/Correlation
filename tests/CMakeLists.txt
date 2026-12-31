@@ -173,6 +173,7 @@ add_executable(correlation_unit_tests
     unit/pipeline/PipelineEngineTests.cpp
     unit/pipeline/PipelineSerializerTests.cpp
     unit/pipeline/AnalysisModifiersTests.cpp
+    unit/pipeline/Phase3ModifiersTests.cpp
     unit/app/AnalysisDispatcherTests.cpp
     unit/app/BondCutoffMapperTests.cpp
     unit/app/HubPlotAdapterTests.cpp

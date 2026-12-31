@@ -22,6 +22,22 @@
 namespace correlation::pipeline {
 
 /**
+ * @struct EmbeddedScriptEntry
+ * @brief Explicit-trust inline Python modifier source stored in a `.corr` session.
+ *        Always loaded with `trusted = false` until the user explicitly confirms execution.
+ */
+struct EmbeddedScriptEntry {
+  std::string name{"Python Script"};
+  std::string source;
+  std::uint64_t digest_fnv1a64{0U};
+  bool trusted{false};
+
+  [[nodiscard]] bool verifyDigest() const noexcept {
+    return digest_fnv1a64 != 0U && digest_fnv1a64 == fnv1a64(source);
+  }
+};
+
+/**
  * @struct PipelineSession
  * @brief Serializable snapshot of a Correlation `.corr` analysis session.
  */
@@ -30,6 +46,7 @@ struct PipelineSession {
   std::string source_path;
   std::size_t frame_index{0U};
   std::vector<std::shared_ptr<IModifier>> modifiers;
+  std::vector<EmbeddedScriptEntry> embedded_scripts;
 };
 
 /**

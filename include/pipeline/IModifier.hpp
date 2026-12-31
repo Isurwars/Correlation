@@ -17,7 +17,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <string>
 #include <string_view>
+#include <vector>
 
 namespace correlation::pipeline {
 
@@ -70,6 +72,35 @@ struct EvalContext {
 };
 
 /**
+ * @enum ModifierParamType
+ * @brief Schema value types for dynamic modifier parameter UI and introspection.
+ */
+enum class ModifierParamType : std::uint8_t {
+  Float = 0,
+  Int = 1,
+  Bool = 2,
+  String = 3,
+  Enum = 4,
+};
+
+/**
+ * @struct ModifierParamDescriptor
+ * @brief Self-describing parameter entry enabling schema-driven UI controls for any IModifier.
+ */
+struct ModifierParamDescriptor {
+  std::string key;
+  std::string label;
+  ModifierParamType type{ModifierParamType::Float};
+  double float_value{0.0};
+  std::int64_t int_value{0};
+  bool bool_value{false};
+  std::string string_value;
+  double min_value{0.0};
+  double max_value{100.0};
+  std::vector<std::string> enum_options;
+};
+
+/**
  * @class IModifier
  * @brief Pure abstract base class for composable, non-destructive pipeline modifiers.
  */
@@ -111,6 +142,19 @@ public:
    * @param[in] ctx Read-only evaluation context (frame index, reference cell, settings).
    */
   virtual void apply(PipelineState &state, const EvalContext &ctx) const = 0;
+
+  /**
+   * @brief Returns schema descriptors for dynamic parameter editing (optional override).
+   */
+  [[nodiscard]] virtual std::vector<ModifierParamDescriptor> describeParams() const { return {}; }
+
+  /**
+   * @brief Updates a named parameter from a schema descriptor (optional override).
+   * @return True if the parameter key was recognized and applied.
+   */
+  virtual bool setParam(std::string_view /*key*/, const ModifierParamDescriptor & /*value*/) {
+    return false;
+  }
 
 private:
   bool enabled_{true};

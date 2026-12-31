@@ -62,6 +62,10 @@ class modifiers:  # noqa: N801
     TimeSeries = _corr.TimeSeriesModifier
     Voronoi = _corr.VoronoiAnalysisModifier
     ClusterAnalysis = _corr.ClusterAnalysisModifier
+    SmoothTrajectory = _corr.SmoothTrajectoryModifier
+    CoordinationAnalysis = _corr.CoordinationAnalysisModifier
+    TrajectoryLines = _corr.TrajectoryLinesModifier
+    ManualSelection = _corr.ManualSelectionModifier
     PythonScript = _corr.PythonScriptModifier
 
 

@@ -270,6 +270,7 @@ set(RENDER3D_SOURCES
     render3d/MultiViewportRenderer.cpp
     render3d/VideoExporter.cpp
     render3d/VolumetricSceneAdapter.cpp
+    render3d/PhononSceneAdapter.cpp
 )
 
 if(CORRELATION_HAS_VULKAN)
@@ -374,6 +375,7 @@ add_library(correlation_lib STATIC
     pipeline/CalculatorModifierAdapter.cpp
     pipeline/CoreModifiers.cpp
     pipeline/AnalysisModifiers.cpp
+    pipeline/Phase3Modifiers.cpp
     pipeline/ExpressionVM.cpp
     pipeline/ExpressionLexer.cpp
     pipeline/ExpressionCompiler.cpp

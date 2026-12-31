@@ -11,6 +11,7 @@
 #include "pipeline/AnalysisModifiers.hpp"
 #include "pipeline/CalculatorModifierAdapter.hpp"
 #include "pipeline/CoreModifiers.hpp"
+#include "pipeline/Phase3Modifiers.hpp"
 #include "pipeline/ExpressionVM.hpp"
 #include "pipeline/IModifier.hpp"
 #include "pipeline/PipelineEngine.hpp"
@@ -588,6 +589,46 @@ void init_pipeline(py::module_ &mod) {
   py::class_<ClusterAnalysisModifier, IModifier, std::shared_ptr<ClusterAnalysisModifier>>(
       mod, "ClusterAnalysisModifier")
       .def(py::init<ClusterAnalysisParams>(), py::arg("params") = ClusterAnalysisParams{});
+
+  py::class_<SmoothTrajectoryParams>(mod, "SmoothTrajectoryParams")
+      .def(py::init<>())
+      .def_readwrite("window_size", &SmoothTrajectoryParams::window_size)
+      .def_readwrite("use_pbc", &SmoothTrajectoryParams::use_pbc);
+
+  py::class_<SmoothTrajectoryModifier, IModifier, std::shared_ptr<SmoothTrajectoryModifier>>(
+      mod, "SmoothTrajectoryModifier")
+      .def(py::init<SmoothTrajectoryParams>(), py::arg("params") = SmoothTrajectoryParams{});
+
+  py::class_<CoordinationAnalysisParams>(mod, "CoordinationAnalysisParams")
+      .def(py::init<>())
+      .def_readwrite("cutoff", &CoordinationAnalysisParams::cutoff)
+      .def_readwrite("num_bins", &CoordinationAnalysisParams::num_bins)
+      .def_readwrite("table_name", &CoordinationAnalysisParams::table_name);
+
+  py::class_<CoordinationAnalysisModifier, IModifier,
+             std::shared_ptr<CoordinationAnalysisModifier>>(mod, "CoordinationAnalysisModifier")
+      .def(py::init<CoordinationAnalysisParams>(),
+           py::arg("params") = CoordinationAnalysisParams{});
+
+  py::class_<TrajectoryLinesParams>(mod, "TrajectoryLinesParams")
+      .def(py::init<>())
+      .def_readwrite("start_frame", &TrajectoryLinesParams::start_frame)
+      .def_readwrite("end_frame", &TrajectoryLinesParams::end_frame)
+      .def_readwrite("stride", &TrajectoryLinesParams::stride)
+      .def_readwrite("only_selected", &TrajectoryLinesParams::only_selected)
+      .def_readwrite("tube_radius", &TrajectoryLinesParams::tube_radius);
+
+  py::class_<TrajectoryLinesModifier, IModifier, std::shared_ptr<TrajectoryLinesModifier>>(
+      mod, "TrajectoryLinesModifier")
+      .def(py::init<TrajectoryLinesParams>(), py::arg("params") = TrajectoryLinesParams{});
+
+  py::class_<ManualSelectionModifier, IModifier, std::shared_ptr<ManualSelectionModifier>>(
+      mod, "ManualSelectionModifier")
+      .def(py::init<std::vector<std::size_t>>(),
+           py::arg("atom_indices") = std::vector<std::size_t>{})
+      .def("add_index", &ManualSelectionModifier::addIndex)
+      .def("remove_index", &ManualSelectionModifier::removeIndex)
+      .def("clear", &ManualSelectionModifier::clear);
 
   py::class_<PythonScriptModifier, IModifier, std::shared_ptr<PythonScriptModifier>>(
       mod, "PythonScriptModifier",
