@@ -47,7 +47,7 @@ macro(add_fuzz_target TARGET_NAME CORPUS_DIR)
         COMMAND ${CMAKE_COMMAND}
             "-DFUZZ_TARGET=$<TARGET_FILE:${TARGET_NAME}>"
             "-DSEED_DIR=${CMAKE_CURRENT_SOURCE_DIR}/corpus/${CORPUS_DIR}"
-            "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/corpus_out_${CORPUS_DIR}"
+            "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/corpus_out_${TARGET_NAME}"
             -P "${PROJECT_SOURCE_DIR}/cmake/RunFuzzTest.cmake"
     )
     set_tests_properties(${TARGET_NAME} PROPERTIES
