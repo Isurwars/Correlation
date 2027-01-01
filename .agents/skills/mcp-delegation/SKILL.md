@@ -62,7 +62,14 @@ When calling `call_mcp_tool` with `ask_model`, format the prompt payload strictl
 
 | Server Name | Backend | Available Tools | Primary Use Case |
 | :--- | :--- | :--- | :--- |
-| **`llama-cpp-mcp`** | **Polystrata** (`POLYSTRATA_URL` / `MCP_SERVER_URL`) | `ask_model`, `analyse_project` | Fast local model inference for localized C++23 routines, SIMD micro-kernels, and focused project analysis. |
+| **`llama-cpp-mcp`** | **Polystrata** (`polystrata` daemon; `POLYSTRATA_URL` / `MCP_SERVER_URL`) | `ask_model`, `analyse_project` | Fast local model inference for localized C++23 routines, SIMD micro-kernels, and focused project analysis. |
+
+### Liveness Check & Auto-Start (Nightly / Unattended Runs)
+Before delegating in nightly or unattended runs, verify that `polystrata` is alive and start it if not running:
+```bash
+python3 .agents/scripts/mcp_worker.py --check-only --auto-start
+```
+(Or launch `polystrata` via `run_command` with `IsDaemon=true` if the MCP health check fails.)
 
 ---
 
