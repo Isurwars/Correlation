@@ -1,0 +1,296 @@
+// Correlation - Liquid and Amorphous Solid Analysis Tool
+// Copyright © 2013-2026 Isaías Rodríguez (isurwars@gmail.com)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
+
+import {
+    Chip,
+    FilledButton,
+    MaterialPalette,
+    MaterialStyleMetrics,
+    MaterialTypography,
+    MaterialText,
+} from "../../material/material.slint";
+import { FlowchartNodeItem } from "../hub/FlowchartCanvasCard.slint";
+
+/// Directed Bezier edge rendered on the full-width Flowchart canvas.
+export struct FlowchartEdgeItem {
+    from_x: float,
+    from_y: float,
+    to_x: float,
+    to_y: float,
+    port: string,
+}
+
+/// Full-Width Center Tab: Interactive MedeA-Style Workflow Flowchart Editor.
+export component FlowchartWorkspaceView inherits VerticalLayout {
+    in property <[FlowchartNodeItem]> nodes: [];
+    in property <[FlowchartEdgeItem]> edges: [];
+    in-out property <int> selected_index: -1;
+    in-out property <int> wiring_source_index: -1;
+    in-out property <int> scheduler_index: 0;
+    in property <string> flowchart_status: "Drag nodes, wire ports, or load a template.";
+    in property <bool> is_loading: false;
+
+    callback load_template(int);
+    callback add_stage(int);
+    callback move_node(int, length, length);
+    callback connect_nodes(int, int);
+    callback generate_workflow();
+    callback aggregate_workflow();
+
+    spacing: MaterialStyleMetrics.spacing_8;
+    padding: MaterialStyleMetrics.padding_8;
+
+    // Top Flowchart Command Ribbon
+    Rectangle {
+        height: 44px;
+        background: MaterialPalette.surface_container;
+        border-radius: MaterialStyleMetrics.border_radius_8;
+        border-width: 1px;
+        border-color: MaterialPalette.outline_variant;
+
+        HorizontalLayout {
+            padding-left: MaterialStyleMetrics.padding_10;
+            padding-right: MaterialStyleMetrics.padding_10;
+            spacing: MaterialStyleMetrics.spacing_6;
+            alignment: space-between;
+
+            HorizontalLayout {
+                spacing: MaterialStyleMetrics.spacing_4;
+                alignment: start;
+
+                MaterialText {
+                    text: "Stages:";
+                    style: MaterialTypography.label_medium;
+                    color: MaterialPalette.on_surface_variant;
+                    vertical-alignment: center;
+                }
+
+                Chip {
+                    chip_height: 28px;
+                    label: "Relax->Bands+DOS";
+                    clicked => { root.load_template(0); }
+                }
+
+                Chip {
+                    chip_height: 28px;
+                    label: "+ Relax";
+                    clicked => { root.add_stage(1); }
+                }
+
+                Chip {
+                    chip_height: 28px;
+                    label: "+ SCF";
+                    clicked => { root.add_stage(0); }
+                }
+
+                Chip {
+                    chip_height: 28px;
+                    label: "+ Bands";
+                    clicked => { root.add_stage(2); }
+                }
+
+                Chip {
+                    chip_height: 28px;
+                    label: "+ DOS";
+                    clicked => { root.add_stage(3); }
+                }
+
+                Chip {
+                    chip_height: 28px;
+                    label: "+ Phonon";
+                    clicked => { root.add_stage(4); }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: MaterialStyleMetrics.spacing_6;
+                alignment: end;
+
+                Chip {
+                    chip_height: 28px;
+                    label: "Slurm";
+                    selected: root.scheduler_index == 0;
+                    clicked => { root.scheduler_index = 0; }
+                }
+
+                Chip {
+                    chip_height: 28px;
+                    label: "PBS";
+                    selected: root.scheduler_index == 1;
+                    clicked => { root.scheduler_index = 1; }
+                }
+
+                Chip {
+                    chip_height: 28px;
+                    label: "SGE";
+                    selected: root.scheduler_index == 2;
+                    clicked => { root.scheduler_index = 2; }
+                }
+
+                FilledButton {
+                    text: "Export Tree";
+                    enabled: !root.is_loading;
+                    clicked => { root.generate_workflow(); }
+                }
+
+                FilledButton {
+                    text: "Scan Results";
+                    enabled: !root.is_loading;
+                    clicked => { root.aggregate_workflow(); }
+                }
+            }
+        }
+    }
+
+    // Main Interactive Full-Width Node-Graph Canvas
+    canvas := Rectangle {
+        vertical-stretch: 1;
+        background: MaterialPalette.surface_container_lowest;
+        border-radius: MaterialStyleMetrics.border_radius_8;
+        border-width: 1px;
+        border-color: MaterialPalette.outline_variant;
+        clip: true;
+
+        // Directed Bezier edges rendered via Slint Path
+        for edge in root.edges: Path {
+            viewbox-width: canvas.width / 1px;
+            viewbox-height: canvas.height / 1px;
+            stroke: MaterialPalette.primary;
+            stroke-width: 2px;
+
+            MoveTo {
+                x: edge.from_x;
+                y: edge.from_y;
+            }
+
+            CubicTo {
+                control-1-x: edge.from_x + 60;
+                control-1-y: edge.from_y;
+                control-2-x: edge.to_x - 60;
+                control-2-y: edge.to_y;
+                x: edge.to_x;
+                y: edge.to_y;
+            }
+        }
+
+        // Draggable stage nodes with input/output ports
+        for node[idx] in root.nodes: Rectangle {
+            x: node.pos_x;
+            y: node.pos_y;
+            width: 172px;
+            height: 76px;
+            background: idx == root.selected_index
+                ? MaterialPalette.primary_container
+                : MaterialPalette.surface_container_high;
+            border-radius: MaterialStyleMetrics.border_radius_8;
+            border-width: idx == root.selected_index ? 2px : 1px;
+            border-color: idx == root.selected_index
+                ? MaterialPalette.primary
+                : MaterialPalette.outline;
+
+            TouchArea {
+                property <length> drag_start_x;
+                property <length> drag_start_y;
+
+                pointer-event(ev) => {
+                    if (ev.kind == PointerEventKind.down) {
+                        root.selected_index = idx;
+                        self.drag_start_x = self.mouse-x;
+                        self.drag_start_y = self.mouse-y;
+                    }
+                }
+
+                moved => {
+                    if (self.pressed) {
+                        root.move_node(
+                            idx,
+                            max(8px, min(node.pos_x + (self.mouse-x - self.drag_start_x), canvas.width - 180px)),
+                            max(8px, min(node.pos_y + (self.mouse-y - self.drag_start_y), canvas.height - 84px)),
+                        );
+                    }
+                }
+            }
+
+            // Input port (left) — click to complete wire from wiring_source_index
+            Rectangle {
+                x: -6px;
+                y: 32px;
+                width: 12px;
+                height: 12px;
+                border-radius: 6px;
+                background: root.wiring_source_index >= 0 ? MaterialPalette.tertiary : MaterialPalette.outline;
+
+                TouchArea {
+                    clicked => {
+                        if (root.wiring_source_index >= 0 && root.wiring_source_index != idx) {
+                            root.connect_nodes(root.wiring_source_index, idx);
+                            root.wiring_source_index = -1;
+                        }
+                    }
+                }
+            }
+
+            // Output port (right) — click to start wire
+            Rectangle {
+                x: parent.width - 6px;
+                y: 32px;
+                width: 12px;
+                height: 12px;
+                border-radius: 6px;
+                background: root.wiring_source_index == idx ? MaterialPalette.primary : MaterialPalette.secondary;
+
+                TouchArea {
+                    clicked => {
+                        root.wiring_source_index = (root.wiring_source_index == idx) ? -1 : idx;
+                    }
+                }
+            }
+
+            VerticalLayout {
+                padding: MaterialStyleMetrics.padding_8;
+                spacing: 3px;
+
+                MaterialText {
+                    text: node.label;
+                    style: MaterialTypography.label_large;
+                    color: MaterialPalette.on_surface;
+                }
+
+                MaterialText {
+                    text: node.code + " · " + node.task;
+                    style: MaterialTypography.body_small;
+                    color: MaterialPalette.on_surface_variant;
+                }
+
+                MaterialText {
+                    text: "Status: " + node.status_tag;
+                    style: MaterialTypography.label_small;
+                    color: MaterialPalette.primary;
+                }
+            }
+        }
+    }
+
+    // Bottom Status / Wiring Hint Bar
+    HorizontalLayout {
+        alignment: space-between;
+        padding-left: MaterialStyleMetrics.padding_4;
+        padding-right: MaterialStyleMetrics.padding_4;
+
+        MaterialText {
+            text: root.wiring_source_index >= 0
+                ? "Wiring active: click an input port (left dot) on a target stage to connect."
+                : root.flowchart_status;
+            style: MaterialTypography.body_small;
+            color: root.wiring_source_index >= 0 ? MaterialPalette.primary : MaterialPalette.on_surface_variant;
+        }
+
+        MaterialText {
+            text: root.nodes.length + " stages · " + root.edges.length + " dependencies";
+            style: MaterialTypography.label_small;
+            color: MaterialPalette.on_surface_variant;
+        }
+    }
+}

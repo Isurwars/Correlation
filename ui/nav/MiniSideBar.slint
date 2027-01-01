@@ -53,39 +53,68 @@ export component MiniSideBar inherits Rectangle {
         padding-right: 4px;
         spacing: 4px;
 
-        // ── Group 1: Core Workflow (Load → Setup → Analyses → Export) ──
-        btn_structure := NavRailItem {
+        // ── 5-Pillar Materials Workbench Rail ──
+        // Pillar 1: Project Explorer (Workspace & Structure I/O)
+        btn_project := NavRailItem {
             icon: Icons.folder_open;
-            label: "Structure";
+            label: "Project";
             show_label: root.show_labels;
-            active: root.active_panel == 0;
-            tooltip: "Structure (Ctrl+O)\n\n📁 Load trajectories, inspect species & box diagnostics, or convert formats.";
+            active: root.active_panel == 9 || root.active_panel == 0;
+            tooltip: "Project Explorer\n\n📁 Manage folder-based DFT workspaces (project.json), structures, workflows, and results.";
             clicked => {
-                root.select_panel(root.active_panel == 0 ? -1 : 0);
+                root.select_panel(root.active_panel == 9 ? 0 : (root.active_panel == 0 ? -1 : 9));
             }
         }
 
+        // Pillar 2: Build & DFT Studio (Builders, 4-Code Decks, Flowchart, DFT Results)
+        btn_hub := NavRailItem {
+            icon: Icons.deployed_code;
+            label: "DFT Hub";
+            show_label: root.show_labels;
+            active: root.active_panel == 8;
+            tooltip: "DFT & Materials Studio\n\n🧪 Parametric builders, CASTEP/VASP/QE/DMol3 decks, Flowchart DAGs, and DFT results.";
+            clicked => {
+                root.select_panel(root.active_panel == 8 ? -1 : 8);
+            }
+        }
+
+        RailDivider {}
+
+        // Pillar 3: Analysis (RDF / S(Q) / XRD / Setup / Calculators)
         btn_setup := NavRailItem {
             icon: Icons.tune;
             label: "Setup";
             show_label: root.show_labels;
-            active: root.active_panel == 1;
+            active: root.active_panel == 1 || root.active_panel == 2;
             dimmed: !root.file_loaded;
-            tooltip: "Main Setup\n\n⚙️ Configure domain templates, material regime, trajectory slicing, bond cutoffs, and RDF/angular options.";
+            tooltip: "Analysis Setup & Calculators\n\n⚙️ Domain templates, bond cutoffs, RDF/S(Q)/XRD/Dynamics options.";
             clicked => {
-                root.select_panel(root.active_panel == 1 ? -1 : 1);
+                root.select_panel(root.active_panel == 1 ? 2 : (root.active_panel == 2 ? -1 : 1));
             }
         }
 
-        btn_analyses := NavRailItem {
-            icon: Icons.science;
-            label: "Analyses";
+        // Pillar 4: Inspectors & Modifier Pipeline (2D Plot, 3D Scene, OVITO Pipeline)
+        btn_pipeline := NavRailItem {
+            icon: Icons.hub;
+            label: "Inspect";
             show_label: root.show_labels;
-            active: root.active_panel == 2;
+            active: root.active_panel == 6 || root.active_panel == 3 || root.active_panel == 4;
             dimmed: !root.file_loaded;
-            tooltip: "Analyses & Options\n\n🔬 Select active calculators and tune calculator-specific options (S(Q), XRD, Rings, Smoothing, Dynamics).";
+            tooltip: "Inspectors & Modifier Pipeline\n\n🧩 Cycle OVITO Modifier Pipeline, 3D Scene Inspector, and 2D Plot Inspector.";
             clicked => {
-                root.select_panel(root.active_panel == 2 ? -1 : 2);
+                root.select_panel(root.active_panel == 6 ? 4 : (root.active_panel == 4 ? 3 : (root.active_panel == 3 ? -1 : 6)));
+            }
+        }
+
+        // Pillar 5: RMC & Export
+        btn_rmc := NavRailItem {
+            icon: Icons.shuffle;
+            label: "RMC";
+            show_label: root.show_labels;
+            active: root.active_panel == 7;
+            tooltip: "Reverse Monte Carlo (RMC)\n\n🎲 Parallel Tempering inverse solver fitting g(r), S(Q), PAD, and XRD.";
+            clicked => {
+                root.select_panel(root.active_panel == 7 ? -1 : 7);
             }
         }
 
@@ -95,73 +124,9 @@ export component MiniSideBar inherits Rectangle {
             show_label: root.show_labels;
             active: root.active_panel == 5;
             dimmed: !root.file_loaded;
-            tooltip: "Export (Ctrl+S)\n\n💾 Export data (CSV, HDF5, Parquet), structures, and publication figures.";
+            tooltip: "Export (Ctrl+S)\n\n💾 Export CSV, HDF5, Parquet, structures, and publication figures.";
             clicked => {
                 root.select_panel(root.active_panel == 5 ? -1 : 5);
-            }
-        }
-
-        RailDivider {}
-
-        // ── Group 2: Inspectors (2D Plot & 3D Scene) ──
-        btn_plot := NavRailItem {
-            icon: Icons.auto_graph;
-            label: "2D Plot";
-            show_label: root.show_labels;
-            active: root.active_panel == 3;
-            dimmed: !root.analysis_done;
-            tooltip: "2D Plot Inspector\n\n📊 Manage curves, comparison overlays, axes, styling, and tagged peaks.";
-            clicked => {
-                root.select_panel(root.active_panel == 3 ? -1 : 3);
-            }
-        }
-
-        btn_scene := NavRailItem {
-            icon: Icons.view_in_ar;
-            label: "3D Scene";
-            show_label: root.show_labels;
-            active: root.active_panel == 4;
-            dimmed: !root.file_loaded;
-            tooltip: "3D Scene Inspector\n\n🌐 Calibrate order parameter thresholds, 2D phase heatmaps, and camera/render settings.";
-            clicked => {
-                root.select_panel(root.active_panel == 4 ? -1 : 4);
-            }
-        }
-
-        RailDivider {}
-
-        // ── Group 3: Specialist Studios ──
-        btn_pipeline := NavRailItem {
-            icon: Icons.hub;
-            label: "Pipeline";
-            show_label: root.show_labels;
-            active: root.active_panel == 6;
-            dimmed: !root.file_loaded;
-            tooltip: "Modifier Pipeline\n\n🧩 Non-destructive OVITO-style modifier stack (PTM, CSP, DXA, Surface Mesh, Porous, Slice, Color Coding) and .corr sessions.";
-            clicked => {
-                root.select_panel(root.active_panel == 6 ? -1 : 6);
-            }
-        }
-
-        btn_rmc := NavRailItem {
-            icon: Icons.shuffle;
-            label: "RMC";
-            show_label: root.show_labels;
-            active: root.active_panel == 7;
-            tooltip: "Reverse Monte Carlo (RMC)\n\n🎲 Incremental Parallel Tempering solver fitting g(r) + PAD with live 3D structure evolution.";
-            clicked => {
-                root.select_panel(root.active_panel == 7 ? -1 : 7);
-            }
-        }
-
-        btn_hub := NavRailItem {
-            icon: Icons.deployed_code;
-            label: "Hub";
-            show_label: root.show_labels;
-            active: root.active_panel == 8;
-            tooltip: "Calculation Hub\n\n🧪 CASTEP/LAMMPS project dashboard, electronic/phonon/thermo summaries, symmetry, and input deck wizard.";
-            clicked => {
-                root.select_panel(root.active_panel == 8 ? -1 : 8);
             }
         }
 

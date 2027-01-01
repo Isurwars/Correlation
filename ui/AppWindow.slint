@@ -57,6 +57,7 @@ import { AppKeyboardShortcuts } from "shell/AppKeyboardShortcuts.slint";
 import { AppOverlaysHost } from "shell/AppOverlaysHost.slint";
 import { UpdateDialog } from "cards/common/UpdateDialog.slint";
 import { AppWorkspaceSplitter } from "shell/AppWorkspaceSplitter.slint";
+import { WorkbenchTopBar } from "shell/WorkbenchTopBar.slint";
 
 export { CrystalMarker, OnboardingState, Structure3DState, Plot2DState, PipelineState, RMCState, HubState, AnalysisPanelState }
 export {
@@ -224,8 +225,8 @@ export component AppWindow inherits Window {
     in-out property <length> left_col_width: 300px;
     in-out property <length> last_col_width: 300px;
     in-out property <length> middle_col_width: 220px;
-    in-out property <int> active_panel: 0;
-    in-out property <int> last_active_panel: 0;
+    in-out property <int> active_panel: 9;
+    in-out property <int> last_active_panel: 9;
 
     // Zen Mode & Power-User Overlay state
     in-out property <bool> zen_mode: false;
@@ -375,6 +376,21 @@ export component AppWindow inherits Window {
             height: 100%;
             padding: 0;
 
+            WorkbenchTopBar {
+                workspace_name: HubState.workspace_name;
+                active_structure_name: root.file_basename;
+                deck_code_index <=> HubState.deck_code_index;
+                preview_active_tab: root.preview_active_tab;
+                new_workspace => { HubState.hub_new_workspace(); }
+                open_workspace => { HubState.hub_open_workspace(); }
+                browse_structure => { root.browse_file(); }
+                open_dft_run => { HubState.hub_open_calculation(); }
+                switch_center_tab(tab) => {
+                    root.preview_active_tab = tab;
+                    root.preview_tab_changed(tab);
+                }
+            }
+
             Horizontal {
                 spacing: 2px;
                 padding-left: 2px;
@@ -428,6 +444,10 @@ export component AppWindow inherits Window {
                     horizontal-stretch: 0;
 
                     active_panel <=> root.active_panel;
+                    open_center_tab(tab) => {
+                        root.preview_active_tab = tab;
+                        root.preview_tab_changed(tab);
+                    }
                     last_active_panel <=> root.last_active_panel;
 
                     timer_running: root.timer_running;

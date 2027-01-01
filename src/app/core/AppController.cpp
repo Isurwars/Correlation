@@ -110,6 +110,16 @@ AppController::AppController(::AppWindow &window, TrajectoryLoader &loader,
   rmc_controller_ = std::make_unique<RMCController>(window_, loader_, dispatcher_,
                                                     structure_3d_controller_.get());
   hub_controller_ = std::make_unique<HubController>(window_, loader_);
+  hub_controller_->setOnCellModified([this](const core::Cell &updated_cell) {
+    auto traj = std::make_shared<core::Trajectory>();
+    traj->addFrame(updated_cell);
+    loader_.setTrajectory(traj);
+    window_.set_total_atoms(static_cast<int>(updated_cell.atomCount()));
+    window_.set_num_frames(1);
+    if (structure_3d_controller_ != nullptr) {
+      structure_3d_controller_->setCell(updated_cell);
+    }
+  });
 
   bond_cutoff_controller_.setPlotController(plot_controller_.get());
   plot_controller_->setTrajectoryLoader(&loader_);

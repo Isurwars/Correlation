@@ -60,7 +60,9 @@ struct HubDeckRequest {
  */
 struct HubDeckPreview {
   std::string preflight_summary;
+  bool has_error{false};
   std::string preview_text;
+  std::map<std::string, std::string> files;
 };
 
 /**

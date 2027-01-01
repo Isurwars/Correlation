@@ -193,7 +193,6 @@ export component DeckWizardCard inherits OutlinedCard {
         ValidatedField {
             label: "Seed Name";
             text <=> root.deck_seed_name;
-            stepper: false;
         }
 
         if root.deck_code_index != 1 && root.deck_code_index != 4: ValidatedField {
@@ -203,7 +202,6 @@ export component DeckWizardCard inherits OutlinedCard {
             step: 50.0;
             minimum: 100.0;
             maximum: 2000.0;
-            decimals: 1;
         }
 
         if root.deck_code_index != 1: ValidatedField {

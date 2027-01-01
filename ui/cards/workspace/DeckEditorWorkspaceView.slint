@@ -1,0 +1,104 @@
+// Correlation - Liquid and Amorphous Solid Analysis Tool
+// Copyright © 2013-2026 Isaías Rodríguez (isurwars@gmail.com)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
+
+import { TextEdit } from "std-widgets.slint";
+import {
+    Chip,
+    FilledButton,
+    MaterialPalette,
+    MaterialStyleMetrics,
+    MaterialTypography,
+    MaterialText,
+} from "../../material/material.slint";
+
+/// Full-Width Center Tab: Multi-File Tabbed DFT Deck Editor with live Pre-Flight Banner.
+export component DeckEditorWorkspaceView inherits VerticalLayout {
+    in property <[string]> file_names: [];
+    in-out property <int> active_file_index: 0;
+    in-out property <string> active_file_content: "";
+    in property <string> preflight_summary: "Click 'Validate & Preview' or 'Refresh Deck' to generate files.";
+    in property <bool> preflight_has_error: false;
+    in property <bool> is_loading: false;
+
+    callback select_file(int);
+    callback refresh_deck();
+    callback export_deck();
+
+    spacing: MaterialStyleMetrics.spacing_8;
+    padding: MaterialStyleMetrics.padding_8;
+
+    // Pre-Flight Validation Banner
+    Rectangle {
+        height: 40px;
+        background: root.preflight_has_error
+            ? MaterialPalette.error_container
+            : MaterialPalette.secondary_container;
+        border-radius: MaterialStyleMetrics.border_radius_8;
+
+        HorizontalLayout {
+            padding-left: MaterialStyleMetrics.padding_10;
+            padding-right: MaterialStyleMetrics.padding_10;
+            alignment: space-between;
+            spacing: MaterialStyleMetrics.spacing_8;
+
+            MaterialText {
+                text: "Pre-Flight: " + root.preflight_summary;
+                style: MaterialTypography.label_medium;
+                color: root.preflight_has_error
+                    ? MaterialPalette.on_error_container
+                    : MaterialPalette.on_secondary_container;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+
+            HorizontalLayout {
+                spacing: MaterialStyleMetrics.spacing_6;
+
+                FilledButton {
+                    text: "Refresh Deck";
+                    enabled: !root.is_loading;
+                    clicked => { root.refresh_deck(); }
+                }
+
+                FilledButton {
+                    text: "Export Deck";
+                    enabled: !root.is_loading;
+                    clicked => { root.export_deck(); }
+                }
+            }
+        }
+    }
+
+    // Multi-file selector bar
+    HorizontalLayout {
+        spacing: MaterialStyleMetrics.spacing_4;
+        alignment: start;
+
+        for fname[idx] in root.file_names: Chip {
+            chip_height: 28px;
+            label: fname;
+            selected: idx == root.active_file_index;
+            clicked => {
+                root.active_file_index = idx;
+                root.select_file(idx);
+            }
+        }
+
+        if root.file_names.length == 0: MaterialText {
+            text: "No deck generated yet. Load a structure and click Refresh Deck.";
+            style: MaterialTypography.body_small;
+            color: MaterialPalette.on_surface_variant;
+            vertical-alignment: center;
+        }
+    }
+
+    // Full-width editable monospace file buffer
+    TextEdit {
+        vertical-stretch: 1;
+        horizontal-stretch: 1;
+        text <=> root.active_file_content;
+        wrap: no-wrap;
+    }
+}

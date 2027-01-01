@@ -35,6 +35,7 @@ import { ExportPanel } from "panels/ExportPanel.slint";
 import { PipelinePanel } from "panels/PipelinePanel.slint";
 import { RMCPanel } from "panels/RMCPanel.slint";
 import { HubPanel } from "panels/HubPanel.slint";
+import { ProjectExplorerPanel } from "panels/ProjectExplorerPanel.slint";
 import { CurveSidebar } from "../cards/preview/components/CurveSidebar.slint";
 import { Structure3DSidebar } from "../cards/preview/components/Structure3DSidebar.slint";
 
@@ -63,6 +64,7 @@ export component SidePanelHost inherits Vertical {
     in-out property <ExportConfig> export_config;
 
     // Callbacks - Root Window Operations
+    callback open_center_tab(int);
     callback browse_file();
     callback reload_file();
     callback rename_element(string, string);
@@ -467,6 +469,32 @@ export component SidePanelHost inherits Vertical {
             reset_rmc => { RMCState.rmc_reset(); }
             update_weights => { RMCState.rmc_update_weights(); }
             export_best_cell => { RMCState.rmc_export_best_cell(); }
+        }
+
+        // Panel 9: Materials Studio-style Project Explorer
+        panel_project := ProjectExplorerPanel {
+            width: 100%;
+            height: 100%;
+            visible: root.active_panel == 9;
+            workspace_name: HubState.workspace_name;
+            workspace_root: HubState.workspace_root;
+            structures: HubState.workspace_structures;
+            workflows: HubState.workspace_workflows;
+            results: HubState.workspace_results;
+            pipelines: HubState.workspace_pipelines;
+            active_file_name: root.file_metadata.basename;
+
+            new_workspace => { HubState.hub_new_workspace(); }
+            open_workspace => { HubState.hub_open_workspace(); }
+            open_structure => { root.browse_file(); }
+            open_dft_run => { HubState.hub_open_calculation(); }
+            open_workflow_item(wf) => {
+                HubState.hub_open_workflow_item(wf);
+                root.open_center_tab(4);
+            }
+            open_result_item(res) => { HubState.hub_open_result_item(res); }
+            open_flowchart_tab => { root.open_center_tab(4); }
+            open_deck_editor_tab => { root.open_center_tab(5); }
         }
 
         // Panel 8: Unified Calculation Hub (Build | Decks | Flowchart | Results)

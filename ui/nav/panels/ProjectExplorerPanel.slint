@@ -1,0 +1,187 @@
+// Correlation - Liquid and Amorphous Solid Analysis Tool
+// Copyright © 2013-2026 Isaías Rodríguez (isurwars@gmail.com)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
+
+import {
+    Chip,
+    FilledButton,
+    MaterialPalette,
+    MaterialStyleMetrics,
+    MaterialTypography,
+    MaterialText,
+    OutlinedCard,
+    ScrollView,
+    Vertical,
+} from "../../material/material.slint";
+
+/// Materials Studio-style Project Explorer bound to WorkspaceManager (project.json).
+export component ProjectExplorerPanel inherits Vertical {
+    in property <string> workspace_name: "No Workspace";
+    in property <string> workspace_root: "";
+    in property <[string]> structures: [];
+    in property <[string]> workflows: [];
+    in property <[string]> results: [];
+    in property <[string]> pipelines: [];
+    in property <string> active_file_name: "";
+
+    callback new_workspace();
+    callback open_workspace();
+    callback open_structure();
+    callback open_dft_run();
+    callback open_workflow_item(string);
+    callback open_result_item(string);
+    callback open_flowchart_tab();
+    callback open_deck_editor_tab();
+
+    ScrollView {
+        content_height: explorer_content.preferred-height;
+
+        explorer_content := VerticalLayout {
+            padding: MaterialStyleMetrics.padding_8;
+            spacing: MaterialStyleMetrics.spacing_8;
+
+            OutlinedCard {
+                VerticalLayout {
+                    padding: MaterialStyleMetrics.padding_10;
+                    spacing: MaterialStyleMetrics.spacing_6;
+
+                    MaterialText {
+                        text: "Project Explorer";
+                        style: MaterialTypography.title_small;
+                        color: MaterialPalette.on_surface;
+                    }
+
+                    MaterialText {
+                        text: root.workspace_root == "" ? "Create or open a folder-based DFT workspace (project.json)." : root.workspace_name + "\n" + root.workspace_root;
+                        style: MaterialTypography.body_small;
+                        color: MaterialPalette.on_surface_variant;
+                        wrap: word-wrap;
+                    }
+
+                    HorizontalLayout {
+                        spacing: MaterialStyleMetrics.spacing_6;
+
+                        FilledButton {
+                            text: "New";
+                            horizontal-stretch: 1;
+                            clicked => { root.new_workspace(); }
+                        }
+
+                        FilledButton {
+                            text: "Open";
+                            horizontal-stretch: 1;
+                            clicked => { root.open_workspace(); }
+                        }
+                    }
+                }
+            }
+
+            // Structures section
+            OutlinedCard {
+                VerticalLayout {
+                    padding: MaterialStyleMetrics.padding_10;
+                    spacing: MaterialStyleMetrics.spacing_6;
+
+                    HorizontalLayout {
+                        alignment: space-between;
+                        MaterialText {
+                            text: "Structures (" + root.structures.length + ")";
+                            style: MaterialTypography.label_large;
+                            color: MaterialPalette.on_surface;
+                            vertical-alignment: center;
+                        }
+                        Chip {
+                            chip_height: 24px;
+                            label: "+ Load";
+                            clicked => { root.open_structure(); }
+                        }
+                    }
+
+                    if root.active_file_name != "": MaterialText {
+                        text: "Active: " + root.active_file_name;
+                        style: MaterialTypography.body_small;
+                        color: MaterialPalette.primary;
+                        wrap: word-wrap;
+                    }
+
+                    for item in root.structures: MaterialText {
+                        text: "  • " + item;
+                        style: MaterialTypography.body_small;
+                        color: MaterialPalette.on_surface_variant;
+                    }
+                }
+            }
+
+            // Workflows section
+            OutlinedCard {
+                VerticalLayout {
+                    padding: MaterialStyleMetrics.padding_10;
+                    spacing: MaterialStyleMetrics.spacing_6;
+
+                    HorizontalLayout {
+                        alignment: space-between;
+                        MaterialText {
+                            text: "Workflows (" + root.workflows.length + ")";
+                            style: MaterialTypography.label_large;
+                            color: MaterialPalette.on_surface;
+                            vertical-alignment: center;
+                        }
+                        Chip {
+                            chip_height: 24px;
+                            label: "Flowchart";
+                            clicked => { root.open_flowchart_tab(); }
+                        }
+                    }
+
+                    for wf in root.workflows: Chip {
+                        chip_height: 26px;
+                        label: wf;
+                        clicked => { root.open_workflow_item(wf); }
+                    }
+
+                    if root.workflows.length == 0: MaterialText {
+                        text: "No workflows yet. Open the Flowchart tab to design and export a chained DAG.";
+                        style: MaterialTypography.body_small;
+                        color: MaterialPalette.on_surface_variant;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+
+            // Results section
+            OutlinedCard {
+                VerticalLayout {
+                    padding: MaterialStyleMetrics.padding_10;
+                    spacing: MaterialStyleMetrics.spacing_6;
+
+                    HorizontalLayout {
+                        alignment: space-between;
+                        MaterialText {
+                            text: "DFT Results (" + root.results.length + ")";
+                            style: MaterialTypography.label_large;
+                            color: MaterialPalette.on_surface;
+                            vertical-alignment: center;
+                        }
+                        Chip {
+                            chip_height: 24px;
+                            label: "+ Parse";
+                            clicked => { root.open_dft_run(); }
+                        }
+                    }
+
+                    for res in root.results: Chip {
+                        chip_height: 26px;
+                        label: res;
+                        clicked => { root.open_result_item(res); }
+                    }
+
+                    FilledButton {
+                        text: "Open Deck Editor";
+                        clicked => { root.open_deck_editor_tab(); }
+                    }
+                }
+            }
+        }
+    }
+}

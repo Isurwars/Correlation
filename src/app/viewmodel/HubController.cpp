@@ -16,8 +16,10 @@
 #include <array>
 #include <filesystem>
 #include <format>
+#include <fstream>
 #include <nfd.h>
 #include <slint.h>
+#include <sstream>
 #include <thread>
 
 namespace correlation::app {
@@ -66,17 +68,29 @@ void HubController::enqueueTask(std::function<void()> task) {
 
 void HubController::registerCallbacks() {
   const auto &hub = window_.global<HubState>();
+  hub.on_hub_new_workspace([this] { handleNewWorkspace(); });
+  hub.on_hub_open_workspace([this] { handleOpenWorkspace(); });
+  hub.on_hub_open_workflow_item([this](const slint::SharedString &wf_name) {
+    handleOpenWorkflowItem(std::string(wf_name));
+  });
+  hub.on_hub_open_result_item([this](const slint::SharedString &res_name) {
+    handleOpenResultItem(std::string(res_name));
+  });
   hub.on_hub_open_calculation([this] { handleOpenCalculation(); });
   hub.on_hub_analyze_symmetry([this] { handleAnalyzeSymmetry(); });
   hub.on_hub_run_builder([this] { handleRunBuilder(); });
+  hub.on_hub_quick_build([this](int quick_kind) { handleQuickBuild(quick_kind); });
   hub.on_hub_undo_edit([this] { handleUndoEdit(); });
   hub.on_hub_redo_edit([this] { handleRedoEdit(); });
   hub.on_hub_preview_deck([this] { handlePreviewDeck(); });
+  hub.on_hub_select_deck_file([this](int idx) { handleSelectDeckFile(idx); });
   hub.on_hub_generate_deck([this] { handleGenerateDeck(); });
   hub.on_hub_flowchart_load_template([this](int tpl) { handleFlowchartLoadTemplate(tpl); });
   hub.on_hub_flowchart_add_stage([this](int kind) { handleFlowchartAddStage(kind); });
   hub.on_hub_flowchart_move_node(
       [this](int idx, float pos_x, float pos_y) { handleFlowchartMoveNode(idx, pos_x, pos_y); });
+  hub.on_hub_flowchart_connect_nodes(
+      [this](int src, int dst) { handleFlowchartConnectNodes(src, dst); });
   hub.on_hub_flowchart_generate([this] { handleFlowchartGenerate(); });
   hub.on_hub_flowchart_aggregate([this] { handleFlowchartAggregate(); });
   hub.on_hub_fit_eos([this] { handleFitEos(); });
@@ -367,6 +381,24 @@ void HubController::handleRunBuilder() {
   edit_stack_->applyCellSnapshot(label, std::move(*built));
   hub.set_builder_status(slint::SharedString(
       std::format("{} ({} atoms)", label, edit_stack_->currentCell().atomCount())));
+  notifyCellUpdated();
+}
+
+void HubController::handleQuickBuild(int quick_kind) {
+  const auto &hub = window_.global<HubState>();
+  hub.set_builder_kind_index(quick_kind);
+  if (quick_kind == 0) {
+    hub.set_builder_param_a("2");
+    hub.set_builder_param_b("2");
+    hub.set_builder_param_c("2");
+  } else if (quick_kind == 1) {
+    hub.set_builder_param_a("0");
+    hub.set_builder_param_b("0");
+    hub.set_builder_param_c("1");
+  } else {
+    hub.set_builder_param_a("0");
+  }
+  handleRunBuilder();
 }
 
 void HubController::handleUndoEdit() {
@@ -377,6 +409,7 @@ void HubController::handleUndoEdit() {
   }
   hub.set_builder_status(
       slint::SharedString(std::format("Undone ({} atoms)", edit_stack_->currentCell().atomCount())));
+  notifyCellUpdated();
 }
 
 void HubController::handleRedoEdit() {
@@ -387,12 +420,20 @@ void HubController::handleRedoEdit() {
   }
   hub.set_builder_status(
       slint::SharedString(std::format("Redone ({} atoms)", edit_stack_->currentCell().atomCount())));
+  notifyCellUpdated();
+}
+
+void HubController::notifyCellUpdated() {
+  if (edit_stack_ && on_cell_modified_) {
+    on_cell_modified_(edit_stack_->currentCell());
+  }
 }
 
 void HubController::handlePreviewDeck() {
   const auto *traj = loader_.trajectory();
   if (traj == nullptr || traj->getFrames().empty()) {
     window_.global<HubState>().set_deck_preflight_summary("Load a structure first.");
+    window_.global<HubState>().set_deck_preflight_has_error(true);
     return;
   }
   const auto &hub = window_.global<HubState>();
@@ -410,11 +451,33 @@ void HubController::handlePreviewDeck() {
   const auto prev = HubCalculationService::previewDeck(traj->getFrames().front(), req);
   if (!prev) {
     hub.set_deck_preflight_summary(slint::SharedString("Error: " + prev.error()));
+    hub.set_deck_preflight_has_error(true);
     hub.set_deck_preview_text("");
     return;
   }
   hub.set_deck_preflight_summary(slint::SharedString(prev->preflight_summary));
+  hub.set_deck_preflight_has_error(prev->has_error);
   hub.set_deck_preview_text(slint::SharedString(prev->preview_text));
+
+  cached_deck_files_.clear();
+  std::vector<slint::SharedString> fnames;
+  for (const auto &[fname, content] : prev->files) {
+    cached_deck_files_.emplace_back(fname, content);
+    fnames.emplace_back(fname);
+  }
+  hub.set_deck_file_names(std::make_shared<slint::VectorModel<slint::SharedString>>(std::move(fnames)));
+  hub.set_deck_active_file_index(0);
+  if (!cached_deck_files_.empty()) {
+    hub.set_deck_active_file_content(slint::SharedString(cached_deck_files_.front().second));
+  }
+}
+
+void HubController::handleSelectDeckFile(int file_index) {
+  if (file_index < 0 || static_cast<std::size_t>(file_index) >= cached_deck_files_.size()) {
+    return;
+  }
+  window_.global<HubState>().set_deck_active_file_content(
+      slint::SharedString(cached_deck_files_[static_cast<std::size_t>(file_index)].second));
 }
 
 void HubController::handleFlowchartLoadTemplate(int /*template_index*/) {
@@ -433,24 +496,53 @@ void HubController::handleFlowchartLoadTemplate(int /*template_index*/) {
       slint::SharedString(std::format("Loaded 4-stage {} template.", decks::toString(code))));
 }
 
-void HubController::handleFlowchartAddStage(int /*task_index*/) {
+void HubController::handleFlowchartAddStage(int task_index) {
+  auto task = decks::DftTaskType::SinglePoint;
+  auto kind = workflows::WorkflowNodeKind::SinglePoint;
+  std::string label = "Static SCF";
+  std::string prefix = "scf";
+  if (task_index == 1) {
+    task = decks::DftTaskType::Relax;
+    kind = workflows::WorkflowNodeKind::Relax;
+    label = "Geometry Relax";
+    prefix = "relax";
+  } else if (task_index == 2) {
+    task = decks::DftTaskType::BandStructure;
+    kind = workflows::WorkflowNodeKind::Bands;
+    label = "Band Structure";
+    prefix = "bands";
+  } else if (task_index == 3) {
+    task = decks::DftTaskType::Dos;
+    kind = workflows::WorkflowNodeKind::Dos;
+    label = "Density of States";
+    prefix = "dos";
+  } else if (task_index == 4) {
+    task = decks::DftTaskType::Phonon;
+    kind = workflows::WorkflowNodeKind::Phonon;
+    label = "Phonon";
+    prefix = "phonon";
+  }
+
   workflows::WorkflowNode node{};
-  node.id = std::format("phonon_{}", active_dag_.nodes.size() + 1U);
-  node.label = "Phonon";
-  node.kind = workflows::WorkflowNodeKind::Phonon;
+  node.id = std::format("{}_{}", prefix, active_dag_.nodes.size() + 1U);
+  node.label = label;
+  node.kind = kind;
   node.spec.code = active_dag_.nodes.empty() ? decks::DftCode::QuantumEspresso
                                              : active_dag_.nodes.front().spec.code;
-  node.spec.task = decks::DftTaskType::Phonon;
+  node.spec.task = task;
   node.spec.seed_name = node.id;
-  node.canvas_x = 18.0F;
-  node.canvas_y = static_cast<float>(20U + (active_dag_.nodes.size() * 44U));
+  const std::size_t col = active_dag_.nodes.size() % 3U;
+  const std::size_t row = active_dag_.nodes.size() / 3U;
+  node.canvas_x = static_cast<float>(40U + (col * 220U));
+  node.canvas_y = static_cast<float>(40U + (row * 110U));
   if (!active_dag_.nodes.empty()) {
-    active_dag_.edges.push_back(
-        workflows::WorkflowEdge{.from_id = active_dag_.nodes.front().id, .to_id = node.id, .port = "structure"});
+    active_dag_.edges.push_back(workflows::WorkflowEdge{
+        .from_id = active_dag_.nodes.back().id, .to_id = node.id, .port = "structure"});
   }
   active_dag_.nodes.push_back(std::move(node));
   syncFlowchartToUi();
-  window_.global<HubState>().set_flowchart_status("Added Phonon stage to DAG.");
+  window_.global<HubState>().set_flowchart_status(
+      slint::SharedString(std::format("Added {} stage to DAG.", label)));
 }
 
 void HubController::handleFlowchartMoveNode(int index, float pos_x, float pos_y) {
@@ -535,6 +627,108 @@ void HubController::handleFlowchartAggregate() {
   });
 }
 
+void HubController::handleFlowchartConnectNodes(int src_index, int dst_index) {
+  if (src_index < 0 || dst_index < 0 || src_index == dst_index ||
+      static_cast<std::size_t>(src_index) >= active_dag_.nodes.size() ||
+      static_cast<std::size_t>(dst_index) >= active_dag_.nodes.size()) {
+    return;
+  }
+  const std::string &src_id = active_dag_.nodes[static_cast<std::size_t>(src_index)].id;
+  const std::string &dst_id = active_dag_.nodes[static_cast<std::size_t>(dst_index)].id;
+  active_dag_.edges.push_back(
+      workflows::WorkflowEdge{.from_id = src_id, .to_id = dst_id, .port = "data"});
+  if (!active_dag_.topologicalOrder().has_value()) {
+    active_dag_.edges.pop_back();
+    window_.global<HubState>().set_flowchart_status("Connection rejected: would create a cycle.");
+    return;
+  }
+  syncFlowchartToUi();
+  window_.global<HubState>().set_flowchart_status(
+      slint::SharedString(std::format("Connected {} -> {}", src_id, dst_id)));
+}
+
+void HubController::handleNewWorkspace() {
+  nfdchar_t *out_dir = nullptr;
+  const nfdresult_t res = NFD_PickFolder(&out_dir, nullptr);
+  if (res != NFD_OKAY || out_dir == nullptr) {
+    return;
+  }
+  const std::filesystem::path dir(out_dir);
+  NFD_FreePath(out_dir);
+  const auto created = workspace::WorkspaceManager::create(dir, dir.filename().string());
+  if (!created) {
+    setStatusMessage("Workspace error: " + created.error());
+    return;
+  }
+  workspace_root_ = dir;
+  workspace_manifest_ = *created;
+  syncWorkspaceToUi();
+}
+
+void HubController::handleOpenWorkspace() {
+  nfdchar_t *out_dir = nullptr;
+  const nfdresult_t res = NFD_PickFolder(&out_dir, nullptr);
+  if (res != NFD_OKAY || out_dir == nullptr) {
+    return;
+  }
+  const std::filesystem::path dir(out_dir);
+  NFD_FreePath(out_dir);
+  const auto opened = workspace::WorkspaceManager::open(dir);
+  if (!opened) {
+    setStatusMessage("Workspace error: " + opened.error());
+    return;
+  }
+  workspace_root_ = dir;
+  workspace_manifest_ = *opened;
+  syncWorkspaceToUi();
+}
+
+void HubController::handleOpenWorkflowItem(const std::string &workflow_name) {
+  if (workspace_root_.empty()) {
+    return;
+  }
+  const auto wf_file = workspace_root_ / "workflows" / workflow_name / "workflow.json";
+  std::ifstream input(wf_file);
+  if (!input.is_open()) {
+    return;
+  }
+  std::ostringstream buf;
+  buf << input.rdbuf();
+  if (const auto parsed = workflows::WorkflowDag::fromJson(buf.str())) {
+    active_dag_ = *parsed;
+    syncFlowchartToUi();
+  }
+}
+
+void HubController::handleOpenResultItem(const std::string &result_name) {
+  if (workspace_root_.empty()) {
+    return;
+  }
+  const auto target = workspace_root_ / "results" / result_name;
+  const auto summary = HubCalculationService::loadAndSummarize(target);
+  if (summary) {
+    applySummaryToUi(*summary);
+  }
+}
+
+void HubController::syncWorkspaceToUi() {
+  const auto &hub = window_.global<HubState>();
+  hub.set_workspace_name(slint::SharedString(workspace_manifest_.project_name));
+  hub.set_workspace_root(slint::SharedString(workspace_root_.string()));
+  auto to_model = [](const std::vector<std::string> &vec) {
+    std::vector<slint::SharedString> items;
+    items.reserve(vec.size());
+    for (const auto &str : vec) {
+      items.emplace_back(str);
+    }
+    return std::make_shared<slint::VectorModel<slint::SharedString>>(std::move(items));
+  };
+  hub.set_workspace_structures(to_model(workspace_manifest_.structures));
+  hub.set_workspace_workflows(to_model(workspace_manifest_.workflows));
+  hub.set_workspace_results(to_model(workspace_manifest_.results));
+  hub.set_workspace_pipelines(to_model(workspace_manifest_.pipelines));
+}
+
 void HubController::syncFlowchartToUi() {
   std::vector<FlowchartNodeItem> items;
   items.reserve(active_dag_.nodes.size());
@@ -545,14 +739,32 @@ void HubController::syncFlowchartToUi() {
     item.label = slint::SharedString(node.label);
     item.code = slint::SharedString(decks::toString(node.spec.code));
     item.task = slint::SharedString(decks::toString(node.spec.task));
-    item.pos_x = (node.canvas_x > 0.0F) ? std::min(node.canvas_x, 160.0F) : 12.0F;
-    item.pos_y = (node.canvas_y > 0.0F) ? std::min(node.canvas_y, 195.0F)
-                                        : static_cast<float>(10U + (idx * 58U));
+    item.pos_x = (node.canvas_x > 0.0F) ? node.canvas_x : static_cast<float>(30U + (idx * 210U));
+    item.pos_y = (node.canvas_y > 0.0F) ? node.canvas_y : 120.0F;
     item.status_tag = slint::SharedString("Ready");
     items.push_back(std::move(item));
   }
-  window_.global<HubState>().set_flowchart_nodes(
+
+  std::vector<FlowchartEdgeItem> edge_items;
+  edge_items.reserve(active_dag_.edges.size());
+  for (const auto &edge : active_dag_.edges) {
+    const auto *src_node = active_dag_.findNode(edge.from_id);
+    const auto *dst_node = active_dag_.findNode(edge.to_id);
+    if (src_node != nullptr && dst_node != nullptr) {
+      FlowchartEdgeItem e_item{};
+      e_item.from_x = src_node->canvas_x + 172.0F;
+      e_item.from_y = src_node->canvas_y + 38.0F;
+      e_item.to_x = dst_node->canvas_x;
+      e_item.to_y = dst_node->canvas_y + 38.0F;
+      e_item.port = slint::SharedString(edge.port);
+      edge_items.push_back(std::move(e_item));
+    }
+  }
+  const auto &hub = window_.global<HubState>();
+  hub.set_flowchart_nodes(
       std::make_shared<slint::VectorModel<FlowchartNodeItem>>(std::move(items)));
+  hub.set_flowchart_edges(
+      std::make_shared<slint::VectorModel<FlowchartEdgeItem>>(std::move(edge_items)));
 }
 
 void HubController::setStatusMessage(const std::string &message) {

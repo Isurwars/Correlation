@@ -144,10 +144,34 @@ export component PreviewHeader inherits Horizontal {
             }
 
             TabItem {
-                text: "Data Explorer";
+                text: "Data";
                 active: root.active_tab == 3;
                 tooltip_text: "Data Explorer View (4)\n\n📄 Tabular numerical coordinates and distribution intensities.";
                 clicked => { root.active_tab = 3; }
+            }
+
+            Rectangle {
+                width: 1px;
+                background: MaterialPalette.outline_variant;
+            }
+
+            TabItem {
+                text: "Flowchart";
+                active: root.active_tab == 4;
+                tooltip_text: "MedeA-Style Workflow Flowchart\n\n🔀 Full-width interactive DFT DAG editor with Bezier edges and afterok HPC export.";
+                clicked => { root.active_tab = 4; }
+            }
+
+            Rectangle {
+                width: 1px;
+                background: MaterialPalette.outline_variant;
+            }
+
+            TabItem {
+                text: "Deck Editor";
+                active: root.active_tab == 5;
+                tooltip_text: "4-Code DFT Deck Editor\n\n📝 Multi-file input editor (CASTEP, VASP, QE, DMol3) with live Pre-Flight validation.";
+                clicked => { root.active_tab = 5; }
             }
         }
     }

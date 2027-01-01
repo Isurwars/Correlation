@@ -7,11 +7,15 @@ import {
 import { RecentFileItem } from "../../Types.slint";
 import { Structure3DState } from "../../state/Structure3DState.slint";
 import { Plot2DState } from "../../state/Plot2DState.slint";
+import { HubState } from "../../state/HubState.slint";
 import { WorkflowStepper } from "./components/WorkflowStepper.slint";
 import { PreviewHeader } from "./components/PreviewHeader.slint";
 import { Plot2DViewport } from "./components/Plot2DViewport.slint";
 import { PlotDataTable } from "./components/PlotDataTable.slint";
 import { Structure3DViewport } from "./components/Structure3DViewport.slint";
+import { Structure3DEditToolbar } from "./components/Structure3DEditToolbar.slint";
+import { FlowchartWorkspaceView } from "../workspace/FlowchartWorkspaceView.slint";
+import { DeckEditorWorkspaceView } from "../workspace/DeckEditorWorkspaceView.slint";
 import {
     PhaseHeatmapView,
     CrystalMarker,
@@ -415,6 +419,23 @@ export component PreviewCard inherits FilledCard {
                 set_atom_scale(val) => { Structure3DState.set_atom_scale_3d(val); }
             }
 
+            // Floating 3D Quick-Build & Edit Toolbar over 3D Viewport
+            if (root.active_tab == 1 || root.active_tab == 2) && root.file_loaded: Structure3DEditToolbar {
+                x: (root.active_tab == 2 ? (parent.dual_plot_width + 6px) : 0px) + ((root.active_tab == 2 ? (parent.width - parent.dual_plot_width - 6px) : parent.width) - self.width) / 2;
+                y: 8px;
+                file_loaded: root.file_loaded;
+                builder_status: HubState.builder_status;
+                quick_supercell => { HubState.hub_quick_build(0); }
+                quick_slab => { HubState.hub_quick_build(1); }
+                quick_vacancy => { HubState.hub_quick_build(2); }
+                undo_edit => { HubState.hub_undo_edit(); }
+                redo_edit => { HubState.hub_redo_edit(); }
+                open_build_panel => {
+                    HubState.active_tab = 0;
+                    root.open_panel(8);
+                }
+            }
+
             // Tab 3: Dataset Values Table View (Data Explorer)
             tab_table := PlotDataTable {
                 x: 0px;
@@ -424,6 +445,47 @@ export component PreviewCard inherits FilledCard {
                 visible: root.active_tab == 3;
                 table_headers: Plot2DState.table_headers;
                 table_rows: Plot2DState.table_rows;
+            }
+
+            // Tab 4: Full-Width MedeA Flowchart Workspace
+            tab_flowchart := FlowchartWorkspaceView {
+                x: 0px;
+                y: 0px;
+                width: 100%;
+                height: 100%;
+                visible: root.active_tab == 4;
+                nodes: HubState.flowchart_nodes;
+                edges: HubState.flowchart_edges;
+                selected_index <=> HubState.flowchart_selected_index;
+                scheduler_index <=> HubState.flowchart_scheduler_index;
+                flowchart_status: HubState.flowchart_status;
+                is_loading: HubState.status.is_loading;
+
+                load_template(tpl) => { HubState.hub_flowchart_load_template(tpl); }
+                add_stage(kind) => { HubState.hub_flowchart_add_stage(kind); }
+                move_node(idx, pos_x, pos_y) => { HubState.hub_flowchart_move_node(idx, pos_x, pos_y); }
+                connect_nodes(src, dst) => { HubState.hub_flowchart_connect_nodes(src, dst); }
+                generate_workflow => { HubState.hub_flowchart_generate(); }
+                aggregate_workflow => { HubState.hub_flowchart_aggregate(); }
+            }
+
+            // Tab 5: Full-Width Multi-File 4-Code Deck Editor
+            tab_deck_editor := DeckEditorWorkspaceView {
+                x: 0px;
+                y: 0px;
+                width: 100%;
+                height: 100%;
+                visible: root.active_tab == 5;
+                file_names: HubState.deck_file_names;
+                active_file_index <=> HubState.deck_active_file_index;
+                active_file_content <=> HubState.deck_active_file_content;
+                preflight_summary: HubState.deck_preflight_summary;
+                preflight_has_error: HubState.deck_preflight_has_error;
+                is_loading: HubState.status.is_loading;
+
+                select_file(idx) => { HubState.hub_select_deck_file(idx); }
+                refresh_deck => { HubState.hub_preview_deck(); }
+                export_deck => { HubState.hub_generate_deck(); }
             }
         }
     }

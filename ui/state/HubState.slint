@@ -5,10 +5,19 @@
 
 import { HubStatusState } from "../Types.slint";
 import { FlowchartNodeItem } from "../cards/hub/FlowchartCanvasCard.slint";
+import { FlowchartEdgeItem } from "../cards/workspace/FlowchartWorkspaceView.slint";
 
-/// Global state and callbacks for the Unified Calculation Hub (Panel 8: Build | Decks | Flowchart | Results).
+/// Global state and callbacks for the Unified Materials Workbench (Project | Build | Decks | Flowchart | Results).
 export global HubState {
-    in-out property <int> active_tab: 3;
+    in-out property <int> active_tab: 0;
+
+    // Folder-Based Workspace Explorer state
+    in-out property <string> workspace_name: "No Workspace";
+    in-out property <string> workspace_root: "";
+    in-out property <[string]> workspace_structures: [];
+    in-out property <[string]> workspace_workflows: [];
+    in-out property <[string]> workspace_results: [];
+    in-out property <[string]> workspace_pipelines: [];
 
     in-out property <HubStatusState> status: {
         has_result: false,
@@ -39,8 +48,8 @@ export global HubState {
     in-out property <string> builder_param_c: "2";
     in-out property <string> builder_status: "Ready";
 
-    // Input Deck Wizard parameters
-    in-out property <int> deck_code_index: 0;
+    // Input Deck Wizard & Full-Width Deck Editor state
+    in-out property <int> deck_code_index: 3;
     in-out property <int> deck_preset_index: 0;
     in-out property <int> deck_xc_index: 0;
     in-out property <int> deck_disp_index: 0;
@@ -50,24 +59,36 @@ export global HubState {
     in-out property <string> deck_kspacing: "0.04";
     in-out property <string> deck_temp_k: "300.0";
     in-out property <string> deck_preflight_summary: "Ready";
+    in-out property <bool> deck_preflight_has_error: false;
     in-out property <string> deck_preview_text: "";
+    in-out property <[string]> deck_file_names: [];
+    in-out property <int> deck_active_file_index: 0;
+    in-out property <string> deck_active_file_content: "";
 
-    // Flowchart Tab state
+    // Full-Width Flowchart Canvas state
     in-out property <[FlowchartNodeItem]> flowchart_nodes: [];
+    in-out property <[FlowchartEdgeItem]> flowchart_edges: [];
     in-out property <int> flowchart_selected_index: -1;
     in-out property <int> flowchart_scheduler_index: 0;
-    in-out property <string> flowchart_status: "Select a template or add stages.";
+    in-out property <string> flowchart_status: "Drag stages, wire ports, or load a template.";
 
+    callback hub_new_workspace();
+    callback hub_open_workspace();
+    callback hub_open_workflow_item(string);
+    callback hub_open_result_item(string);
     callback hub_open_calculation();
     callback hub_analyze_symmetry();
     callback hub_run_builder();
+    callback hub_quick_build(int);
     callback hub_undo_edit();
     callback hub_redo_edit();
     callback hub_preview_deck();
+    callback hub_select_deck_file(int);
     callback hub_generate_deck();
     callback hub_flowchart_load_template(int);
     callback hub_flowchart_add_stage(int);
     callback hub_flowchart_move_node(int, length, length);
+    callback hub_flowchart_connect_nodes(int, int);
     callback hub_flowchart_generate();
     callback hub_flowchart_aggregate();
     callback hub_fit_eos();

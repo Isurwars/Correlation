@@ -333,6 +333,7 @@ HubCalculationService::previewDeck(const core::Cell &cell, const HubDeckRequest 
     const auto spec = toDftTaskSpec(request);
     const auto report = decks::DftPreflightValidator::validate(cell, spec);
     if (report.hasErrors()) {
+      preview.has_error = true;
       preview.preflight_summary = "Error: " + report.diagnostics.front().message;
       return preview;
     }
@@ -347,6 +348,7 @@ HubCalculationService::previewDeck(const core::Cell &cell, const HubDeckRequest 
   if (!deck_res.has_value()) {
     return std::unexpected(deck_res.error());
   }
+  preview.files = deck_res->files;
   if (!deck_res->files.empty()) {
     const auto &[fname, body] = *deck_res->files.begin();
     std::istringstream stream(body);

@@ -1,0 +1,86 @@
+// Correlation - Liquid and Amorphous Solid Analysis Tool
+// Copyright © 2013-2026 Isaías Rodríguez (isurwars@gmail.com)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
+
+import {
+    Chip,
+    MaterialPalette,
+    MaterialStyleMetrics,
+    MaterialTypography,
+    MaterialText,
+} from "../../../material/material.slint";
+
+/// Compact floating 3D Build & Edit Toolbar overlaid on the Vulkan 3D Viewport.
+export component Structure3DEditToolbar inherits Rectangle {
+    in property <bool> file_loaded: false;
+    in property <string> builder_status: "";
+
+    callback quick_supercell();
+    callback quick_slab();
+    callback quick_vacancy();
+    callback undo_edit();
+    callback redo_edit();
+    callback open_build_panel();
+
+    visible: root.file_loaded;
+    height: 36px;
+    width: toolbar_row.preferred-width + 16px;
+    background: MaterialPalette.surface_container_high.with_alpha(92%);
+    border-radius: MaterialStyleMetrics.border_radius_full;
+    border-width: 1px;
+    border-color: MaterialPalette.outline_variant;
+
+    toolbar_row := HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 4px;
+        alignment: center;
+
+        MaterialText {
+            text: "3D Build:";
+            style: MaterialTypography.label_small;
+            color: MaterialPalette.primary;
+            vertical-alignment: center;
+        }
+
+        Chip {
+            chip_height: 24px;
+            label: "2x2x2";
+            tooltip_text: "Build 2x2x2 supercell and update 3D viewport.";
+            clicked => { root.quick_supercell(); }
+        }
+
+        Chip {
+            chip_height: 24px;
+            label: "Slab (001)";
+            tooltip_text: "Cleave (001) surface slab with vacuum and update 3D viewport.";
+            clicked => { root.quick_slab(); }
+        }
+
+        Chip {
+            chip_height: 24px;
+            label: "Vacancy";
+            tooltip_text: "Create point vacancy on atom #0.";
+            clicked => { root.quick_vacancy(); }
+        }
+
+        Chip {
+            chip_height: 24px;
+            label: "Undo";
+            clicked => { root.undo_edit(); }
+        }
+
+        Chip {
+            chip_height: 24px;
+            label: "Redo";
+            clicked => { root.redo_edit(); }
+        }
+
+        Chip {
+            chip_height: 24px;
+            label: "More...";
+            clicked => { root.open_build_panel(); }
+        }
+    }
+}

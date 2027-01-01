@@ -71,8 +71,6 @@ export component BuilderStudioCard inherits OutlinedCard {
             label: root.builder_kind_index == 0 ? "Repeat a" : (root.builder_kind_index == 1 ? "Miller h" : "Atom Index");
             text <=> root.param_a;
             stepper: true;
-            step: 1.0;
-            minimum: 0.0;
             maximum: 64.0;
             decimals: 0;
         }
@@ -81,8 +79,6 @@ export component BuilderStudioCard inherits OutlinedCard {
             label: root.builder_kind_index == 0 ? "Repeat b" : "Miller k";
             text <=> root.param_b;
             stepper: true;
-            step: 1.0;
-            minimum: 0.0;
             maximum: 16.0;
             decimals: 0;
         }
@@ -91,8 +87,6 @@ export component BuilderStudioCard inherits OutlinedCard {
             label: root.builder_kind_index == 0 ? "Repeat c" : "Miller l";
             text <=> root.param_c;
             stepper: true;
-            step: 1.0;
-            minimum: 0.0;
             maximum: 16.0;
             decimals: 0;
         }
