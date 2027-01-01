@@ -5,16 +5,17 @@ description: Version bump, changelog, tagging, and packaging for Correlation. Us
 
 # Release Engineering & Packaging
 
-## 1. Exact 8-File Version Bump Matrix
-Every release MUST update all 8 tracked version locations in lockstep:
+## 1. Exact 9-File Version Bump Matrix
+Every release MUST update all 9 tracked version locations in lockstep:
 1. `CMakeLists.txt` (`project(Correlation VERSION X.Y.Z LANGUAGES CXX C)`)
 2. `ui/AppWindow.slint` (`in-out property <string> app_version: "vX.Y.Z";`)
 3. `packaging/PKGBUILD` (`pkgver=X.Y.Z`)
-4. `python/correlation/__init__.py` (`__version__ = "X.Y.Z"`)
-5. `python/matcorr/__init__.py` (`__version__ = "X.Y.Z"`)
-6. `README.md` (version shield badge)
-7. `docs/CONTRIBUTING.md` (version shield badge)
-8. `docs/CHANGELOG` *(NOT `CHANGELOG.md`!)* — prepend `## [X.Y.Z] - YYYY-MM-DD` grouped by Features, Performance Improvements, Bug Fixes, Code Refactoring, and Testing with short commit hashes.
+4. `packaging/aur-bin/PKGBUILD` (`pkgver=X.Y.Z`)
+5. `python/correlation/__init__.py` (`__version__ = "X.Y.Z"`)
+6. `python/matcorr/__init__.py` (`__version__ = "X.Y.Z"`)
+7. `README.md` (version shield badge)
+8. `docs/CONTRIBUTING.md` (version shield badge)
+9. `docs/CHANGELOG` *(NOT `CHANGELOG.md`!)* — prepend `## [X.Y.Z] - YYYY-MM-DD` grouped by Features, Performance Improvements, Bug Fixes, Code Refactoring, and Testing with short commit hashes.
 
 ## 2. Changelog Extraction
 ```bash
@@ -33,7 +34,7 @@ git log "${LAST_TAG}..HEAD" --oneline
    ```
 3. Commit & create annotated tag:
    ```bash
-   git add CMakeLists.txt README.md docs/CHANGELOG docs/CONTRIBUTING.md packaging/PKGBUILD python/correlation/__init__.py python/matcorr/__init__.py ui/AppWindow.slint
+   git add CMakeLists.txt README.md docs/CHANGELOG docs/CONTRIBUTING.md packaging/PKGBUILD packaging/aur-bin/PKGBUILD python/correlation/__init__.py python/matcorr/__init__.py ui/AppWindow.slint
    git commit -m "chore(release): bump version to X.Y.Z and update changelog"
    git tag -a vX.Y.Z -m "Release vX.Y.Z"
    ```

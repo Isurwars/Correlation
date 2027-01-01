@@ -383,6 +383,11 @@ def audit_cpp_file(file_path: Path) -> list[str]:
                 f"[{rel_path}:{idx}] -> Narrowing Conversion (C4244) -> "
                 "Use `[](unsigned char chr) { return static_cast<char>(std::tolower(chr)); }`."
             )
+        if re.search(r"\bstd::(?:j?thread)\s*\(\s*\[[^\]]*&[^\]]*\]", line) and "alive" not in line:
+            violations.append(
+                f"[{rel_path}:{idx}] -> Lifetime Safety -> Thread lambda captures by reference "
+                "without an `alive` lifetime guard; verify join/lifetime safety."
+            )
     for line, name, score in estimate_cognitive_complexity(content):
         if score > COGNITIVE_COMPLEXITY_THRESHOLD:
             violations.append(
@@ -576,7 +581,40 @@ def handle_pre_invocation(_payload: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def handle_session_start(_payload: dict[str, Any]) -> dict[str, Any]:
+    """Checks graphify-out/GRAPH_REPORT.md freshness against git HEAD once per session."""
+    report_path = WORKSPACE_ROOT / "graphify-out" / "GRAPH_REPORT.md"
+    if not report_path.is_file():
+        return {}
+    try:
+        head = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=str(WORKSPACE_ROOT),
+            capture_output=True,
+            text=True,
+            timeout=3,
+            check=False,
+        ).stdout.strip()
+        text = report_path.read_text(encoding="utf-8", errors="ignore")[:1024]
+    except OSError:
+        return {}
+    match = re.search(r"Built from commit:\s*`([0-9a-f]+)`", text)
+    if head and match and not head.startswith(match.group(1)) and not match.group(1).startswith(head):
+        return {
+            "injectSteps": [
+                {
+                    "ephemeralMessage": (
+                        f"[HOOK INFO] graphify-out/GRAPH_REPORT.md was built at `{match.group(1)}` "
+                        f"(HEAD is `{head}`). Consider running `graphify update .`."
+                    )
+                }
+            ]
+        }
+    return {}
+
+
 HANDLERS = {
+    "session_start": handle_session_start,
     "pre_tool_use": handle_pre_tool_use,
     "post_tool_use": handle_post_tool_use,
     "pre_invocation": handle_pre_invocation,

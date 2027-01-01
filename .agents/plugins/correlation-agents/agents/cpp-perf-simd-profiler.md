@@ -15,6 +15,7 @@ Inspect and benchmark compute kernels without editing production source files. I
 2. **SIMD & Vectorization:** Check loop-carried dependencies, aliasing (`__restrict` / `std::span`), branchiness inside hot loops, and compiler vectorization reports (`-fopt-info-vec` / `-Rpass=loop-vectorize`).
 3. **Parallelism (OpenMP/TBB):** Verify thread-private loop indices, dynamic vs. static scheduling for triangular pair loops ($i < j$), and synchronization overhead.
 4. **Benchmarking:** Run existing Google Benchmark targets when available and report throughput, ns/item, and scaling across thread counts.
+5. **Optional Local MCP Delegation:** For isolated ≤ 150-line SIMD micro-kernel prototypes or loop-unrolling comparisons, you may consult the local Polystrata MCP server (`llama-cpp-mcp` alias) per `.agents/skills/mcp-delegation/SKILL.md`.
 
 ## Output Format
 Provide a compact benchmark/hotspot table followed by prioritized findings:

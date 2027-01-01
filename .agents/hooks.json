@@ -1,5 +1,12 @@
 {
   "correlation-governance": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "python3 scripts/hook_runner.py session_start",
+        "timeout": 5
+      }
+    ],
     "PreToolUse": [
       {
         "matcher": "run_command",
@@ -14,7 +21,7 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "*",
+        "matcher": "edit_file|write_file",
         "hooks": [
           {
             "type": "command",

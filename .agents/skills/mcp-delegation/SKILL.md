@@ -1,11 +1,11 @@
 ---
 name: mcp-delegation
-description: Prompt envelope, constraints, and circuit breaker for delegating atomic tasks to llama-cpp-mcp. Use when delegating a kernel or focused analysis to the local MCP model.
+description: Prompt envelope, constraints, and circuit breaker for delegating atomic tasks to the local Polystrata MCP server (registered as `llama-cpp-mcp`). Use when delegating a kernel or focused analysis to the local MCP model.
 ---
 
 # MCP Delegation Protocol
 
-This skill governs the delegation of atomic code generation, algorithmic optimization, and focused code inspection tasks to local Model Context Protocol (MCP) servers (`llama-cpp-mcp`).
+This skill governs the delegation of atomic code generation, algorithmic optimization, and focused code inspection tasks to the local **Polystrata** Model Context Protocol (MCP) server (currently registered under server name `llama-cpp-mcp`).
 
 ---
 
@@ -60,10 +60,9 @@ When calling `call_mcp_tool` with `ask_model`, format the prompt payload strictl
 
 ## 4. Backend Routing & Dispatch
 
-| Server Name | Available Tools | Primary Use Case |
-| :--- | :--- | :--- |
-| **`llama-cpp-mcp`** | `ask_model`, `analyse_project` | Fast local GGUF model inference for localized C++ routines and project analysis. |
-| **`ollama-local-bridge`** *(Optional)* | `ask_model`, `list_models`, `show_model` | Ollama model inference when external Ollama daemon is active. |
+| Server Name | Backend | Available Tools | Primary Use Case |
+| :--- | :--- | :--- | :--- |
+| **`llama-cpp-mcp`** | **Polystrata** (`POLYSTRATA_URL` / `MCP_SERVER_URL`) | `ask_model`, `analyse_project` | Fast local model inference for localized C++23 routines, SIMD micro-kernels, and focused project analysis. |
 
 ---
 
@@ -80,7 +79,7 @@ graph TD
     F --> G[Direct Primary Agent Execution]
 ```
 
-1. **Timeout Allocation:** If MCP tool execution exceeds **15 seconds** or returns a connection error, trigger the circuit breaker immediately.
+1. **Timeout Allocation:** If `ask_model` exceeds **15 seconds** (or `analyse_project` exceeds **30 seconds**) or returns a connection error, trigger the circuit breaker immediately.
 2. **Deterministic Fallback:** Primary Agent assumes direct control and generates the required routine internally. Never retry failing MCP calls in an unbounded loop.
 3. **Telemetry Logging:** Log fallback occurrences using the strict telemetry format below.
 
