@@ -66,19 +66,42 @@ clampFrameRange(std::size_t total_frames, int start_frame, int end_frame) noexce
   return {begin, end};
 }
 
+using FrameScalarExtractor = double (*)(const core::Cell &);
+
+[[nodiscard]] double extractEnergyScalar(const core::Cell &frame) noexcept {
+  return static_cast<double>(frame.getEnergy());
+}
+
+[[nodiscard]] double extractVolumeScalar(const core::Cell &frame) noexcept {
+  return static_cast<double>(frame.volume());
+}
+
+[[nodiscard]] double extractAtomCountScalar(const core::Cell &frame) noexcept {
+  return static_cast<double>(frame.atomCount());
+}
+
+[[nodiscard]] double extractDensityScalar(const core::Cell &frame) noexcept {
+  const auto vol = static_cast<double>(frame.volume());
+  return vol > 0.0 ? static_cast<double>(frame.atomCount()) / vol : 0.0;
+}
+
+struct FrameScalarRule {
+  std::string_view quantity;
+  FrameScalarExtractor extractor;
+};
+
+constexpr std::array<FrameScalarRule, 4> K_FRAME_SCALAR_RULES{{
+    {.quantity = "Energy", .extractor = &extractEnergyScalar},
+    {.quantity = "Volume", .extractor = &extractVolumeScalar},
+    {.quantity = "AtomCount", .extractor = &extractAtomCountScalar},
+    {.quantity = "Density", .extractor = &extractDensityScalar},
+}};
+
 [[nodiscard]] double extractFrameScalar(const core::Cell &frame, std::string_view quantity) {
-  if (quantity == "Energy") {
-    return static_cast<double>(frame.getEnergy());
-  }
-  if (quantity == "Volume") {
-    return static_cast<double>(frame.volume());
-  }
-  if (quantity == "AtomCount") {
-    return static_cast<double>(frame.atomCount());
-  }
-  if (quantity == "Density") {
-    const auto vol = static_cast<double>(frame.volume());
-    return vol > 0.0 ? static_cast<double>(frame.atomCount()) / vol : 0.0;
+  for (const FrameScalarRule &rule : K_FRAME_SCALAR_RULES) {
+    if (rule.quantity == quantity) {
+      return rule.extractor(frame);
+    }
   }
   const auto *col = frame.properties().find(quantity);
   if (col == nullptr || col->rowCount() == 0U) {

@@ -431,6 +431,103 @@ void fillCoreItemParams(const pipeline::IModifier &mod, PipelineModifierItem &it
   }
 }
 
+struct DescriptorSlotState {
+  std::size_t numeric_used{0U};
+  bool text_used{false};
+  bool flag_used{false};
+};
+
+void assignDescriptorNumericSlot(const pipeline::ModifierParamDescriptor &desc,
+                                 DescriptorSlotState &slots, PipelineModifierItem &item) {
+  const float num_val = (desc.type == pipeline::ModifierParamType::Int)
+                            ? static_cast<float>(desc.int_value)
+                            : static_cast<float>(desc.float_value);
+  if (slots.numeric_used == 0U) {
+    item.has_param1 = true;
+    item.param1_label = slint::SharedString(desc.label);
+    item.param1_value = num_val;
+    ++slots.numeric_used;
+  } else if (slots.numeric_used == 1U) {
+    item.has_param2 = true;
+    item.param2_label = slint::SharedString(desc.label);
+    item.param2_value = num_val;
+    ++slots.numeric_used;
+  }
+}
+
+[[nodiscard]] bool fillDescriptorItemParams(const pipeline::IModifier &mod,
+                                            PipelineModifierItem &item) {
+  const auto params = mod.describeParams();
+  if (params.empty()) {
+    return false;
+  }
+  DescriptorSlotState slots{};
+  std::string summary;
+  for (const auto &desc : params) {
+    if (desc.type == pipeline::ModifierParamType::Float ||
+        desc.type == pipeline::ModifierParamType::Int) {
+      assignDescriptorNumericSlot(desc, slots, item);
+    } else if ((desc.type == pipeline::ModifierParamType::String ||
+                desc.type == pipeline::ModifierParamType::Enum) &&
+               !slots.text_used) {
+      item.has_text = true;
+      item.text_label = slint::SharedString(desc.label);
+      item.text_value = slint::SharedString(desc.string_value);
+      slots.text_used = true;
+    } else if (desc.type == pipeline::ModifierParamType::Bool && !slots.flag_used) {
+      item.has_flag = true;
+      item.flag_label = slint::SharedString(desc.label);
+      item.flag_value = desc.bool_value;
+      slots.flag_used = true;
+    }
+    if (!summary.empty()) {
+      summary += ", ";
+    }
+    summary += desc.label;
+  }
+  item.summary = slint::SharedString(summary);
+  return true;
+}
+
+[[nodiscard]] bool applyDescriptorParamUpdate(pipeline::IModifier &mod, double param1,
+                                              double param2, const std::string &text_val,
+                                              bool flag_val) {
+  const auto params = mod.describeParams();
+  if (params.empty()) {
+    return false;
+  }
+  DescriptorSlotState slots{};
+  for (const auto &desc : params) {
+    auto updated = desc;
+    if (desc.type == pipeline::ModifierParamType::Float ||
+        desc.type == pipeline::ModifierParamType::Int) {
+      if (slots.numeric_used >= 2U) {
+        continue;
+      }
+      const double raw_val = (slots.numeric_used == 0U) ? param1 : param2;
+      const double clamped = std::clamp(raw_val, desc.min_value, desc.max_value);
+      if (desc.type == pipeline::ModifierParamType::Int) {
+        updated.int_value = static_cast<std::int64_t>(std::llround(clamped));
+      } else {
+        updated.float_value = clamped;
+      }
+      ++slots.numeric_used;
+    } else if ((desc.type == pipeline::ModifierParamType::String ||
+                desc.type == pipeline::ModifierParamType::Enum) &&
+               !slots.text_used) {
+      updated.string_value = text_val;
+      slots.text_used = true;
+    } else if (desc.type == pipeline::ModifierParamType::Bool && !slots.flag_used) {
+      updated.bool_value = flag_val;
+      slots.flag_used = true;
+    } else {
+      continue;
+    }
+    static_cast<void>(mod.setParam(desc.key, updated));
+  }
+  return true;
+}
+
 [[nodiscard]] PipelineModifierItem buildModifierItem(int index, const pipeline::IModifier &mod) {
   PipelineModifierItem item{};
   item.index = index;
@@ -438,9 +535,11 @@ void fillCoreItemParams(const pipeline::IModifier &mod, PipelineModifierItem &it
   item.display_name = slint::SharedString(mod.displayName());
   item.category = slint::SharedString(categorizeModifier(mod.typeId()));
   item.enabled = mod.isEnabled();
-  fillCalculatorItemParams(mod, item);
-  fillCoreItemParams(mod, item);
-  fillAnalysisItemParams(mod, item);
+  if (!fillDescriptorItemParams(mod, item)) {
+    fillCalculatorItemParams(mod, item);
+    fillCoreItemParams(mod, item);
+    fillAnalysisItemParams(mod, item);
+  }
   return item;
 }
 
@@ -685,9 +784,11 @@ void PipelineController::updateModifierParams(int index, double param1, double p
     }
     if (const auto mod = engine_.modifierAt(static_cast<std::size_t>(index))) {
       pushUndoSnapshotLocked();
-      applyCalculatorParamUpdate(*mod, param1, param2, flag_val);
-      applyCoreParamUpdate(*mod, param1, param2, text_val, flag_val);
-      applyAnalysisParamUpdate(*mod, param1, param2, text_val, flag_val);
+      if (!applyDescriptorParamUpdate(*mod, param1, param2, text_val, flag_val)) {
+        applyCalculatorParamUpdate(*mod, param1, param2, flag_val);
+        applyCoreParamUpdate(*mod, param1, param2, text_val, flag_val);
+        applyAnalysisParamUpdate(*mod, param1, param2, text_val, flag_val);
+      }
       scheduleEvaluationLocked(false);
     }
   }

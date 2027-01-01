@@ -214,7 +214,10 @@ void bindSpinChargeCalculators(const py::module_ &mod) {
               const auto row = static_cast<py::ssize_t>(i);
               vecs[i] = correlation::math::Vector3<real_t>{buf(row, 0), buf(row, 1), buf(row, 2)};
             }
-            return SpinCorrelationCalculator::calculate(cell, vecs, r_max, r_bin_width);
+            {
+              const py::gil_scoped_release release;
+              return SpinCorrelationCalculator::calculate(cell, vecs, r_max, r_bin_width);
+            }
           },
           py::arg("cell"), py::arg("magmoms"), py::arg("r_max") = static_cast<real_t>(10.0),
           py::arg("r_bin_width") = static_cast<real_t>(0.05),
@@ -223,6 +226,7 @@ void bindSpinChargeCalculators(const py::module_ &mod) {
                   py::arg("cell"), py::arg("mlip_out"),
                   py::arg("r_max") = static_cast<real_t>(10.0),
                   py::arg("r_bin_width") = static_cast<real_t>(0.05),
+                  py::call_guard<py::gil_scoped_release>(),
                   "Compute spatial spin correlation from Cell and MLIPOutput.");
 
   py::class_<ChargeCorrelationResult>(
@@ -268,7 +272,10 @@ void bindSpinChargeCalculators(const py::module_ &mod) {
             for (size_t i = 0; i < count; ++i) {
               charges[i] = buf(static_cast<py::ssize_t>(i));
             }
-            return ChargeCorrelationCalculator::calculate(cell, charges, r_max, r_bin_width);
+            {
+              const py::gil_scoped_release release;
+              return ChargeCorrelationCalculator::calculate(cell, charges, r_max, r_bin_width);
+            }
           },
           py::arg("cell"), py::arg("charges"), py::arg("r_max") = static_cast<real_t>(10.0),
           py::arg("r_bin_width") = static_cast<real_t>(0.05),
@@ -277,6 +284,7 @@ void bindSpinChargeCalculators(const py::module_ &mod) {
                   py::arg("cell"), py::arg("mlip_out"),
                   py::arg("r_max") = static_cast<real_t>(10.0),
                   py::arg("r_bin_width") = static_cast<real_t>(0.05),
+                  py::call_guard<py::gil_scoped_release>(),
                   "Compute charge pair distribution g_qq(r) from Cell and MLIPOutput.");
 }
 

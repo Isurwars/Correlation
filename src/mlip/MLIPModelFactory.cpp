@@ -10,10 +10,9 @@
 #include "mlip/MaceGNNModel.hpp"
 #include "mlip/OrbV3GNNModel.hpp"
 #include "mlip/TorchGNNModel.hpp"
+#include "utils/TextParse.hpp"
 
-#include <algorithm>
 #include <array>
-#include <cctype>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -25,13 +24,7 @@ namespace {
 constexpr real_t K_DEFAULT_TORCH_CUTOFF = static_cast<real_t>(5.0);
 constexpr std::array<char, 8> K_ORB_MAGIC = {'C', 'O', 'R', 'R', 'O', 'R', 'B', '3'};
 
-[[nodiscard]] std::string toLowerAscii(std::string_view input) {
-  std::string out(input);
-  std::ranges::transform(out, out.begin(), [](unsigned char character) {
-    return static_cast<char>(std::tolower(character));
-  });
-  return out;
-}
+using correlation::utils::toLowerCopy;
 
 [[nodiscard]] bool hasOrbMagicHeader(const std::filesystem::path &path) noexcept {
   try {
@@ -42,7 +35,7 @@ constexpr std::array<char, 8> K_ORB_MAGIC = {'C', 'O', 'R', 'R', 'O', 'R', 'B', 
     std::array<char, 8> magic{};
     stream.read(magic.data(), static_cast<std::streamsize>(magic.size()));
     return stream.gcount() == static_cast<std::streamsize>(magic.size()) && magic == K_ORB_MAGIC;
-  } catch (...) {
+  } catch (const std::exception &) {
     return false;
   }
 }
@@ -135,7 +128,7 @@ std::string_view MLIPModelFactory::backendName(MLIPBackend backend) noexcept {
 std::expected<MLIPBackend, std::string>
 MLIPModelFactory::parseBackend(std::string_view name) noexcept {
   try {
-    const std::string lower = toLowerAscii(name);
+    const std::string lower = toLowerCopy(name);
     if (lower.empty() || lower == "auto") {
       return MLIPBackend::Auto;
     }
@@ -150,7 +143,7 @@ MLIPModelFactory::parseBackend(std::string_view name) noexcept {
     }
     return std::unexpected("Unknown MLIP backend '" + std::string(name) +
                            "'. Expected one of: auto, orbv3, mace, torchgnn.");
-  } catch (...) {
+  } catch (const std::exception &) {
     return std::unexpected("Failed to parse MLIP backend name.");
   }
 }
@@ -166,7 +159,7 @@ MLIPBackend MLIPModelFactory::detectBackend(std::string_view model_path) noexcep
       return MLIPBackend::OrbV3;
     }
 
-    const std::string ext = toLowerAscii(fs_path.extension().string());
+    const std::string ext = toLowerCopy(fs_path.extension().string());
     if (ext == ".bin") {
       return MLIPBackend::OrbV3;
     }
@@ -176,7 +169,7 @@ MLIPBackend MLIPModelFactory::detectBackend(std::string_view model_path) noexcep
     if (ext == ".pt" || ext == ".pth") {
       return MLIPBackend::TorchGNN;
     }
-  } catch (...) {
+  } catch (const std::exception &) {
     return MLIPBackend::OrbV3;
   }
 

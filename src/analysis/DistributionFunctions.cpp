@@ -60,8 +60,7 @@ DistributionFunctions::DistributionFunctions(DistributionFunctions &&other) noex
       electronic_diagnostics_(std::move(other.electronic_diagnostics_)),
       superconducting_diagnostics_(other.superconducting_diagnostics_),
       per_frame_store_(std::move(other.per_frame_store_)) {
-
-  other.current_cutoff_ = -1.0;
+  other.current_cutoff_ = static_cast<real_t>(-1.0);
   other.neighbors_ref_ = nullptr;
   other.dynamic_properties_ = {};
   other.hyperuniformity_diagnostics_ = {};
@@ -71,24 +70,19 @@ DistributionFunctions::DistributionFunctions(DistributionFunctions &&other) noex
 // Move Assignment Operator
 DistributionFunctions &DistributionFunctions::operator=(DistributionFunctions &&other) noexcept {
   if (this != &other) {
-    cell_ = std::move(other.cell_);
-    neighbors_ref_ = other.neighbors_ref_;
-    neighbors_owned_ = std::move(other.neighbors_owned_);
-    current_cutoff_ = other.current_cutoff_;
-    bond_cutoffs_ = std::move(other.bond_cutoffs_);
-    histograms_ = std::move(other.histograms_);
-    ashcroft_weights_ = std::move(other.ashcroft_weights_);
-    dynamic_properties_ = other.dynamic_properties_;
-    hyperuniformity_diagnostics_ = other.hyperuniformity_diagnostics_;
-    electronic_diagnostics_ = std::move(other.electronic_diagnostics_);
-    superconducting_diagnostics_ = other.superconducting_diagnostics_;
-    per_frame_store_ = std::move(other.per_frame_store_);
-
-    other.current_cutoff_ = -1.0;
-    other.neighbors_ref_ = nullptr;
-    other.dynamic_properties_ = {};
-    other.hyperuniformity_diagnostics_ = {};
-    other.superconducting_diagnostics_ = {};
+    DistributionFunctions moved(std::move(other));
+    std::swap(cell_, moved.cell_);
+    std::swap(neighbors_ref_, moved.neighbors_ref_);
+    std::swap(neighbors_owned_, moved.neighbors_owned_);
+    std::swap(current_cutoff_, moved.current_cutoff_);
+    std::swap(bond_cutoffs_, moved.bond_cutoffs_);
+    std::swap(histograms_, moved.histograms_);
+    std::swap(ashcroft_weights_, moved.ashcroft_weights_);
+    std::swap(dynamic_properties_, moved.dynamic_properties_);
+    std::swap(hyperuniformity_diagnostics_, moved.hyperuniformity_diagnostics_);
+    std::swap(electronic_diagnostics_, moved.electronic_diagnostics_);
+    std::swap(superconducting_diagnostics_, moved.superconducting_diagnostics_);
+    std::swap(per_frame_store_, moved.per_frame_store_);
   }
   return *this;
 }

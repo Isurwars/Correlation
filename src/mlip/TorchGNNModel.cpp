@@ -279,7 +279,7 @@ TorchGNNModel::TorchGNNModel(std::string model_path, std::string device, real_t 
       const auto &schema = impl_->module.get_method("forward").function().getSchema();
       impl_->is_orb_conservative_8_input =
           (schema.arguments().size() == K_ORB_CONSERVATIVE_SCHEMA_ARGS);
-    } catch (...) {
+    } catch (const std::exception &) {
       impl_->is_orb_conservative_8_input = false;
     }
     impl_->loaded = true;
