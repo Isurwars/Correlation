@@ -1,6 +1,28 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+## [5.2.1] - 2026-12-31
+
+### 🚀 Features & Architecture
+- **Hub/Pipeline Plot Adapters, Volumetric 3D Adapter & CLI Builders (`HubPlotAdapter`, `PipelineTablePlotAdapter`, `VolumetricSceneAdapter`, `BuildCommand`, `DeckCommand`)** (`a887a6cd`):
+  - Added unified 2D plot adapters converting Calculation Hub results (DOS, Band Structure, Optical Spectra, Phonon DOS, Work Function, EOS) and Pipeline `DataTable`s into `analysis::Histogram` for SVG/PDF/PNG export.
+  - Added `VolumetricSceneAdapter` bridging `IsosurfaceExtractor` positive/negative lobes into `Scene3D::MeshInstance`.
+  - Added VASP support to the Calculation Hub Deck Wizard (`HubPanel.slint`) and added `correlation-cli build` and `correlation-cli deck` subcommands, plus `VoronoiAnalysisModifier` and `ClusterAnalysisModifier`.
+- **VASP & CASTEP Format Completeness (`VaspEigenvalParser`, `CastepOmeBinParser`, `PotcarAssembler`, `Phase2Commands`)** (`43b62891`):
+  - Added `VaspEigenvalParser` (`EIGENVAL` ISPIN=1/2), CASTEP `.cst_esp` Hartree→eV potential conversion, and `CastepOmeBinParser` (`.ome_bin` optical matrix elements).
+  - Added local-only `PotcarAssembler` reading user `VASP_PP_PATH`, HSE06 zero-weighted k-point generator (`generateHse06Kpoints`), VASP EOS/cutoff batch trees, and headless CLI `volumetric-diff`, `bader`, and `pipeline` subcommands.
+- **OVITO-Pro Pipeline Modifiers & Phonon 3D Animation (`Phase3Modifiers`, `PhononSceneAdapter`, `PipelineSerializer`)** (`2d9553af`):
+  - Added schema-driven `ModifierParamDescriptor` introspection on `IModifier`, `SmoothTrajectoryModifier`, `CoordinationAnalysisModifier`, `TrajectoryLinesModifier`, and `ManualSelectionModifier`.
+  - Added `PhononSceneAdapter` for 3D phonon eigenmode animation + eigenvector arrows, and explicit-trust `EmbeddedScriptEntry` serialization in `.corr` sessions.
+- **Specialist Scientific Engines (`OptaDosCalculator`, `NmrSpectrumAnalyzer`, `MechanicalAndCatalysisAnalyzer`, `NeutronScatteringCalculator`)** (`73569212`):
+  - Added OptaDOS-parity adaptive broadening DOS, optical JDOS, and photovoltaic SLME; Soprano-parity solid-state NMR shift referencing, Haeberlen/Herzfeld–Berger invariants, and 1D MAS-NMR simulation; VASPKIT-Pro Voigt–Reuss–Hill elastic moduli, universal anisotropy $A^U$, Born stability, and adsorbate Gibbs free-energy corrections; and Euphonic-parity powder-averaged INS $S(Q, \omega)$.
+
+### 🐛 Bug Fixes & Hardening
+- **Parallel Fuzz Isolation, Single-Precision CI & GUI Teardown Safety (`RunFuzzTest`, `SimulationDriversTests`, `UpdateChecker`)** (`c851cf73`, `fb4450d9`):
+  - Keyed fuzz test temporary output directories by `${TARGET_NAME}` to eliminate parallel CTest collisions between fuzz targets sharing a seed corpus.
+  - Added an `alive_` lifetime guard and `CORRELATION_DISABLE_UPDATE_CHECK` opt-out to `UpdateChecker::checkForUpdatesAsync`, preventing detached-thread use-after-free aborts during `AppControllerTests.GuiLaunchAndEventLoopSmokeTest` teardown.
+  - Fixed implicit `double`-to-`float` narrowing conversions in `SimulationDriversTests` under `-Werror=float-conversion`.
+
 ## [5.2.0] - 2026-12-31
 
 ### 🚀 Features & Architecture
