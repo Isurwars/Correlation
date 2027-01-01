@@ -29,6 +29,7 @@ globs: "**/tests/**, **/*Tests.cpp, **/*Test.cpp, **/tests/test_*.py"
 - **C++ Framework:** Google Test (`gtest`) exclusively for unit and integration testing. Do not introduce Catch2, Doctest, or other C++ test frameworks.
 - **Python Framework:** `pytest` exclusively for Python bindings and adapter regression tests.
 - **Assertions:** Prefer `EXPECT_*` over `ASSERT_*` unless early test termination is required. Use `EXPECT_NEAR` for floating-point comparisons with explicit epsilon tolerance.
+- **DAMP over DRY (Tests):** Unlike production code, prioritize local readability (Descriptive And Meaningful Phrases) in test cases over clever shared abstractions that hide setup or assertions.
 - **Fixtures:** Use `TEST_F` with `::testing::Test` base class for shared setup/teardown.
 
 ## 4. Verification Gate

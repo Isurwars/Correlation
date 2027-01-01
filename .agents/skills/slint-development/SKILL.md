@@ -20,7 +20,12 @@ Single source of truth for designing, wiring, and validating `Correlation`'s Sli
 - **Build Speed:** Keep `COMPILATION_UNITS ${CORRELATION_SLINT_COMPILATION_UNITS}` (default `16`) and `target_precompile_headers(app_gui_obj PRIVATE AppWindow.h)` enabled in `src/CMakeLists.txt`.
 - **Zero-Copy Models:** Use `slint::VectorModel<T>` for lists/tables and `slint::SharedPixelBuffer<slint::Rgba8Pixel>` for 3D viewport & heatmap images.
 
-## 3. Mandatory Verification Gate
+## 3. Keyboard & Focus Accessibility Checklist
+- **Control Keys:** Interactive popups/menus/dialogs must handle `Key.Escape` (close/cancel) and `Key.Tab` (focus traversal) cleanly without trapping focus.
+- **Accessible Semantics:** Set `accessible-role`, `accessible-label`/`accessible-value`, and `accessible-enabled` on custom controls.
+- **Contrast & State:** Derive all disabled/hover/focus colors from `MaterialPalette` tokens so dark/light themes maintain contrast.
+
+## 4. Mandatory Verification Gate
 Always run **both** checks after any `.slint` edit:
 1. **`slint-lsp` (1.19.0)** across `ui/**/*.slint` → must report **0 diagnostics** (catches redundant default-value `INFO`s like `width: 100%`, `spacing: 0px`, `single-line: true` that `slint-compiler` ignores).
 2. **`slint-compiler`** on `ui/AppWindow.slint`:

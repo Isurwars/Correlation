@@ -14,11 +14,11 @@ Unified guide for modern C++23 idioms, SOLID design, and multi-threaded parallel
 - **Precision Discipline:** Respect `real_t` (`USE_SINGLE_PRECISION=ON` → `float`). Perform sensitive accumulations (OLS regressions, variance sums, entropy integrals) in `double` internally, then cast to `real_t`.
 - See [core-guidelines.md](references/core-guidelines.md) for detailed C++23 examples.
 
-## 2. SOLID Adapted for High-Performance Compute
-- **Zero-Cost Hot Loops (OCP/LSP):** Use C++20/23 concepts and templates—never virtual dispatch—inside per-atom or per-pair compute loops.
-- **Boundary Interfaces (DIP/ISP):** Use pure abstract interfaces (`BaseCalculator`, `IRenderEngine`) and dependency injection (`std::function` providers) at architectural boundaries (`src/app/`, `src/render3d/`).
-- **Single Responsibility (SRP):** Keep pure math stateless (`HyperuniformityCalculator::computeRealSpaceDiagnostics`), separate from UI formatting (`PlotController`) and persistence (`FileWriter`).
-- **Cognitive Complexity:** Keep every function strictly `<= 25` (`readability-function-cognitive-complexity`), zero `NOLINT` suppressions.
+## 2. SOLID, DoD & CQS for High-Performance Compute
+- **Canonical Rules:** Follow [solid-principles.md](file:///home/isurwars/Projects/Correlation/.agents/rules/solid-principles.md) and [code-style-guide.md](file:///home/isurwars/Projects/Correlation/.agents/rules/code-style-guide.md) (DRY with Rule of Three, Parse-Don't-Validate, complexity ≤ 25, zero `NOLINT`).
+- **DoD vs. OOP Boundary:** Keep hot compute & render kernels Data-Oriented (contiguous SoA, `std::span`, C++23 concepts/templates—never virtual calls inside per-atom/per-pair loops). Use pure abstract interfaces + DI at subsystem boundaries (`src/app/`, `src/readers/`, `src/mlip/`, `src/render3d/`).
+- **Command–Query Separation (CQS):** Keep `const` queries (`compute*`, getters) free of hidden state mutation; make state transitions (`set*`, `apply*`) explicit.
+- **Single Responsibility (SRP):** Keep pure math stateless, separate from UI formatting (`PlotController`) and persistence (`FileWriter`).
 
 ## 3. Thread Safety & Cache Locality (TBB / OpenMP)
 - **False Sharing Prevention:** Align shared/per-thread accumulator structs with `alignas(64)` (`DynamicProperties`, `HyperuniformityDiagnostics`).

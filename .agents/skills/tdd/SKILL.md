@@ -50,6 +50,13 @@ Once the build compiles with 0 errors:
 
 ## Phase 4: Post-Verification Cleanup
 
-1. Run `clang-format -i` on all modified `.cpp`/`.hpp` files.
-2. Run `graphify update .` if source files were added, renamed, or modified.
-3. Present final success state with test count summary.
+1. Keep test cases **DAMP over DRY** (local, self-evident setup and assertions rather than opaque helper layers; see [testing-standards.md](file:///home/isurwars/Projects/Correlation/.agents/rules/testing-standards.md)).
+2. Run `clang-format -i` on all modified `.cpp`/`.hpp` files and verify `clang-tidy -p build --warnings-as-errors='*'` on modified TUs.
+3. Run `graphify update .` if source files were added, moved, or deleted.
+4. Present final success state with exact test count summary.
+
+## Anti-Rationalization Check
+| Excuse | Reality |
+| :--- | :--- |
+| "The change is tiny; I'll skip running `ctest`." | Even a 1-line refactor can break single-precision `-Werror=float-conversion` or a parser edge case. Run the target suite. |
+| "I'll relax the test tolerance so it passes." | Never weaken assertions to hide a regression—fix the source or prove the physical tolerance bound. |

@@ -60,13 +60,15 @@ All software components in `Correlation` must conform to the **SOLID** design pr
 
 ---
 
-## 4. DRY & YAGNI Guardrails
+## 4. DRY, YAGNI & Complementary C++23 Paradigms
 
-- **Reuse Shared Utilities (DRY):** Never duplicate numeric or text parsing helpers in anonymous namespaces:
-  - Numeric parsing: use `include/utils/NumberParse.hpp` (`parseDouble`, `parseDoubleOr`, `parseInt<T>`) instead of raw `std::strtod`, `std::stod`, `std::stoul`, or `std::stoll`.
-  - Text parsing: use `include/utils/TextParse.hpp` (`trimView`, `trimCopy`, `splitWhitespace`, `toLowerCopy`, `lowerExtension`) instead of per-TU copies.
-- **No Speculative Abstractions (YAGNI):** Delete redundant 1-line pass-through wrappers, unused interfaces, and speculative parameters. Add abstractions only when at least two concrete implementations or callers require them.
-- **No `dynamic_cast` Dispatch Chains:** Prefer virtual methods on interfaces (`IModifier`, `IAnalysisStage`) or registry tables keyed by `typeId()` over multi-branch `dynamic_cast` ladders.
+- **DRY with Rule of Three + KISS:** Do not abstract 2 trivial lines prematurely; *do* consolidate at 3+ call sites or for safety-critical shared invariants:
+  - Numeric parsing: [NumberParse.hpp](file:///home/isurwars/Projects/Correlation/include/utils/NumberParse.hpp) (`parseDouble`, `parseDoubleOr`, `parseInt<T>`).
+  - Text parsing: [TextParse.hpp](file:///home/isurwars/Projects/Correlation/include/utils/TextParse.hpp) (`trimView`, `trimCopy`, `splitWhitespace`, `toLowerCopy`, `lowerExtension`).
+- **YAGNI:** Delete redundant pass-through wrappers, unused abstractions, and speculative parameters.
+- **Parse, Don't Validate:** Validate/clamp untrusted inputs at boundaries (`std::expected`, strong value types, validated option structs) so inner kernels never encounter `NaN`, negative cutoffs, or `stride == 0`.
+- **Composition over Inheritance & No `dynamic_cast` Ladders:** Compose cohesive components instead of building God classes; replace multi-branch `dynamic_cast` switches with virtual methods or `typeId()` registries.
+- **Data-Oriented Design (DoD) Boundary:** Use contiguous SoA / `std::span` / POD inside hot compute & render kernels; apply OOP interfaces + DI at subsystem boundaries (I/O, MLIP, ViewModels).
 
 ---
 

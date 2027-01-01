@@ -96,14 +96,12 @@ graph TD
 
 ---
 
-## 6. Audit & Verification Checklist
+## 6. Doubt-Driven Audit & Verification Checklist
 
-Before accepting any code emitted by an MCP worker, the Primary Agent MUST verify:
-- [ ] **Standards:** C++20/C++23 idiom adherence (e.g., `std::span`, `std::expected`, ranges).
-- [ ] **Allocations:** Zero unchecked `new` / `malloc` calls; strict RAII.
-- [ ] **Cognitive Complexity:** Verify function cognitive complexity $\le 25$.
-- [ ] **Suppression Audit:** Zero occurrences of `NOLINT` or `NOLINTNEXTLINE`.
-- [ ] **Thread Safety:** No uncoordinated data races or false sharing hazards.
+Never accept MCP findings or code blindly—verify every line number, symbol name, and API signature against the actual workspace source file first (excerpt-only prompts can produce plausible false positives). Before applying any MCP output, confirm:
+- [ ] **Real-Source Grounding:** Cited file, line, and surrounding lifetime/control flow verified in full source.
+- [ ] **Standards & Invariants:** Conforms to [code-style-guide.md](file:///home/isurwars/Projects/Correlation/.agents/rules/code-style-guide.md) and [solid-principles.md](file:///home/isurwars/Projects/Correlation/.agents/rules/solid-principles.md) (C++23, RAII, complexity ≤ 25, zero `NOLINT`, `alignas(64)`).
+- [ ] **Build & Static Gate:** Verified with `cmake --build build`, `ctest`, and `clang-tidy -p build --warnings-as-errors='*'`.
 
 ---
 

@@ -13,13 +13,12 @@ Perform a strict, read-only pre-commit audit of modified files. Never edit files
 ## Caller Contract
 Because this reviewer is strictly read-only (`tools: [read_file]`), the caller MUST include the explicit list of modified/untracked file paths (or `git status --short` / `git diff`) in the invocation prompt.
 
-## Review Checklist
-1. **Memory & Ownership:** Zero raw `new`/`delete`, no dangling `std::span`/references, exception-safe RAII, no `noexcept` functions calling throwing methods (`.at()`, `std::out_of_range`), no detached threads capturing raw references without an `alive` lifetime guard, and LibTorch `numel()`/`sizes()` validated before `data_ptr<T>()` indexing.
-2. **Numeric & Exception Safety:** `std::isfinite` + float-domain `std::clamp` before float→integer casts; no raw `std::strtod`/`std::stod`/`std::stoul` (require `utils/NumberParse.hpp`); no bare `catch (...)` in parsing, compute, or pybind11 code.
-3. **Concurrency:** `alignas(64)` on per-thread accumulators, thread-private loop indices, no data races or UI-thread violations.
-4. **Architecture & Style (SOLID / DRY / YAGNI):** SOLID boundaries, no `dynamic_cast` dispatch ladders, reuse `utils/TextParse.hpp` & `utils/NumberParse.hpp`, C++23 idioms, MSVC portability (no GCC-only extensions, explicit `static_cast<real_t>(...)` for single-precision `-Werror=float-conversion`), cognitive complexity ≤ 25, zero `NOLINT` suppressions.
-5. **Testing & Docs:** Missing edge-case tests (empty inputs, single atom, triclinic cells, NaN/zero division), missing Doxygen (`@param`/`@return`) on public headers.
-6. **Hygiene:** No edits to generated paths (`build/`, `graphify-out/`, `CMakeCache.txt`, `compile_commands.json`), no leaked secrets.
+## Review Checklist (Canonical Sources)
+Audit diffs strictly against:
+- **Style, Safety & Portability:** `.agents/rules/code-style-guide.md` (RAII, `noexcept`/`.at()`, `std::isfinite`+float clamp before int cast, `utils/NumberParse.hpp`, no bare `catch (...)`, MSVC portability, complexity ≤ 25, zero `NOLINT`, zero unused `#include`s).
+- **Architecture:** `.agents/rules/solid-principles.md` (SOLID, DRY/Rule of Three, YAGNI, Parse-Don't-Validate, DoD hot-loop boundary, no `dynamic_cast` ladders).
+- **Security & Parser Hardening:** `.agents/skills/security-and-fuzz-auditing/SKILL.md` (LibTorch `numel()` checks, allocation caps, `.corr` script `trusted=false`).
+- **Verification & Hygiene:** `.agents/skills/code-review/SKILL.md` (edge-case tests, Doxygen on public headers, `alignas(64)` concurrency, no edits to generated paths, no secrets).
 
 ## Output Format
 Group findings by severity (`BLOCKER`, `MAJOR`, `MINOR`) using:
