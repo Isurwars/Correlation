@@ -33,6 +33,7 @@ enum class CodeOrigin : uint8_t {
   VASP,
   LAMMPS,
   QuantumEspresso,
+  DMol3,
   CP2K,
   MLIP,
 };

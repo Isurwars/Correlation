@@ -171,6 +171,8 @@ std::string_view toString(CodeOrigin origin) noexcept {
     return "LAMMPS";
   case CodeOrigin::QuantumEspresso:
     return "Quantum ESPRESSO";
+  case CodeOrigin::DMol3:
+    return "DMol3";
   case CodeOrigin::CP2K:
     return "CP2K";
   case CodeOrigin::MLIP:

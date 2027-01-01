@@ -309,6 +309,13 @@ add_library(correlation_lib STATIC
     core/kspace/KPathGenerator.cpp
     results/CalculationResult.cpp
     results/parsers/ResultParserFactory.cpp
+    results/parsers/QeOutputParser.cpp
+    results/parsers/QeElectronicParser.cpp
+    results/parsers/QePhononParser.cpp
+    results/parsers/XsfVolumetricReader.cpp
+    results/parsers/DmolOutputParser.cpp
+    results/parsers/DmolElectronicParser.cpp
+    results/parsers/DmolGrdReader.cpp
     results/parsers/CastepOutputParser.cpp
     results/parsers/CastepBandsParser.cpp
     results/parsers/CastepBinaryParsers.cpp

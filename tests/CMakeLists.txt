@@ -32,6 +32,9 @@ add_executable(correlation_unit_tests
     unit/results/CastepGeomMagresTests.cpp
     unit/results/LammpsParsersTests.cpp
     unit/results/VaspParsersAndDecksTests.cpp
+    unit/results/QeParserTests.cpp
+    unit/results/QePhononXsfTests.cpp
+    unit/results/DmolParserTests.cpp
     unit/results/VaspTextParsersTests.cpp
     unit/results/Phase2VaspCastepTests.cpp
     unit/analysis/EquationOfStateFitterTests.cpp

@@ -17,8 +17,15 @@
 #include "results/parsers/CastepPdosParser.hpp"
 #include "results/parsers/CastepPhononParser.hpp"
 #include "results/parsers/CubeVolumetricReader.hpp"
+#include "results/parsers/DmolElectronicParser.hpp"
+#include "results/parsers/DmolGrdReader.hpp"
+#include "results/parsers/DmolOutputParser.hpp"
 #include "results/parsers/LammpsFixAveParser.hpp"
 #include "results/parsers/LammpsLogParser.hpp"
+#include "results/parsers/QeElectronicParser.hpp"
+#include "results/parsers/QeOutputParser.hpp"
+#include "results/parsers/QePhononParser.hpp"
+#include "results/parsers/XsfVolumetricReader.hpp"
 #include "results/parsers/VaspDoscarParser.hpp"
 #include "results/parsers/VaspEigenvalParser.hpp"
 #include "results/parsers/VaspOszicarParser.hpp"
@@ -53,7 +60,8 @@ namespace {
 [[nodiscard]] int filePriority(const std::filesystem::path &path) {
   const std::string ext = lowerExtension(path);
   const std::string fname = upperFilename(path);
-  if (ext == ".castep" || fname == "VASPRUN.XML") {
+  if (ext == ".castep" || fname == "VASPRUN.XML" || fname == "DATA-FILE-SCHEMA.XML" ||
+      ext == ".pwo" || ext == ".outmol") {
     return 0;
   }
   if (fname == "OUTCAR" || fname.ends_with(".OUTCAR") || ext == ".geom") {
@@ -88,6 +96,15 @@ ResultParserFactory::ResultParserFactory() {
   registerParser(std::make_unique<CubeVolumetricReader>());
   registerParser(std::make_unique<LammpsLogParser>());
   registerParser(std::make_unique<LammpsFixAveParser>());
+  registerParser(std::make_unique<QeOutputParser>());
+  registerParser(std::make_unique<QeBandsParser>());
+  registerParser(std::make_unique<QeDosParser>());
+  registerParser(std::make_unique<QePhononParser>());
+  registerParser(std::make_unique<XsfVolumetricReader>());
+  registerParser(std::make_unique<DmolOutputParser>());
+  registerParser(std::make_unique<DmolDosParser>());
+  registerParser(std::make_unique<DmolBandParser>());
+  registerParser(std::make_unique<DmolGrdReader>());
   registerParser(std::make_unique<VasprunParser>());
   registerParser(std::make_unique<VaspOutcarParser>());
   registerParser(std::make_unique<VaspOszicarParser>());
