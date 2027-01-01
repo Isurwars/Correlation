@@ -1,24 +1,24 @@
-# Correlation v4.0.0 API Stability & Compatibility Contract
+# Correlation v5.2.1 API Stability & Compatibility Contract
 
-*Last Updated: September 2026*  
-*Version: 4.0.0*  
-*Status: **FROZEN***
+*Last Updated: December 2026*  
+*Version: 5.2.1*  
+*Status: **ACTIVE (5.x Lifecycle)***
 
 ---
 
 ## 1. Executive Summary & Semantic Versioning Commitment
 
-`Correlation` v4.0.0 formalizes a strict **Public API Freeze** governed by **Semantic Versioning 2.0.0**. Starting with v4.0.0, the public C++, Python, and WebAssembly interfaces are guaranteed backwards-compatible across all subsequent `v4.x.y` releases.
+`Correlation` v5.x maintains a strict **Public API Contract** governed by **Semantic Versioning 2.0.0**. Public C++, Python, and WebAssembly interfaces remain backwards-compatible across all `v5.x.y` releases.
 
 ### 1.1 SemVer 2.0.0 Rules
-- **Patch Releases (`v4.0.x`)**: Bug fixes, performance optimizations, documentation updates, and compiler warnings resolution. Zero API additions or behavioral alterations.
-- **Minor Releases (`v4.x.0`)**: Backwards-compatible feature additions (new calculators, supplementary reader formats). Existing interfaces remain immutable.
-- **Major Releases (`v5.0.0`)**: Breaking architectural changes (e.g. AoS to SoA memory restructuring for `Cell`). Prohibited within the 4.x lifecycle.
+- **Patch Releases (`v5.2.x`)**: Bug fixes, security/parser hardening, performance optimizations, documentation updates, and compiler/linter warning resolution. Zero breaking API changes.
+- **Minor Releases (`v5.x.0`)**: Backwards-compatible feature additions (new calculators, modifiers, deck generators, reader/parser formats). Existing interfaces remain stable.
+- **Major Releases (`v6.0.0`)**: Breaking architectural changes (e.g. `Cell` AoS-to-SoA restructuring). Prohibited within the 5.x lifecycle.
 
 ### 1.2 Deprecation & Migration Policy
-1. No public class, struct, function, method, or binding will be deleted or altered incompatibly within the `4.x` lifecycle.
+1. No public class, struct, function, method, or binding will be deleted or altered incompatibly within the `5.x` lifecycle.
 2. If an API is superseded, it will be marked `[[deprecated("...")]]` in C++ and `warnings.warn(..., DeprecationWarning)` in Python.
-3. Deprecated APIs will continue functioning until the `5.0.0` major release.
+3. Deprecated APIs will continue functioning until the `6.0.0` major release.
 
 ---
 

@@ -104,6 +104,63 @@ TEST(DistanceCalculatorTests, DistanceAcrossPeriodicBoundary) {
   EXPECT_TRUE(out_graph.areConnected(AtomIndex{1}, AtomIndex{0}));
 }
 
+TEST(DistanceCalculatorTests, EmptyCellProducesNoDistances) {
+  const Cell empty_cell(
+      {static_cast<real_t>(10.0), static_cast<real_t>(0.0), static_cast<real_t>(0.0)},
+      {static_cast<real_t>(0.0), static_cast<real_t>(10.0), static_cast<real_t>(0.0)},
+      {static_cast<real_t>(0.0), static_cast<real_t>(0.0), static_cast<real_t>(10.0)});
+
+  const BondCutoffMatrix bond_cutoffs;
+  RawHistogramTensor out_histograms;
+  NeighborGraph out_graph(0);
+  const DistanceCalculationConfig config{
+      .r_max = static_cast<real_t>(5.0),
+      .r_bin_width = static_cast<real_t>(0.1),
+      .num_bins = 50,
+  };
+
+  EXPECT_NO_THROW(DistanceCalculator::compute(empty_cell, static_cast<real_t>(25.0), bond_cutoffs,
+                                              true, out_graph, &out_histograms, config));
+  EXPECT_TRUE(out_histograms.empty());
+  EXPECT_EQ(out_graph.nodeCount(), 0U);
+}
+
+TEST(DistanceCalculatorTests, TriclinicPeriodicBoundaryCrossing) {
+  Cell triclinic_cell({static_cast<real_t>(10.0), static_cast<real_t>(10.0),
+                       static_cast<real_t>(10.0), static_cast<real_t>(60.0),
+                       static_cast<real_t>(60.0), static_cast<real_t>(60.0)});
+
+  const auto pos_zero = triclinic_cell.latticeVectors() *
+                        correlation::math::Vector3<real_t>(static_cast<real_t>(0.05),
+                                                           static_cast<real_t>(0.05),
+                                                           static_cast<real_t>(0.05));
+  const auto pos_one = triclinic_cell.latticeVectors() *
+                       correlation::math::Vector3<real_t>(static_cast<real_t>(0.95),
+                                                          static_cast<real_t>(0.05),
+                                                          static_cast<real_t>(0.05));
+  triclinic_cell.addAtom("Si", pos_zero);
+  triclinic_cell.addAtom("Si", pos_one);
+
+  const auto cutoff_sq = static_cast<real_t>(4.0);
+  const BondCutoffMatrix bond_cutoffs = {
+      {{.min_sq = static_cast<real_t>(0.25), .max_sq = static_cast<real_t>(4.0)}}};
+  RawHistogramTensor out_histograms;
+  NeighborGraph out_graph(2);
+  const DistanceCalculationConfig config{
+      .r_max = static_cast<real_t>(2.0),
+      .r_bin_width = static_cast<real_t>(0.02),
+      .num_bins = 100,
+  };
+
+  DistanceCalculator::compute(triclinic_cell, cutoff_sq, bond_cutoffs, true, out_graph,
+                              &out_histograms, config);
+
+  EXPECT_TRUE(out_graph.areConnected(AtomIndex{0}, AtomIndex{1}));
+  const auto &neighbors = out_graph.getNeighbors(0);
+  ASSERT_EQ(neighbors.size(), 1U);
+  EXPECT_NEAR(neighbors[0].distance, 1.0, correlation::is_single_precision ? 1e-4 : 1e-9);
+}
+
 TEST(DistanceCalculatorTests, SingleAtomProducesNoDistances) {
   Cell cell({10.0, 0.0, 0.0}, {0.0, 10.0, 0.0}, {0.0, 0.0, 10.0});
   cell.addAtom("Ar", {5.0, 5.0, 5.0});
