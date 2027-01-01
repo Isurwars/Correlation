@@ -7,6 +7,9 @@
  */
 
 #include "app/services/HubCalculationService.hpp"
+#include "decks/DftDeckDispatcher.hpp"
+#include "decks/DftPreflightValidator.hpp"
+#include "decks/DftTaskSpec.hpp"
 #include "analysis/thermo/EosWorkflow.hpp"
 #include "analysis/thermo/ThermoAnalyzer.hpp"
 #include "calculators/electronic/BandGapCalculator.hpp"
@@ -41,6 +44,8 @@ namespace {
     return "VASP";
   case results::CodeOrigin::QuantumEspresso:
     return "Quantum ESPRESSO";
+  case results::CodeOrigin::DMol3:
+    return "DMol3";
   case results::CodeOrigin::CP2K:
     return "CP2K";
   case results::CodeOrigin::MLIP:
@@ -164,23 +169,6 @@ resolveAtomicMasses(const std::optional<core::Trajectory> &trajectory, std::size
   return out;
 }
 
-[[nodiscard]] decks::CastepPreset mapCastepPreset(int preset_index) noexcept {
-  switch (preset_index) {
-  case 1:
-    return decks::CastepPreset::GeometryOptimization;
-  case 2:
-    return decks::CastepPreset::BandStructure;
-  case 3:
-    return decks::CastepPreset::Dos;
-  case 4:
-    return decks::CastepPreset::Phonon;
-  case 5:
-    return decks::CastepPreset::AIMD;
-  default:
-    return decks::CastepPreset::SinglePoint;
-  }
-}
-
 [[nodiscard]] decks::LammpsPreset mapLammpsPreset(int preset_index) noexcept {
   switch (preset_index) {
   case 1:
@@ -194,21 +182,67 @@ resolveAtomicMasses(const std::optional<core::Trajectory> &trajectory, std::size
   }
 }
 
-[[nodiscard]] decks::VaspPreset mapVaspPreset(int preset_index) noexcept {
-  switch (preset_index) {
-  case 1:
-    return decks::VaspPreset::Relax;
-  case 2:
-    return decks::VaspPreset::BandStructure;
-  case 3:
-    return decks::VaspPreset::Dos;
-  case 4:
-    return decks::VaspPreset::Phonon;
-  case 5:
-    return decks::VaspPreset::AIMD;
-  default:
-    return decks::VaspPreset::Static;
+[[nodiscard]] decks::DftTaskSpec toDftTaskSpec(const HubDeckRequest &request) {
+  decks::DftTaskSpec spec{};
+  if (request.code_index == 0) {
+    spec.code = decks::DftCode::CASTEP;
+  } else if (request.code_index == 2) {
+    spec.code = decks::DftCode::VASP;
+  } else if (request.code_index == 3) {
+    spec.code = decks::DftCode::QuantumEspresso;
+  } else {
+    spec.code = decks::DftCode::DMol3;
   }
+  switch (request.preset_index) {
+  case 1:
+    spec.task = decks::DftTaskType::Relax;
+    break;
+  case 2:
+    spec.task = decks::DftTaskType::BandStructure;
+    break;
+  case 3:
+    spec.task = decks::DftTaskType::Dos;
+    break;
+  case 4:
+    spec.task = decks::DftTaskType::Phonon;
+    break;
+  case 5:
+    spec.task = decks::DftTaskType::AIMD;
+    break;
+  default:
+    spec.task = decks::DftTaskType::SinglePoint;
+    break;
+  }
+  if (request.xc_index == 1) {
+    spec.xc = decks::XcFunctional::PBEsol;
+  } else if (request.xc_index == 2) {
+    spec.xc = decks::XcFunctional::SCAN;
+  } else if (request.xc_index == 3) {
+    spec.xc = decks::XcFunctional::HSE06;
+  }
+  if (request.disp_index == 1) {
+    spec.dispersion = decks::DispersionCorrection::D3BJ;
+  } else if (request.disp_index == 2) {
+    spec.dispersion = decks::DispersionCorrection::TS;
+  }
+  spec.spin = request.spin_polarized ? decks::SpinMode::Collinear : decks::SpinMode::NonPolarized;
+  spec.seed_name = request.seed_name.empty() ? "run" : request.seed_name;
+  spec.cutoff_energy_ev = request.cutoff_energy_ev;
+  spec.kpoint_spacing_inv_a = request.kpoint_mp_spacing;
+  spec.md_temperature_k = request.temperature_k;
+  return spec;
+}
+
+[[nodiscard]] std::expected<decks::InputDeck, std::string>
+buildRequestedDeck(const core::Cell &cell, const HubDeckRequest &request) {
+  if (request.code_index == 1) {
+    decks::LammpsDeckSpec spec;
+    spec.seed_name = request.seed_name.empty() ? "run" : request.seed_name;
+    spec.preset = mapLammpsPreset(request.preset_index);
+    spec.temperature_k = request.temperature_k;
+    return decks::LammpsDeckGenerator::generate(cell, spec);
+  }
+  return decks::DftDeckDispatcher::generate(cell, toDftTaskSpec(request));
 }
 
 } // namespace
@@ -289,6 +323,44 @@ HubCalculationService::summarizeSymmetry(const core::Cell &cell) {
          crystalSystemToString(sym->crystal_system);
 }
 
+std::expected<HubDeckPreview, std::string>
+HubCalculationService::previewDeck(const core::Cell &cell, const HubDeckRequest &request) {
+  if (cell.isEmpty()) {
+    return std::unexpected("Load a structure first to validate and preview a deck.");
+  }
+  HubDeckPreview preview{};
+  if (request.code_index != 1) {
+    const auto spec = toDftTaskSpec(request);
+    const auto report = decks::DftPreflightValidator::validate(cell, spec);
+    if (report.hasErrors()) {
+      preview.preflight_summary = "Error: " + report.diagnostics.front().message;
+      return preview;
+    }
+    preview.preflight_summary = report.hasWarnings()
+                                    ? ("OK with warning: " + report.diagnostics.front().message)
+                                    : "OK (0 errors, 0 warnings)";
+  } else {
+    preview.preflight_summary = "LAMMPS deck ready";
+  }
+
+  const auto deck_res = buildRequestedDeck(cell, request);
+  if (!deck_res.has_value()) {
+    return std::unexpected(deck_res.error());
+  }
+  if (!deck_res->files.empty()) {
+    const auto &[fname, body] = *deck_res->files.begin();
+    std::istringstream stream(body);
+    std::ostringstream snippet;
+    snippet << "# " << fname << " (" << deck_res->files.size() << " files)\n";
+    std::string line;
+    for (int count = 0; count < 16 && std::getline(stream, line); ++count) {
+      snippet << line << '\n';
+    }
+    preview.preview_text = snippet.str();
+  }
+  return preview;
+}
+
 std::expected<std::string, std::string>
 HubCalculationService::generateDeck(const core::Cell &cell, const HubDeckRequest &request,
                                     const std::filesystem::path &output_dir) {
@@ -299,30 +371,7 @@ HubCalculationService::generateDeck(const core::Cell &cell, const HubDeckRequest
     return std::unexpected("HubCalculationService: output directory is empty.");
   }
 
-  std::expected<decks::InputDeck, std::string> deck_res;
-  if (request.code_index == 0) {
-    decks::CastepDeckSpec spec;
-    spec.seed_name = request.seed_name.empty() ? "run" : request.seed_name;
-    spec.preset = mapCastepPreset(request.preset_index);
-    spec.cutoff_energy_ev = request.cutoff_energy_ev;
-    spec.kpoint_mp_spacing = request.kpoint_mp_spacing;
-    spec.md_temperature_k = request.temperature_k;
-    deck_res = decks::CastepDeckGenerator::generate(cell, spec);
-  } else if (request.code_index == 2) {
-    decks::VaspDeckSpec spec;
-    spec.preset = mapVaspPreset(request.preset_index);
-    spec.encut_ev = request.cutoff_energy_ev;
-    spec.kpoint_spacing = request.kpoint_mp_spacing;
-    spec.md_temperature_k = request.temperature_k;
-    deck_res = decks::VaspDeckGenerator::generate(cell, spec);
-  } else {
-    decks::LammpsDeckSpec spec;
-    spec.seed_name = request.seed_name.empty() ? "run" : request.seed_name;
-    spec.preset = mapLammpsPreset(request.preset_index);
-    spec.temperature_k = request.temperature_k;
-    deck_res = decks::LammpsDeckGenerator::generate(cell, spec);
-  }
-
+  const auto deck_res = buildRequestedDeck(cell, request);
   if (!deck_res.has_value()) {
     return std::unexpected(deck_res.error());
   }

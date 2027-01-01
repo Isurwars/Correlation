@@ -10,6 +10,8 @@
 
 #include "app/services/HubCalculationService.hpp"
 #include "app/services/TrajectoryLoader.hpp"
+#include "builders/StructureEditStack.hpp"
+#include "workflows/WorkflowDag.hpp"
 
 #include <atomic>
 #include <condition_variable>
@@ -48,8 +50,23 @@ public:
   /// @brief Runs spglib symmetry analysis on the currently loaded Cell.
   void handleAnalyzeSymmetry();
 
-  /// @brief Prompts for an output folder and generates a CASTEP/LAMMPS input deck.
+  /// @brief Runs parametric structure builder (Supercell / Slab / Vacancy) via StructureEditStack.
+  void handleRunBuilder();
+  void handleUndoEdit();
+  void handleRedoEdit();
+
+  /// @brief Runs live pre-flight validation and preview of the configured input deck.
+  void handlePreviewDeck();
+
+  /// @brief Prompts for an output folder and generates a 4-code DFT / LAMMPS input deck.
   void handleGenerateDeck();
+
+  /// @brief Flowchart DAG canvas interactions.
+  void handleFlowchartLoadTemplate(int template_index);
+  void handleFlowchartAddStage(int task_index);
+  void handleFlowchartMoveNode(int index, float pos_x, float pos_y);
+  void handleFlowchartGenerate();
+  void handleFlowchartAggregate();
 
   /// @brief Prompts for a strain-series directory and fits an EOS on a worker thread.
   void handleFitEos();
@@ -63,11 +80,14 @@ public:
 private:
   void workerLoop();
   void enqueueTask(std::function<void()> task);
+  void syncFlowchartToUi();
   void applySummaryToUi(const HubProjectSummary &summary);
   void setStatusMessage(const std::string &message);
 
   ::AppWindow &window_;
   TrajectoryLoader &loader_;
+  std::unique_ptr<builders::StructureEditStack> edit_stack_;
+  workflows::WorkflowDag active_dag_;
   std::shared_ptr<std::atomic<bool>> alive_;
   std::atomic<std::uint64_t> request_gen_{0U};
   std::mutex queue_mutex_;

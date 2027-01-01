@@ -1,0 +1,270 @@
+// Correlation - Liquid and Amorphous Solid Analysis Tool
+// Copyright © 2013-2026 Isaías Rodríguez (isurwars@gmail.com)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
+
+import {
+    Chip,
+    FilledButton,
+    MaterialPalette,
+    MaterialStyleMetrics,
+    MaterialTypography,
+    MaterialText,
+    OutlinedCard,
+} from "../../material/material.slint";
+import { ValidatedField } from "../common/ValidatedField.slint";
+
+/// 4-Code DFT + LAMMPS Input Deck Wizard with Pre-Flight validation & Live Preview (Decks Tab).
+export component DeckWizardCard inherits OutlinedCard {
+    in-out property <int> deck_code_index: 0;
+    in-out property <int> deck_preset_index: 0;
+    in-out property <int> deck_xc_index: 0;
+    in-out property <int> deck_disp_index: 0;
+    in-out property <bool> deck_spin_polarized: false;
+    in-out property <string> deck_seed_name: "run";
+    in-out property <string> deck_cutoff_ev: "520.0";
+    in-out property <string> deck_kspacing: "0.04";
+    in-out property <string> deck_temp_k: "300.0";
+    in property <string> preflight_summary: "Ready";
+    in property <string> preview_text: "";
+    in property <string> deck_status: "Ready";
+    in property <bool> is_loading: false;
+
+    callback preview_deck();
+    callback generate_deck();
+
+    VerticalLayout {
+        padding: MaterialStyleMetrics.padding_10;
+        spacing: MaterialStyleMetrics.spacing_8;
+
+        MaterialText {
+            text: "DFT Input Deck Wizard";
+            style: MaterialTypography.title_small;
+            color: MaterialPalette.on_surface;
+        }
+
+        // Row 1: 4 DFT codes
+        HorizontalLayout {
+            spacing: MaterialStyleMetrics.spacing_4;
+
+            Chip {
+                horizontal-stretch: 1;
+                chip_height: 28px;
+                label: "CASTEP";
+                selected: root.deck_code_index == 0;
+                clicked => { root.deck_code_index = 0; }
+            }
+
+            Chip {
+                horizontal-stretch: 1;
+                chip_height: 28px;
+                label: "VASP";
+                selected: root.deck_code_index == 2;
+                clicked => { root.deck_code_index = 2; }
+            }
+
+            Chip {
+                horizontal-stretch: 1;
+                chip_height: 28px;
+                label: "QE";
+                selected: root.deck_code_index == 3;
+                clicked => { root.deck_code_index = 3; }
+            }
+
+            Chip {
+                horizontal-stretch: 1;
+                chip_height: 28px;
+                label: "DMol3";
+                selected: root.deck_code_index == 4;
+                clicked => { root.deck_code_index = 4; }
+            }
+        }
+
+        // Row 2: Task presets
+        HorizontalLayout {
+            spacing: MaterialStyleMetrics.spacing_4;
+
+            Chip {
+                horizontal-stretch: 1;
+                chip_height: 26px;
+                label: "Static";
+                selected: root.deck_preset_index == 0;
+                clicked => { root.deck_preset_index = 0; }
+            }
+
+            Chip {
+                horizontal-stretch: 1;
+                chip_height: 26px;
+                label: "Relax";
+                selected: root.deck_preset_index == 1;
+                clicked => { root.deck_preset_index = 1; }
+            }
+
+            Chip {
+                horizontal-stretch: 1;
+                chip_height: 26px;
+                label: "Bands";
+                selected: root.deck_preset_index == 2;
+                clicked => { root.deck_preset_index = 2; }
+            }
+
+            Chip {
+                horizontal-stretch: 1;
+                chip_height: 26px;
+                label: "DOS";
+                selected: root.deck_preset_index == 3;
+                clicked => { root.deck_preset_index = 3; }
+            }
+        }
+
+        // Row 3: XC & Dispersion & Spin
+        HorizontalLayout {
+            spacing: MaterialStyleMetrics.spacing_4;
+
+            Chip {
+                horizontal-stretch: 1;
+                chip_height: 26px;
+                label: "PBE";
+                selected: root.deck_xc_index == 0;
+                clicked => { root.deck_xc_index = 0; }
+            }
+
+            Chip {
+                horizontal-stretch: 1;
+                chip_height: 26px;
+                label: "SCAN";
+                selected: root.deck_xc_index == 2;
+                clicked => { root.deck_xc_index = 2; }
+            }
+
+            Chip {
+                horizontal-stretch: 1;
+                chip_height: 26px;
+                label: "HSE06";
+                selected: root.deck_xc_index == 3;
+                clicked => { root.deck_xc_index = 3; }
+            }
+
+            Chip {
+                horizontal-stretch: 1;
+                chip_height: 26px;
+                label: root.deck_spin_polarized ? "Spin ON" : "Spin OFF";
+                selected: root.deck_spin_polarized;
+                clicked => { root.deck_spin_polarized = !root.deck_spin_polarized; }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: MaterialStyleMetrics.spacing_4;
+
+            Chip {
+                horizontal-stretch: 1;
+                chip_height: 26px;
+                label: "No vdW";
+                selected: root.deck_disp_index == 0;
+                clicked => { root.deck_disp_index = 0; }
+            }
+
+            Chip {
+                horizontal-stretch: 1;
+                chip_height: 26px;
+                label: "D3-BJ";
+                selected: root.deck_disp_index == 1;
+                clicked => { root.deck_disp_index = 1; }
+            }
+
+            Chip {
+                horizontal-stretch: 1;
+                chip_height: 26px;
+                label: "TS";
+                selected: root.deck_disp_index == 2;
+                clicked => { root.deck_disp_index = 2; }
+            }
+
+            Chip {
+                horizontal-stretch: 1;
+                chip_height: 26px;
+                label: "LAMMPS";
+                selected: root.deck_code_index == 1;
+                clicked => { root.deck_code_index = 1; }
+            }
+        }
+
+        ValidatedField {
+            label: "Seed Name";
+            text <=> root.deck_seed_name;
+            stepper: false;
+        }
+
+        if root.deck_code_index != 1 && root.deck_code_index != 4: ValidatedField {
+            label: "Cutoff (eV)";
+            text <=> root.deck_cutoff_ev;
+            stepper: true;
+            step: 50.0;
+            minimum: 100.0;
+            maximum: 2000.0;
+            decimals: 1;
+        }
+
+        if root.deck_code_index != 1: ValidatedField {
+            label: "k-Spacing (1/A)";
+            text <=> root.deck_kspacing;
+            stepper: true;
+            step: 0.01;
+            minimum: 0.005;
+            maximum: 0.5;
+            decimals: 3;
+        }
+
+        HorizontalLayout {
+            spacing: MaterialStyleMetrics.spacing_6;
+
+            FilledButton {
+                text: "Validate & Preview";
+                enabled: !root.is_loading;
+                horizontal-stretch: 1;
+                clicked => { root.preview_deck(); }
+            }
+
+            FilledButton {
+                text: "Export Deck";
+                enabled: !root.is_loading;
+                horizontal-stretch: 1;
+                clicked => { root.generate_deck(); }
+            }
+        }
+
+        MaterialText {
+            text: "Pre-flight: " + root.preflight_summary;
+            style: MaterialTypography.body_small;
+            color: MaterialPalette.on_surface_variant;
+            wrap: word-wrap;
+        }
+
+        if root.preview_text != "": Rectangle {
+            background: MaterialPalette.surface_container_lowest;
+            border-radius: MaterialStyleMetrics.border_radius_8;
+            border-width: 1px;
+            border-color: MaterialPalette.outline_variant;
+            min-height: preview_box.preferred-height;
+
+            preview_box := VerticalLayout {
+                padding: MaterialStyleMetrics.padding_8;
+
+                MaterialText {
+                    text: root.preview_text;
+                    style: MaterialTypography.body_small;
+                    color: MaterialPalette.on_surface;
+                    wrap: word-wrap;
+                }
+            }
+        }
+
+        MaterialText {
+            text: root.deck_status;
+            style: MaterialTypography.body_small;
+            color: MaterialPalette.on_surface_variant;
+            wrap: word-wrap;
+        }
+    }
+}

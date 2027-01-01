@@ -44,12 +44,23 @@ struct HubProjectSummary {
  * @brief Parameters for generating an input deck from the Hub Deck Wizard.
  */
 struct HubDeckRequest {
-  int code_index{0};   ///< 0 = CASTEP, 1 = LAMMPS.
+  int code_index{0};   ///< 0 = CASTEP, 1 = LAMMPS, 2 = VASP, 3 = QE, 4 = DMol3.
   int preset_index{0}; ///< Preset index within the selected code.
+  int xc_index{0};     ///< 0 = PBE, 1 = PBEsol, 2 = SCAN, 3 = HSE06.
+  int disp_index{0};   ///< 0 = None, 1 = D3-BJ, 2 = TS.
+  bool spin_polarized{false};
   std::string seed_name{"run"};
-  double cutoff_energy_ev{500.0};
+  double cutoff_energy_ev{520.0};
   double kpoint_mp_spacing{0.04};
   double temperature_k{300.0};
+};
+
+/**
+ * @brief Live pre-flight validation and snippet preview of a generated deck.
+ */
+struct HubDeckPreview {
+  std::string preflight_summary;
+  std::string preview_text;
 };
 
 /**
@@ -88,6 +99,9 @@ public:
    * @param[in] output_dir Target directory where deck files are written.
    * @return Summary status message or an error string.
    */
+  [[nodiscard]] static std::expected<HubDeckPreview, std::string>
+  previewDeck(const core::Cell &cell, const HubDeckRequest &request);
+
   [[nodiscard]] static std::expected<std::string, std::string>
   generateDeck(const core::Cell &cell, const HubDeckRequest &request,
                const std::filesystem::path &output_dir);

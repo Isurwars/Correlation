@@ -469,22 +469,49 @@ export component SidePanelHost inherits Vertical {
             export_best_cell => { RMCState.rmc_export_best_cell(); }
         }
 
-        // Panel 8: Calculation Hub
+        // Panel 8: Unified Calculation Hub (Build | Decks | Flowchart | Results)
         panel_hub := HubPanel {
             width: 100%;
             height: 100%;
             visible: root.active_panel == 8;
+            active_tab <=> HubState.active_tab;
             status: HubState.status;
+
+            builder_kind_index <=> HubState.builder_kind_index;
+            builder_param_a <=> HubState.builder_param_a;
+            builder_param_b <=> HubState.builder_param_b;
+            builder_param_c <=> HubState.builder_param_c;
+            builder_status: HubState.builder_status;
+
             deck_code_index <=> HubState.deck_code_index;
             deck_preset_index <=> HubState.deck_preset_index;
+            deck_xc_index <=> HubState.deck_xc_index;
+            deck_disp_index <=> HubState.deck_disp_index;
+            deck_spin_polarized <=> HubState.deck_spin_polarized;
             deck_seed_name <=> HubState.deck_seed_name;
             deck_cutoff_ev <=> HubState.deck_cutoff_ev;
             deck_kspacing <=> HubState.deck_kspacing;
             deck_temp_k <=> HubState.deck_temp_k;
+            deck_preflight_summary: HubState.deck_preflight_summary;
+            deck_preview_text: HubState.deck_preview_text;
+
+            flowchart_nodes: HubState.flowchart_nodes;
+            flowchart_selected_index <=> HubState.flowchart_selected_index;
+            flowchart_scheduler_index <=> HubState.flowchart_scheduler_index;
+            flowchart_status: HubState.flowchart_status;
 
             open_calculation => { HubState.hub_open_calculation(); }
             analyze_symmetry => { HubState.hub_analyze_symmetry(); }
+            run_builder => { HubState.hub_run_builder(); }
+            undo_edit => { HubState.hub_undo_edit(); }
+            redo_edit => { HubState.hub_redo_edit(); }
+            preview_deck => { HubState.hub_preview_deck(); }
             generate_deck => { HubState.hub_generate_deck(); }
+            flowchart_load_template(tpl) => { HubState.hub_flowchart_load_template(tpl); }
+            flowchart_add_stage(kind) => { HubState.hub_flowchart_add_stage(kind); }
+            flowchart_move_node(idx, pos_x, pos_y) => { HubState.hub_flowchart_move_node(idx, pos_x, pos_y); }
+            flowchart_generate => { HubState.hub_flowchart_generate(); }
+            flowchart_aggregate => { HubState.hub_flowchart_aggregate(); }
             fit_eos => { HubState.hub_fit_eos(); }
             compute_work_function => { HubState.hub_compute_work_function(); }
             clear_project => { HubState.hub_clear(); }

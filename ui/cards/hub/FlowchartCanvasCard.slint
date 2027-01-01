@@ -1,0 +1,184 @@
+// Correlation - Liquid and Amorphous Solid Analysis Tool
+// Copyright © 2013-2026 Isaías Rodríguez (isurwars@gmail.com)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
+
+import {
+    Chip,
+    FilledButton,
+    MaterialPalette,
+    MaterialStyleMetrics,
+    MaterialTypography,
+    MaterialText,
+    OutlinedCard,
+} from "../../material/material.slint";
+
+/// Visual node item rendered on the interactive Flowchart canvas.
+export struct FlowchartNodeItem {
+    id: string,
+    label: string,
+    code: string,
+    task: string,
+    pos_x: length,
+    pos_y: length,
+    status_tag: string,
+}
+
+/// Interactive MedeA-style Workflow Flowchart Editor card (Flowchart Tab).
+export component FlowchartCanvasCard inherits OutlinedCard {
+    in property <[FlowchartNodeItem]> nodes: [];
+    in-out property <int> selected_index: -1;
+    in-out property <int> scheduler_index: 0;
+    in property <string> flowchart_status: "Template ready";
+    in property <bool> is_loading: false;
+
+    callback load_template(int);
+    callback add_stage(int);
+    callback move_node(int, length, length);
+    callback generate_workflow();
+    callback aggregate_workflow();
+
+    VerticalLayout {
+        padding: MaterialStyleMetrics.padding_10;
+        spacing: MaterialStyleMetrics.spacing_8;
+
+        MaterialText {
+            text: "Workflow Flowchart (DAG)";
+            style: MaterialTypography.title_small;
+            color: MaterialPalette.on_surface;
+        }
+
+        HorizontalLayout {
+            spacing: MaterialStyleMetrics.spacing_4;
+
+            Chip {
+                horizontal-stretch: 1;
+                chip_height: 26px;
+                label: "Slurm";
+                selected: root.scheduler_index == 0;
+                clicked => { root.scheduler_index = 0; }
+            }
+
+            Chip {
+                horizontal-stretch: 1;
+                chip_height: 26px;
+                label: "PBS";
+                selected: root.scheduler_index == 1;
+                clicked => { root.scheduler_index = 1; }
+            }
+
+            Chip {
+                horizontal-stretch: 1;
+                chip_height: 26px;
+                label: "SGE";
+                selected: root.scheduler_index == 2;
+                clicked => { root.scheduler_index = 2; }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: MaterialStyleMetrics.spacing_4;
+
+            FilledButton {
+                text: "Relax->Bands+DOS";
+                horizontal-stretch: 1;
+                clicked => { root.load_template(0); }
+            }
+
+            FilledButton {
+                text: "+ Phonon";
+                clicked => { root.add_stage(5); }
+            }
+        }
+
+        // Interactive draggable node canvas
+        Rectangle {
+            height: 260px;
+            background: MaterialPalette.surface_container_lowest;
+            border-radius: MaterialStyleMetrics.border_radius_8;
+            border-width: 1px;
+            border-color: MaterialPalette.outline_variant;
+            clip: true;
+
+            for node[idx] in root.nodes: Rectangle {
+                x: node.pos_x;
+                y: node.pos_y;
+                width: 126px;
+                height: 54px;
+                background: idx == root.selected_index
+                    ? MaterialPalette.primary_container
+                    : MaterialPalette.surface_container_high;
+                border-radius: MaterialStyleMetrics.border_radius_8;
+                border-width: idx == root.selected_index ? 2px : 1px;
+                border-color: idx == root.selected_index
+                    ? MaterialPalette.primary
+                    : MaterialPalette.outline;
+
+                TouchArea {
+                    property <length> drag_start_x;
+                    property <length> drag_start_y;
+
+                    pointer-event(ev) => {
+                        if (ev.kind == PointerEventKind.down) {
+                            root.selected_index = idx;
+                            self.drag_start_x = self.mouse-x;
+                            self.drag_start_y = self.mouse-y;
+                        }
+                    }
+
+                    moved => {
+                        if (self.pressed) {
+                            root.move_node(
+                                idx,
+                                max(4px, min(node.pos_x + (self.mouse-x - self.drag_start_x), 180px)),
+                                max(4px, min(node.pos_y + (self.mouse-y - self.drag_start_y), 200px)),
+                            );
+                        }
+                    }
+                }
+
+                VerticalLayout {
+                    padding: MaterialStyleMetrics.padding_6;
+                    spacing: 2px;
+
+                    MaterialText {
+                        text: node.label;
+                        style: MaterialTypography.label_small;
+                        color: MaterialPalette.on_surface;
+                    }
+
+                    MaterialText {
+                        text: node.code + " · " + node.status_tag;
+                        style: MaterialTypography.body_small;
+                        color: MaterialPalette.on_surface_variant;
+                    }
+                }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: MaterialStyleMetrics.spacing_6;
+
+            FilledButton {
+                text: "Export Tree";
+                enabled: !root.is_loading;
+                horizontal-stretch: 1;
+                clicked => { root.generate_workflow(); }
+            }
+
+            FilledButton {
+                text: "Scan Results";
+                enabled: !root.is_loading;
+                horizontal-stretch: 1;
+                clicked => { root.aggregate_workflow(); }
+            }
+        }
+
+        MaterialText {
+            text: root.flowchart_status;
+            style: MaterialTypography.body_small;
+            color: MaterialPalette.on_surface_variant;
+            wrap: word-wrap;
+        }
+    }
+}

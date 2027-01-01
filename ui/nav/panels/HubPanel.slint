@@ -15,7 +15,9 @@ import {
     Vertical,
 } from "../../material/material.slint";
 import { HubStatusState } from "../../Types.slint";
-import { ValidatedField } from "../../cards/common/ValidatedField.slint";
+import { BuilderStudioCard } from "../../cards/hub/BuilderStudioCard.slint";
+import { DeckWizardCard } from "../../cards/hub/DeckWizardCard.slint";
+import { FlowchartCanvasCard, FlowchartNodeItem } from "../../cards/hub/FlowchartCanvasCard.slint";
 import { DosCard } from "../../cards/hub/DosCard.slint";
 import { FatBandCard } from "../../cards/hub/FatBandCard.slint";
 import { EosCard } from "../../cards/hub/EosCard.slint";
@@ -46,22 +48,92 @@ component HubMetricRow inherits HorizontalLayout {
     }
 }
 
-/// Panel 8: Calculation Hub (Project view, Electronic/Phonon/Thermo dashboards, Symmetry, Deck Wizard).
+/// Panel 8: Unified Calculation Hub (Build | Decks | Flowchart | Results).
 export component HubPanel inherits Vertical {
+    in-out property <int> active_tab: 3;
     in property <HubStatusState> status;
+
+    // Build Tab
+    in-out property <int> builder_kind_index: 0;
+    in-out property <string> builder_param_a: "2";
+    in-out property <string> builder_param_b: "2";
+    in-out property <string> builder_param_c: "2";
+    in property <string> builder_status: "Ready";
+
+    // Decks Tab
     in-out property <int> deck_code_index: 0;
     in-out property <int> deck_preset_index: 0;
+    in-out property <int> deck_xc_index: 0;
+    in-out property <int> deck_disp_index: 0;
+    in-out property <bool> deck_spin_polarized: false;
     in-out property <string> deck_seed_name: "run";
-    in-out property <string> deck_cutoff_ev: "500.0";
+    in-out property <string> deck_cutoff_ev: "520.0";
     in-out property <string> deck_kspacing: "0.04";
     in-out property <string> deck_temp_k: "300.0";
+    in property <string> deck_preflight_summary: "Ready";
+    in property <string> deck_preview_text: "";
+
+    // Flowchart Tab
+    in property <[FlowchartNodeItem]> flowchart_nodes: [];
+    in-out property <int> flowchart_selected_index: -1;
+    in-out property <int> flowchart_scheduler_index: 0;
+    in property <string> flowchart_status: "Ready";
 
     callback open_calculation();
     callback analyze_symmetry();
+    callback run_builder();
+    callback undo_edit();
+    callback redo_edit();
+    callback preview_deck();
     callback generate_deck();
+    callback flowchart_load_template(int);
+    callback flowchart_add_stage(int);
+    callback flowchart_move_node(int, length, length);
+    callback flowchart_generate();
+    callback flowchart_aggregate();
     callback fit_eos();
     callback compute_work_function();
     callback clear_project();
+
+    // Top 4-tab switcher
+    HorizontalLayout {
+        padding-left: MaterialStyleMetrics.padding_8;
+        padding-right: MaterialStyleMetrics.padding_8;
+        padding-top: MaterialStyleMetrics.padding_8;
+        spacing: MaterialStyleMetrics.spacing_4;
+
+        Chip {
+            horizontal-stretch: 1;
+            chip_height: 28px;
+            label: "Build";
+            selected: root.active_tab == 0;
+            clicked => { root.active_tab = 0; }
+        }
+
+        Chip {
+            horizontal-stretch: 1;
+            chip_height: 28px;
+            label: "Decks";
+            selected: root.active_tab == 1;
+            clicked => { root.active_tab = 1; }
+        }
+
+        Chip {
+            horizontal-stretch: 1;
+            chip_height: 28px;
+            label: "Flow";
+            selected: root.active_tab == 2;
+            clicked => { root.active_tab = 2; }
+        }
+
+        Chip {
+            horizontal-stretch: 1;
+            chip_height: 28px;
+            label: "Results";
+            selected: root.active_tab == 3;
+            clicked => { root.active_tab = 3; }
+        }
+    }
 
     ScrollView {
         content_height: hub_content.preferred-height;
@@ -70,286 +142,147 @@ export component HubPanel inherits Vertical {
             padding: MaterialStyleMetrics.padding_8;
             spacing: MaterialStyleMetrics.spacing_8;
 
-            // 1. Project & Convergence Dashboard
-            OutlinedCard {
-                VerticalLayout {
-                    padding: MaterialStyleMetrics.padding_10;
-                    spacing: MaterialStyleMetrics.spacing_6;
+            // Tab 0: Build
+            if root.active_tab == 0: BuilderStudioCard {
+                builder_kind_index <=> root.builder_kind_index;
+                param_a <=> root.builder_param_a;
+                param_b <=> root.builder_param_b;
+                param_c <=> root.builder_param_c;
+                symmetry_summary: root.status.symmetry_summary;
+                builder_status: root.builder_status;
+                is_loading: root.status.is_loading;
 
-                    MaterialText {
-                        text: "Calculation Project";
-                        style: MaterialTypography.title_small;
-                        color: MaterialPalette.on_surface;
-                    }
+                analyze_symmetry => { root.analyze_symmetry(); }
+                run_builder => { root.run_builder(); }
+                undo_edit => { root.undo_edit(); }
+                redo_edit => { root.redo_edit(); }
+            }
 
-                    if !root.status.has_result: MaterialText {
-                        text: "Open a VASP (OUTCAR, OSZICAR, DOSCAR, PROCAR, vasprun.xml), CASTEP (.castep, .bands, .geom, .magres), LAMMPS, or .cube file.";
-                        style: MaterialTypography.body_small;
-                        color: MaterialPalette.on_surface_variant;
-                        wrap: word-wrap;
-                    }
+            // Tab 1: Decks
+            if root.active_tab == 1: DeckWizardCard {
+                deck_code_index <=> root.deck_code_index;
+                deck_preset_index <=> root.deck_preset_index;
+                deck_xc_index <=> root.deck_xc_index;
+                deck_disp_index <=> root.deck_disp_index;
+                deck_spin_polarized <=> root.deck_spin_polarized;
+                deck_seed_name <=> root.deck_seed_name;
+                deck_cutoff_ev <=> root.deck_cutoff_ev;
+                deck_kspacing <=> root.deck_kspacing;
+                deck_temp_k <=> root.deck_temp_k;
+                preflight_summary: root.deck_preflight_summary;
+                preview_text: root.deck_preview_text;
+                deck_status: root.status.deck_status;
+                is_loading: root.status.is_loading;
 
-                    HorizontalLayout {
+                preview_deck => { root.preview_deck(); }
+                generate_deck => { root.generate_deck(); }
+            }
+
+            // Tab 2: Flowchart
+            if root.active_tab == 2: FlowchartCanvasCard {
+                nodes: root.flowchart_nodes;
+                selected_index <=> root.flowchart_selected_index;
+                scheduler_index <=> root.flowchart_scheduler_index;
+                flowchart_status: root.flowchart_status;
+                is_loading: root.status.is_loading;
+
+                load_template(tpl) => { root.flowchart_load_template(tpl); }
+                add_stage(kind) => { root.flowchart_add_stage(kind); }
+                move_node(idx, pos_x, pos_y) => { root.flowchart_move_node(idx, pos_x, pos_y); }
+                generate_workflow => { root.flowchart_generate(); }
+                aggregate_workflow => { root.flowchart_aggregate(); }
+            }
+
+            // Tab 3: Results
+            if root.active_tab == 3: VerticalLayout {
+                spacing: MaterialStyleMetrics.spacing_8;
+
+                OutlinedCard {
+                    VerticalLayout {
+                        padding: MaterialStyleMetrics.padding_10;
                         spacing: MaterialStyleMetrics.spacing_6;
 
-                        FilledButton {
-                            text: root.status.is_loading ? "Loading..." : "Open Run";
-                            tooltip: "Browse for a VASP, CASTEP, LAMMPS, or Gaussian .cube output file.";
-                            enabled: !root.status.is_loading;
-                            horizontal-stretch: 1;
-                            clicked => { root.open_calculation(); }
+                        MaterialText {
+                            text: "Calculation Results";
+                            style: MaterialTypography.title_small;
+                            color: MaterialPalette.on_surface;
                         }
 
-                        FilledButton {
-                            text: "Clear";
-                            tooltip: "Unload the current calculation project summary.";
-                            enabled: root.status.has_result;
-                            clicked => { root.clear_project(); }
+                        if !root.status.has_result: MaterialText {
+                            text: "Open a CASTEP, VASP, Quantum ESPRESSO (.pwo/.xml/.bands.dat/.dos.dat/.xsf), DMol3 (.outmol/.dos/.band/.grd), LAMMPS, or .cube file.";
+                            style: MaterialTypography.body_small;
+                            color: MaterialPalette.on_surface_variant;
+                            wrap: word-wrap;
                         }
-                    }
 
-                    HubMetricRow {
-                        label: "Origin";
-                        value: root.status.origin_label;
-                    }
+                        HorizontalLayout {
+                            spacing: MaterialStyleMetrics.spacing_6;
 
-                    HubMetricRow {
-                        label: "Status";
-                        value: root.status.converged_label;
-                    }
+                            FilledButton {
+                                text: root.status.is_loading ? "Loading..." : "Open Run";
+                                enabled: !root.status.is_loading;
+                                horizontal-stretch: 1;
+                                clicked => { root.open_calculation(); }
+                            }
 
-                    HubMetricRow {
-                        label: "Total Energy";
-                        value: root.status.total_energy_ev;
-                    }
+                            FilledButton {
+                                text: "Clear";
+                                enabled: root.status.has_result;
+                                clicked => { root.clear_project(); }
+                            }
+                        }
 
-                    HubMetricRow {
-                        label: "Fermi Energy";
-                        value: root.status.fermi_energy_ev;
+                        HubMetricRow {
+                            label: "Origin";
+                            value: root.status.origin_label;
+                        }
+
+                        HubMetricRow {
+                            label: "Status";
+                            value: root.status.converged_label;
+                        }
+
+                        HubMetricRow {
+                            label: "Total Energy";
+                            value: root.status.total_energy_ev;
+                        }
+
+                        HubMetricRow {
+                            label: "Fermi Energy";
+                            value: root.status.fermi_energy_ev;
+                        }
                     }
                 }
-            }
 
-            // 2. Content-aware Electronic, Phonon, Dielectric, NMR & Thermo Cards
-            DosCard {
-                band_gap_summary: root.status.band_gap_summary;
-                dos_summary: root.status.dos_summary;
-                fermi_energy_ev: root.status.fermi_energy_ev;
-            }
-
-            if root.status.fat_bands_summary != "—": FatBandCard {
-                fat_bands_summary: root.status.fat_bands_summary;
-            }
-
-            if root.status.dielectric_summary != "—" || root.status.phonon_summary != "—": DielectricCard {
-                dielectric_summary: root.status.dielectric_summary;
-                phonon_summary: root.status.phonon_summary;
-            }
-
-            if root.status.nmr_summary != "—": NmrTableCard {
-                nmr_summary: root.status.nmr_summary;
-            }
-
-            // 2b. EOS & Surface Work Function Cards
-            EosCard {
-                eos_summary: root.status.eos_summary;
-                is_loading: root.status.is_loading;
-                fit_eos => { root.fit_eos(); }
-            }
-
-            WorkFunctionCard {
-                work_function_summary: root.status.work_function_summary;
-                is_loading: root.status.is_loading;
-                compute_work_function => { root.compute_work_function(); }
-            }
-
-            // 3. Symmetry & Structure Diagnostics
-            OutlinedCard {
-                VerticalLayout {
-                    padding: MaterialStyleMetrics.padding_10;
-                    spacing: MaterialStyleMetrics.spacing_6;
-
-                    MaterialText {
-                        text: "Crystallographic Symmetry";
-                        style: MaterialTypography.title_small;
-                        color: MaterialPalette.on_surface;
-                    }
-
-                    HubMetricRow {
-                        label: "Space Group";
-                        value: root.status.symmetry_summary;
-                    }
-
-                    FilledButton {
-                        text: "Analyze Loaded Cell";
-                        tooltip: "Detect space group and crystallographic symmetry of the active structure via spglib.";
-                        clicked => { root.analyze_symmetry(); }
-                    }
+                DosCard {
+                    band_gap_summary: root.status.band_gap_summary;
+                    dos_summary: root.status.dos_summary;
+                    fermi_energy_ev: root.status.fermi_energy_ev;
                 }
-            }
 
-            // 4. Input Deck Wizard
-            OutlinedCard {
-                VerticalLayout {
-                    padding: MaterialStyleMetrics.padding_10;
-                    spacing: MaterialStyleMetrics.spacing_6;
+                if root.status.fat_bands_summary != "—": FatBandCard {
+                    fat_bands_summary: root.status.fat_bands_summary;
+                }
 
-                    MaterialText {
-                        text: "Input Deck Wizard";
-                        style: MaterialTypography.title_small;
-                        color: MaterialPalette.on_surface;
-                    }
+                if root.status.dielectric_summary != "—" || root.status.phonon_summary != "—": DielectricCard {
+                    dielectric_summary: root.status.dielectric_summary;
+                    phonon_summary: root.status.phonon_summary;
+                }
 
-                    HorizontalLayout {
-                        spacing: MaterialStyleMetrics.spacing_6;
+                if root.status.nmr_summary != "—": NmrTableCard {
+                    nmr_summary: root.status.nmr_summary;
+                }
 
-                        Chip {
-                            horizontal-stretch: 1;
-                            chip_height: 30px;
-                            label: "CASTEP";
-                            selected: root.deck_code_index == 0;
-                            tooltip_text: "Generate CASTEP .cell and .param input files.";
-                            clicked => {
-                                root.deck_code_index = 0;
-                                root.deck_preset_index = 0;
-                            }
-                        }
+                EosCard {
+                    eos_summary: root.status.eos_summary;
+                    is_loading: root.status.is_loading;
+                    fit_eos => { root.fit_eos(); }
+                }
 
-                        Chip {
-                            horizontal-stretch: 1;
-                            chip_height: 30px;
-                            label: "VASP";
-                            selected: root.deck_code_index == 2;
-                            tooltip_text: "Generate VASP POSCAR, INCAR, KPOINTS, and POTCAR.spec.";
-                            clicked => {
-                                root.deck_code_index = 2;
-                                root.deck_preset_index = 0;
-                            }
-                        }
-
-                        Chip {
-                            horizontal-stretch: 1;
-                            chip_height: 30px;
-                            label: "LAMMPS";
-                            selected: root.deck_code_index == 1;
-                            tooltip_text: "Generate LAMMPS data and input script.";
-                            clicked => {
-                                root.deck_code_index = 1;
-                                root.deck_preset_index = 0;
-                            }
-                        }
-                    }
-
-                    HorizontalLayout {
-                        spacing: MaterialStyleMetrics.spacing_4;
-
-                        Chip {
-                            horizontal-stretch: 1;
-                            chip_height: 28px;
-                            label: root.deck_code_index == 0 ? "SinglePt" : (root.deck_code_index == 2 ? "Static" : "Min");
-                            selected: root.deck_preset_index == 0;
-                            tooltip_text: root.deck_code_index == 1 ? "Energy minimization." : "Single-point DFT energy calculation.";
-                            clicked => { root.deck_preset_index = 0; }
-                        }
-
-                        Chip {
-                            horizontal-stretch: 1;
-                            chip_height: 28px;
-                            label: root.deck_code_index == 0 ? "GeomOpt" : (root.deck_code_index == 2 ? "Relax" : "NVT");
-                            selected: root.deck_preset_index == 1;
-                            tooltip_text: root.deck_code_index == 1 ? "Canonical (NVT) molecular dynamics." : "Geometry optimization / ionic relaxation.";
-                            clicked => { root.deck_preset_index = 1; }
-                        }
-
-                        Chip {
-                            horizontal-stretch: 1;
-                            chip_height: 28px;
-                            label: root.deck_code_index == 1 ? "NPT" : "Bands";
-                            selected: root.deck_preset_index == 2;
-                            tooltip_text: root.deck_code_index == 1 ? "Isothermal-isobaric (NPT) molecular dynamics." : "Electronic band structure & DOS.";
-                            clicked => { root.deck_preset_index = 2; }
-                        }
-                    }
-
-                    if root.deck_code_index != 1: HorizontalLayout {
-                        spacing: MaterialStyleMetrics.spacing_4;
-
-                        Chip {
-                            horizontal-stretch: 1;
-                            chip_height: 28px;
-                            label: "DOS";
-                            selected: root.deck_preset_index == 3;
-                            tooltip_text: "Electronic density of states calculation.";
-                            clicked => { root.deck_preset_index = 3; }
-                        }
-
-                        Chip {
-                            horizontal-stretch: 1;
-                            chip_height: 28px;
-                            label: "Phonon";
-                            selected: root.deck_preset_index == 4;
-                            tooltip_text: "Harmonic phonon dispersion & thermodynamics.";
-                            clicked => { root.deck_preset_index = 4; }
-                        }
-
-                        Chip {
-                            horizontal-stretch: 1;
-                            chip_height: 28px;
-                            label: "AIMD";
-                            selected: root.deck_preset_index == 5;
-                            tooltip_text: "Ab initio molecular dynamics.";
-                            clicked => { root.deck_preset_index = 5; }
-                        }
-                    }
-
-                    ValidatedField {
-                        label: "Seed Name";
-                        text <=> root.deck_seed_name;
-                        error: root.deck_seed_name == "" ? "Required" : "";
-                        tooltip_text: "Base filename used for generated input deck files.";
-                    }
-
-                    if root.deck_code_index == 0 || root.deck_code_index == 2: ValidatedField {
-                        label: "Cutoff Energy (eV)";
-                        text <=> root.deck_cutoff_ev;
-                        stepper: true;
-                        step: 50.0;
-                        minimum: 100.0;
-                        maximum: 2000.0;
-                        tooltip_text: "Plane-wave basis cutoff energy in eV.";
-                    }
-                    if root.deck_code_index == 0 || root.deck_code_index == 2: ValidatedField {
-                        label: "K-Spacing (1/Å)";
-                        text <=> root.deck_kspacing;
-                        stepper: true;
-                        step: 0.01;
-                        minimum: 0.01;
-                        maximum: 0.5;
-                        decimals: 3;
-                        tooltip_text: "Monkhorst-Pack reciprocal-space k-point spacing in Å⁻¹.";
-                    }
-                    ValidatedField {
-                        label: "Temperature (K)";
-                        text <=> root.deck_temp_k;
-                        stepper: true;
-                        step: 25.0;
-                        maximum: 10000.0;
-                        tooltip_text: "Target thermostat temperature in Kelvin.";
-                    }
-
-                    FilledButton {
-                        text: "Generate Input Deck...";
-                        tooltip: "Export a ready-to-run CASTEP, VASP, or LAMMPS input deck from the loaded structure.";
-                        enabled: root.deck_seed_name != "";
-                        clicked => { root.generate_deck(); }
-                    }
-
-                    MaterialText {
-                        text: root.status.status_message;
-                        style: MaterialTypography.body_small;
-                        color: MaterialPalette.on_surface_variant;
-                        wrap: word-wrap;
-                    }
+                WorkFunctionCard {
+                    work_function_summary: root.status.work_function_summary;
+                    is_loading: root.status.is_loading;
+                    compute_work_function => { root.compute_work_function(); }
                 }
             }
         }

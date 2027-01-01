@@ -1,0 +1,147 @@
+// Correlation - Liquid and Amorphous Solid Analysis Tool
+// Copyright © 2013-2026 Isaías Rodríguez (isurwars@gmail.com)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
+
+import {
+    Chip,
+    FilledButton,
+    MaterialPalette,
+    MaterialStyleMetrics,
+    MaterialTypography,
+    MaterialText,
+    OutlinedCard,
+} from "../../material/material.slint";
+import { ValidatedField } from "../common/ValidatedField.slint";
+
+/// Parametric Structure Builder & Light 3D Edit card for Panel 8 (Build Tab).
+export component BuilderStudioCard inherits OutlinedCard {
+    in-out property <int> builder_kind_index: 0;
+    in-out property <string> param_a: "2";
+    in-out property <string> param_b: "2";
+    in-out property <string> param_c: "2";
+    in property <string> symmetry_summary: "—";
+    in property <string> builder_status: "Ready";
+    in property <bool> is_loading: false;
+
+    callback analyze_symmetry();
+    callback run_builder();
+    callback undo_edit();
+    callback redo_edit();
+
+    VerticalLayout {
+        padding: MaterialStyleMetrics.padding_10;
+        spacing: MaterialStyleMetrics.spacing_8;
+
+        MaterialText {
+            text: "Structure Builder & Symmetry";
+            style: MaterialTypography.title_small;
+            color: MaterialPalette.on_surface;
+        }
+
+        HorizontalLayout {
+            spacing: MaterialStyleMetrics.spacing_4;
+
+            Chip {
+                horizontal-stretch: 1;
+                chip_height: 28px;
+                label: "Supercell";
+                selected: root.builder_kind_index == 0;
+                clicked => { root.builder_kind_index = 0; }
+            }
+
+            Chip {
+                horizontal-stretch: 1;
+                chip_height: 28px;
+                label: "Slab";
+                selected: root.builder_kind_index == 1;
+                clicked => { root.builder_kind_index = 1; }
+            }
+
+            Chip {
+                horizontal-stretch: 1;
+                chip_height: 28px;
+                label: "Vacancy";
+                selected: root.builder_kind_index == 2;
+                clicked => { root.builder_kind_index = 2; }
+            }
+        }
+
+        ValidatedField {
+            label: root.builder_kind_index == 0 ? "Repeat a" : (root.builder_kind_index == 1 ? "Miller h" : "Atom Index");
+            text <=> root.param_a;
+            stepper: true;
+            step: 1.0;
+            minimum: 0.0;
+            maximum: 64.0;
+            decimals: 0;
+        }
+
+        if root.builder_kind_index != 2: ValidatedField {
+            label: root.builder_kind_index == 0 ? "Repeat b" : "Miller k";
+            text <=> root.param_b;
+            stepper: true;
+            step: 1.0;
+            minimum: 0.0;
+            maximum: 16.0;
+            decimals: 0;
+        }
+
+        if root.builder_kind_index != 2: ValidatedField {
+            label: root.builder_kind_index == 0 ? "Repeat c" : "Miller l";
+            text <=> root.param_c;
+            stepper: true;
+            step: 1.0;
+            minimum: 0.0;
+            maximum: 16.0;
+            decimals: 0;
+        }
+
+        HorizontalLayout {
+            spacing: MaterialStyleMetrics.spacing_6;
+
+            FilledButton {
+                text: "Apply Build";
+                enabled: !root.is_loading;
+                horizontal-stretch: 1;
+                clicked => { root.run_builder(); }
+            }
+
+            FilledButton {
+                text: "Symmetry";
+                enabled: !root.is_loading;
+                clicked => { root.analyze_symmetry(); }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: MaterialStyleMetrics.spacing_6;
+
+            FilledButton {
+                text: "Undo";
+                horizontal-stretch: 1;
+                clicked => { root.undo_edit(); }
+            }
+
+            FilledButton {
+                text: "Redo";
+                horizontal-stretch: 1;
+                clicked => { root.redo_edit(); }
+            }
+        }
+
+        MaterialText {
+            text: "Space Group: " + root.symmetry_summary;
+            style: MaterialTypography.body_small;
+            color: MaterialPalette.on_surface_variant;
+            wrap: word-wrap;
+        }
+
+        MaterialText {
+            text: root.builder_status;
+            style: MaterialTypography.body_small;
+            color: MaterialPalette.on_surface_variant;
+            wrap: word-wrap;
+        }
+    }
+}

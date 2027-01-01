@@ -4,9 +4,12 @@
 // Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
 
 import { HubStatusState } from "../Types.slint";
+import { FlowchartNodeItem } from "../cards/hub/FlowchartCanvasCard.slint";
 
-/// Global state and callbacks for the Calculation Hub (Panel 8).
+/// Global state and callbacks for the Unified Calculation Hub (Panel 8: Build | Decks | Flowchart | Results).
 export global HubState {
+    in-out property <int> active_tab: 3;
+
     in-out property <HubStatusState> status: {
         has_result: false,
         is_loading: false,
@@ -26,20 +29,47 @@ export global HubState {
         work_function_summary: "—",
         symmetry_summary: "—",
         deck_status: "Ready",
-        status_message: "Open a VASP/CASTEP/LAMMPS/Cube run or generate an input deck.",
+        status_message: "Open a CASTEP/VASP/QE/DMol3/LAMMPS run or build a workflow.",
     };
+
+    // Build Tab state
+    in-out property <int> builder_kind_index: 0;
+    in-out property <string> builder_param_a: "2";
+    in-out property <string> builder_param_b: "2";
+    in-out property <string> builder_param_c: "2";
+    in-out property <string> builder_status: "Ready";
 
     // Input Deck Wizard parameters
     in-out property <int> deck_code_index: 0;
     in-out property <int> deck_preset_index: 0;
+    in-out property <int> deck_xc_index: 0;
+    in-out property <int> deck_disp_index: 0;
+    in-out property <bool> deck_spin_polarized: false;
     in-out property <string> deck_seed_name: "run";
-    in-out property <string> deck_cutoff_ev: "500.0";
+    in-out property <string> deck_cutoff_ev: "520.0";
     in-out property <string> deck_kspacing: "0.04";
     in-out property <string> deck_temp_k: "300.0";
+    in-out property <string> deck_preflight_summary: "Ready";
+    in-out property <string> deck_preview_text: "";
+
+    // Flowchart Tab state
+    in-out property <[FlowchartNodeItem]> flowchart_nodes: [];
+    in-out property <int> flowchart_selected_index: -1;
+    in-out property <int> flowchart_scheduler_index: 0;
+    in-out property <string> flowchart_status: "Select a template or add stages.";
 
     callback hub_open_calculation();
     callback hub_analyze_symmetry();
+    callback hub_run_builder();
+    callback hub_undo_edit();
+    callback hub_redo_edit();
+    callback hub_preview_deck();
     callback hub_generate_deck();
+    callback hub_flowchart_load_template(int);
+    callback hub_flowchart_add_stage(int);
+    callback hub_flowchart_move_node(int, length, length);
+    callback hub_flowchart_generate();
+    callback hub_flowchart_aggregate();
     callback hub_fit_eos();
     callback hub_compute_work_function();
     callback hub_clear();
