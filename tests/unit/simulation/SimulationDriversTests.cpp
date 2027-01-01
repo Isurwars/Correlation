@@ -145,8 +145,8 @@ TEST(SimulationDriversTests, FireAndLbfgsRecoverHarmonicMinimum) {
       {5.0, 5.0, 5.0},
   };
   const std::vector<Vector3<real_t>> displaced = {
-      {2.4, 1.7, 2.3},
-      {4.6, 5.5, 4.8},
+      {static_cast<real_t>(2.4), static_cast<real_t>(1.7), static_cast<real_t>(2.3)},
+      {static_cast<real_t>(4.6), static_cast<real_t>(5.5), static_cast<real_t>(4.8)},
   };
   const HarmonicCrystalModel model(eq_pos, {.spring_k = 4.0});
   const Cell initial = makeCubicCell(10.0, displaced);
@@ -221,8 +221,8 @@ TEST(SimulationDriversTests, NveConservesTotalEnergy) {
       {7.5, 7.5, 7.5},
   };
   const std::vector<Vector3<real_t>> displaced = {
-      {2.7, 2.5, 2.5},
-      {7.3, 7.5, 7.5},
+      {static_cast<real_t>(2.7), static_cast<real_t>(2.5), static_cast<real_t>(2.5)},
+      {static_cast<real_t>(7.3), static_cast<real_t>(7.5), static_cast<real_t>(7.5)},
   };
   const HarmonicCrystalModel model(eq_pos, {.spring_k = 3.0});
   const Cell initial = makeCubicCell(10.0, displaced);

@@ -331,6 +331,10 @@ add_library(correlation_lib STATIC
     calculators/electronic/FatBandAnalyzer.cpp
     calculators/electronic/BandStructureAnalyzer.cpp
     calculators/electronic/OpticalPropertiesCalculator.cpp
+    calculators/electronic/OptaDosCalculator.cpp
+    calculators/electronic/NmrSpectrumAnalyzer.cpp
+    calculators/phonon/NeutronScatteringCalculator.cpp
+    analysis/thermo/MechanicalAndCatalysisAnalyzer.cpp
     calculators/phonon/PhononThermodynamics.cpp
     calculators/phonon/InfraredRamanCalculator.cpp
     simulation/GeometryOptimizer.cpp
