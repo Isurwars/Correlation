@@ -1,0 +1,263 @@
+/**
+ * @file DmolDeckGenerator.cpp
+ * @brief Implementation of DMol3 input deck generator (.input, .car, .kpoints).
+ * @copyright Copyright © 2013-2026 Isaías Rodríguez (isurwars@gmail.com)
+ * @par License
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+#include "decks/DmolDeckGenerator.hpp"
+#include "core/kspace/KPathGenerator.hpp"
+#include "decks/DftPreflightValidator.hpp"
+#include "decks/PpMetadataRegistry.hpp"
+
+#include <format>
+#include <sstream>
+#include <string>
+#include <string_view>
+
+namespace correlation::decks {
+
+namespace {
+
+constexpr double EV_PER_HARTREE = 27.211386245988;
+constexpr double EV_A_TO_HA_BOHR = 0.0194468967;
+
+[[nodiscard]] std::string_view dmolCalculateKeyword(DftTaskType task) noexcept {
+  switch (task) {
+  case DftTaskType::Relax:
+  case DftTaskType::CellRelax:
+    return "optimize";
+  case DftTaskType::TransitionState:
+    return "transition_state";
+  case DftTaskType::Phonon:
+    return "frequency";
+  case DftTaskType::AIMD:
+    return "dynamics";
+  case DftTaskType::SinglePoint:
+  case DftTaskType::BandStructure:
+  case DftTaskType::Dos:
+  case DftTaskType::Elastic:
+    return "energy";
+  }
+  return "energy";
+}
+
+[[nodiscard]] std::string_view dmolFunctionalKeyword(XcFunctional functional) noexcept {
+  switch (functional) {
+  case XcFunctional::LDA:
+    return "pwc";
+  case XcFunctional::PBE:
+    return "pbe";
+  case XcFunctional::PBEsol:
+    return "pbesol";
+  case XcFunctional::RPBE:
+    return "rpbe";
+  case XcFunctional::BLYP:
+    return "blyp";
+  case XcFunctional::SCAN:
+  case XcFunctional::R2SCAN:
+    return "m06-l";
+  case XcFunctional::HSE06:
+    return "hse06";
+  case XcFunctional::PBE0:
+    return "pbe0";
+  case XcFunctional::B3LYP:
+    return "b3lyp";
+  }
+  return "pbe";
+}
+
+[[nodiscard]] std::string_view dmolDispersionKeyword(DispersionCorrection disp) noexcept {
+  switch (disp) {
+  case DispersionCorrection::None:
+    return "";
+  case DispersionCorrection::D2:
+    return "OBS";
+  case DispersionCorrection::D3Zero:
+  case DispersionCorrection::D3BJ:
+  case DispersionCorrection::D4:
+    return "Grimme";
+  case DispersionCorrection::TS:
+  case DispersionCorrection::MBD:
+    return "TS";
+  }
+  return "";
+}
+
+[[nodiscard]] std::string_view dmolPseudoKeyword(std::string_view core_treatment) noexcept {
+  if (core_treatment == "all") {
+    return "none";
+  }
+  return core_treatment;
+}
+
+void writeTaskSpecificSection(std::ostream &out, const DftTaskSpec &spec) {
+  if (spec.task == DftTaskType::Relax || spec.task == DftTaskType::CellRelax) {
+    out << std::format("Opt_energy_convergence  {:.3e}\n",
+                       spec.scf_energy_tol_ev / EV_PER_HARTREE * 10.0)
+        << std::format("Opt_gradient_convergence {:.5f}\n", spec.force_tol_ev_a * EV_A_TO_HA_BOHR)
+        << std::format("Opt_max_iterations      {}\n", spec.max_ionic_steps);
+    if (spec.task == DftTaskType::CellRelax) {
+      out << "Opt_cell                on\n";
+    }
+  } else if (spec.task == DftTaskType::AIMD) {
+    out << "MD_Ensemble             NVT\n"
+        << std::format("MD_Temperature          {:.2f}\n", spec.md_temperature_k)
+        << std::format("MD_Time_Step            {:.3f}\n", spec.md_timestep_fs)
+        << std::format("MD_Number_of_Steps      {}\n", spec.md_num_steps);
+  } else if (spec.task == DftTaskType::Dos) {
+    out << "Plot                    dos\n"
+        << "Plot_dos                on\n";
+  } else if (spec.task == DftTaskType::BandStructure) {
+    out << "Band_structure          on\n"
+        << std::format("Kpoints                 file {}.kpoints\n", spec.seed_name);
+  } else if (spec.task == DftTaskType::Phonon) {
+    out << "Frequency_analysis      on\n"
+        << "Calculate_ir            on\n";
+  } else if (spec.task == DftTaskType::SinglePoint) {
+    out << "Plot                    density\n"
+        << "Plot                    electrostatic_potential\n"
+        << "Plot                    orbitals\n";
+  }
+}
+
+void writeFixedAtomsBlock(std::ostream &out, const DftTaskSpec &spec) {
+  if (!spec.selective_dynamics.enabled()) {
+    return;
+  }
+  std::ostringstream block;
+  bool any_fixed = false;
+  for (std::size_t idx = 0; idx < spec.selective_dynamics.movable_flags.size(); ++idx) {
+    const auto &flags = spec.selective_dynamics.movable_flags[idx];
+    std::string axes;
+    if (!flags[0]) {
+      axes += 'X';
+    }
+    if (!flags[1]) {
+      axes += 'Y';
+    }
+    if (!flags[2]) {
+      axes += 'Z';
+    }
+    if (!axes.empty()) {
+      any_fixed = true;
+      block << std::format("  {:d}  {}\n", idx + 1, axes);
+    }
+  }
+  if (any_fixed) {
+    out << "\nOpt_fixed\n" << block.str() << "End_opt_fixed\n";
+  }
+}
+
+std::string buildCarFile(const core::Cell &cell, std::string_view title) {
+  const auto &params = cell.latticeParameters();
+  std::ostringstream out;
+  out << "!BIOSYM archive 3\n"
+      << "PBC=ON\n"
+      << std::format("{} (Generated by Correlation)\n", title)
+      << "!DATE Jan 01 00:00:00 2027\n"
+      << std::format("PBC{:10.4f}{:10.4f}{:10.4f}{:10.4f}{:10.4f}{:10.4f} (P1)\n",
+                     static_cast<double>(params[0]), static_cast<double>(params[1]),
+                     static_cast<double>(params[2]), static_cast<double>(params[3]),
+                     static_cast<double>(params[4]), static_cast<double>(params[5]));
+  const auto atoms = cell.atomSpan();
+  for (std::size_t idx = 0; idx < atoms.size(); ++idx) {
+    const auto &pos = atoms[idx].position();
+    const std::string &sym = atoms[idx].element().symbol;
+    const std::string label = std::format("{}{}", sym, idx + 1);
+    out << std::format("{:<5s}{:15.9f}{:15.9f}{:15.9f} XXXX 1      xx      {:<2s}  0.000\n", label,
+                       static_cast<double>(pos.x()), static_cast<double>(pos.y()),
+                       static_cast<double>(pos.z()), sym);
+  }
+  out << "end\nend\n";
+  return out.str();
+}
+
+std::string buildKpointsFile(const core::Cell &cell) {
+  const auto kpath = core::kspace::KPathGenerator::generate(cell, 20);
+  if (!kpath.has_value() || kpath->sampled_kpoints.empty()) {
+    return "1\n0.000000 0.000000 0.000000 1.0\n";
+  }
+  std::ostringstream out;
+  out << kpath->sampled_kpoints.size() << "\n";
+  const double weight = 1.0 / static_cast<double>(kpath->sampled_kpoints.size());
+  for (const auto &kpt : kpath->sampled_kpoints) {
+    out << std::format("{:12.6f} {:12.6f} {:12.6f} {:10.6f}\n", kpt[0], kpt[1], kpt[2], weight);
+  }
+  return out.str();
+}
+
+} // namespace
+
+std::expected<InputDeck, std::string> DmolDeckGenerator::generate(const core::Cell &cell,
+                                                                  const DftTaskSpec &spec) {
+  DftTaskSpec effective = spec;
+  effective.code = DftCode::DMol3;
+  const auto report = DftPreflightValidator::validate(cell, effective);
+  if (report.hasErrors()) {
+    return std::unexpected(report.diagnostics.front().message);
+  }
+  if (!PpMetadataRegistry::isValidDmolBasis(effective.dmol.basis_set)) {
+    return std::unexpected(std::format("Invalid DMol3 basis set '{}'.", effective.dmol.basis_set));
+  }
+  if (!PpMetadataRegistry::isValidDmolCoreTreatment(effective.dmol.core_treatment)) {
+    return std::unexpected(
+        std::format("Invalid DMol3 core treatment '{}'.", effective.dmol.core_treatment));
+  }
+
+  std::ostringstream inp;
+  inp << "# DMol3 input generated by Correlation\n"
+      << std::format("Calculate               {}\n", dmolCalculateKeyword(effective.task))
+      << std::format("Functional              {}\n", dmolFunctionalKeyword(effective.xc))
+      << std::format("Basis                   {}\n", effective.dmol.basis_set)
+      << std::format("Pseudopotential         {}\n", dmolPseudoKeyword(effective.dmol.core_treatment))
+      << std::format("Integration_grid        {}\n", effective.dmol.integration_grid)
+      << std::format("Multipolar_expansion    {}\n", effective.dmol.multipole_order)
+      << std::format("Spin_polarization       {}\n",
+                     effective.spin == SpinMode::NonPolarized ? "restricted" : "unrestricted")
+      << std::format("Scf_density_convergence {:.3e}\n",
+                     effective.scf_energy_tol_ev / EV_PER_HARTREE)
+      << std::format("Scf_iterations          {}\n", effective.dmol.max_scf_cycles)
+      << std::format("Occupation              thermal {:.5f}\n",
+                     effective.smearing_width_ev / EV_PER_HARTREE)
+      << "Mulliken_analysis       charge\n"
+      << "Hirshfeld_analysis      on\n";
+
+  if (effective.spin == SpinMode::SpinOrbit) {
+    inp << "Spin_orbit              on\n";
+  }
+  const auto disp_tag = dmolDispersionKeyword(effective.dispersion);
+  if (!disp_tag.empty()) {
+    inp << std::format("DFT_D                   {}\n", disp_tag);
+  }
+  if (effective.task != DftTaskType::BandStructure) {
+    if (effective.gamma_only) {
+      inp << "Kpoints                 off\n";
+    } else {
+      inp << std::format("Kpoints                 separation {:.4f}\n",
+                         effective.kpoint_spacing_inv_a);
+    }
+  }
+  if (effective.solvation != SolvationModel::None) {
+    inp << "COSMO                   on\n"
+        << std::format("COSMO_Dielectric        {:.3f}\n", effective.dielectric_constant);
+  }
+
+  writeTaskSpecificSection(inp, effective);
+  writeFixedAtomsBlock(inp, effective);
+
+  for (const auto &[key, val] : effective.dmol.raw_input_overrides) {
+    inp << std::format("{:<24s}{}\n", key, val);
+  }
+
+  InputDeck deck;
+  deck.files[effective.seed_name + ".input"] = inp.str();
+  deck.files[effective.seed_name + ".car"] = buildCarFile(cell, effective.seed_name);
+  if (effective.task == DftTaskType::BandStructure) {
+    deck.files[effective.seed_name + ".kpoints"] = buildKpointsFile(cell);
+  }
+  return deck;
+}
+
+} // namespace correlation::decks

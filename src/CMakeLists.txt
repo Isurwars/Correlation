@@ -173,6 +173,7 @@ set(WRITERS_SOURCES
     writers/WriterFactory.cpp
     writers/structure/StructureWriterFactory.cpp
     writers/structure/PoscarWriter.cpp
+    writers/structure/QeInputWriter.cpp
     writers/structure/CellWriter.cpp
     writers/structure/CifWriter.cpp
     writers/structure/CarWriter.cpp
@@ -348,6 +349,12 @@ add_library(correlation_lib STATIC
     calculators/volumetric/BaderAnalyzer.cpp
     calculators/volumetric/IsosurfaceExtractor.cpp
     builders/StructureBuilders.cpp
+    decks/DftTaskSpec.cpp
+    decks/DftPreflightValidator.cpp
+    decks/PpMetadataRegistry.cpp
+    decks/QeDeckGenerator.cpp
+    decks/DmolDeckGenerator.cpp
+    decks/DftDeckDispatcher.cpp
     decks/InputDeckGenerators.cpp
     decks/PotcarAssembler.cpp
     decks/ConvergenceWorkflow.cpp

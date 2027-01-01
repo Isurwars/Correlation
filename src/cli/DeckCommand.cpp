@@ -7,6 +7,8 @@
  */
 
 #include "cli/DeckCommand.hpp"
+#include "decks/DftDeckDispatcher.hpp"
+#include "decks/DftTaskSpec.hpp"
 #include "decks/InputDeckGenerators.hpp"
 #include "decks/PotcarAssembler.hpp"
 #include "readers/FileReader.hpp"
@@ -81,6 +83,49 @@ namespace {
   return decks::LammpsPreset::Minimize;
 }
 
+[[nodiscard]] std::expected<decks::InputDeck, std::string>
+buildDeckForCode(const core::Cell &cell, const DeckCommandOptions &opts, const std::string &code) {
+  if (code == "vasp") {
+    decks::VaspDeckSpec spec{};
+    spec.preset = parseVaspPreset(opts.preset);
+    spec.encut_ev = opts.cutoff_ev;
+    spec.kpoint_spacing = opts.kspacing;
+    spec.md_temperature_k = opts.temperature_k;
+    return decks::VaspDeckGenerator::generate(cell, spec);
+  }
+  if (code == "castep") {
+    decks::CastepDeckSpec spec{};
+    spec.seed_name = opts.seed_name;
+    spec.preset = parseCastepPreset(opts.preset);
+    spec.cutoff_energy_ev = opts.cutoff_ev;
+    spec.kpoint_mp_spacing = opts.kspacing;
+    spec.md_temperature_k = opts.temperature_k;
+    return decks::CastepDeckGenerator::generate(cell, spec);
+  }
+  if (code == "qe" || code == "quantum_espresso" || code == "dmol" || code == "dmol3") {
+    decks::DftTaskSpec spec{};
+    spec.code = (code == "dmol" || code == "dmol3") ? decks::DftCode::DMol3
+                                                    : decks::DftCode::QuantumEspresso;
+    spec.seed_name = opts.seed_name;
+    if (const auto parsed_task = decks::parseDftTaskType(opts.preset); parsed_task) {
+      spec.task = *parsed_task;
+    }
+    spec.cutoff_energy_ev = opts.cutoff_ev;
+    spec.kpoint_spacing_inv_a = opts.kspacing;
+    spec.md_temperature_k = opts.temperature_k;
+    return decks::DftDeckDispatcher::generate(cell, spec);
+  }
+  if (code == "lammps") {
+    decks::LammpsDeckSpec spec{};
+    spec.seed_name = opts.seed_name;
+    spec.preset = parseLammpsPreset(opts.preset);
+    spec.temperature_k = opts.temperature_k;
+    return decks::LammpsDeckGenerator::generate(cell, spec);
+  }
+  return std::unexpected("unsupported --code '" + opts.code +
+                         "' (expected vasp, castep, qe, dmol3, or lammps)");
+}
+
 } // namespace
 
 int executeDeck(const DeckCommandOptions &opts) {
@@ -92,34 +137,7 @@ int executeDeck(const DeckCommandOptions &opts) {
     }
 
     const std::string code = toLowerCopy(opts.code);
-    std::expected<decks::InputDeck, std::string> deck_res;
-
-    if (code == "vasp") {
-      decks::VaspDeckSpec spec{};
-      spec.preset = parseVaspPreset(opts.preset);
-      spec.encut_ev = opts.cutoff_ev;
-      spec.kpoint_spacing = opts.kspacing;
-      spec.md_temperature_k = opts.temperature_k;
-      deck_res = decks::VaspDeckGenerator::generate(*cell_res, spec);
-    } else if (code == "castep") {
-      decks::CastepDeckSpec spec{};
-      spec.seed_name = opts.seed_name;
-      spec.preset = parseCastepPreset(opts.preset);
-      spec.cutoff_energy_ev = opts.cutoff_ev;
-      spec.kpoint_mp_spacing = opts.kspacing;
-      spec.md_temperature_k = opts.temperature_k;
-      deck_res = decks::CastepDeckGenerator::generate(*cell_res, spec);
-    } else if (code == "lammps") {
-      decks::LammpsDeckSpec spec{};
-      spec.seed_name = opts.seed_name;
-      spec.preset = parseLammpsPreset(opts.preset);
-      spec.temperature_k = opts.temperature_k;
-      deck_res = decks::LammpsDeckGenerator::generate(*cell_res, spec);
-    } else {
-      std::cerr << "Error: unsupported --code '" << opts.code
-                << "' (expected vasp, castep, or lammps)\n";
-      return 1;
-    }
+    const auto deck_res = buildDeckForCode(*cell_res, opts, code);
 
     if (!deck_res) {
       std::cerr << "Error: " << deck_res.error() << "\n";

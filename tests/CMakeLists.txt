@@ -43,6 +43,11 @@ add_executable(correlation_unit_tests
     unit/analysis/ThermoExtensionsTests.cpp
     unit/app/HubCalculationServiceTests.cpp
     unit/builders/StructureBuildersTests.cpp
+    unit/decks/DftTaskSpecTests.cpp
+    unit/decks/PpMetadataRegistryTests.cpp
+    unit/decks/QeDeckGeneratorTests.cpp
+    unit/decks/DmolDeckGeneratorTests.cpp
+    unit/decks/DftDeckDispatcherTests.cpp
     unit/decks/InputDeckGeneratorsTests.cpp
     unit/readers/FileReaderTests.cpp
     unit/readers/MalformedInputTests.cpp
