@@ -355,6 +355,7 @@ add_library(correlation_lib STATIC
     calculators/volumetric/WorkFunctionCalculator.cpp
     calculators/volumetric/BaderAnalyzer.cpp
     calculators/volumetric/IsosurfaceExtractor.cpp
+    calculators/volumetric/VolumetricAlgebra.cpp
     builders/StructureBuilders.cpp
     decks/DftTaskSpec.cpp
     decks/DftPreflightValidator.cpp
@@ -377,6 +378,8 @@ add_library(correlation_lib STATIC
     analysis/CorrelationEngine.cpp
     analysis/StructuralElectronicCorrelation.cpp
     analysis/thermo/ThermoAnalyzer.cpp
+    analysis/thermo/ThermochemistryCalculator.cpp
+    analysis/thermo/NebProfileAnalyzer.cpp
     analysis/thermo/EquationOfStateFitter.cpp
     analysis/thermo/EosWorkflow.cpp
     analysis/thermo/ConvexHullAnalyzer.cpp
