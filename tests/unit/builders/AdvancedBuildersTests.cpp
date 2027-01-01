@@ -75,7 +75,7 @@ TEST(AdvancedBuildersTests, DisorderAndNebPathBuildersWorkDeterministically) {
   ASSERT_TRUE(frames.has_value()) << frames.error();
   ASSERT_EQ(frames->size(), 3U);
   // Midpoint between 0.95 and 0.05 via minimum image is 0.0 (not 0.5!)
-  const double mid_x = static_cast<double>((*frames)[1].atoms()[0].position().x());
+  const auto mid_x = static_cast<double>((*frames)[1].atoms()[0].position().x());
   EXPECT_TRUE(mid_x < 0.01 || mid_x > 9.99);
 }
 
