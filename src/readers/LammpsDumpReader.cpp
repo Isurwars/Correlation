@@ -10,10 +10,9 @@
 #include "core/MappedFile.hpp"
 #include "readers/NaturalSort.hpp"
 #include "readers/ReaderFactory.hpp"
+#include "utils/NumberParse.hpp"
 
 #include <algorithm>
-#include <array>
-#include <cerrno>
 #include <charconv>
 #include <cstdlib>
 #include <cstring>
@@ -79,28 +78,12 @@ inline void tokenizeLine(std::string_view line, std::vector<std::string_view> &f
   }
 }
 
-[[nodiscard]] inline bool parseRealField(std::string_view token, real_t &out) noexcept {
-  if (token.empty()) {
+[[nodiscard]] inline bool parseRealField(std::string_view token, real_t &out) {
+  const auto parsed = correlation::utils::parseDouble(token);
+  if (!parsed) {
     return false;
   }
-  std::array<char, 64> buf{};
-  const char *c_str = nullptr;
-  std::string fallback;
-  if (token.size() < buf.size()) {
-    std::memcpy(buf.data(), token.data(), token.size());
-    buf.at(token.size()) = '\0';
-    c_str = buf.data();
-  } else {
-    fallback = std::string(token);
-    c_str = fallback.c_str();
-  }
-  char *end_ptr = nullptr;
-  errno = 0;
-  const double val = std::strtod(c_str, &end_ptr);
-  if (end_ptr != c_str + token.size() || errno == ERANGE) {
-    return false;
-  }
-  out = static_cast<real_t>(val);
+  out = static_cast<real_t>(*parsed);
   return true;
 }
 

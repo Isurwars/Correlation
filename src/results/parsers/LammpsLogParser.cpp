@@ -8,12 +8,11 @@
 
 #include "results/parsers/LammpsLogParser.hpp"
 #include "utils/NumberParse.hpp"
+#include "utils/TextParse.hpp"
 
 #include <algorithm>
 #include <cctype>
-#include <cmath>
 #include <fstream>
-#include <sstream>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -22,36 +21,10 @@ namespace correlation::results::parsers {
 
 namespace {
 
-[[nodiscard]] std::string toLowerCopy(std::string_view input) {
-  std::string out(input);
-  std::ranges::transform(out, out.begin(),
-                         [](unsigned char chr) { return static_cast<char>(std::tolower(chr)); });
-  return out;
-}
-
-[[nodiscard]] std::string trimCopy(std::string_view input) {
-  while (!input.empty() && std::isspace(static_cast<unsigned char>(input.front())) != 0) {
-    input.remove_prefix(1);
-  }
-  while (!input.empty() && std::isspace(static_cast<unsigned char>(input.back())) != 0) {
-    input.remove_suffix(1);
-  }
-  return std::string(input);
-}
-
-[[nodiscard]] std::vector<std::string> splitWhitespace(std::string_view input) {
-  std::vector<std::string> tokens;
-  std::istringstream iss{std::string(input)};
-  std::string tok;
-  while (iss >> tok) {
-    tokens.push_back(std::move(tok));
-  }
-  return tokens;
-}
-
-[[nodiscard]] std::optional<double> parseDouble(std::string_view tok) {
-  return correlation::utils::parseDouble(tok);
-}
+using correlation::utils::parseDouble;
+using correlation::utils::splitWhitespace;
+using correlation::utils::toLowerCopy;
+using correlation::utils::trimCopy;
 
 [[nodiscard]] bool isThermoHeaderLine(const std::vector<std::string> &tokens) {
   if (tokens.size() < 2 || tokens[0] != "Step") {

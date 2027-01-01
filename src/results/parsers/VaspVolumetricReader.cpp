@@ -7,6 +7,7 @@
  */
 
 #include "results/parsers/VaspVolumetricReader.hpp"
+#include "utils/TextParse.hpp"
 
 #include <algorithm>
 #include <array>
@@ -60,15 +61,7 @@ namespace {
   return true;
 }
 
-[[nodiscard]] std::vector<std::string> splitWhitespace(const std::string &line) {
-  std::istringstream iss(line);
-  std::vector<std::string> tokens;
-  std::string tok;
-  while (iss >> tok) {
-    tokens.push_back(tok);
-  }
-  return tokens;
-}
+using correlation::utils::splitWhitespace;
 
 [[nodiscard]] std::expected<core::Cell, std::string> parsePoscarHeader(std::ifstream &ifs) {
   std::string comment;

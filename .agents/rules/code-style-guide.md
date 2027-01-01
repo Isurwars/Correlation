@@ -21,6 +21,10 @@ globs: "**/*.hpp, **/*.cpp, **/*.cxx, **/*.h, **/*.cc, **/*.c, **/*.cu, **/*.cuh
   - Never pass raw `::tolower` or `std::tolower` to `std::ranges::transform`; always use `[](unsigned char chr) { return static_cast<char>(std::tolower(chr)); }`.
   - In `.cu` / GPU files, qualify `<cmath>` functions (`std::sqrt`, `std::cos`, `std::sin`, `std::atan2`) so `float` overloads are selected instead of C `double` functions.
 - **Prohibit NOLINT Suppressions:** Never insert `NOLINT`, `NOLINTNEXTLINE`, `NOLINTBEGIN`, `NOLINTEND`, or any inline suppression comments. Fix the root cause in code design or types.
+- **Numeric & Exception Safety:**
+  - Use `correlation::utils::parseDouble` / `parseInt<T>` (`include/utils/NumberParse.hpp`) instead of raw `std::strtod`/`std::stod`/`std::stoul`/`std::stoll` — rejects `NaN`/`Inf`, avoids MSVC `errno` divergence, and eliminates exception boilerplate.
+  - Always check `std::isfinite(val)` and clamp in the floating-point domain *before* casting `float`/`double` to integer types (`uint8_t`, `int`, `size_t`) to prevent undefined behavior.
+  - Never use bare `catch (...)` in parsing, numerical, or pybind11 code (it swallows `std::bad_alloc` and breaks Python exception translation). Restrict `catch (...)` to top-level `main()` or thread/FFI boundaries.
 - **No Unused Includes (`clangd` `UnusedIncludes: Strict`):** Remove stale `#include` lines whenever editing or refactoring C++ files (keep implicit `pybind11/{stl,functional,complex}.h` type-caster headers).
 
 ## 2. Doxygen Documentation Standard

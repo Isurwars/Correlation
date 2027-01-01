@@ -214,6 +214,8 @@ def evaluate_command_safety(command_line: str) -> tuple[bool, str]:
 
 _NOLINT_RE = re.compile(r"(//|/\*).*?\bNOLINT(NEXTLINE|BEGIN|END)?\b")
 _RAW_TOLOWER_RE = re.compile(r"\btransform\s*\([^;]*?(?:::|\bstd::)to(?:lower|upper)\b")
+_RAW_STRTOD_RE = re.compile(r"\bstd::strtod\s*\(")
+_CATCH_ALL_RE = re.compile(r"\bcatch\s*\(\s*\.\.\.\s*\)")
 _STRIP_RE = re.compile(
     r"//[^\n]*|/\*.*?\*/|\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'|^[ \t]*#(?:[^\n\\]|\\.)*",
     re.DOTALL | re.MULTILINE,
@@ -377,11 +379,22 @@ def audit_cpp_file(file_path: Path) -> list[str]:
         for idx, line in enumerate(content.splitlines(), start=1)
         if _NOLINT_RE.search(line)
     ]
+    rel_str = rel_path.as_posix()
     for idx, line in enumerate(content.splitlines(), start=1):
         if _RAW_TOLOWER_RE.search(line):
             violations.append(
                 f"[{rel_path}:{idx}] -> Narrowing Conversion (C4244) -> "
                 "Use `[](unsigned char chr) { return static_cast<char>(std::tolower(chr)); }`."
+            )
+        if _RAW_STRTOD_RE.search(line) and not rel_str.endswith("NumberParse.hpp"):
+            violations.append(
+                f"[{rel_path}:{idx}] -> DRY / Portability -> "
+                "Use `correlation::utils::parseDouble` (include/utils/NumberParse.hpp) instead of `std::strtod`."
+            )
+        if _CATCH_ALL_RE.search(line) and not rel_str.endswith("src/main.cpp"):
+            violations.append(
+                f"[{rel_path}:{idx}] -> Exception Safety -> "
+                "Avoid bare `catch (...)` outside top-level boundaries; use typed `catch (const std::exception &)` or `utils/NumberParse.hpp`."
             )
         if re.search(r"\bstd::(?:j?thread)\s*\(\s*\[[^\]]*&[^\]]*\]", line) and "alive" not in line:
             violations.append(

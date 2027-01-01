@@ -12,6 +12,7 @@
 #include "inverse/io/TargetCurveLoader.hpp"
 #include "inverse/state/RandomBoxPacker.hpp"
 #include "physics/PhysicalData.hpp"
+#include "utils/NumberParse.hpp"
 
 #include <nfd.h>
 #include <slint.h>
@@ -31,14 +32,8 @@ namespace correlation::app {
 
 namespace {
 
-[[nodiscard]] double parseDoubleOr(std::string_view text, double fallback) noexcept {
-  try {
-    const std::string str(text);
-    const double val = std::stod(str);
-    return std::isfinite(val) ? val : fallback;
-  } catch (...) {
-    return fallback;
-  }
+[[nodiscard]] double parseDoubleOr(std::string_view text, double fallback) {
+  return correlation::utils::parseDoubleOr(text, fallback);
 }
 
 [[nodiscard]] std::vector<std::pair<std::string, std::size_t>>
@@ -54,13 +49,10 @@ parseCompositionString(std::string_view text) {
       continue;
     }
     const std::string sym = token.substr(0, colon);
-    try {
-      const auto count = static_cast<std::size_t>(std::stoul(token.substr(colon + 1)));
-      if (count > 0) {
-        result.emplace_back(sym, count);
-      }
-    } catch (...) {
-      continue;
+    if (const auto count =
+            correlation::utils::parseInt<std::size_t>(std::string_view(token).substr(colon + 1));
+        count && *count > 0) {
+      result.emplace_back(sym, *count);
     }
   }
   return result;
@@ -125,7 +117,7 @@ parseCompositionString(std::string_view text) {
       const auto rad = static_cast<double>(physics::getCovalentRadius(elem.symbol));
       min_cov = found ? std::min(min_cov, rad) : rad;
       found = true;
-    } catch (...) {
+    } catch (const std::exception &) {
       continue;
     }
   }
@@ -140,7 +132,7 @@ parseCompositionString(std::string_view text) {
       const auto rad = static_cast<double>(physics::getCovalentRadius(elem.symbol));
       max_cov = found ? std::max(max_cov, rad) : rad;
       found = true;
-    } catch (...) {
+    } catch (const std::exception &) {
       continue;
     }
   }

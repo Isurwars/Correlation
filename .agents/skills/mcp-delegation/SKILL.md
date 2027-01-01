@@ -65,11 +65,15 @@ When calling `call_mcp_tool` with `ask_model`, format the prompt payload strictl
 | **`llama-cpp-mcp`** | **Polystrata** (`polystrata` daemon; `POLYSTRATA_URL` / `MCP_SERVER_URL`) | `ask_model`, `analyse_project` | Fast local model inference for localized C++23 routines, SIMD micro-kernels, and focused project analysis. |
 
 ### Liveness Check & Auto-Start (Nightly / Unattended Runs)
-Before delegating in nightly or unattended runs, verify that `polystrata` is alive and start it if not running:
+Before delegating in nightly or unattended runs, verify that `polystrata` is alive (`http://127.0.0.1:8080/v1/chat/completions`) and start it if not running:
 ```bash
 python3 .agents/scripts/mcp_worker.py --check-only --auto-start
 ```
 (Or launch `polystrata` via `run_command` with `IsDaemon=true` if the MCP health check fails.)
+
+### Output Budget & Chunking
+- The local Polystrata server enforces a per-completion token cap (~1024 tokens by default even when higher `--max-tokens` is requested). Keep each prompt scoped to a single focused output (e.g., ≤ 8 table rows or one function ≤ 150 lines) rather than requesting multi-section reports in a single call.
+- On timeout or empty response, retry **once** with a smaller chunk before falling back to Primary Agent execution.
 
 ---
 

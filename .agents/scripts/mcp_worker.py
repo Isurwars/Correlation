@@ -18,7 +18,7 @@ import urllib.request
 
 DEFAULT_MCP_URL = os.environ.get(
     "POLYSTRATA_URL",
-    os.environ.get("MCP_SERVER_URL", "http://127.0.0.1:9931/v1/chat/completions"),
+    os.environ.get("MCP_SERVER_URL", "http://127.0.0.1:8080/v1/chat/completions"),
 )
 DEFAULT_START_CMD = os.environ.get("POLYSTRATA_START_CMD", "polystrata")
 
@@ -46,7 +46,7 @@ def is_server_alive(chat_url: str = DEFAULT_MCP_URL, timeout: float = 2.0) -> bo
 def ensure_polystrata_running(
     chat_url: str = DEFAULT_MCP_URL,
     start_cmd: str = DEFAULT_START_CMD,
-    wait_sec: float = 15.0,
+    wait_sec: float = 180.0,
 ) -> bool:
     if is_server_alive(chat_url):
         return True
@@ -79,6 +79,7 @@ def query_mcp(
     timeout: float = 45.0,
     model: str = "",
     url: str = DEFAULT_MCP_URL,
+    max_tokens: int = 4096,
 ) -> str:
     payload: dict[str, object] = {
         "messages": [
@@ -87,7 +88,7 @@ def query_mcp(
         ],
         "temperature": 0.2,
         "top_p": 0.95,
-        "max_tokens": 1024,
+        "max_tokens": max_tokens,
     }
     if model:
         payload["model"] = model
@@ -125,6 +126,7 @@ def main() -> None:
     parser.add_argument("--model", type=str, default="", help="Optional Polystrata model ID")
     parser.add_argument("--url", type=str, default=DEFAULT_MCP_URL, help="Server endpoint URL")
     parser.add_argument("--timeout", type=float, default=60.0, help="Request timeout in seconds")
+    parser.add_argument("--max-tokens", type=int, default=4096, help="Maximum completion tokens")
     parser.add_argument(
         "--auto-start",
         action="store_true",
@@ -164,6 +166,7 @@ def main() -> None:
         timeout=args.timeout,
         model=args.model,
         url=args.url,
+        max_tokens=args.max_tokens,
     )
     if result:
         print(result)

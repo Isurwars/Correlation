@@ -8,14 +8,13 @@
 
 #include "results/parsers/CastepBandsParser.hpp"
 #include "utils/NumberParse.hpp"
+#include "utils/TextParse.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cctype>
-#include <charconv>
 #include <fstream>
 #include <numeric>
-#include <sstream>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -33,39 +32,12 @@ struct RawKPointBlock {
   std::vector<std::vector<double>> spin_eigs_ha;
 };
 
-[[nodiscard]] std::string trimCopy(std::string_view text) {
-  while (!text.empty() && std::isspace(static_cast<unsigned char>(text.front())) != 0) {
-    text.remove_prefix(1);
-  }
-  while (!text.empty() && std::isspace(static_cast<unsigned char>(text.back())) != 0) {
-    text.remove_suffix(1);
-  }
-  return std::string(text);
-}
-
-[[nodiscard]] std::vector<std::string> splitWhitespace(std::string_view text) {
-  std::vector<std::string> tokens;
-  std::istringstream iss{std::string(text)};
-  std::string tok;
-  while (iss >> tok) {
-    tokens.push_back(std::move(tok));
-  }
-  return tokens;
-}
-
-[[nodiscard]] std::optional<double> parseDouble(std::string_view tok) {
-  return correlation::utils::parseDouble(tok);
-}
+using correlation::utils::parseDouble;
+using correlation::utils::splitWhitespace;
+using correlation::utils::trimCopy;
 
 [[nodiscard]] std::optional<int> parseInt(std::string_view tok) {
-  int val = 0;
-  const char *begin = tok.data();
-  const char *end = begin + tok.size();
-  const auto [ptr, ec] = std::from_chars(begin, end, val);
-  if (ec == std::errc{} && ptr == end) {
-    return val;
-  }
-  return std::nullopt;
+  return correlation::utils::parseInt<int>(tok);
 }
 
 struct BandsHeader {

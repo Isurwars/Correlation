@@ -61,6 +61,9 @@ real_t sampleSq(const QGrid &q_grid, const std::vector<real_t> &sq_data, real_t 
   if (idx == 0) {
     return sq_data[0];
   }
+  if (idx >= bins.size() || idx >= sq_data.size()) {
+    return sq_data.back();
+  }
   const real_t q_0 = bins[idx - 1];
   const real_t q_1 = bins[idx];
   const real_t delta_q = q_1 - q_0;

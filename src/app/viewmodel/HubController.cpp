@@ -17,13 +17,7 @@
 
 namespace correlation::app {
 
-namespace {
-
-[[nodiscard]] double parseDoubleOr(std::string_view text, double fallback) {
-  return correlation::utils::parseDoubleOr(text, fallback);
-}
-
-} // namespace
+using correlation::utils::parseDoubleOr;
 
 HubController::HubController(::AppWindow &window, TrajectoryLoader &loader)
     : window_(window), loader_(loader), alive_(std::make_shared<std::atomic<bool>>(true)),

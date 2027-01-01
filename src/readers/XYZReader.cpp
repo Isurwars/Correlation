@@ -7,12 +7,12 @@
  */
 
 #include "readers/XYZReader.hpp"
+#include "utils/NumberParse.hpp"
 #include "core/MappedFile.hpp"
 #include "readers/ReaderFactory.hpp"
 
 #include <algorithm>
 #include <array>
-#include <cerrno>
 #include <charconv>
 #include <cstdlib>
 #include <cstring>
@@ -171,27 +171,11 @@ void tokenizeAtomLine(std::string_view line_view, std::vector<std::string_view> 
 }
 
 [[nodiscard]] bool parseReal(std::string_view str_view, real_t &out) {
-  if (str_view.empty()) {
+  const auto parsed = correlation::utils::parseDouble(str_view);
+  if (!parsed) {
     return false;
   }
-  std::array<char, 64> buf{};
-  char const *c_str = nullptr;
-  std::string fallback;
-  if (str_view.size() < buf.size()) {
-    std::memcpy(buf.data(), str_view.data(), str_view.size());
-    buf.at(str_view.size()) = '\0';
-    c_str = buf.data();
-  } else {
-    fallback = std::string(str_view);
-    c_str = fallback.c_str();
-  }
-  char *end = nullptr;
-  errno = 0;
-  double const val = std::strtod(c_str, &end);
-  if (end != c_str + str_view.size() || errno == ERANGE) {
-    return false;
-  }
-  out = static_cast<real_t>(val);
+  out = static_cast<real_t>(*parsed);
   return true;
 }
 

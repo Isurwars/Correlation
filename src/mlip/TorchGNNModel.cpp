@@ -7,11 +7,11 @@
  */
 
 #include "mlip/TorchGNNModel.hpp"
-#include "mlip/PeriodicGraphBuilder.hpp"
 #include <iostream>
 #include <utility>
 
 #ifdef CORRELATION_HAS_LIBTORCH
+#include "mlip/PeriodicGraphBuilder.hpp"
 #include <torch/script.h>
 #include <torch/torch.h>
 #endif
@@ -42,6 +42,10 @@ constexpr real_t K_ORB_DEFAULT_LDOS_EMAX = static_cast<real_t>(15.0);
 void unpackForcesTensor(const torch::Tensor &forces_tensor, size_t number_atoms,
                         torch::ScalarType tensor_dtype, MLIPOutput &output) {
   const auto forces_cpu = forces_tensor.detach().to(torch::kCPU).to(tensor_dtype).contiguous();
+  const auto required_elems = static_cast<int64_t>(number_atoms * 3U);
+  if (forces_cpu.numel() < required_elems) {
+    return;
+  }
   output.forces.resize(number_atoms);
   const auto *f_ptr = forces_cpu.data_ptr<real_t>();
   for (size_t i = 0; i < number_atoms; ++i) {
@@ -54,11 +58,15 @@ void unpackLdosTensor(const torch::Tensor &ldos_tensor, size_t number_atoms,
                       torch::ScalarType tensor_dtype, MLIPOutput &output) {
   const auto ldos_cpu = ldos_tensor.detach().to(torch::kCPU).to(tensor_dtype).contiguous();
   const auto sizes = ldos_cpu.sizes();
-  if (sizes.size() == 2 && std::cmp_equal(sizes[0], number_atoms)) {
+  if (sizes.size() == 2 && std::cmp_equal(sizes[0], number_atoms) && sizes[1] >= 0) {
     const auto n_bins = static_cast<size_t>(sizes[1]);
+    const auto total_elems = number_atoms * n_bins;
+    if (ldos_cpu.numel() < static_cast<int64_t>(total_elems)) {
+      return;
+    }
     const auto *ldos_ptr = ldos_cpu.data_ptr<real_t>();
     output.ldos_bins = n_bins;
-    output.ldos.assign(ldos_ptr, ldos_ptr + (number_atoms * n_bins));
+    output.ldos.assign(ldos_ptr, ldos_ptr + total_elems);
   }
 }
 

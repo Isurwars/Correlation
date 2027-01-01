@@ -42,6 +42,9 @@ namespace {
 [[nodiscard]] double readPropertyScalar(const core::PropertyColumn &col, std::size_t row,
                                         std::size_t comp) noexcept {
   const std::size_t stride = col.componentCount();
+  if (stride == 0U || row >= col.rowCount()) {
+    return 0.0;
+  }
   const std::size_t flat = (row * stride) + std::min(comp, stride - 1U);
   switch (col.type()) {
   case core::PropertyType::Float32:

@@ -4,6 +4,7 @@
 // Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
 
 #include "app/core/SettingsManager.hpp"
+#include "utils/NumberParse.hpp"
 
 #include <algorithm>
 #include <cstdlib>
@@ -98,19 +99,29 @@ void parseRecentFiles(const std::string &line, AppSettings &settings) {
 
 void parseSettingsLine(const std::string &line, AppSettings &settings) {
   if (const auto val = extractJsonValue(line, "window_width"); !val.empty()) {
-    settings.window_width = std::max(800U, static_cast<uint32_t>(std::stoul(val)));
+    if (const auto parsed = correlation::utils::parseInt<uint32_t>(val)) {
+      settings.window_width = std::max(800U, *parsed);
+    }
   }
   if (const auto val = extractJsonValue(line, "window_height"); !val.empty()) {
-    settings.window_height = std::max(600U, static_cast<uint32_t>(std::stoul(val)));
+    if (const auto parsed = correlation::utils::parseInt<uint32_t>(val)) {
+      settings.window_height = std::max(600U, *parsed);
+    }
   }
   if (const auto val = extractJsonValue(line, "left_col_width"); !val.empty()) {
-    settings.left_col_width = std::clamp(std::stof(val), 220.0F, 520.0F);
+    if (const auto parsed = correlation::utils::parseDouble(val)) {
+      settings.left_col_width = std::clamp(static_cast<float>(*parsed), 220.0F, 520.0F);
+    }
   }
   if (const auto val = extractJsonValue(line, "middle_col_width"); !val.empty()) {
-    settings.middle_col_width = std::clamp(std::stof(val), 180.0F, 450.0F);
+    if (const auto parsed = correlation::utils::parseDouble(val)) {
+      settings.middle_col_width = std::clamp(static_cast<float>(*parsed), 180.0F, 450.0F);
+    }
   }
   if (const auto val = extractJsonValue(line, "dual_split_ratio"); !val.empty()) {
-    settings.dual_split_ratio = std::clamp(std::stof(val), 0.15F, 0.85F);
+    if (const auto parsed = correlation::utils::parseDouble(val)) {
+      settings.dual_split_ratio = std::clamp(static_cast<float>(*parsed), 0.15F, 0.85F);
+    }
   }
   if (const auto val = extractJsonValue(line, "dark_theme"); !val.empty()) {
     settings.dark_theme = !val.contains("false");
@@ -122,7 +133,9 @@ void parseSettingsLine(const std::string &line, AppSettings &settings) {
     settings.skipped_update_version = unquote(val);
   }
   if (const auto val = extractJsonValue(line, "update_remind_after"); !val.empty()) {
-    settings.update_remind_after = std::stoll(val);
+    if (const auto parsed = correlation::utils::parseInt<int64_t>(val)) {
+      settings.update_remind_after = *parsed;
+    }
   }
   parseRecentFiles(line, settings);
 }

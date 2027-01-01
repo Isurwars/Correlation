@@ -153,6 +153,12 @@ class TestCodeQualityAudits(unittest.TestCase):
         violations = self.audit(".cu", "// NOLINT\n__global__ void k() {}\n", audit_cpp_file)
         self.assertTrue(any("Zero-NOLINT" in v for v in violations))
 
+    def test_cpp_raw_strtod_and_catch_all(self) -> None:
+        snippet = "double f(const char* s) { try { return std::strtod(s, nullptr); } catch (...) { return 0.0; } }\n"
+        violations = self.audit(".cpp", snippet, audit_cpp_file)
+        self.assertTrue(any("NumberParse.hpp" in v for v in violations), violations)
+        self.assertTrue(any("Exception Safety" in v for v in violations), violations)
+
     def test_cpp_cognitive_complexity(self) -> None:
         nested_code = """
         void complex_func(int a, int b) {

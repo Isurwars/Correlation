@@ -60,7 +60,17 @@ All software components in `Correlation` must conform to the **SOLID** design pr
 
 ---
 
-## 4. Quality Gate Integration
+## 4. DRY & YAGNI Guardrails
+
+- **Reuse Shared Utilities (DRY):** Never duplicate numeric or text parsing helpers in anonymous namespaces:
+  - Numeric parsing: use `include/utils/NumberParse.hpp` (`parseDouble`, `parseDoubleOr`, `parseInt<T>`) instead of raw `std::strtod`, `std::stod`, `std::stoul`, or `std::stoll`.
+  - Text parsing: use `include/utils/TextParse.hpp` (`trimView`, `trimCopy`, `splitWhitespace`, `toLowerCopy`, `lowerExtension`) instead of per-TU copies.
+- **No Speculative Abstractions (YAGNI):** Delete redundant 1-line pass-through wrappers, unused interfaces, and speculative parameters. Add abstractions only when at least two concrete implementations or callers require them.
+- **No `dynamic_cast` Dispatch Chains:** Prefer virtual methods on interfaces (`IModifier`, `IAnalysisStage`) or registry tables keyed by `typeId()` over multi-branch `dynamic_cast` ladders.
+
+---
+
+## 5. Quality Gate Integration
 
 - **Code Review Gate:** Every PR or code addition must be checked against the SOLID checklist in [code-review](file:///home/isurwars/Projects/Correlation/.agents/skills/code-review/SKILL.md).
 - **Prohibit Workarounds:** Never bypass SOLID decoupling with friend classes, downcasts (`dynamic_cast`), or inline linter suppressions (`NOLINT`).

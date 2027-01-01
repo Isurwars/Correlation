@@ -8,14 +8,12 @@
 
 #include "results/parsers/CastepOutputParser.hpp"
 #include "utils/NumberParse.hpp"
+#include "utils/TextParse.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cctype>
-#include <charconv>
-#include <cmath>
 #include <fstream>
-#include <sstream>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -52,39 +50,15 @@ struct ParseState {
   bool scf_failed{false};
 };
 
-[[nodiscard]] std::string trimCopy(std::string_view sv) {
-  while (!sv.empty() && std::isspace(static_cast<unsigned char>(sv.front())) != 0) {
-    sv.remove_prefix(1);
-  }
-  while (!sv.empty() && std::isspace(static_cast<unsigned char>(sv.back())) != 0) {
-    sv.remove_suffix(1);
-  }
-  return std::string(sv);
-}
-
-[[nodiscard]] std::vector<std::string> splitWhitespace(std::string_view sv) {
-  std::vector<std::string> tokens;
-  std::istringstream iss{std::string(sv)};
-  std::string tok;
-  while (iss >> tok) {
-    tokens.push_back(std::move(tok));
-  }
-  return tokens;
-}
+using correlation::utils::splitWhitespace;
+using correlation::utils::trimCopy;
 
 [[nodiscard]] std::optional<double> parseDoubleToken(const std::string &tok) {
   return correlation::utils::parseDouble(tok);
 }
 
 [[nodiscard]] std::optional<int> parseIntToken(const std::string &tok) {
-  int val = 0;
-  const char *begin = tok.data();
-  const char *end = begin + tok.size();
-  const auto [ptr, ec] = std::from_chars(begin, end, val);
-  if (ec == std::errc{} && ptr == end) {
-    return val;
-  }
-  return std::nullopt;
+  return correlation::utils::parseInt<int>(tok);
 }
 
 [[nodiscard]] std::optional<double> extractNumberAfterEquals(std::string_view line) {
@@ -99,10 +73,10 @@ struct ParseState {
   return parseDoubleToken(tokens.front());
 }
 
-void parseScfLine(std::string_view clean, ParseState &st) {
+void parseScfLine(std::string_view clean, ParseState &state) {
   const auto tokens = splitWhitespace(clean);
   if (tokens.size() < 4 || tokens[0] == "Initial" || tokens[0] == "SCF" ||
-      tokens[0].find("---") != std::string::npos) {
+      tokens[0].contains("---")) {
     return;
   }
   const auto iter = parseIntToken(tokens[0]);
@@ -114,122 +88,118 @@ void parseScfLine(std::string_view clean, ParseState &st) {
   step.iteration = *iter;
   step.energy_ev = *energy;
   if (tokens.size() >= 5) {
-    if (const auto ef = parseDoubleToken(tokens[2])) {
-      step.fermi_energy_ev = *ef;
+    if (const auto fermi_val = parseDoubleToken(tokens[2])) {
+      step.fermi_energy_ev = *fermi_val;
     }
-    if (const auto de = parseDoubleToken(tokens[3])) {
-      step.delta_energy_ev = *de;
+    if (const auto delta_e = parseDoubleToken(tokens[3])) {
+      step.delta_energy_ev = *delta_e;
     }
   }
-  st.current_scf.push_back(step);
+  state.current_scf.push_back(step);
 }
 
-void parseLatticeLine(std::string_view clean, ParseState &st) {
+void parseLatticeLine(std::string_view clean, ParseState &state) {
   const auto tokens = splitWhitespace(clean);
-  if (tokens.size() >= 3 && st.lattice_rows.size() < 3) {
+  if (tokens.size() >= 3 && state.lattice_rows.size() < 3) {
     const auto x = parseDoubleToken(tokens[0]);
     const auto y = parseDoubleToken(tokens[1]);
     const auto z = parseDoubleToken(tokens[2]);
     if (x && y && z) {
-      st.lattice_rows.push_back({*x, *y, *z});
-      if (st.lattice_rows.size() == 3) {
-        st.section = Section::None;
+      state.lattice_rows.push_back({*x, *y, *z});
+      if (state.lattice_rows.size() == 3) {
+        state.section = Section::None;
       }
       return;
     }
   }
   if (!clean.empty()) {
-    st.section = Section::None;
+    state.section = Section::None;
   }
 }
 
-void parsePositionLine(std::string_view clean, ParseState &st) {
-  if (clean.find("x---") != std::string_view::npos ||
-      clean.find("Element") != std::string_view::npos) {
+void parsePositionLine(std::string_view clean, ParseState &state) {
+  if (clean.contains("x---") || clean.contains("Element")) {
     return;
   }
-  if (clean.find("xxxxxxxx") != std::string_view::npos ||
-      clean.find("No user defined") != std::string_view::npos) {
-    st.section = Section::None;
+  if (clean.contains("xxxxxxxx") || clean.contains("No user defined")) {
+    state.section = Section::None;
     return;
   }
   std::string stripped(clean);
   std::ranges::replace(stripped, 'x', ' ');
   const auto tokens = splitWhitespace(stripped);
   if (tokens.size() >= 5) {
-    const auto u = parseDoubleToken(tokens[2]);
-    const auto v = parseDoubleToken(tokens[3]);
-    const auto w = parseDoubleToken(tokens[4]);
-    if (u && v && w) {
-      st.species.push_back(tokens[0]);
-      st.frac_coords.push_back({*u, *v, *w});
+    const auto frac_u = parseDoubleToken(tokens[2]);
+    const auto frac_v = parseDoubleToken(tokens[3]);
+    const auto frac_w = parseDoubleToken(tokens[4]);
+    if (frac_u && frac_v && frac_w) {
+      state.species.push_back(tokens[0]);
+      state.frac_coords.push_back({*frac_u, *frac_v, *frac_w});
     }
   }
 }
 
-void parseForceLine(std::string_view clean, ParseState &st) {
-  if (clean.find("---") != std::string_view::npos ||
-      clean.find("x  y  z") != std::string_view::npos) {
+void parseForceLine(std::string_view clean, ParseState &state) {
+  if (clean.contains("---") || clean.contains("x  y  z")) {
     return;
   }
-  if (clean.find('*') == std::string_view::npos) {
-    st.section = Section::None;
+  if (!clean.contains('*')) {
+    state.section = Section::None;
     return;
   }
   std::string stripped(clean);
   std::ranges::replace(stripped, '*', ' ');
   const auto tokens = splitWhitespace(stripped);
   if (tokens.size() >= 5) {
-    const size_t n = tokens.size();
-    const auto fx = parseDoubleToken(tokens[n - 3]);
-    const auto fy = parseDoubleToken(tokens[n - 2]);
-    const auto fz = parseDoubleToken(tokens[n - 1]);
-    if (fx && fy && fz) {
-      st.forces.emplace_back(*fx, *fy, *fz);
+    const size_t tok_count = tokens.size();
+    const auto force_x = parseDoubleToken(tokens[tok_count - 3]);
+    const auto force_y = parseDoubleToken(tokens[tok_count - 2]);
+    const auto force_z = parseDoubleToken(tokens[tok_count - 1]);
+    if (force_x && force_y && force_z) {
+      state.forces.emplace_back(*force_x, *force_y, *force_z);
     }
   }
 }
 
-void parseStressLine(std::string_view clean, ParseState &st) {
-  if (clean.find("Pressure:") != std::string_view::npos || st.stress_rows.size() == 3) {
-    st.section = Section::None;
+void parseStressLine(std::string_view clean, ParseState &state) {
+  if (clean.contains("Pressure:") || state.stress_rows.size() == 3) {
+    state.section = Section::None;
     return;
   }
-  if (clean.find("---") != std::string_view::npos) {
+  if (clean.contains("---")) {
     return;
   }
-  if (clean.find('*') == std::string_view::npos) {
-    st.section = Section::None;
+  if (!clean.contains('*')) {
+    state.section = Section::None;
     return;
   }
   std::string stripped(clean);
   std::ranges::replace(stripped, '*', ' ');
   const auto tokens = splitWhitespace(stripped);
   if (tokens.size() == 4 && (tokens[0] == "x" || tokens[0] == "y" || tokens[0] == "z")) {
-    const auto s0 = parseDoubleToken(tokens[1]);
-    const auto s1 = parseDoubleToken(tokens[2]);
-    const auto s2 = parseDoubleToken(tokens[3]);
-    if (s0 && s1 && s2) {
-      st.stress_rows.push_back({*s0, *s1, *s2});
+    const auto stress_0 = parseDoubleToken(tokens[1]);
+    const auto stress_1 = parseDoubleToken(tokens[2]);
+    const auto stress_2 = parseDoubleToken(tokens[3]);
+    if (stress_0 && stress_1 && stress_2) {
+      state.stress_rows.push_back({*stress_0, *stress_1, *stress_2});
     }
   }
 }
 
-void parseMullikenLine(std::string_view clean, ParseState &st) {
-  if (clean.empty() || clean.find("======") != std::string_view::npos) {
-    if (!st.mulliken_charges.empty()) {
-      st.section = Section::None;
+void parseMullikenLine(std::string_view clean, ParseState &state) {
+  if (clean.empty() || clean.contains("======")) {
+    if (!state.mulliken_charges.empty()) {
+      state.section = Section::None;
     }
     return;
   }
-  if (clean.find("Species") != std::string_view::npos ||
-      clean.find("------") != std::string_view::npos) {
+  if (clean.contains("Species") || clean.contains("------")) {
     return;
   }
   const auto tokens = splitWhitespace(clean);
   if (tokens.size() < 5) {
-    if (!st.mulliken_charges.empty()) {
-      st.section = Section::None;
+    if (!state.mulliken_charges.empty()) {
+      state.section = Section::None;
     }
     return;
   }
@@ -241,13 +211,13 @@ void parseMullikenLine(std::string_view clean, ParseState &st) {
   // Spin-polarized:     Species Ion s p d f Total Charge(e) Spin(hbar/2) [8+ cols]
   if (tokens.size() >= 8) {
     if (const auto chg = parseDoubleToken(tokens[tokens.size() - 2])) {
-      st.mulliken_charges.push_back(*chg);
+      state.mulliken_charges.push_back(*chg);
     }
     if (const auto spn = parseDoubleToken(tokens.back())) {
-      st.mulliken_spins.push_back(*spn);
+      state.mulliken_spins.push_back(*spn);
     }
   } else if (const auto chg = parseDoubleToken(tokens.back())) {
-    st.mulliken_charges.push_back(*chg);
+    state.mulliken_charges.push_back(*chg);
   }
 }
 
@@ -277,7 +247,7 @@ void parseHirshfeldLine(std::string_view clean, ParseState &state) {
 }
 
 void parseMetadataScalars(std::string_view clean, CalculationResult &result) {
-  if (clean.find("CASTEP version") != std::string_view::npos) {
+  if (clean.contains("CASTEP version")) {
     std::string ver(clean);
     std::ranges::replace(ver, '|', ' ');
     result.code_version = trimCopy(ver);
@@ -287,138 +257,136 @@ void parseMetadataScalars(std::string_view clean, CalculationResult &result) {
   if (colon == std::string_view::npos) {
     return;
   }
-  if (clean.find("spin-orbit coupling") != std::string_view::npos) {
+  if (clean.contains("spin-orbit coupling")) {
     result.metadata["spin_orbit_coupling"] = trimCopy(clean.substr(colon + 1));
-  } else if (clean.find("using functional") != std::string_view::npos) {
+  } else if (clean.contains("using functional")) {
     result.metadata["xc_functional"] = trimCopy(clean.substr(colon + 1));
   }
 }
 
-void parseEnergyScalars(std::string_view clean, ParseState &st) {
-  if (clean.find("Total energy corrected for finite basis set") != std::string_view::npos) {
+void parseEnergyScalars(std::string_view clean, ParseState &state) {
+  if (clean.contains("Total energy corrected for finite basis set")) {
     if (const auto val = extractNumberAfterEquals(clean)) {
-      st.corrected_energy = val;
+      state.corrected_energy = val;
     }
-  } else if (clean.find("Final free energy (E-TS)") != std::string_view::npos) {
+  } else if (clean.contains("Final free energy (E-TS)")) {
     if (const auto val = extractNumberAfterEquals(clean)) {
-      st.free_energy = val;
+      state.free_energy = val;
     }
-  } else if (clean.find("Final energy, E") != std::string_view::npos) {
+  } else if (clean.contains("Final energy, E")) {
     if (const auto val = extractNumberAfterEquals(clean)) {
-      st.final_energy = val;
+      state.final_energy = val;
     }
-  } else if (clean.find("SCF failed to converge") != std::string_view::npos) {
-    st.scf_failed = true;
+  } else if (clean.contains("SCF failed to converge")) {
+    state.scf_failed = true;
   }
 }
 
-void parseFermiScalar(std::string_view clean, ParseState &st) {
-  if (clean.find("Fermi energy") == std::string_view::npos ||
-      clean.find("eV") == std::string_view::npos ||
-      clean.find("tolerance") != std::string_view::npos) {
+void parseFermiScalar(std::string_view clean, ParseState &state) {
+  if (!clean.contains("Fermi energy") || !clean.contains("eV") || clean.contains("tolerance")) {
     return;
   }
   const auto tokens = splitWhitespace(clean);
   for (size_t i = 0; i + 1 < tokens.size(); ++i) {
     if (tokens[i + 1] == "eV") {
       if (const auto val = parseDoubleToken(tokens[i])) {
-        st.fermi_ev = val;
+        state.fermi_ev = val;
       }
     }
   }
 }
 
-void parseHeaderAndScalars(std::string_view clean, ParseState &st, CalculationResult &result) {
+void parseHeaderAndScalars(std::string_view clean, ParseState &state, CalculationResult &result) {
   parseMetadataScalars(clean, result);
-  parseEnergyScalars(clean, st);
-  parseFermiScalar(clean, st);
+  parseEnergyScalars(clean, state);
+  parseFermiScalar(clean, state);
 }
 
-void detectSectionStart(std::string_view clean, ParseState &st) {
-  if (clean.find("Real Lattice(A)") != std::string_view::npos) {
-    st.section = Section::Lattice;
-    st.lattice_rows.clear();
-  } else if (clean.find("Fractional coordinates of atoms") != std::string_view::npos) {
-    st.section = Section::Positions;
-    st.species.clear();
-    st.frac_coords.clear();
-  } else if (clean.find("Cartesian components (eV/A)") != std::string_view::npos) {
-    st.section = Section::Forces;
-    st.forces.clear();
-  } else if (clean.find("Cartesian components (GPa)") != std::string_view::npos) {
-    st.section = Section::Stress;
-    st.stress_rows.clear();
-  } else if (clean.find("Atomic Populations (Mulliken)") != std::string_view::npos) {
-    st.section = Section::Mulliken;
-    st.mulliken_charges.clear();
-    st.mulliken_spins.clear();
-  } else if (clean.find("Hirshfeld Analysis") != std::string_view::npos) {
-    st.section = Section::Hirshfeld;
-    st.hirshfeld_charges.clear();
+void detectSectionStart(std::string_view clean, ParseState &state) {
+  if (clean.contains("Real Lattice(A)")) {
+    state.section = Section::Lattice;
+    state.lattice_rows.clear();
+  } else if (clean.contains("Fractional coordinates of atoms")) {
+    state.section = Section::Positions;
+    state.species.clear();
+    state.frac_coords.clear();
+  } else if (clean.contains("Cartesian components (eV/A)")) {
+    state.section = Section::Forces;
+    state.forces.clear();
+  } else if (clean.contains("Cartesian components (GPa)")) {
+    state.section = Section::Stress;
+    state.stress_rows.clear();
+  } else if (clean.contains("Atomic Populations (Mulliken)")) {
+    state.section = Section::Mulliken;
+    state.mulliken_charges.clear();
+    state.mulliken_spins.clear();
+  } else if (clean.contains("Hirshfeld Analysis")) {
+    state.section = Section::Hirshfeld;
+    state.hirshfeld_charges.clear();
   }
 }
 
-void dispatchActiveSection(std::string_view clean, ParseState &st) {
-  switch (st.section) {
+void dispatchActiveSection(std::string_view clean, ParseState &state) {
+  switch (state.section) {
   case Section::None:
     return;
   case Section::Lattice:
-    parseLatticeLine(clean, st);
+    parseLatticeLine(clean, state);
     return;
   case Section::Positions:
-    parsePositionLine(clean, st);
+    parsePositionLine(clean, state);
     return;
   case Section::Forces:
-    parseForceLine(clean, st);
+    parseForceLine(clean, state);
     return;
   case Section::Stress:
-    parseStressLine(clean, st);
+    parseStressLine(clean, state);
     return;
   case Section::Mulliken:
-    parseMullikenLine(clean, st);
+    parseMullikenLine(clean, state);
     return;
   case Section::Hirshfeld:
-    parseHirshfeldLine(clean, st);
+    parseHirshfeldLine(clean, state);
     return;
   }
 }
 
-void finalizeResult(const ParseState &st, CalculationResult &result) {
+void finalizeResult(const ParseState &state, CalculationResult &result) {
   result.origin = CodeOrigin::CASTEP;
-  if (st.corrected_energy.has_value()) {
-    result.total_energy_ev = st.corrected_energy;
-  } else if (st.final_energy.has_value()) {
-    result.total_energy_ev = st.final_energy;
+  if (state.corrected_energy.has_value()) {
+    result.total_energy_ev = state.corrected_energy;
+  } else if (state.final_energy.has_value()) {
+    result.total_energy_ev = state.final_energy;
   }
-  if (st.free_energy.has_value()) {
-    result.free_energy_ev = st.free_energy;
+  if (state.free_energy.has_value()) {
+    result.free_energy_ev = state.free_energy;
   }
-  if (st.fermi_ev.has_value()) {
-    result.fermi_energy_ev = st.fermi_ev;
+  if (state.fermi_ev.has_value()) {
+    result.fermi_energy_ev = state.fermi_ev;
   }
-  result.converged = result.total_energy_ev.has_value() && !st.scf_failed;
+  result.converged = result.total_energy_ev.has_value() && !state.scf_failed;
 
-  if (!st.forces.empty()) {
-    result.forces_ev_a = st.forces;
+  if (!state.forces.empty()) {
+    result.forces_ev_a = state.forces;
   }
-  if (st.stress_rows.size() == 3) {
+  if (state.stress_rows.size() == 3) {
     StressTensor tensor;
-    for (size_t r = 0; r < 3; ++r) {
-      tensor.gpa[r] = st.stress_rows[r];
+    for (size_t row = 0; row < 3; ++row) {
+      tensor.gpa.at(row) = state.stress_rows[row];
     }
     result.stress = tensor;
   }
-  if (!st.mulliken_charges.empty()) {
-    result.mulliken_charges = st.mulliken_charges;
+  if (!state.mulliken_charges.empty()) {
+    result.mulliken_charges = state.mulliken_charges;
   }
-  if (!st.mulliken_spins.empty()) {
-    result.magnetic_moments = st.mulliken_spins;
+  if (!state.mulliken_spins.empty()) {
+    result.magnetic_moments = state.mulliken_spins;
   }
-  if (!st.hirshfeld_charges.empty()) {
-    result.hirshfeld_charges = st.hirshfeld_charges;
+  if (!state.hirshfeld_charges.empty()) {
+    result.hirshfeld_charges = state.hirshfeld_charges;
   }
 
-  if (!st.current_scf.empty() || result.total_energy_ev.has_value()) {
+  if (!state.current_scf.empty() || result.total_energy_ev.has_value()) {
     IonicStep step;
     step.step = static_cast<int>(result.ionic_history.size()) + 1;
     step.total_energy_ev = result.total_energy_ev.value_or(0.0);
@@ -427,26 +395,26 @@ void finalizeResult(const ParseState &st, CalculationResult &result) {
     if (result.stress.has_value()) {
       step.pressure_gpa = result.stress->pressureGPa();
     }
-    step.scf_steps = st.current_scf;
+    step.scf_steps = state.current_scf;
     result.ionic_history.push_back(std::move(step));
   }
 
-  if (st.lattice_rows.size() == 3 && !st.species.empty()) {
-    const math::Vector3<real_t> vec_a{static_cast<real_t>(st.lattice_rows[0][0]),
-                                      static_cast<real_t>(st.lattice_rows[0][1]),
-                                      static_cast<real_t>(st.lattice_rows[0][2])};
-    const math::Vector3<real_t> vec_b{static_cast<real_t>(st.lattice_rows[1][0]),
-                                      static_cast<real_t>(st.lattice_rows[1][1]),
-                                      static_cast<real_t>(st.lattice_rows[1][2])};
-    const math::Vector3<real_t> vec_c{static_cast<real_t>(st.lattice_rows[2][0]),
-                                      static_cast<real_t>(st.lattice_rows[2][1]),
-                                      static_cast<real_t>(st.lattice_rows[2][2])};
+  if (state.lattice_rows.size() == 3 && !state.species.empty()) {
+    const math::Vector3<real_t> vec_a{static_cast<real_t>(state.lattice_rows[0][0]),
+                                      static_cast<real_t>(state.lattice_rows[0][1]),
+                                      static_cast<real_t>(state.lattice_rows[0][2])};
+    const math::Vector3<real_t> vec_b{static_cast<real_t>(state.lattice_rows[1][0]),
+                                      static_cast<real_t>(state.lattice_rows[1][1]),
+                                      static_cast<real_t>(state.lattice_rows[1][2])};
+    const math::Vector3<real_t> vec_c{static_cast<real_t>(state.lattice_rows[2][0]),
+                                      static_cast<real_t>(state.lattice_rows[2][1]),
+                                      static_cast<real_t>(state.lattice_rows[2][2])};
     core::Cell cell(vec_a, vec_b, vec_c);
-    for (size_t i = 0; i < st.species.size(); ++i) {
-      const math::Vector3<real_t> frac{static_cast<real_t>(st.frac_coords[i][0]),
-                                       static_cast<real_t>(st.frac_coords[i][1]),
-                                       static_cast<real_t>(st.frac_coords[i][2])};
-      cell.addAtom(st.species[i], cell.latticeVectors() * frac);
+    for (size_t i = 0; i < state.species.size(); ++i) {
+      const math::Vector3<real_t> frac{static_cast<real_t>(state.frac_coords[i][0]),
+                                       static_cast<real_t>(state.frac_coords[i][1]),
+                                       static_cast<real_t>(state.frac_coords[i][2])};
+      cell.addAtom(state.species[i], cell.latticeVectors() * frac);
     }
     if (result.total_energy_ev.has_value()) {
       cell.setEnergy(static_cast<real_t>(*result.total_energy_ev));
@@ -461,10 +429,7 @@ void finalizeResult(const ParseState &st, CalculationResult &result) {
 } // namespace
 
 bool CastepOutputParser::canParse(const std::filesystem::path &path) const {
-  std::string ext = path.extension().string();
-  std::ranges::transform(ext, ext.begin(),
-                         [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
-  return ext == ".castep";
+  return correlation::utils::lowerExtension(path) == ".castep";
 }
 
 std::expected<void, std::string> CastepOutputParser::parseInto(const std::filesystem::path &path,
@@ -474,27 +439,28 @@ std::expected<void, std::string> CastepOutputParser::parseInto(const std::filesy
     return std::unexpected("CastepOutputParser: cannot open file: " + path.string());
   }
 
-  ParseState st;
+  ParseState state;
   std::string line;
   while (std::getline(file, line)) {
     const std::string clean = trimCopy(line);
-    if (clean.find("<-- SCF") != std::string::npos) {
-      parseScfLine(clean, st);
+    if (clean.contains("<-- SCF")) {
+      parseScfLine(clean, state);
       continue;
     }
 
-    if (st.section != Section::None) {
-      dispatchActiveSection(clean, st);
+    if (state.section != Section::None) {
+      dispatchActiveSection(clean, state);
     }
-    detectSectionStart(clean, st);
-    parseHeaderAndScalars(clean, st, result);
+    detectSectionStart(clean, state);
+    parseHeaderAndScalars(clean, state, result);
   }
 
-  if (!st.final_energy.has_value() && !st.corrected_energy.has_value() && st.species.empty()) {
+  if (!state.final_energy.has_value() && !state.corrected_energy.has_value() &&
+      state.species.empty()) {
     return std::unexpected("CastepOutputParser: no recognizable CASTEP data in " + path.string());
   }
 
-  finalizeResult(st, result);
+  finalizeResult(state, result);
   return {};
 }
 

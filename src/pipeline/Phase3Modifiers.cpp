@@ -10,6 +10,8 @@
 
 #include "calculators/spatial/CellListTraversal.hpp"
 #include "math/Constants.hpp"
+#include "utils/NumberParse.hpp"
+#include "utils/TextParse.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -59,14 +61,9 @@ namespace {
   std::istringstream iss{std::string(text)};
   std::string token;
   while (std::getline(iss, token, ',')) {
-    const auto first = token.find_first_not_of(" \t");
-    if (first == std::string::npos) {
-      continue;
-    }
-    try {
-      out.push_back(static_cast<std::size_t>(std::stoull(token.substr(first))));
-    } catch (...) {
-      continue;
+    const std::string_view trimmed = correlation::utils::trimView(token);
+    if (const auto parsed = correlation::utils::parseInt<std::size_t>(trimmed)) {
+      out.push_back(*parsed);
     }
   }
   std::ranges::sort(out);

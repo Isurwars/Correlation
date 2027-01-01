@@ -11,6 +11,7 @@
 #include "core/Trajectory.hpp"
 #include "math/LinearAlgebra.hpp"
 #include "readers/ReaderFactory.hpp"
+#include "utils/NumberParse.hpp"
 
 #include <array>
 #include <cctype>
@@ -84,27 +85,11 @@ struct SymmetryOp {
 
 template <typename T> [[nodiscard]] bool parseCifNumber(std::string_view str_view, T &out) {
   std::string_view const cleaned = cleanCifValue(str_view);
-  if (cleaned.empty()) {
+  const auto parsed = correlation::utils::parseDouble(cleaned);
+  if (!parsed) {
     return false;
   }
-  std::array<char, 64> buf{};
-  char const *c_str = nullptr;
-  std::string fallback;
-  if (cleaned.size() < buf.size()) {
-    std::memcpy(buf.data(), cleaned.data(), cleaned.size());
-    buf.at(cleaned.size()) = '\0';
-    c_str = buf.data();
-  } else {
-    fallback = std::string(cleaned);
-    c_str = fallback.c_str();
-  }
-  char *end = nullptr;
-  errno = 0;
-  double const val = std::strtod(c_str, &end);
-  if (end != c_str + cleaned.size() || errno == ERANGE) {
-    return false;
-  }
-  out = static_cast<T>(val);
+  out = static_cast<T>(*parsed);
   return true;
 }
 

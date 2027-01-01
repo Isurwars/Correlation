@@ -12,6 +12,7 @@
 #include "pipeline/CalculatorModifierAdapter.hpp"
 #include "pipeline/CoreModifiers.hpp"
 #include "pipeline/Phase3Modifiers.hpp"
+#include "utils/NumberParse.hpp"
 
 #include <array>
 #include <cctype>
@@ -111,20 +112,11 @@ struct JsonDom {
   [[nodiscard]] std::size_t getSizeT(std::size_t obj_idx, const std::string &key,
                                      std::size_t fallback = 0U) const noexcept {
     const double val = getDouble(obj_idx, key, static_cast<double>(fallback));
-    return (val >= 0.0) ? static_cast<std::size_t>(val) : fallback;
-  }
-
-  [[nodiscard]] std::array<float, 3> getVec3f(std::size_t obj_idx, const std::string &key,
-                                              std::array<float, 3> fallback) const noexcept {
-    const auto *node = field(obj_idx, key);
-    if (node == nullptr || node->kind != JsonNode::Kind::Array || node->array_items.size() < 3U) {
+    constexpr double MAX_SAFE_SIZE_T = 9007199254740992.0; // 2^53 exact integer bound in IEEE-754 double
+    if (!std::isfinite(val) || val < 0.0 || val > MAX_SAFE_SIZE_T) {
       return fallback;
     }
-    return {
-        static_cast<float>(nodes[node->array_items[0]].num_val),
-        static_cast<float>(nodes[node->array_items[1]].num_val),
-        static_cast<float>(nodes[node->array_items[2]].num_val),
-    };
+    return static_cast<std::size_t>(val);
   }
 
   [[nodiscard]] std::array<double, 3> getVec3d(std::size_t obj_idx, const std::string &key,
@@ -133,10 +125,27 @@ struct JsonDom {
     if (node == nullptr || node->kind != JsonNode::Kind::Array || node->array_items.size() < 3U) {
       return fallback;
     }
+    std::array<double, 3> out{};
+    for (std::size_t idx = 0U; idx < 3U; ++idx) {
+      const std::size_t item_idx = node->array_items[idx];
+      if (item_idx >= nodes.size() || nodes[item_idx].kind != JsonNode::Kind::Number ||
+          !std::isfinite(nodes[item_idx].num_val)) {
+        return fallback;
+      }
+      out.at(idx) = nodes[item_idx].num_val;
+    }
+    return out;
+  }
+
+  [[nodiscard]] std::array<float, 3> getVec3f(std::size_t obj_idx, const std::string &key,
+                                              std::array<float, 3> fallback) const noexcept {
+    const auto vec_d = getVec3d(obj_idx, key,
+                                {static_cast<double>(fallback[0]), static_cast<double>(fallback[1]),
+                                 static_cast<double>(fallback[2])});
     return {
-        nodes[node->array_items[0]].num_val,
-        nodes[node->array_items[1]].num_val,
-        nodes[node->array_items[2]].num_val,
+        static_cast<float>(vec_d[0]),
+        static_cast<float>(vec_d[1]),
+        static_cast<float>(vec_d[2]),
     };
   }
 };
@@ -887,11 +896,7 @@ void parseEmbeddedScripts(const JsonDom &dom, PipelineSession &session) {
     entry.name = dom.getString(s_idx, "name", "Python Script");
     entry.source = dom.getString(s_idx, "source");
     const std::string digest_str = dom.getString(s_idx, "digest_fnv1a64", "0");
-    try {
-      entry.digest_fnv1a64 = static_cast<std::uint64_t>(std::stoull(digest_str));
-    } catch (...) {
-      entry.digest_fnv1a64 = 0U;
-    }
+    entry.digest_fnv1a64 = correlation::utils::parseInt<std::uint64_t>(digest_str).value_or(0U);
     entry.trusted = false; // Always require explicit user trust after load
     session.embedded_scripts.push_back(std::move(entry));
   }

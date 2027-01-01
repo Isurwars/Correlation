@@ -8,14 +8,10 @@
 
 #include "results/parsers/CastepDensityReader.hpp"
 #include "utils/NumberParse.hpp"
+#include "utils/TextParse.hpp"
 
-#include <algorithm>
 #include <array>
-#include <cctype>
-#include <charconv>
-#include <cmath>
 #include <fstream>
-#include <sstream>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -24,44 +20,14 @@ namespace correlation::results::parsers {
 
 namespace {
 
-[[nodiscard]] std::string lowerExtension(const std::filesystem::path &path) {
-  std::string ext = path.extension().string();
-  std::ranges::transform(ext, ext.begin(),
-                         [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
-  return ext;
-}
-
-[[nodiscard]] std::string trimCopy(std::string_view sv) {
-  while (!sv.empty() && std::isspace(static_cast<unsigned char>(sv.front())) != 0) {
-    sv.remove_prefix(1);
-  }
-  while (!sv.empty() && std::isspace(static_cast<unsigned char>(sv.back())) != 0) {
-    sv.remove_suffix(1);
-  }
-  return std::string(sv);
-}
-
-[[nodiscard]] std::vector<std::string> splitWhitespace(std::string_view sv) {
-  std::vector<std::string> tokens;
-  std::istringstream iss{std::string(sv)};
-  std::string tok;
-  while (iss >> tok) {
-    tokens.push_back(std::move(tok));
-  }
-  return tokens;
-}
-
-[[nodiscard]] std::optional<double> parseDouble(std::string_view tok) {
-  return correlation::utils::parseDouble(tok);
-}
+using correlation::utils::lowerExtension;
+using correlation::utils::parseDouble;
+using correlation::utils::splitWhitespace;
+using correlation::utils::trimCopy;
 
 [[nodiscard]] std::optional<size_t> parsePosIndex(std::string_view tok) {
-  long long val = 0;
-  const char *begin = tok.data();
-  const char *end = begin + tok.size();
-  const auto [ptr, ec] = std::from_chars(begin, end, val);
-  if (ec == std::errc{} && ptr == end && val > 0) {
-    return static_cast<size_t>(val);
+  if (const auto val = correlation::utils::parseInt<long long>(tok); val && *val > 0) {
+    return static_cast<size_t>(*val);
   }
   return std::nullopt;
 }
@@ -72,20 +38,19 @@ struct DensityHeader {
 };
 
 void parseDensityHeaderLine(std::string_view clean, DensityHeader &hdr) {
-  if (clean.find("fine FFT grid") != std::string_view::npos ||
-      clean.find("grid along") != std::string_view::npos) {
+  if (clean.contains("fine FFT grid") || clean.contains("grid along")) {
     const auto tokens = splitWhitespace(clean);
     if (tokens.size() >= 3) {
-      const auto nx = parsePosIndex(tokens[0]);
-      const auto ny = parsePosIndex(tokens[1]);
-      const auto nz = parsePosIndex(tokens[2]);
-      if (nx && ny && nz) {
-        hdr.dims = {*nx, *ny, *nz};
+      const auto dim_x = parsePosIndex(tokens[0]);
+      const auto dim_y = parsePosIndex(tokens[1]);
+      const auto dim_z = parsePosIndex(tokens[2]);
+      if (dim_x && dim_y && dim_z) {
+        hdr.dims = {*dim_x, *dim_y, *dim_z};
       }
     }
     return;
   }
-  if (hdr.lattice_rows.size() < 3 && clean.find('!') == std::string_view::npos) {
+  if (hdr.lattice_rows.size() < 3 && !clean.contains('!')) {
     const auto tokens = splitWhitespace(clean);
     if (tokens.size() == 3) {
       const auto x = parseDouble(tokens[0]);
@@ -136,17 +101,17 @@ void parseVoxelLine(std::string_view clean, const std::array<size_t, 3> &dims,
   if (tokens.size() < 4) {
     return;
   }
-  const auto ix = parsePosIndex(tokens[0]);
-  const auto iy = parsePosIndex(tokens[1]);
-  const auto iz = parsePosIndex(tokens[2]);
+  const auto idx_x = parsePosIndex(tokens[0]);
+  const auto idx_y = parsePosIndex(tokens[1]);
+  const auto idx_z = parsePosIndex(tokens[2]);
   const auto val = parseDouble(tokens[3]);
-  if (!ix || !iy || !iz || !val) {
+  if (!idx_x || !idx_y || !idx_z || !val) {
     return;
   }
-  if (*ix > dims[0] || *iy > dims[1] || *iz > dims[2]) {
+  if (*idx_x > dims[0] || *idx_y > dims[1] || *idx_z > dims[2]) {
     return;
   }
-  const size_t idx = ((*ix - 1) * dims[1] + (*iy - 1)) * dims[2] + (*iz - 1);
+  const size_t idx = ((*idx_x - 1) * dims[1] + (*idx_y - 1)) * dims[2] + (*idx_z - 1);
   primary[idx] = *val;
   ++voxels_read;
 

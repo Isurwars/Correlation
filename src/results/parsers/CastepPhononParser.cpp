@@ -8,15 +8,11 @@
 
 #include "results/parsers/CastepPhononParser.hpp"
 #include "utils/NumberParse.hpp"
+#include "utils/TextParse.hpp"
 
 #include <algorithm>
-#include <array>
-#include <cctype>
-#include <charconv>
-#include <cmath>
 #include <complex>
 #include <fstream>
-#include <sstream>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -25,48 +21,15 @@ namespace correlation::results::parsers {
 
 namespace {
 
-constexpr double kCm1ToThz = 0.0299792458;
+constexpr double K_CM1_TO_THZ = 0.0299792458;
 
-[[nodiscard]] std::string lowerExtension(const std::filesystem::path &path) {
-  std::string ext = path.extension().string();
-  std::ranges::transform(ext, ext.begin(),
-                         [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
-  return ext;
-}
-
-[[nodiscard]] std::string trimCopy(std::string_view sv) {
-  while (!sv.empty() && std::isspace(static_cast<unsigned char>(sv.front())) != 0) {
-    sv.remove_prefix(1);
-  }
-  while (!sv.empty() && std::isspace(static_cast<unsigned char>(sv.back())) != 0) {
-    sv.remove_suffix(1);
-  }
-  return std::string(sv);
-}
-
-[[nodiscard]] std::vector<std::string> splitWhitespace(std::string_view sv) {
-  std::vector<std::string> tokens;
-  std::istringstream iss{std::string(sv)};
-  std::string tok;
-  while (iss >> tok) {
-    tokens.push_back(std::move(tok));
-  }
-  return tokens;
-}
-
-[[nodiscard]] std::optional<double> parseDouble(std::string_view tok) {
-  return correlation::utils::parseDouble(tok);
-}
+using correlation::utils::lowerExtension;
+using correlation::utils::parseDouble;
+using correlation::utils::splitWhitespace;
+using correlation::utils::trimCopy;
 
 [[nodiscard]] std::optional<int> parseInt(std::string_view tok) {
-  int val = 0;
-  const char *begin = tok.data();
-  const char *end = begin + tok.size();
-  const auto [ptr, ec] = std::from_chars(begin, end, val);
-  if (ec == std::errc{} && ptr == end) {
-    return val;
-  }
-  return std::nullopt;
+  return correlation::utils::parseInt<int>(tok);
 }
 
 struct PhononParseState {
@@ -76,39 +39,39 @@ struct PhononParseState {
   int num_branches{0};
 };
 
-void parseHeaderLine(std::string_view clean, PhononParseState &st) {
+void parseHeaderLine(std::string_view clean, PhononParseState &state) {
   const auto tokens = splitWhitespace(clean);
   if (tokens.empty()) {
     return;
   }
   if (clean.starts_with("Number of ions")) {
-    if (const auto n = parseInt(tokens.back())) {
-      st.num_ions = *n;
+    if (const auto count = parseInt(tokens.back())) {
+      state.num_ions = *count;
     }
   } else if (clean.starts_with("Number of branches")) {
-    if (const auto n = parseInt(tokens.back())) {
-      st.num_branches = *n;
+    if (const auto count = parseInt(tokens.back())) {
+      state.num_branches = *count;
     }
   }
 }
 
-void parseQPointLine(std::string_view clean, PhononParseState &st, PhononData &data) {
+void parseQPointLine(std::string_view clean, PhononParseState &state, PhononData &data) {
   const auto tokens = splitWhitespace(clean);
   // Format: q-pt= <idx> <qx> <qy> <qz> <weight>
   if (tokens.size() < 6) {
     return;
   }
-  const auto qx = parseDouble(tokens[2]);
-  const auto qy = parseDouble(tokens[3]);
-  const auto qz = parseDouble(tokens[4]);
-  const auto wt = parseDouble(tokens[5]);
-  if (!qx || !qy || !qz || !wt) {
+  const auto q_x = parseDouble(tokens[2]);
+  const auto q_y = parseDouble(tokens[3]);
+  const auto q_z = parseDouble(tokens[4]);
+  const auto weight = parseDouble(tokens[5]);
+  if (!q_x || !q_y || !q_z || !weight) {
     return;
   }
-  data.qpoints.push_back({*qx, *qy, *qz});
-  data.qpoint_weights.push_back(*wt);
+  data.qpoints.push_back({*q_x, *q_y, *q_z});
+  data.qpoint_weights.push_back(*weight);
   data.modes_by_qpoint.emplace_back();
-  st.in_eigenvectors = false;
+  state.in_eigenvectors = false;
 }
 
 void parseFrequencyLine(std::string_view clean, PhononData &data) {
@@ -126,7 +89,7 @@ void parseFrequencyLine(std::string_view clean, PhononData &data) {
   }
   PhononMode mode;
   mode.frequency_cm1 = *freq;
-  mode.frequency_thz = *freq * kCm1ToThz;
+  mode.frequency_thz = *freq * K_CM1_TO_THZ;
   if (tokens.size() >= 3) {
     mode.ir_intensity = parseDouble(tokens[2]);
   }
@@ -136,7 +99,7 @@ void parseFrequencyLine(std::string_view clean, PhononData &data) {
   data.modes_by_qpoint.back().push_back(std::move(mode));
 }
 
-void parseEigenvectorLine(std::string_view clean, const PhononParseState &st, PhononData &data) {
+void parseEigenvectorLine(std::string_view clean, const PhononParseState &state, PhononData &data) {
   if (data.modes_by_qpoint.empty()) {
     return;
   }
@@ -147,30 +110,30 @@ void parseEigenvectorLine(std::string_view clean, const PhononParseState &st, Ph
   }
   const auto mode_idx = parseInt(tokens[0]);
   const auto ion_idx = parseInt(tokens[1]);
-  const auto rx = parseDouble(tokens[2]);
-  const auto ix = parseDouble(tokens[3]);
-  const auto ry = parseDouble(tokens[4]);
-  const auto iy = parseDouble(tokens[5]);
-  const auto rz = parseDouble(tokens[6]);
-  const auto iz = parseDouble(tokens[7]);
-  if (!mode_idx || !ion_idx || !rx || !ix || !ry || !iy || !rz || !iz) {
+  const auto re_x = parseDouble(tokens[2]);
+  const auto im_x = parseDouble(tokens[3]);
+  const auto re_y = parseDouble(tokens[4]);
+  const auto im_y = parseDouble(tokens[5]);
+  const auto re_z = parseDouble(tokens[6]);
+  const auto im_z = parseDouble(tokens[7]);
+  if (!mode_idx || !ion_idx || !re_x || !im_x || !re_y || !im_y || !re_z || !im_z) {
     return;
   }
   auto &modes = data.modes_by_qpoint.back();
-  const int m = *mode_idx - 1;
+  const int mode = *mode_idx - 1;
   const int ion = *ion_idx - 1;
-  if (m < 0 || static_cast<size_t>(m) >= modes.size() || ion < 0) {
+  if (mode < 0 || static_cast<size_t>(mode) >= modes.size() || ion < 0) {
     return;
   }
-  auto &vecs = modes[static_cast<size_t>(m)].eigenvectors;
-  const size_t needed = std::max(static_cast<size_t>(st.num_ions), static_cast<size_t>(ion + 1));
+  auto &vecs = modes[static_cast<size_t>(mode)].eigenvectors;
+  const size_t needed = std::max(static_cast<size_t>(state.num_ions), static_cast<size_t>(ion + 1));
   if (vecs.size() < needed) {
     vecs.resize(needed);
   }
   vecs[static_cast<size_t>(ion)] = {
-      std::complex<double>{*rx, *ix},
-      std::complex<double>{*ry, *iy},
-      std::complex<double>{*rz, *iz},
+      std::complex<double>{*re_x, *im_x},
+      std::complex<double>{*re_y, *im_y},
+      std::complex<double>{*re_z, *im_z},
   };
 }
 
@@ -181,7 +144,7 @@ std::expected<void, std::string> parsePhononFile(const std::filesystem::path &pa
     return std::unexpected("CastepPhononParser: cannot open file: " + path.string());
   }
 
-  PhononParseState st;
+  PhononParseState state;
   std::string line;
   while (std::getline(file, line)) {
     const std::string clean = trimCopy(line);
@@ -189,28 +152,28 @@ std::expected<void, std::string> parsePhononFile(const std::filesystem::path &pa
       continue;
     }
     if (clean == "BEGIN header") {
-      st.in_header = true;
+      state.in_header = true;
       continue;
     }
     if (clean == "END header") {
-      st.in_header = false;
-      data.num_atoms = st.num_ions;
+      state.in_header = false;
+      data.num_atoms = state.num_ions;
       continue;
     }
-    if (st.in_header) {
-      parseHeaderLine(clean, st);
+    if (state.in_header) {
+      parseHeaderLine(clean, state);
       continue;
     }
     if (clean.starts_with("q-pt=")) {
-      parseQPointLine(clean, st, data);
+      parseQPointLine(clean, state, data);
       continue;
     }
     if (clean.starts_with("Phonon Eigenvectors")) {
-      st.in_eigenvectors = true;
+      state.in_eigenvectors = true;
       continue;
     }
-    if (st.in_eigenvectors) {
-      parseEigenvectorLine(clean, st, data);
+    if (state.in_eigenvectors) {
+      parseEigenvectorLine(clean, state, data);
     } else {
       parseFrequencyLine(clean, data);
     }

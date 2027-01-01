@@ -12,10 +12,16 @@
 
 #include <charconv>
 #include <cmath>
+#include <concepts>
 #include <optional>
 #include <string_view>
 
 #if defined(__APPLE__)
+#include <array>
+#include <cctype>
+#include <cerrno>
+#include <cstring>
+#include <string>
 #include <xlocale.h>
 #endif
 
@@ -100,6 +106,31 @@ namespace detail {
   const auto [ptr, err] = std::from_chars(text.data(), text.data() + text.size(), val);
   return (err == std::errc{} && ptr != text.data() && std::isfinite(val)) ? val : fallback;
 #endif
+}
+
+/**
+ * @brief Parses an entire string token as an integral value of type `IntT`.
+ *
+ * Rejects empty tokens, leading/trailing whitespace, trailing characters, and overflow.
+ *
+ * @tparam IntT Target integral type (excluding `bool`).
+ * @param tok Non-empty token view to parse.
+ * @return Parsed integer value, or `std::nullopt` on failure.
+ */
+template <std::integral IntT>
+  requires(!std::same_as<IntT, bool>)
+[[nodiscard]] inline std::optional<IntT> parseInt(std::string_view tok) noexcept {
+  if (tok.empty()) {
+    return std::nullopt;
+  }
+  IntT val{};
+  const char *begin = tok.data();
+  const char *end = begin + tok.size();
+  const auto [ptr, ec] = std::from_chars(begin, end, val);
+  if (ec == std::errc{} && ptr == end) {
+    return val;
+  }
+  return std::nullopt;
 }
 
 } // namespace correlation::utils

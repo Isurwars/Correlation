@@ -25,6 +25,13 @@ constexpr float K_DEG_TO_RAD = std::numbers::pi_v<float> / 180.0F;
   return vec / len;
 }
 
+[[nodiscard]] uint8_t clampColorChannel(float val) noexcept {
+  if (!std::isfinite(val)) {
+    return 0U;
+  }
+  return static_cast<uint8_t>(std::clamp(val, 0.0F, 255.0F));
+}
+
 [[nodiscard]] RgbaColor shadeColor(RgbaColor base_color, float normal_x, float normal_y,
                                    float normal_z, float fog_factor,
                                    const RasterizerOptions &options) noexcept {
@@ -41,7 +48,9 @@ constexpr float K_DEG_TO_RAD = std::numbers::pi_v<float> / 180.0F;
   const float rim = rim_base * rim_base * rim_base * 0.16F;
 
   const float diffuse_term = options.diffuse * n_dot_l;
-  const float specular_term = options.specular * std::pow(n_dot_h, options.shininess);
+  const float shininess = std::max(options.shininess, 1.0F);
+  const float specular_term =
+      (n_dot_h > 0.0F) ? (options.specular * std::pow(n_dot_h, shininess)) : 0.0F;
   const float intensity = hemi_ambient + diffuse_term;
 
   float red = static_cast<float>(base_color.r) * intensity + 255.0F * (specular_term + rim);
@@ -56,9 +65,9 @@ constexpr float K_DEG_TO_RAD = std::numbers::pi_v<float> / 180.0F;
   }
 
   return RgbaColor{
-      .r = static_cast<uint8_t>(std::clamp(static_cast<int>(red), 0, 255)),
-      .g = static_cast<uint8_t>(std::clamp(static_cast<int>(green), 0, 255)),
-      .b = static_cast<uint8_t>(std::clamp(static_cast<int>(blue), 0, 255)),
+      .r = clampColorChannel(red),
+      .g = clampColorChannel(green),
+      .b = clampColorChannel(blue),
       .a = base_color.a,
   };
 }
