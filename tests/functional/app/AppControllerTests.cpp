@@ -179,9 +179,13 @@ protected:
     // requirements in headless CI/Xvfb environments
 #ifndef _WIN32
     [[maybe_unused]] const int setenv_res = setenv("SLINT_BACKEND", "software", 1);
+    [[maybe_unused]] const int disable_upd_res =
+        setenv("CORRELATION_DISABLE_UPDATE_CHECK", "1", 1);
     [[maybe_unused]] const bool sig_res = (std::signal(SIGPIPE, SIG_IGN) != SIG_ERR);
 #else
     [[maybe_unused]] const errno_t putenv_res = _putenv_s("SLINT_BACKEND", "software");
+    [[maybe_unused]] const errno_t disable_upd_res =
+        _putenv_s("CORRELATION_DISABLE_UPDATE_CHECK", "1");
 #endif
 
     // Isolate each test from host ~/.config/correlation/settings.json and parallel CTest workers
@@ -204,8 +208,11 @@ protected:
   void TearDown() override {
 #ifdef _WIN32
     [[maybe_unused]] const errno_t unset_res = _putenv_s("CORRELATION_SETTINGS_PATH", "");
+    [[maybe_unused]] const errno_t unset_upd_res =
+        _putenv_s("CORRELATION_DISABLE_UPDATE_CHECK", "");
 #else
     [[maybe_unused]] const int unset_res = unsetenv("CORRELATION_SETTINGS_PATH");
+    [[maybe_unused]] const int unset_upd_res = unsetenv("CORRELATION_DISABLE_UPDATE_CHECK");
 #endif
     if (!temp_settings_dir_.empty()) {
       std::error_code error_code;

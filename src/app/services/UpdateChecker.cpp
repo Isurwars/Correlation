@@ -318,13 +318,21 @@ void UpdateChecker::openUrlInBrowser(const std::string &url) {
 
 #if __has_include("AppWindow.h")
 void UpdateChecker::checkForUpdatesAsync(AppWindow &window, const std::string &current_version,
-                                         const UpdatePolicy &policy) {
+                                         const UpdatePolicy &policy,
+                                         std::shared_ptr<std::atomic<bool>> alive) {
   if (!policy.enabled) {
     return;
   }
-  std::jthread([&window, current_version, policy]() {
+  if (const char *disable_env = std::getenv("CORRELATION_DISABLE_UPDATE_CHECK");
+      disable_env != nullptr && disable_env[0] != '\0' && disable_env[0] != '0') {
+    return;
+  }
+  std::jthread([&window, current_version, policy, alive = std::move(alive)]() {
     try {
       const auto release = fetchLatestRelease();
+      if (alive != nullptr && !alive->load(std::memory_order_acquire)) {
+        return;
+      }
       const auto now = static_cast<std::int64_t>(std::time(nullptr));
       if (release.has_value() && shouldNotify(*release, current_version, policy, now)) {
         const std::string tag = release->tag_name;
@@ -333,7 +341,10 @@ void UpdateChecker::checkForUpdatesAsync(AppWindow &window, const std::string &c
                                     ? "https://github.com/Isurwars/Correlation/releases"
                                     : release->html_url;
 
-        slint::invoke_from_event_loop([&window, tag, url, notes]() {
+        slint::invoke_from_event_loop([&window, alive, tag, url, notes]() {
+          if (alive != nullptr && !alive->load(std::memory_order_acquire)) {
+            return;
+          }
           window.set_update_version(slint::SharedString(tag));
           window.set_update_notes(slint::SharedString(notes));
           window.set_update_dialog_open(true);
@@ -349,7 +360,8 @@ void UpdateChecker::checkForUpdatesAsync(AppWindow &window, const std::string &c
 #else
 void UpdateChecker::checkForUpdatesAsync(AppWindow & /*window*/,
                                          const std::string & /*current_version*/,
-                                         const UpdatePolicy & /*policy*/) {
+                                         const UpdatePolicy & /*policy*/,
+                                         std::shared_ptr<std::atomic<bool>> /*alive*/) {
   // No-op in headless test builds without Slint AppWindow
 }
 #endif

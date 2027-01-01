@@ -8,7 +8,9 @@
 
 #pragma once
 
+#include <atomic>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 
@@ -48,9 +50,11 @@ public:
    * @param window The Slint AppWindow instance.
    * @param current_version The current application version string (e.g. "3.9.0").
    * @param policy User preferences (opt-out, skipped version, remind-later).
+   * @param alive Optional lifetime guard checked before touching `window` or the event loop.
    */
   static void checkForUpdatesAsync(AppWindow &window, const std::string &current_version,
-                                   const UpdatePolicy &policy);
+                                   const UpdatePolicy &policy,
+                                   std::shared_ptr<std::atomic<bool>> alive = {});
 
   /**
    * @brief Decides whether a fetched release should be surfaced to the user.

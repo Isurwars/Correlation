@@ -149,7 +149,8 @@ AppController::AppController(::AppWindow &window, TrajectoryLoader &loader,
       window_, CORRELATION_VERSION_STRING,
       UpdatePolicy{.enabled = settings_.check_for_updates,
                    .skipped_version = settings_.skipped_update_version,
-                   .remind_after_epoch = settings_.update_remind_after});
+                   .remind_after_epoch = settings_.update_remind_after},
+      alive_);
 }
 
 void AppController::registerUpdateCallbacks() {
