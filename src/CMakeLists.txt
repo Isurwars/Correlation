@@ -357,6 +357,8 @@ add_library(correlation_lib STATIC
     calculators/volumetric/IsosurfaceExtractor.cpp
     calculators/volumetric/VolumetricAlgebra.cpp
     builders/StructureBuilders.cpp
+    builders/AdvancedBuilders.cpp
+    builders/StructureEditStack.cpp
     decks/DftTaskSpec.cpp
     decks/DftPreflightValidator.cpp
     decks/PpMetadataRegistry.cpp

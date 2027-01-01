@@ -16,6 +16,7 @@
 #include "builders_decks_bindings.hpp"
 #include "calculator_bindings.hpp"
 #include "core_bindings.hpp"
+#include "dft_workflows_bindings.hpp"
 #include "electronic_phonon_bindings.hpp"
 #include "io_bindings.hpp"
 #include "math_bindings.hpp"
@@ -58,4 +59,5 @@ PYBIND11_MODULE(_correlation, mod) {
   init_volumetric(mod);
   init_thermo(mod);
   init_simulation(mod);
+  init_dft_workflows(mod);
 }

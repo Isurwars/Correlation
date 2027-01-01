@@ -48,6 +48,8 @@ add_executable(correlation_unit_tests
     unit/analysis/ThermochemistryNebTests.cpp
     unit/app/HubCalculationServiceTests.cpp
     unit/builders/StructureBuildersTests.cpp
+    unit/builders/AdvancedBuildersTests.cpp
+    unit/builders/StructureEditStackTests.cpp
     unit/decks/DftTaskSpecTests.cpp
     unit/decks/PpMetadataRegistryTests.cpp
     unit/decks/QeDeckGeneratorTests.cpp

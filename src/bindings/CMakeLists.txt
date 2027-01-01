@@ -20,6 +20,7 @@ if(BUILD_PYTHON_BINDINGS)
         volumetric_bindings.cpp
         thermo_bindings.cpp
         simulation_bindings.cpp
+        dft_workflows_bindings.cpp
     )
 
     # Keep backward compatibility: the library file is named _correlation.so/.pyd
