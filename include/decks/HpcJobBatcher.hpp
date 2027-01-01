@@ -22,6 +22,7 @@ namespace correlation::decks {
 enum class HpcScheduler : std::uint8_t {
   Slurm, ///< Slurm Workload Manager (sbatch).
   PBS,   ///< PBS Pro / Torque (qsub).
+  SGE,   ///< Sun / Univa Grid Engine (qsub -hold_jid).
 };
 
 /**

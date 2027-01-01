@@ -367,6 +367,9 @@ add_library(correlation_lib STATIC
     decks/PotcarAssembler.cpp
     decks/ConvergenceWorkflow.cpp
     decks/HpcJobBatcher.cpp
+    workspace/WorkspaceManager.cpp
+    workflows/WorkflowDag.cpp
+    workflows/WorkflowGenerator.cpp
     app/services/HubCalculationService.cpp
     analysis/DistributionFunctions.cpp
     analysis/PerFrameDistributionStore.cpp

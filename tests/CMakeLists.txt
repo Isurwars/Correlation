@@ -54,6 +54,8 @@ add_executable(correlation_unit_tests
     unit/decks/DmolDeckGeneratorTests.cpp
     unit/decks/DftDeckDispatcherTests.cpp
     unit/decks/InputDeckGeneratorsTests.cpp
+    unit/workspace/WorkspaceManagerTests.cpp
+    unit/workflows/WorkflowDagTests.cpp
     unit/readers/FileReaderTests.cpp
     unit/readers/MalformedInputTests.cpp
     unit/writers/WriterTests.cpp
