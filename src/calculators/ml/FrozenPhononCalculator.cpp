@@ -59,19 +59,7 @@ void accumulateSpeciesModeWeights(const PhononModeSet &modes, size_t mode_idx,
                                   std::map<std::string, double> &weights_out);
 
 [[nodiscard]] std::vector<real_t> buildLdosEnergyGrid(const mlip::MLIPOutput &output) {
-  const size_t n_bins = output.ldos_bins;
-  if (n_bins == 0) {
-    return {};
-  }
-  const bool has_bounds = output.ldos_e_min < output.ldos_e_max;
-  const real_t e_min = has_bounds ? output.ldos_e_min : static_cast<real_t>(-30.0);
-  const real_t e_max = has_bounds ? output.ldos_e_max : static_cast<real_t>(15.0);
-  std::vector<real_t> bins(n_bins);
-  const real_t delta = (e_max - e_min) / static_cast<real_t>(n_bins);
-  for (size_t idx = 0; idx < n_bins; ++idx) {
-    bins[idx] = e_min + (static_cast<real_t>(idx) + static_cast<real_t>(0.5)) * delta;
-  }
-  return bins;
+  return LDOSPostProcessor::buildEnergyGrid(output.ldos_bins, output.ldos_e_min, output.ldos_e_max);
 }
 
 [[nodiscard]] double evaluateAtomFermiDos(const mlip::MLIPOutput &output, size_t atom_idx,

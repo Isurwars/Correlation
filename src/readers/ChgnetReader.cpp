@@ -7,6 +7,8 @@
  */
 
 #include "readers/ChgnetReader.hpp"
+#include "utils/NumberParse.hpp"
+#include "utils/TextParse.hpp"
 #include "core/MappedFile.hpp"
 #include "readers/ReaderFactory.hpp"
 
@@ -65,24 +67,32 @@ struct ChgnetParser {
   }
 
   int parseAtomCount() {
+    const size_t line_start = offset;
     size_t line_end = offset;
     while (line_end < total_size && data[line_end] != '\n' && data[line_end] != '\r') {
       line_end++;
     }
-    std::string const atom_count_str(data + offset, line_end - offset);
+    const std::string_view atom_count_view =
+        correlation::utils::trimView(std::string_view(data + line_start, line_end - line_start));
     offset = skipLineEnding(line_end);
 
-    int num_atoms = 0;
-    try {
-      num_atoms = std::stoi(atom_count_str);
-    } catch (const std::exception &) {
-      throw std::runtime_error("Invalid CHGNet file: expected atom count, got: " + atom_count_str);
+    const auto parsed = correlation::utils::parseInt<int>(atom_count_view);
+    if (!parsed) {
+      throw std::runtime_error("Invalid CHGNet file: malformed atom count at offset " +
+                               std::to_string(line_start));
     }
-
+    const int num_atoms = *parsed;
     if (num_atoms <= 0) {
-      throw std::runtime_error("Invalid CHGNet file: non-positive atom count: " + atom_count_str);
+      throw std::runtime_error("Invalid CHGNet file: non-positive atom count at offset " +
+                               std::to_string(line_start));
     }
-
+    constexpr int K_MAX_ATOMS_PER_FRAME = 50'000'000;
+    const size_t remaining_bytes = (offset < total_size) ? (total_size - offset) : 0U;
+    if (num_atoms > K_MAX_ATOMS_PER_FRAME ||
+        static_cast<size_t>(num_atoms) > (remaining_bytes / 6U)) {
+      throw std::runtime_error("Invalid CHGNet file: atom count exceeds file bounds at offset " +
+                               std::to_string(line_start));
+    }
     return num_atoms;
   }
 

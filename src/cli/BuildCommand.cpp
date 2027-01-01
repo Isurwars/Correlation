@@ -7,6 +7,8 @@
  */
 
 #include "cli/BuildCommand.hpp"
+#include "utils/NumberParse.hpp"
+#include "utils/TextParse.hpp"
 #include "builders/StructureBuilders.hpp"
 #include "readers/FileReader.hpp"
 #include "writers/structure/StructureWriterFactory.hpp"
@@ -66,7 +68,11 @@ applyInterstitial(const core::Cell &cell, std::string_view spec) {
   std::string part;
   size_t idx = 0U;
   while (std::getline(iss, part, ',') && idx < 3U) {
-    frac.at(idx++) = std::stod(part);
+    const auto parsed = correlation::utils::parseDouble(correlation::utils::trimView(part));
+    if (!parsed) {
+      return std::unexpected("Invalid interstitial coordinate value: " + part);
+    }
+    frac.at(idx++) = *parsed;
   }
   if (idx != 3U) {
     return std::unexpected("Interstitial coordinates require 3 comma-separated values");

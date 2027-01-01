@@ -292,4 +292,23 @@ std::vector<real_t> LDOSPostProcessor::computeIntegratedDos(std::span<const real
   return idos;
 }
 
+std::vector<real_t> LDOSPostProcessor::buildEnergyGrid(size_t num_bins, real_t energy_min,
+                                                       real_t energy_max) {
+  if (num_bins == 0U) {
+    return {};
+  }
+  constexpr auto K_DEFAULT_E_MIN = static_cast<real_t>(-30.0);
+  constexpr auto K_DEFAULT_E_MAX = static_cast<real_t>(15.0);
+  const bool bounds_valid =
+      std::isfinite(energy_min) && std::isfinite(energy_max) && (energy_min < energy_max);
+  const real_t lo_bound = bounds_valid ? energy_min : K_DEFAULT_E_MIN;
+  const real_t hi_bound = bounds_valid ? energy_max : K_DEFAULT_E_MAX;
+  std::vector<real_t> bins(num_bins);
+  const real_t delta = (hi_bound - lo_bound) / static_cast<real_t>(num_bins);
+  for (size_t idx = 0U; idx < num_bins; ++idx) {
+    bins[idx] = lo_bound + (static_cast<real_t>(idx) + static_cast<real_t>(0.5)) * delta;
+  }
+  return bins;
+}
+
 } // namespace correlation::calculators

@@ -7,8 +7,8 @@ name = "matcorr"
 dynamic = ["version"]
 description = "Materials Correlation: high-performance structural analysis for liquids, amorphous solids, and nanostructures"
 readme = "README.md"
-license = {text = "AGPL-3.0-only"}
-requires-python = ">=3.9"
+license = "AGPL-3.0-only"
+requires-python = ">=3.10"
 authors = [{name = "Isaías Rodríguez", email = "isurwars@gmail.com"}]
 classifiers = [
     "Development Status :: 5 - Production/Stable",

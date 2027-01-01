@@ -30,7 +30,7 @@ namespace {
 const bool REGISTERED =
     CalculatorFactory::registerTypeSafe<EliashbergCalculator>("EliashbergCalculator");
 
-constexpr double K_THZ_TO_MEV = 4.135667696;
+constexpr double K_THZ_TO_MEV = 4.135667696923859;
 constexpr double K_MEV_TO_KELVIN = 11.60451812;
 constexpr double K_HBAR2_OVER_2AMU_EV_A2 = 2.09008e-3;
 constexpr double K_MIN_POSITIVE = 1e-12;
@@ -42,19 +42,7 @@ struct TrajectorySamples {
 };
 
 [[nodiscard]] std::vector<real_t> buildOutputEnergyGrid(const mlip::MLIPOutput &output) {
-  const size_t n_bins = output.ldos_bins;
-  if (n_bins == 0) {
-    return {};
-  }
-  const bool has_bounds = output.ldos_e_min < output.ldos_e_max;
-  const real_t e_min = has_bounds ? output.ldos_e_min : static_cast<real_t>(-30.0);
-  const real_t e_max = has_bounds ? output.ldos_e_max : static_cast<real_t>(15.0);
-  std::vector<real_t> bins(n_bins);
-  const real_t delta = (e_max - e_min) / static_cast<real_t>(n_bins);
-  for (size_t i = 0; i < n_bins; ++i) {
-    bins[i] = e_min + (static_cast<real_t>(i) + static_cast<real_t>(0.5)) * delta;
-  }
-  return bins;
+  return LDOSPostProcessor::buildEnergyGrid(output.ldos_bins, output.ldos_e_min, output.ldos_e_max);
 }
 
 [[nodiscard]] std::vector<double> extractFrameFermiDos(const core::Cell &cell,

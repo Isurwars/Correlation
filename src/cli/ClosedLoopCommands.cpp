@@ -7,6 +7,8 @@
  */
 
 #include "cli/ClosedLoopCommands.hpp"
+#include "utils/NumberParse.hpp"
+#include "utils/TextParse.hpp"
 
 #include "analysis/thermo/ConvexHullAnalyzer.hpp"
 #include "decks/ConvergenceWorkflow.hpp"
@@ -46,7 +48,8 @@ namespace {
       num.push_back(formula[idx]);
       ++idx;
     }
-    const double count = num.empty() ? 1.0 : std::stod(num);
+    const double count =
+        num.empty() ? 1.0 : correlation::utils::parseDouble(num).value_or(0.0);
     comp[sym] += count;
   }
   return comp;
@@ -78,15 +81,16 @@ loadHullCsv(const std::string &path) {
     if (name == "name" || energy_str == "total_energy_ev") {
       continue;
     }
-    try {
-      entries.push_back(analysis::thermo::PhaseEntry{
-          .name = name,
-          .composition = parseFormula(formula),
-          .total_energy_ev = std::stod(energy_str),
-      });
-    } catch (const std::exception & /*ex*/) {
+    const auto energy =
+        correlation::utils::parseDouble(correlation::utils::trimView(energy_str));
+    if (!energy) {
       continue;
     }
+    entries.push_back(analysis::thermo::PhaseEntry{
+        .name = name,
+        .composition = parseFormula(formula),
+        .total_energy_ev = *energy,
+    });
   }
   return entries;
 }

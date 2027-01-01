@@ -76,6 +76,7 @@ jobs:
         uses: ./.github/actions/package-desktop
 
       - name: Upload Release Asset
+        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v3
         with:
           files: |
@@ -107,6 +108,7 @@ jobs:
         uses: ./.github/actions/package-desktop
 
       - name: Upload Release Asset
+        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v3
         with:
           files: build/correlation-*-win64.exe
@@ -132,6 +134,7 @@ jobs:
         uses: ./.github/actions/package-desktop
 
       - name: Upload Release Asset
+        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v3
         with:
           files: build/correlation-*-macOS.dmg
@@ -482,6 +485,7 @@ jobs:
           cd ..
 
       - name: Update GitHub Release Summary
+        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v3
         with:
           body_path: RELEASE_NOTES.md

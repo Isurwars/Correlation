@@ -7,6 +7,7 @@
  */
 
 #include "decks/ConvergenceWorkflow.hpp"
+#include "utils/NumberParse.hpp"
 
 #include "results/parsers/ResultParserFactory.hpp"
 
@@ -38,15 +39,10 @@ namespace {
   if (!dirname.starts_with(expected_prefix)) {
     return std::nullopt;
   }
-  try {
-    std::size_t parsed_len = 0U;
-    const std::string num_str = dirname.substr(expected_prefix.size());
-    const double val = std::stod(num_str, &parsed_len);
-    if (parsed_len == num_str.size() && std::isfinite(val) && val > 0.0) {
-      return val;
-    }
-  } catch (const std::exception & /*ex*/) {
-    return std::nullopt;
+  const auto parsed =
+      correlation::utils::parseDouble(std::string_view(dirname).substr(expected_prefix.size()));
+  if (parsed && *parsed > 0.0) {
+    return parsed;
   }
   return std::nullopt;
 }

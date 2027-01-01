@@ -92,6 +92,19 @@ public:
    */
   [[nodiscard]] static std::vector<real_t> computeIntegratedDos(std::span<const real_t> energies,
                                                                 std::span<const real_t> dos);
+
+  /**
+   * @brief Builds a uniform bin-center energy grid for LDOS/Eliashberg post-processing.
+   *
+   * Falls back to `[-30.0, 15.0]` eV when the provided bounds are non-finite or inverted.
+   *
+   * @param[in] num_bins Number of energy bins.
+   * @param[in] energy_min Lower energy bound (eV).
+   * @param[in] energy_max Upper energy bound (eV).
+   * @return Vector of @p num_bins bin-center energies (eV), or empty when @p num_bins == 0.
+   */
+  [[nodiscard]] static std::vector<real_t> buildEnergyGrid(size_t num_bins, real_t energy_min,
+                                                           real_t energy_max);
 };
 
 } // namespace correlation::calculators

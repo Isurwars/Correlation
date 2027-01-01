@@ -35,16 +35,17 @@ constexpr float K_DEG_TO_RAD = std::numbers::pi_v<float> / 180.0F;
 [[nodiscard]] RgbaColor shadeColor(RgbaColor base_color, float normal_x, float normal_y,
                                    float normal_z, float fog_factor,
                                    const RasterizerOptions &options) noexcept {
-  const math::Vector3<float> norm_vec(normal_x, normal_y, normal_z);
+  const math::Vector3<float> norm_vec =
+      safeNormalize(math::Vector3<float>(normal_x, normal_y, normal_z));
   const math::Vector3<float> light_dir = safeNormalize(options.light_dir);
   const math::Vector3<float> view_dir(0.0F, 0.0F, 1.0F);
   const math::Vector3<float> halfway = safeNormalize(light_dir + view_dir);
 
   const float n_dot_l = std::max(0.0F, math::dot(norm_vec, light_dir));
   const float n_dot_h = std::max(0.0F, math::dot(norm_vec, halfway));
-  const float hemi = 0.5F + 0.5F * normal_y;
+  const float hemi = 0.5F + 0.5F * norm_vec.y();
   const float hemi_ambient = options.ambient * (0.75F + 0.55F * hemi);
-  const float rim_base = 1.0F - std::max(0.0F, normal_z);
+  const float rim_base = 1.0F - std::max(0.0F, norm_vec.z());
   const float rim = rim_base * rim_base * rim_base * 0.16F;
 
   const float diffuse_term = options.diffuse * n_dot_l;
@@ -75,6 +76,9 @@ constexpr float K_DEG_TO_RAD = std::numbers::pi_v<float> / 180.0F;
 [[nodiscard]] bool projectPoint(const math::Vector3<float> &world_pt,
                                 const Matrix4<float> &view_proj, uint32_t width, uint32_t height,
                                 math::Vector3<float> &out_screen) noexcept {
+  if (width == 0U || height == 0U) {
+    return false;
+  }
   const Vector4<float> clip = view_proj * Vector4<float>(world_pt, 1.0F);
   if (clip.w() <= 1e-4F) {
     return false;
@@ -84,6 +88,10 @@ constexpr float K_DEG_TO_RAD = std::numbers::pi_v<float> / 180.0F;
   const float ndc_x = clip.x() * inv_w;
   const float ndc_y = clip.y() * inv_w;
   const float ndc_z = clip.z() * inv_w;
+  if (!std::isfinite(ndc_x) || !std::isfinite(ndc_y) || !std::isfinite(ndc_z) || ndc_z < -1.0F ||
+      ndc_z > 1.0F) {
+    return false;
+  }
 
   const float screen_x = (ndc_x * 0.5F + 0.5F) * static_cast<float>(width);
   const float screen_y = (1.0F - (ndc_y * 0.5F + 0.5F)) * static_cast<float>(height);
