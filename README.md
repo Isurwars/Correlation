@@ -8,7 +8,7 @@
   <a href="https://github.com/Isurwars/Correlation/actions/workflows/ci.yml"><img src="https://github.com/Isurwars/Correlation/actions/workflows/ci.yml/badge.svg" alt="CI Build &amp; Tests"/></a>
   <a href="https://doi.org/10.21105/joss.02976"><img src="https://joss.theoj.org/papers/10.21105/joss.02976/status.svg" alt="JOSS Paper"/></a>
   <a href="https://doi.org/10.5281/zenodo.5514113"><img src="https://img.shields.io/badge/Zenodo-10.5281%2Fzenodo.5514113-blue.svg" alt="Zenodo Archive DOI"/></a>
-  <a href="https://github.com/Isurwars/Correlation/releases"><img src="https://img.shields.io/badge/version-5.2.1-green" alt="Version 5.2.1"/></a>
+  <a href="https://github.com/Isurwars/Correlation/releases"><img src="https://img.shields.io/badge/version-5.3.0-green" alt="Version 5.3.0"/></a>
   <a href="https://anaconda.org/conda-forge/correlation"><img src="https://img.shields.io/conda/vn/conda-forge/correlation.svg" alt="Conda-Forge"/></a>
   <a href="https://en.cppreference.com/w/cpp/23"><img src="https://img.shields.io/badge/C%2B%2B-23-blue.svg" alt="C++23"/></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPLv3-brightgreen" alt="License AGPL-3.0-only"/></a>
@@ -22,7 +22,7 @@
 
 <p align="center">
   <a href="#-try-in-60-seconds">Quick Start</a> &nbsp;·&nbsp;
-  <a href="#-whats-new-in-v521">What's New</a> &nbsp;·&nbsp;
+  <a href="#-whats-new-in-v530">What's New</a> &nbsp;·&nbsp;
   <a href="#-key-capabilities">Capabilities</a> &nbsp;·&nbsp;
   <a href="#-installation">Install</a> &nbsp;·&nbsp;
   <a href="#-usage-modes">GUI / CLI / Python</a> &nbsp;·&nbsp;
@@ -33,10 +33,10 @@
 <table>
   <tr>
     <td width="50%">
-      <img src="Images/preview_v5_distributions.png" alt="Correlation v5.2.1 Liquid Bi Distributions with 16th-84th Percentile Bands"/>
+      <img src="Images/preview_v5_distributions.png" alt="Correlation v5.3.0 Liquid Bi Distributions with 16th-84th Percentile Bands"/>
     </td>
     <td width="50%">
-      <img src="Images/preview_v5_3d.png" alt="Correlation v5.2.1 Vulkan 3D Molecular Viewport and 2D Mini-HUD"/>
+      <img src="Images/preview_v5_3d.png" alt="Correlation v5.3.0 Vulkan 3D Molecular Viewport and 2D Mini-HUD"/>
     </td>
   </tr>
   <tr>
@@ -65,7 +65,7 @@ correlation-cli examples/l-Bi/l-Bi.arc -o ./out/l_bi \
 
 ---
 
-## ✨ What's New in v5.2.1
+## ✨ What's New in v5.3.0
 
 * **Unified Analysis Profile & Compact Setup Workbench:** Replaces separate material-regime and template cards with one compact **Analysis Profile** selector (**General Amorphous**, **General Liquid**, **8 chemistry templates**, and **user-saved presets**) featuring adaptive $r_{\max} \le L_{\min}/2$ PBC clamping, unified GUI/CLI defaults (`dr=0.05`, `σ=0.25` for liquids), all active parameter cards in **Setup**, and a dedicated full-height **Calculators** picker (Panel 2).
 * **11-Element Waasmaier–Kirfel (1995) Form Factors:** Upgraded X-ray scattering factors across all 98 elements for higher-accuracy powder XRD and RMC $I(2\theta)$ fitting.

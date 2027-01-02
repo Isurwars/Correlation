@@ -1,7 +1,7 @@
-# Correlation v5.2.1 API Stability & Compatibility Contract
+# Correlation v5.3.0 API Stability & Compatibility Contract
 
 *Last Updated: December 2026*  
-*Version: 5.2.1*  
+*Version: 5.3.0*  
 *Status: **ACTIVE (5.x Lifecycle)***
 
 ---

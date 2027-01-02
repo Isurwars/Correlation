@@ -1,6 +1,31 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+## [5.3.0] - 2027-01-02
+
+### 🚀 Features & Architecture
+- **4-Code DFT Deck Generation, QE/DMol³ Parsers & Multi-Stage Workflow DAG (`a8ad72ff`, `860b1eae`, `ee98758b`, `2729530d`, `9a0e4b41`)**:
+  - Added unified 4-code DFT input deck generation and validation (VASP, CASTEP, Quantum ESPRESSO, DMol³), Quantum ESPRESSO & DMol³ result parsers, thermochemistry/NEB profile/volumetric algebra analyzers, advanced atomistic structure builders, and a multi-stage workflow DAG + folder-based Project Workspace Manager.
+- **Calculation Hub Overhaul & Project Explorer (`e574187f`, `2a7d9184`, `684e1d7a`)**:
+  - Overhauled the Calculation Hub with a unified workflow flowchart canvas, interactive structure builder studio, live deck preview, and default Panel 9 Project Explorer.
+- **Unified Analysis Profile, Material Regime Defaults & Compact Setup Workbench (`f2e45284`, `be73f86c`, `19c96454`, `296abf16`)**:
+  - Unified GUI and CLI material regime defaults (`AppDefaults::forMaterialType`) with liquid `dr=0.05`, `σ=0.25`, `r_max=16.0`, `r_int_max=14.0`, and cell-aware adaptive $r_{\max} \le L_{\min}/2$ PBC clamping.
+  - Expanded `DomainPresetRegistry` from 4 to 8 chemistry templates (adding Liquid Metals & Semiconductors, Crystalline Solids, Chalcogenide/Covalent Glasses, and Polymers & Soft Matter) and fused Material Regimes, Domain Templates, and User-Saved Presets into a single `AnalysisProfileCard` dropdown.
+  - Moved all active parameter cards (`S(Q)`, `XRD`, `Rings`, `Smoothing`, `Order & Dynamics`, `MLIP Engine`) into a compacted, responsive `SetupPanel` with homogenized `30px` outlined dense fields across `SetupPanel` and `RMCPanel`, turning Panel 2 into a pure full-height `Calculators` picker.
+- **11-Element Waasmaier–Kirfel Form Factors & Scientific Accuracy (`b99962a2`)**:
+  - Upgraded X-ray atomic form factors across all 98 elements to 11-element Waasmaier–Kirfel (1995), fixed triclinic minimum-image 27-shift search in `MutableCell`, enforced 2PT VDOS partition sum rules (`area_vib + area_trans == 1.0`), and removed dead `VulkanComputeService` scaffolding.
+- **Python Bindings & README Overhaul (`f8463b7d`, `4990ccbb`)**:
+  - Added GIL release during C++ compute in pybind11 bindings, unified modifier parameter descriptors, refreshed `v5.3.0` distribution plots, and restructured `README.md` with a 60-second Quick Start and Install Matrix.
+
+### 🐛 Bug Fixes & Hardening
+- **Phase Search Worker Self-Deadlock & Trajectory Load Preservation (`85b93b6d`, `19c96454`)**:
+  - Fixed a recursive `phase_mutex_` self-deadlock in `PhaseSearchService::applyVisualsToScene` that caused 5 `Structure3DControllerPhaseSearchTests` to hang under CI, and updated `MiniSideBarPanelNavigationAndCollapse` for default Panel 9.
+  - Fixed trajectory `time_step` and frame-range preservation when applying Analysis Profiles on trajectory load, and removed the Slint `changed material_type` re-entrancy loop that previously clobbered custom template parameters.
+- **Removed Low-Quality Peak Localizer & SVG `PeakCallout` (`c86d0da5`, `0ec67151`, `1aaf7348`)**:
+  - Removed `TaggedPeaksTab`, interactive peak tagging, and SVG `PeakCallout` overlays; rebound 2D plot double-click to `reset_zoom()`.
+- **Strict Numeric Parsing & Governance (`41e39854`, `19e57109`, `0d5b3145`)**:
+  - Enforced safe numeric parsers and clean exception handling across the codebase, and added multi-agent council governance hooks and architectural decision records (`8e167128`).
+
 ## [5.2.1] - 2026-12-31
 
 ### 🚀 Features & Architecture

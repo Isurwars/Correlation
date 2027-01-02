@@ -2,7 +2,7 @@
 
 **Project:** `Correlation`  
 **Standard:** Modern C++23, Intel oneAPI TBB, OpenMP SIMD  
-**Document Revision:** 1.1.0 (Correlation v5.2.1)
+**Document Revision:** 1.1.0 (Correlation v5.3.0)
 
 ---
 
