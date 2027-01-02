@@ -123,19 +123,26 @@ void applyAtomVisual(render3d::AtomInstance &atom, float val_x, bool matches,
 } // namespace
 
 void PhaseSearchService::applyVisualsToScene(render3d::Scene3D &scene, std::size_t active_frame) {
-  const std::scoped_lock lock(phase_mutex_);
-  const auto descriptors = lru_cache_.peek(active_frame);
-  if (phase_settings_.enabled &&
-      (!descriptors || !hasRequiredDescriptors(*descriptors, phase_settings_))) {
-    requestCalculation(active_frame);
-  }
-  applyPhaseVisualsToSceneInternal(scene, descriptors.get());
-  if (!phase_settings_.enabled || descriptors != nullptr) {
-    if (phase_settings_.is_2d_mode) {
-      latest_heatmap_ = computePhaseHeatmap(descriptors.get());
-    } else {
-      latest_histogram_ = computePhaseHistogram(descriptors.get());
+  bool notify_worker = false;
+  {
+    const std::scoped_lock lock(phase_mutex_);
+    const auto descriptors = lru_cache_.peek(active_frame);
+    if (phase_settings_.enabled &&
+        (!descriptors || !hasRequiredDescriptors(*descriptors, phase_settings_))) {
+      requested_phase_frame_.store(static_cast<int64_t>(active_frame));
+      notify_worker = true;
     }
+    applyPhaseVisualsToSceneInternal(scene, descriptors.get());
+    if (!phase_settings_.enabled || descriptors != nullptr) {
+      if (phase_settings_.is_2d_mode) {
+        latest_heatmap_ = computePhaseHeatmap(descriptors.get());
+      } else {
+        latest_histogram_ = computePhaseHistogram(descriptors.get());
+      }
+    }
+  }
+  if (notify_worker) {
+    phase_cv_.notify_one();
   }
 }
 

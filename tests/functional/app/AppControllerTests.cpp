@@ -680,8 +680,8 @@ TEST_F(AppControllerTests, MiniSideBarPanelNavigationAndCollapse) {
   auto window = AppWindow::create();
   const correlation::app::AppController controller(*window, loader(), dispatcher(), options());
 
-  // Initial state defaults to panel 0 (Operations)
-  EXPECT_EQ(window->get_active_panel(), 0);
+  // Initial state defaults to panel 9 (Project Explorer)
+  EXPECT_EQ(window->get_active_panel(), 9);
 
   // Switch across all 6 divided-rail panels (0..5)
   for (int panel = 0; panel <= 5; ++panel) {
