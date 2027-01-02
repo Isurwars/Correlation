@@ -1,0 +1,290 @@
+// Correlation - Liquid and Amorphous Solid Analysis Tool
+// Copyright © 2013-2026 Isaías Rodríguez (isurwars@gmail.com)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
+
+import {
+    Chip,
+    FilledButton,
+    Icons,
+    IconButton,
+    MaterialPalette,
+    MaterialStyleMetrics,
+    MaterialTypography,
+    MaterialText,
+    OutlinedButton,
+    OutlinedCard,
+    ScrollView,
+    TonalButton,
+} from "../material/material.slint";
+import { HubStatusState, SelectedNodeProps, InspectedAtomInfo } from "../Types.slint";
+import { ValidatedField } from "../cards/common/ValidatedField.slint";
+
+/// Context-sensitive Right Properties Explorer (Materials Studio style, 280px docked).
+export component PropertiesExplorer inherits Rectangle {
+    in property <int> workbench_mode: 0;
+    in property <int> preview_active_tab: 1;
+    in-out property <SelectedNodeProps> selected_node;
+    in property <InspectedAtomInfo> inspected_atom;
+    in property <HubStatusState> hub_status;
+    in property <int> deck_preflight_state: 0;
+    in property <string> deck_preflight_summary: "Ready";
+    in property <bool> deck_buffer_dirty: false;
+
+    callback close_requested();
+    callback update_node_props(int, SelectedNodeProps);
+    callback duplicate_node(int);
+    callback delete_node(int);
+    callback focus_atom();
+    callback clear_atom();
+    callback promote_result_structure();
+
+    width: 280px;
+    background: MaterialPalette.surface_container_low;
+
+    // Left hairline divider
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        width: 1px;
+        height: 100%;
+        background: MaterialPalette.outline_variant;
+    }
+
+    VerticalLayout {
+        padding: MaterialStyleMetrics.padding_8;
+        spacing: MaterialStyleMetrics.spacing_8;
+
+        // Header
+        HorizontalLayout {
+            alignment: space-between;
+            MaterialText {
+                text: "Properties Explorer";
+                style: MaterialTypography.title_small;
+                color: MaterialPalette.on_surface;
+                vertical-alignment: center;
+            }
+            IconButton {
+                icon: Icons.close;
+                tooltip: "Close Properties Explorer (Ctrl+I)";
+                clicked => { root.close_requested(); }
+            }
+        }
+
+        ScrollView {
+            vertical-stretch: 1;
+            content_height: prop_content.preferred-height;
+
+            prop_content := VerticalLayout {
+                spacing: MaterialStyleMetrics.spacing_8;
+
+                // 1. Selected Flowchart Stage Inspector
+                if root.selected_node.valid: OutlinedCard {
+                    VerticalLayout {
+                        padding: MaterialStyleMetrics.padding_10;
+                        spacing: MaterialStyleMetrics.spacing_6;
+
+                        MaterialText {
+                            text: "Flowchart Stage: " + root.selected_node.id;
+                            style: MaterialTypography.label_large;
+                            color: MaterialPalette.primary;
+                        }
+
+                        ValidatedField {
+                            label: "Stage Label";
+                            text <=> root.selected_node.label;
+                        }
+
+                        HorizontalLayout {
+                            spacing: 4px;
+                            Chip {
+                                horizontal-stretch: 1;
+                                chip_height: 24px;
+                                label: "CASTEP";
+                                selected: root.selected_node.code_index == 0;
+                                clicked => { root.selected_node.code_index = 0; }
+                            }
+                            Chip {
+                                horizontal-stretch: 1;
+                                chip_height: 24px;
+                                label: "VASP";
+                                selected: root.selected_node.code_index == 2;
+                                clicked => { root.selected_node.code_index = 2; }
+                            }
+                            Chip {
+                                horizontal-stretch: 1;
+                                chip_height: 24px;
+                                label: "QE";
+                                selected: root.selected_node.code_index == 3;
+                                clicked => { root.selected_node.code_index = 3; }
+                            }
+                            Chip {
+                                horizontal-stretch: 1;
+                                chip_height: 24px;
+                                label: "DMol3";
+                                selected: root.selected_node.code_index == 4;
+                                clicked => { root.selected_node.code_index = 4; }
+                            }
+                        }
+
+                        ValidatedField {
+                            label: "Cutoff (eV)";
+                            text <=> root.selected_node.cutoff_ev;
+                            stepper: true;
+                            step: 50.0;
+                            minimum: 100.0;
+                            maximum: 2000.0;
+                        }
+
+                        ValidatedField {
+                            label: "k-Spacing (Å⁻¹)";
+                            text <=> root.selected_node.kspacing;
+                            stepper: true;
+                            step: 0.01;
+                            minimum: 0.005;
+                            maximum: 0.5;
+                            decimals: 3;
+                        }
+
+                        FilledButton {
+                            text: "Apply Stage Changes";
+                            height: 32px;
+                            clicked => { root.update_node_props(root.selected_node.node_index, root.selected_node); }
+                        }
+
+                        HorizontalLayout {
+                            spacing: MaterialStyleMetrics.spacing_6;
+                            TonalButton {
+                                text: "Duplicate";
+                                height: 30px;
+                                horizontal-stretch: 1;
+                                clicked => { root.duplicate_node(root.selected_node.node_index); }
+                            }
+                            OutlinedButton {
+                                text: "Delete";
+                                height: 30px;
+                                horizontal-stretch: 1;
+                                text_color: MaterialPalette.error;
+                                clicked => { root.delete_node(root.selected_node.node_index); }
+                            }
+                        }
+                    }
+                }
+
+                // 2. Picked 3D Atom Inspector
+                if root.inspected_atom.valid: OutlinedCard {
+                    VerticalLayout {
+                        padding: MaterialStyleMetrics.padding_10;
+                        spacing: MaterialStyleMetrics.spacing_4;
+
+                        MaterialText {
+                            text: "Picked Atom: " + root.inspected_atom.element + " #" + root.inspected_atom.atom_id;
+                            style: MaterialTypography.label_large;
+                            color: MaterialPalette.primary;
+                        }
+
+                        MaterialText {
+                            text: "Coords: " + root.inspected_atom.coords_text + "\nCN: " + root.inspected_atom.cn_text + " · Avg Bond: " + root.inspected_atom.avg_bond_text + "\nq6: " + root.inspected_atom.q6_text + " · q4: " + root.inspected_atom.q4_text;
+                            style: MaterialTypography.body_small;
+                            color: MaterialPalette.on_surface_variant;
+                            wrap: word-wrap;
+                        }
+
+                        HorizontalLayout {
+                            spacing: MaterialStyleMetrics.spacing_6;
+                            TonalButton {
+                                text: "Focus";
+                                height: 28px;
+                                horizontal-stretch: 1;
+                                clicked => { root.focus_atom(); }
+                            }
+                            OutlinedButton {
+                                text: "Clear";
+                                height: 28px;
+                                horizontal-stretch: 1;
+                                clicked => { root.clear_atom(); }
+                            }
+                        }
+                    }
+                }
+
+                // 3. Deck Editor Pre-Flight Diagnostics
+                if root.preview_active_tab == 5: OutlinedCard {
+                    VerticalLayout {
+                        padding: MaterialStyleMetrics.padding_10;
+                        spacing: MaterialStyleMetrics.spacing_4;
+
+                        MaterialText {
+                            text: "Deck Pre-Flight Status";
+                            style: MaterialTypography.label_large;
+                            color: root.deck_preflight_state == 3 ? MaterialPalette.error
+                                : (root.deck_preflight_state == 2 ? MaterialPalette.warning : MaterialPalette.primary);
+                        }
+
+                        MaterialText {
+                            text: root.deck_preflight_summary;
+                            style: MaterialTypography.body_small;
+                            color: MaterialPalette.on_surface_variant;
+                            wrap: word-wrap;
+                        }
+
+                        if root.deck_buffer_dirty: MaterialText {
+                            text: "• Unsaved manual edits in deck buffer (will be written on Export Deck).";
+                            style: MaterialTypography.label_small;
+                            color: MaterialPalette.warning;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+
+                // 4. DFT Post-Process Summary & Promote Handoff
+                if root.hub_status.has_result: OutlinedCard {
+                    VerticalLayout {
+                        padding: MaterialStyleMetrics.padding_10;
+                        spacing: MaterialStyleMetrics.spacing_4;
+
+                        MaterialText {
+                            text: "DFT Result (" + root.hub_status.origin_label + ")";
+                            style: MaterialTypography.label_large;
+                            color: MaterialPalette.primary;
+                        }
+
+                        MaterialText {
+                            text: "Converged: " + root.hub_status.converged_label + "\nEnergy: " + root.hub_status.total_energy_ev + "\nFermi: " + root.hub_status.fermi_energy_ev + "\nBand Gap: " + root.hub_status.band_gap_summary + "\nDOS: " + root.hub_status.dos_summary + "\nPhonons: " + root.hub_status.phonon_summary;
+                            style: MaterialTypography.body_small;
+                            color: MaterialPalette.on_surface_variant;
+                            wrap: word-wrap;
+                        }
+
+                        TonalButton {
+                            text: "Use Structure in Pre-Process";
+                            height: 32px;
+                            clicked => { root.promote_result_structure(); }
+                        }
+                    }
+                }
+
+                // 5. Empty Inspector State
+                if !root.selected_node.valid && !root.inspected_atom.valid && !root.hub_status.has_result && root.preview_active_tab != 5: OutlinedCard {
+                    VerticalLayout {
+                        padding: MaterialStyleMetrics.padding_10;
+                        spacing: MaterialStyleMetrics.spacing_6;
+
+                        MaterialText {
+                            text: "Nothing Selected";
+                            style: MaterialTypography.label_large;
+                            color: MaterialPalette.on_surface;
+                        }
+
+                        MaterialText {
+                            text: "Click a Flowchart stage, pick an atom in the 3D Viewport, or parse a DFT result to inspect its properties here.";
+                            style: MaterialTypography.body_small;
+                            color: MaterialPalette.on_surface_variant;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -31,10 +31,25 @@ export component SegmentedButton {
     height: root.segment_height;
     accessible-role: tab-list;
 
+    focus_scope := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == Key.LeftArrow && root.current_index > 0) {
+                root.selected(root.current_index - 1);
+                return accept;
+            }
+            if (event.text == Key.RightArrow && root.current_index + 1 < root.model.length) {
+                root.selected(root.current_index + 1);
+                return accept;
+            }
+            return reject;
+        }
+    }
+
     Rectangle {
         border_radius: MaterialStyleMetrics.border_radius_full;
-        border_width: MaterialStyleMetrics.size_1;
-        border_color: MaterialPalette.outline_variant;
+        border_width: focus_scope.has-focus ? 2px : MaterialStyleMetrics.size_1;
+        border_color: focus_scope.has-focus ? MaterialPalette.primary : MaterialPalette.outline_variant;
     }
 
     HorizontalLayout {

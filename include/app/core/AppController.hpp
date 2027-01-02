@@ -24,6 +24,10 @@
 class AppControllerTests;
 class AppWindow;
 
+namespace correlation::results {
+struct CalculationResult;
+} // namespace correlation::results
+
 namespace correlation::app {
 
 class AnalysisRunner;
@@ -254,5 +258,6 @@ private:
   void registerPresetAndOptionCallbacks();
   void registerExportCallbacks();
   void registerUpdateCallbacks();
+  void handleHubResultLoaded(const results::CalculationResult &res);
 };
 } // namespace correlation::app

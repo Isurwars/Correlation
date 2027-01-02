@@ -58,6 +58,7 @@ import { AppOverlaysHost } from "shell/AppOverlaysHost.slint";
 import { UpdateDialog } from "cards/common/UpdateDialog.slint";
 import { AppWorkspaceSplitter } from "shell/AppWorkspaceSplitter.slint";
 import { WorkbenchTopBar } from "shell/WorkbenchTopBar.slint";
+import { PropertiesExplorer } from "shell/PropertiesExplorer.slint";
 
 export { CrystalMarker, OnboardingState, Structure3DState, Plot2DState, PipelineState, RMCState, HubState, AnalysisPanelState }
 export {
@@ -377,17 +378,70 @@ export component AppWindow inherits Window {
             padding: 0;
 
             WorkbenchTopBar {
+                workbench_mode <=> HubState.workbench_mode;
                 workspace_name: HubState.workspace_name;
-                active_structure_name: root.file_basename;
                 deck_code_index <=> HubState.deck_code_index;
                 preview_active_tab: root.preview_active_tab;
-                new_workspace => { HubState.hub_new_workspace(); }
-                open_workspace => { HubState.hub_open_workspace(); }
-                browse_structure => { root.browse_file(); }
-                open_dft_run => { HubState.hub_open_calculation(); }
-                switch_center_tab(tab) => {
-                    root.preview_active_tab = tab;
-                    root.preview_tab_changed(tab);
+                properties_open <=> HubState.properties_open;
+                file_loaded: root.file_loaded;
+                analysis_running: root.analysis_running;
+                results_stale: root.results_stale;
+                has_validation_errors: root.has_validation_errors;
+                open_project_explorer => {
+                    root.active_panel = 9;
+                    root.last_active_panel = 9;
+                    root.left_col_width = Math.max(220px, root.last_col_width);
+                }
+                toggle_properties => {
+                    HubState.properties_open = !HubState.properties_open;
+                }
+                mode_selected(mode) => {
+                    if (mode == 0) {
+                        if (root.preview_active_tab != 1 && root.preview_active_tab != 4 && root.preview_active_tab != 5) {
+                            root.preview_active_tab = 1;
+                            root.preview_tab_changed(1);
+                        }
+                        if (!HubState.project_explorer_pinned) {
+                            root.active_panel = 8;
+                            root.last_active_panel = 8;
+                        }
+                    } else if (mode == 1) {
+                        if (root.preview_active_tab == 4 || root.preview_active_tab == 5) {
+                            root.preview_active_tab = 0;
+                            root.preview_tab_changed(0);
+                        }
+                        if (!HubState.project_explorer_pinned) {
+                            root.active_panel = 1;
+                            root.last_active_panel = 1;
+                        }
+                    } else {
+                        if (root.preview_active_tab == 4 || root.preview_active_tab == 5) {
+                            root.preview_active_tab = 2;
+                            root.preview_tab_changed(2);
+                        }
+                        if (!HubState.project_explorer_pinned) {
+                            root.active_panel = 7;
+                            root.last_active_panel = 7;
+                        }
+                    }
+                }
+                primary_cta => {
+                    if (HubState.workbench_mode == 0) {
+                        if (root.preview_active_tab == 4) {
+                            HubState.hub_flowchart_generate();
+                        } else {
+                            HubState.hub_generate_deck();
+                        }
+                    } else if (HubState.workbench_mode == 1) {
+                        if (root.analysis_running) {
+                            root.cancel_analysis();
+                        } else {
+                            root.run_analysis();
+                        }
+                    } else {
+                        root.active_panel = 7;
+                        root.last_active_panel = 7;
+                    }
                 }
             }
 
@@ -577,6 +631,26 @@ export component AppWindow inherits Window {
                             root.left_col_width = Math.max(220px, root.last_col_width);
                         }
                     }
+                }
+
+                // 3. Context-Sensitive Right Properties Explorer (closed by default, Ctrl+I)
+                if HubState.properties_open: PropertiesExplorer {
+                    horizontal-stretch: 0;
+                    workbench_mode: HubState.workbench_mode;
+                    preview_active_tab: root.preview_active_tab;
+                    selected_node <=> HubState.selected_node_props;
+                    inspected_atom: Structure3DState.structure_3d_inspected_atom;
+                    hub_status: HubState.status;
+                    deck_preflight_state: HubState.deck_preflight_state;
+                    deck_preflight_summary: HubState.deck_preflight_summary;
+                    deck_buffer_dirty: HubState.deck_buffer_dirty;
+                    close_requested => { HubState.properties_open = false; }
+                    update_node_props(idx, props) => { HubState.hub_flowchart_update_node_props(idx, props); }
+                    duplicate_node(idx) => { HubState.hub_flowchart_duplicate_node(idx); }
+                    delete_node(idx) => { HubState.hub_flowchart_delete_node(idx); }
+                    focus_atom => { Structure3DState.focus_picked_atom_3d(); }
+                    clear_atom => { Structure3DState.clear_picked_atom_3d(); }
+                    promote_result_structure => { HubState.hub_promote_result_structure(); }
                 }
             }
 

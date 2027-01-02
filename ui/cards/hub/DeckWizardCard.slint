@@ -11,6 +11,7 @@ import {
     MaterialTypography,
     MaterialText,
     OutlinedCard,
+    TonalButton,
 } from "../../material/material.slint";
 import { ValidatedField } from "../common/ValidatedField.slint";
 
@@ -25,6 +26,7 @@ export component DeckWizardCard inherits OutlinedCard {
     in-out property <string> deck_cutoff_ev: "520.0";
     in-out property <string> deck_kspacing: "0.04";
     in-out property <string> deck_temp_k: "300.0";
+    in-out property <string> deck_dmol_basis: "dnp";
     in property <string> preflight_summary: "Ready";
     in property <string> preview_text: "";
     in property <string> deck_status: "Ready";
@@ -204,8 +206,43 @@ export component DeckWizardCard inherits OutlinedCard {
             maximum: 2000.0;
         }
 
+        if root.deck_code_index == 4: HorizontalLayout {
+            spacing: MaterialStyleMetrics.spacing_4;
+            Chip {
+                horizontal-stretch: 1;
+                chip_height: 26px;
+                label: "DND";
+                selected: root.deck_dmol_basis == "dnd";
+                clicked => { root.deck_dmol_basis = "dnd"; }
+            }
+            Chip {
+                horizontal-stretch: 1;
+                chip_height: 26px;
+                label: "DNP";
+                selected: root.deck_dmol_basis == "dnp";
+                clicked => { root.deck_dmol_basis = "dnp"; }
+            }
+            Chip {
+                horizontal-stretch: 1;
+                chip_height: 26px;
+                label: "TNP";
+                selected: root.deck_dmol_basis == "tnp";
+                clicked => { root.deck_dmol_basis = "tnp"; }
+            }
+        }
+
+        if root.deck_code_index == 1: ValidatedField {
+            label: "Temperature (K)";
+            text <=> root.deck_temp_k;
+            stepper: true;
+            step: 50.0;
+            minimum: 1.0;
+            maximum: 5000.0;
+            decimals: 1;
+        }
+
         if root.deck_code_index != 1: ValidatedField {
-            label: "k-Spacing (1/A)";
+            label: "k-Spacing (Å⁻¹)";
             text <=> root.deck_kspacing;
             stepper: true;
             step: 0.01;
@@ -217,8 +254,9 @@ export component DeckWizardCard inherits OutlinedCard {
         HorizontalLayout {
             spacing: MaterialStyleMetrics.spacing_6;
 
-            FilledButton {
+            TonalButton {
                 text: "Validate & Preview";
+                height: 34px;
                 enabled: !root.is_loading;
                 horizontal-stretch: 1;
                 clicked => { root.preview_deck(); }
@@ -226,6 +264,7 @@ export component DeckWizardCard inherits OutlinedCard {
 
             FilledButton {
                 text: "Export Deck";
+                height: 34px;
                 enabled: !root.is_loading;
                 horizontal-stretch: 1;
                 clicked => { root.generate_deck(); }

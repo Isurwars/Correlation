@@ -1,0 +1,40 @@
+// Correlation - Liquid and Amorphous Solid Analysis Tool
+// Copyright © 2013-2026 Isaías Rodríguez (isurwars@gmail.com)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
+
+import { BaseButton } from "./base_button.slint";
+import { MaterialPalette } from "../styling/material_palette.slint";
+import { MaterialStyleMetrics } from "../styling/material_style_metrics.slint";
+
+/// Material 3 Outlined Button (medium/low emphasis).
+export component OutlinedButton {
+    in property <image> icon <=> base.icon;
+    in property <string> text <=> base.text;
+    in property <string> tooltip <=> base.tooltip;
+    in property <bool> enabled <=> base.enabled;
+    in property <brush> text_color: MaterialPalette.primary;
+
+    callback clicked <=> base.clicked;
+
+    accessible-role: button;
+    accessible-enabled: root.enabled;
+    accessible-label: root.text == "" ? root.tooltip : root.text;
+    accessible-action-default => { base.clicked(); }
+
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        border-radius: MaterialStyleMetrics.border_radius_8;
+        border-width: 1px;
+        border-color: root.enabled ? MaterialPalette.outline : MaterialPalette.outline_variant;
+        background: transparent;
+    }
+
+    base := BaseButton {
+        width: 100%;
+        height: 100%;
+        border_radius: MaterialStyleMetrics.border_radius_8;
+        color: root.enabled ? root.text_color : MaterialPalette.on_surface.with_alpha(38%);
+    }
+}

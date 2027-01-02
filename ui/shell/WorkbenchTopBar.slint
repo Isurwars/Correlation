@@ -5,26 +5,32 @@
 
 import {
     Chip,
+    FilledButton,
     MaterialPalette,
     MaterialStyleMetrics,
     MaterialTypography,
     MaterialText,
+    SegmentedButton,
 } from "../material/material.slint";
 
-/// Slim Materials Studio / MedeA-style Top Action Bar across the entire workbench.
+/// Unified 48px Single-Window Materials Studio / MedeA Workbench Header.
 export component WorkbenchTopBar inherits Rectangle {
+    in-out property <int> workbench_mode: 0; // 0 = Pre-Process, 1 = Post-Process, 2 = RMC
     in property <string> workspace_name: "No Workspace";
-    in property <string> active_structure_name: "No Structure";
     in-out property <int> deck_code_index: 3;
-    in-out property <int> preview_active_tab: 1;
+    in property <int> preview_active_tab: 1;
+    in-out property <bool> properties_open: false;
+    in property <bool> file_loaded: false;
+    in property <bool> analysis_running: false;
+    in property <bool> results_stale: false;
+    in property <bool> has_validation_errors: false;
 
-    callback new_workspace();
-    callback open_workspace();
-    callback browse_structure();
-    callback open_dft_run();
-    callback switch_center_tab(int);
+    callback mode_selected(int);
+    callback open_project_explorer();
+    callback primary_cta();
+    callback toggle_properties();
 
-    height: 42px;
+    height: 48px;
     background: MaterialPalette.surface_container_low;
 
     // Bottom hairline divider
@@ -42,116 +48,107 @@ export component WorkbenchTopBar inherits Rectangle {
         spacing: MaterialStyleMetrics.spacing_8;
         alignment: space-between;
 
-        // Left: Brand + Workspace + Quick Open
+        // Left: Brand + Workspace pill
         HorizontalLayout {
-            spacing: MaterialStyleMetrics.spacing_6;
+            spacing: MaterialStyleMetrics.spacing_8;
             alignment: start;
 
             MaterialText {
-                text: "Correlation Workbench";
+                text: "Correlation";
                 style: MaterialTypography.title_small;
                 color: MaterialPalette.primary;
                 vertical-alignment: center;
             }
 
-            Rectangle {
-                width: 1px;
-                height: 20px;
-                y: (parent.height - self.height) / 2;
-                background: MaterialPalette.outline_variant;
-            }
-
-            MaterialText {
-                text: root.workspace_name;
-                style: MaterialTypography.label_medium;
-                color: MaterialPalette.on_surface;
-                vertical-alignment: center;
-            }
-
             Chip {
-                chip_height: 26px;
-                label: "New Project";
-                clicked => { root.new_workspace(); }
-            }
-
-            Chip {
-                chip_height: 26px;
-                label: "Open Project";
-                clicked => { root.open_workspace(); }
-            }
-
-            Chip {
-                chip_height: 26px;
-                label: "Open Structure";
-                clicked => { root.browse_structure(); }
-            }
-
-            Chip {
-                chip_height: 26px;
-                label: "Open DFT Run";
-                clicked => { root.open_dft_run(); }
+                chip_height: 28px;
+                label: root.workspace_name;
+                tooltip_text: "Open Project Explorer (workspace structures, workflows, results).";
+                clicked => { root.open_project_explorer(); }
             }
         }
 
-        // Right: Active DFT Engine selector + Quick Center View jump
+        // Center: 3-Mode Workbench Switcher (C1: secondary_container active pill)
+        SegmentedButton {
+            width: 310px;
+            segment_height: 32px;
+            y: (parent.height - self.height) / 2;
+            current_index: root.workbench_mode;
+            emphasized: false;
+            model: [
+                { label: "Pre-Process", enabled: true },
+                { label: "Post-Process", enabled: true },
+                { label: "RMC", enabled: true },
+            ];
+            tooltips: [
+                "Pre-Process Mode: 3D Structure Builders, 4-Code DFT Deck Editor, and Flowchart DAGs.",
+                "Post-Process Mode: RDF/S(Q)/XRD/Dynamics, DFT Bands/DOS/Phonons, and 3D Overlays.",
+                "RMC Mode: Reverse Monte Carlo Parallel Tempering inverse structure refinement.",
+            ];
+            selected(idx) => {
+                root.workbench_mode = idx;
+                root.mode_selected(idx);
+            }
+        }
+
+        // Right: Engine badge (Pre-Process only) + Properties toggle + Contextual CTA
         HorizontalLayout {
-            spacing: MaterialStyleMetrics.spacing_4;
+            spacing: MaterialStyleMetrics.spacing_6;
             alignment: end;
 
-            MaterialText {
-                text: "Engine:";
-                style: MaterialTypography.label_small;
-                color: MaterialPalette.on_surface_variant;
-                vertical-alignment: center;
+            if root.workbench_mode == 0: Chip {
+                chip_height: 28px;
+                label: root.deck_code_index == 0 ? "Engine: CASTEP"
+                    : (root.deck_code_index == 2 ? "Engine: VASP"
+                    : (root.deck_code_index == 4 ? "Engine: DMol3" : "Engine: QE"));
+                selected: true;
+                tooltip_text: "Default DFT Engine (click to cycle CASTEP -> VASP -> QE -> DMol3).";
+                clicked => {
+                    if (root.deck_code_index == 0) {
+                        root.deck_code_index = 2;
+                    } else if (root.deck_code_index == 2) {
+                        root.deck_code_index = 3;
+                    } else if (root.deck_code_index == 3) {
+                        root.deck_code_index = 4;
+                    } else {
+                        root.deck_code_index = 0;
+                    }
+                }
             }
 
             Chip {
-                chip_height: 26px;
-                label: "CASTEP";
-                selected: root.deck_code_index == 0;
-                clicked => { root.deck_code_index = 0; }
+                chip_height: 28px;
+                label: "Inspector";
+                selected: root.properties_open;
+                tooltip_text: "Toggle Properties Explorer (Ctrl+I).";
+                clicked => { root.toggle_properties(); }
             }
 
-            Chip {
-                chip_height: 26px;
-                label: "VASP";
-                selected: root.deck_code_index == 2;
-                clicked => { root.deck_code_index = 2; }
-            }
-
-            Chip {
-                chip_height: 26px;
-                label: "QE";
-                selected: root.deck_code_index == 3;
-                clicked => { root.deck_code_index = 3; }
-            }
-
-            Chip {
-                chip_height: 26px;
-                label: "DMol3";
-                selected: root.deck_code_index == 4;
-                clicked => { root.deck_code_index = 4; }
-            }
-
-            Rectangle {
-                width: 1px;
-                height: 20px;
+            FilledButton {
+                width: 118px;
+                height: 32px;
                 y: (parent.height - self.height) / 2;
-                background: MaterialPalette.outline_variant;
-            }
-
-            Chip {
-                chip_height: 26px;
-                label: "Flowchart";
-                selected: root.preview_active_tab == 4;
-                clicked => { root.switch_center_tab(4); }
-            }
-
-            Chip {
-                chip_height: 26px;
-                label: "Deck Editor";
-                selected: root.preview_active_tab == 5;
-                clicked => { root.switch_center_tab(5); }
+                enabled: root.workbench_mode == 0
+                    ? root.file_loaded
+                    : (root.workbench_mode == 1
+                        ? (root.analysis_running || (root.file_loaded && !root.has_validation_errors))
+                        : root.file_loaded);
+                text: root.workbench_mode == 0
+                    ? (root.preview_active_tab == 4 ? "Export Tree" : "Export Deck")
+                    : (root.workbench_mode == 1
+                        ? (root.analysis_running ? "Cancel" : (root.results_stale ? "Re-run" : "Run"))
+                        : "Open RMC");
+                background: (root.workbench_mode == 1 && root.analysis_running)
+                    ? MaterialPalette.error_container
+                    : ((root.workbench_mode == 1 && root.results_stale)
+                        ? MaterialPalette.warning_container
+                        : MaterialPalette.primary);
+                text_color: (root.workbench_mode == 1 && root.analysis_running)
+                    ? MaterialPalette.on_error_container
+                    : ((root.workbench_mode == 1 && root.results_stale)
+                        ? MaterialPalette.on_warning_container
+                        : MaterialPalette.on_primary);
+                clicked => { root.primary_cta(); }
             }
         }
     }

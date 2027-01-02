@@ -89,7 +89,8 @@ export component SidePanelHost inherits Vertical {
                 root.active_panel == 4 ? "3D Scene" :
                 root.active_panel == 6 ? "Modifier Pipeline" :
                 root.active_panel == 7 ? "Reverse Monte Carlo" :
-                root.active_panel == 8 ? "Calculation Hub" : "Export";
+                root.active_panel == 8 ? "DFT Studio" :
+                root.active_panel == 9 ? "Project Explorer" : "Export";
             style: MaterialTypography.title_small;
             color: MaterialPalette.on_surface;
             vertical-alignment: center;
@@ -486,7 +487,9 @@ export component SidePanelHost inherits Vertical {
 
             new_workspace => { HubState.hub_new_workspace(); }
             open_workspace => { HubState.hub_open_workspace(); }
+            pinned <=> HubState.project_explorer_pinned;
             open_structure => { root.browse_file(); }
+            open_structure_item(st) => { HubState.hub_open_structure_item(st); }
             open_dft_run => { HubState.hub_open_calculation(); }
             open_workflow_item(wf) => {
                 HubState.hub_open_workflow_item(wf);
@@ -509,7 +512,11 @@ export component SidePanelHost inherits Vertical {
             builder_param_a <=> HubState.builder_param_a;
             builder_param_b <=> HubState.builder_param_b;
             builder_param_c <=> HubState.builder_param_c;
+            builder_slab_vacuum <=> HubState.builder_slab_vacuum;
+            builder_slab_layers <=> HubState.builder_slab_layers;
             builder_status: HubState.builder_status;
+            builder_can_undo: HubState.builder_can_undo;
+            builder_can_redo: HubState.builder_can_redo;
 
             deck_code_index <=> HubState.deck_code_index;
             deck_preset_index <=> HubState.deck_preset_index;
@@ -520,13 +527,9 @@ export component SidePanelHost inherits Vertical {
             deck_cutoff_ev <=> HubState.deck_cutoff_ev;
             deck_kspacing <=> HubState.deck_kspacing;
             deck_temp_k <=> HubState.deck_temp_k;
+            deck_dmol_basis <=> HubState.deck_dmol_basis;
             deck_preflight_summary: HubState.deck_preflight_summary;
             deck_preview_text: HubState.deck_preview_text;
-
-            flowchart_nodes: HubState.flowchart_nodes;
-            flowchart_selected_index <=> HubState.flowchart_selected_index;
-            flowchart_scheduler_index <=> HubState.flowchart_scheduler_index;
-            flowchart_status: HubState.flowchart_status;
 
             open_calculation => { HubState.hub_open_calculation(); }
             analyze_symmetry => { HubState.hub_analyze_symmetry(); }
@@ -535,11 +538,6 @@ export component SidePanelHost inherits Vertical {
             redo_edit => { HubState.hub_redo_edit(); }
             preview_deck => { HubState.hub_preview_deck(); }
             generate_deck => { HubState.hub_generate_deck(); }
-            flowchart_load_template(tpl) => { HubState.hub_flowchart_load_template(tpl); }
-            flowchart_add_stage(kind) => { HubState.hub_flowchart_add_stage(kind); }
-            flowchart_move_node(idx, pos_x, pos_y) => { HubState.hub_flowchart_move_node(idx, pos_x, pos_y); }
-            flowchart_generate => { HubState.hub_flowchart_generate(); }
-            flowchart_aggregate => { HubState.hub_flowchart_aggregate(); }
             fit_eos => { HubState.hub_fit_eos(); }
             compute_work_function => { HubState.hub_compute_work_function(); }
             clear_project => { HubState.hub_clear(); }

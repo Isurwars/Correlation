@@ -15,6 +15,8 @@ import {
 export component Structure3DEditToolbar inherits Rectangle {
     in property <bool> file_loaded: false;
     in property <string> builder_status: "";
+    in property <bool> can_undo: false;
+    in property <bool> can_redo: false;
 
     callback quick_supercell();
     callback quick_slab();
@@ -68,12 +70,16 @@ export component Structure3DEditToolbar inherits Rectangle {
         Chip {
             chip_height: 24px;
             label: "Undo";
+            enabled: root.can_undo;
+            tooltip_text: "Undo last parametric structure edit (Ctrl+Z).";
             clicked => { root.undo_edit(); }
         }
 
         Chip {
             chip_height: 24px;
             label: "Redo";
+            enabled: root.can_redo;
+            tooltip_text: "Redo parametric structure edit (Ctrl+Shift+Z).";
             clicked => { root.redo_edit(); }
         }
 

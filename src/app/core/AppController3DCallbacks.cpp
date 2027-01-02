@@ -38,24 +38,25 @@ void handleExportTrajectoryAnimation(const AppWindow &window, Structure3DControl
   const std::string ext = as_gif ? ".gif" : "_frames.zip";
   const std::string default_name = (base.empty() ? "trajectory" : base) + ext;
 
+  const std::array<nfdfilteritem_t, 1> filters =
+      as_gif ? std::array<nfdfilteritem_t, 1>{{{.name = "Animated GIF", .spec = "gif"}}}
+             : std::array<nfdfilteritem_t, 1>{{{.name = "PNG Sequence ZIP", .spec = "zip"}}};
+  nfdu8char_t *out_path = nullptr;
+  const nfdresult_t res =
+      NFD_SaveDialogU8(&out_path, filters.data(), filters.size(), nullptr, default_name.c_str());
+  if (res != NFD_OKAY || out_path == nullptr) {
+    busy_flag.store(false);
+    return;
+  }
+  std::string target_path(out_path);
+  NFD_FreePathU8(out_path);
+  const std::string suffix = as_gif ? ".gif" : ".zip";
+  if (!target_path.ends_with(suffix)) {
+    target_path += suffix;
+  }
+
   worker_thread = std::jthread([&window, &controller, alive = std::move(alive), &busy_flag, as_gif,
-                                bg_mode, default_name] {
-    const std::array<nfdfilteritem_t, 1> filters =
-        as_gif ? std::array<nfdfilteritem_t, 1>{{{.name = "Animated GIF", .spec = "gif"}}}
-               : std::array<nfdfilteritem_t, 1>{{{.name = "PNG Sequence ZIP", .spec = "zip"}}};
-    nfdu8char_t *out_path = nullptr;
-    const nfdresult_t res =
-        NFD_SaveDialogU8(&out_path, filters.data(), filters.size(), nullptr, default_name.c_str());
-    if (res != NFD_OKAY || out_path == nullptr) {
-      busy_flag.store(false);
-      return;
-    }
-    std::string target_path(out_path);
-    NFD_FreePathU8(out_path);
-    const std::string suffix = as_gif ? ".gif" : ".zip";
-    if (!target_path.ends_with(suffix)) {
-      target_path += suffix;
-    }
+                                bg_mode, target_path = std::move(target_path)] {
     std::size_t exported_frames = 0;
     const bool exported =
         controller.exportTrajectoryAnimation(target_path, as_gif, 15, bg_mode, &exported_frames);
@@ -88,21 +89,22 @@ void handleExportSnapshot(const AppWindow &window, Structure3DController &contro
   const std::string base = std::string(window.get_file_basename());
   const std::string default_name = base.empty() ? "structure_3d.png" : (base + "_3d.png");
 
+  constexpr std::array<nfdfilteritem_t, 1> K_FILTERS{{{.name = "PNG Image", .spec = "png"}}};
+  nfdu8char_t *out_path = nullptr;
+  const nfdresult_t res = NFD_SaveDialogU8(&out_path, K_FILTERS.data(), K_FILTERS.size(), nullptr,
+                                           default_name.c_str());
+  if (res != NFD_OKAY || out_path == nullptr) {
+    busy_flag.store(false);
+    return;
+  }
+  std::string target_path(out_path);
+  NFD_FreePathU8(out_path);
+  if (!target_path.ends_with(".png") && !target_path.ends_with(".PNG")) {
+    target_path += ".png";
+  }
+
   worker_thread = std::jthread([&window, &controller, alive = std::move(alive), &busy_flag,
-                                scale_idx, bg_mode, default_name] {
-    constexpr std::array<nfdfilteritem_t, 1> K_FILTERS{{{.name = "PNG Image", .spec = "png"}}};
-    nfdu8char_t *out_path = nullptr;
-    const nfdresult_t res = NFD_SaveDialogU8(&out_path, K_FILTERS.data(), K_FILTERS.size(), nullptr,
-                                             default_name.c_str());
-    if (res != NFD_OKAY || out_path == nullptr) {
-      busy_flag.store(false);
-      return;
-    }
-    std::string target_path(out_path);
-    NFD_FreePathU8(out_path);
-    if (!target_path.ends_with(".png") && !target_path.ends_with(".PNG")) {
-      target_path += ".png";
-    }
+                                scale_idx, bg_mode, target_path = std::move(target_path)] {
     std::uint32_t width = 0;
     std::uint32_t height = 0;
     const bool exported =

@@ -42,7 +42,8 @@ export component AppWorkspaceSplitter inherits SplitterHandle {
             if (root.active_panel == -1) {
                 root.active_panel = root.last_active_panel >= 0 ? root.last_active_panel : 0;
             }
-            root.left_col_width = Math.min(520px, target_w);
+            let max_w = Math.max(220px, Math.min(520px, root.window_width - 440px));
+            root.left_col_width = Math.min(max_w, target_w);
             root.last_col_width = root.left_col_width;
         }
     }

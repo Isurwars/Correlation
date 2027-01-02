@@ -95,6 +95,17 @@ toEngineConfig(const ProgramOptions &options, std::atomic<bool> *cancel_flag) {
 
 AnalysisDispatcher::~AnalysisDispatcher() { stopPerFramePrebake(); }
 
+void AnalysisDispatcher::setExternalHistogram(const std::string &name,
+                                              correlation::analysis::Histogram hist) {
+  const std::unique_lock lock(df_mutex_);
+  external_histograms_[name] = std::move(hist);
+}
+
+void AnalysisDispatcher::clearExternalHistograms() noexcept {
+  const std::unique_lock lock(df_mutex_);
+  external_histograms_.clear();
+}
+
 void AnalysisDispatcher::clear() noexcept {
   stopPerFramePrebake();
   const std::unique_lock lock(df_mutex_);
@@ -402,15 +413,24 @@ AnalysisDispatcher::writeFiles(const ProgramOptions &options) const {
 
 std::vector<std::string> AnalysisDispatcher::getAvailableHistogramNames() const {
   const std::shared_lock lock(df_mutex_);
-  if (!df_) {
-    return {};
+  std::vector<std::string> names;
+  if (df_) {
+    names = df_->getAvailableHistograms();
   }
-  return df_->getAvailableHistograms();
+  for (const auto &[ext_name, ext_hist] : external_histograms_) {
+    if (std::ranges::find(names, ext_name) == names.end()) {
+      names.push_back(ext_name);
+    }
+  }
+  return names;
 }
 
 const correlation::analysis::Histogram *
 AnalysisDispatcher::getHistogram(const std::string &name) const {
   const std::shared_lock lock(df_mutex_);
+  if (const auto ext_it = external_histograms_.find(name); ext_it != external_histograms_.end()) {
+    return &ext_it->second;
+  }
   if (!df_) {
     return nullptr;
   }

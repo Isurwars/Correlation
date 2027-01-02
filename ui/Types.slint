@@ -512,6 +512,38 @@ export struct HubStatusState {
     status_message: string,
 }
 
+export struct FlowchartNodeItem {
+    id: string,
+    label: string,
+    code: string,
+    task: string,
+    pos_x: length,
+    pos_y: length,
+    status_tag: string,
+    preflight_state: int,
+}
+
+export struct FlowchartEdgeItem {
+    from_idx: int,
+    to_idx: int,
+    from_x: float,
+    from_y: float,
+    to_x: float,
+    to_y: float,
+    port: string,
+}
+
+export struct SelectedNodeProps {
+    valid: bool,
+    node_index: int,
+    id: string,
+    label: string,
+    code_index: int,
+    task_index: int,
+    cutoff_ev: string,
+    kspacing: string,
+}
+
 
 
 

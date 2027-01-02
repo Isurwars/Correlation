@@ -13,29 +13,38 @@ import {
     MaterialText,
 } from "../../material/material.slint";
 
-/// Full-Width Center Tab: Multi-File Tabbed DFT Deck Editor with live Pre-Flight Banner.
+/// Full-Width Center Tab: Multi-File Tabbed DFT Deck Editor with 4-state Pre-Flight Banner & Dirty Guard.
 export component DeckEditorWorkspaceView inherits VerticalLayout {
     in property <[string]> file_names: [];
     in-out property <int> active_file_index: 0;
     in-out property <string> active_file_content: "";
-    in property <string> preflight_summary: "Click 'Validate & Preview' or 'Refresh Deck' to generate files.";
-    in property <bool> preflight_has_error: false;
+    in property <string> preflight_summary: "Click Refresh Deck to generate input files.";
+    // 0 = idle, 1 = pass, 2 = warn, 3 = error
+    in property <int> preflight_state: 0;
+    in property <bool> buffer_dirty: false;
     in property <bool> is_loading: false;
 
     callback select_file(int);
+    callback mark_dirty();
+    callback reset_edits();
     callback refresh_deck();
     callback export_deck();
 
     spacing: MaterialStyleMetrics.spacing_8;
     padding: MaterialStyleMetrics.padding_8;
 
-    // Pre-Flight Validation Banner
+    // 4-State Semantic Pre-Flight Validation Banner
     Rectangle {
-        height: 40px;
-        background: root.preflight_has_error
+        height: 44px;
+        background: root.preflight_state == 3
             ? MaterialPalette.error_container
-            : MaterialPalette.secondary_container;
+            : (root.preflight_state == 1
+                ? MaterialPalette.secondary_container
+                : MaterialPalette.surface_container_high);
         border-radius: MaterialStyleMetrics.border_radius_8;
+        border-width: 1px;
+        border-color: root.preflight_state == 3 ? MaterialPalette.error : MaterialPalette.outline_variant;
+        clip: true;
 
         HorizontalLayout {
             padding-left: MaterialStyleMetrics.padding_10;
@@ -44,61 +53,102 @@ export component DeckEditorWorkspaceView inherits VerticalLayout {
             spacing: MaterialStyleMetrics.spacing_8;
 
             MaterialText {
-                text: "Pre-Flight: " + root.preflight_summary;
+                text: (root.buffer_dirty ? "[Custom-edited] " : "") + "Pre-Flight: " + root.preflight_summary;
                 style: MaterialTypography.label_medium;
-                color: root.preflight_has_error
+                color: root.preflight_state == 3
                     ? MaterialPalette.on_error_container
-                    : MaterialPalette.on_secondary_container;
+                    : (root.preflight_state == 1
+                        ? MaterialPalette.on_secondary_container
+                        : MaterialPalette.on_surface);
                 vertical-alignment: center;
+                overflow: elide;
                 horizontal-stretch: 1;
             }
 
             HorizontalLayout {
                 spacing: MaterialStyleMetrics.spacing_6;
 
-                FilledButton {
-                    text: "Refresh Deck";
+                if root.buffer_dirty: Chip {
+                    chip_height: 28px;
+                    label: "Reset Edits";
+                    clicked => { root.reset_edits(); }
+                }
+
+                Chip {
+                    chip_height: 28px;
+                    label: "Refresh Deck";
                     enabled: !root.is_loading;
                     clicked => { root.refresh_deck(); }
                 }
 
                 FilledButton {
                     text: "Export Deck";
-                    enabled: !root.is_loading;
+                    enabled: !root.is_loading && root.preflight_state != 3;
                     clicked => { root.export_deck(); }
                 }
             }
         }
     }
 
-    // Multi-file selector bar
-    HorizontalLayout {
-        spacing: MaterialStyleMetrics.spacing_4;
-        alignment: start;
+    // Horizontal Scrollable Multi-File Tab Strip
+    Flickable {
+        height: 34px;
+        content-width: file_tab_row.preferred-width;
+        content-height: 34px;
 
-        for fname[idx] in root.file_names: Chip {
-            chip_height: 28px;
-            label: fname;
-            selected: idx == root.active_file_index;
-            clicked => {
-                root.active_file_index = idx;
-                root.select_file(idx);
+        file_tab_row := HorizontalLayout {
+            spacing: MaterialStyleMetrics.spacing_4;
+            alignment: start;
+
+            for fname[idx] in root.file_names: Chip {
+                chip_height: 28px;
+                label: (root.buffer_dirty && idx == root.active_file_index ? "• " : "") + fname;
+                selected: idx == root.active_file_index;
+                clicked => {
+                    root.select_file(idx);
+                    root.active_file_index = idx;
+                }
             }
-        }
 
-        if root.file_names.length == 0: MaterialText {
-            text: "No deck generated yet. Load a structure and click Refresh Deck.";
-            style: MaterialTypography.body_small;
-            color: MaterialPalette.on_surface_variant;
-            vertical-alignment: center;
+            if root.file_names.length == 0: MaterialText {
+                text: "No deck generated yet. Load a structure and click Refresh Deck.";
+                style: MaterialTypography.body_small;
+                color: MaterialPalette.on_surface_variant;
+                vertical-alignment: center;
+            }
         }
     }
 
-    // Full-width editable monospace file buffer
-    TextEdit {
+    // Full-width editable buffer inside themed container
+    Rectangle {
         vertical-stretch: 1;
         horizontal-stretch: 1;
-        text <=> root.active_file_content;
-        wrap: no-wrap;
+        background: MaterialPalette.surface_container_lowest;
+        border-radius: MaterialStyleMetrics.border_radius_8;
+        border-width: 1px;
+        border-color: MaterialPalette.outline_variant;
+        clip: true;
+
+        if root.file_names.length == 0: MaterialText {
+            text: "Load a structure in Project Explorer, select an engine (CASTEP, VASP, QE, DMol3, LAMMPS), and click Refresh Deck to inspect or edit generated files.";
+            style: MaterialTypography.body_medium;
+            color: MaterialPalette.on_surface_variant;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            wrap: word-wrap;
+        }
+
+        if root.file_names.length > 0: TextEdit {
+            width: 100%;
+            height: 100%;
+            text <=> root.active_file_content;
+            wrap: no-wrap;
+            font-size: 13px;
+            edited => {
+                if (!root.buffer_dirty) {
+                    root.mark_dirty();
+                }
+            }
+        }
     }
 }

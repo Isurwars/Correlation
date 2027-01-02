@@ -49,10 +49,21 @@ export component Chip {
     accessible-enabled: root.enabled;
     accessible-action-default => { root.clicked(); }
 
+    focus_scope := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == "\n") {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+
     Rectangle {
         border_radius: root.corner_radius;
-        border_width: root.outlined ? MaterialStyleMetrics.size_1 : 0px;
-        border_color: root.selected ? MaterialPalette.primary : MaterialPalette.outline_variant.with_alpha(60%);
+        border_width: focus_scope.has-focus ? 2px : (root.outlined ? MaterialStyleMetrics.size_1 : 0px);
+        border_color: focus_scope.has-focus ? MaterialPalette.primary : (root.selected ? MaterialPalette.primary : MaterialPalette.outline_variant.with_alpha(60%));
         background: root.selected ? root.active_bg : (root.outlined ? MaterialPalette.surface_container_low : transparent);
         animate background { duration: MaterialAnimations.base_duration; }
         animate border_color { duration: MaterialAnimations.base_duration; }

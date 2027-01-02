@@ -22,8 +22,9 @@ component RailDivider inherits HorizontalLayout {
     }
 }
 
+/// Deterministic, zero-cycling Navigation Rail.
 export component MiniSideBar inherits Rectangle {
-    in-out property <int> active_panel: 0;
+    in-out property <int> active_panel: 9;
     in property <bool> is_dark: false;
     in property <bool> file_loaded: false;
     in property <bool> analysis_done: false;
@@ -51,126 +52,143 @@ export component MiniSideBar inherits Rectangle {
         padding-bottom: 6px;
         padding-left: 4px;
         padding-right: 4px;
-        spacing: 4px;
+        spacing: 3px;
 
-        // ── 5-Pillar Materials Workbench Rail ──
-        // Pillar 1: Project Explorer (Workspace & Structure I/O)
-        btn_project := NavRailItem {
+        // 1. Project Explorer (Panel 9)
+        NavRailItem {
             icon: Icons.folder_open;
             label: "Project";
             show_label: root.show_labels;
-            active: root.active_panel == 9 || root.active_panel == 0;
+            active: root.active_panel == 9;
             tooltip: "Project Explorer\n\n📁 Manage folder-based DFT workspaces (project.json), structures, workflows, and results.";
-            clicked => {
-                root.select_panel(root.active_panel == 9 ? 0 : (root.active_panel == 0 ? -1 : 9));
-            }
+            clicked => { root.select_panel(root.active_panel == 9 ? -1 : 9); }
         }
 
-        // Pillar 2: Build & DFT Studio (Builders, 4-Code Decks, Flowchart, DFT Results)
-        btn_hub := NavRailItem {
+        // 2. Structure File & Cell Info (Panel 0)
+        NavRailItem {
+            icon: Icons.view_in_ar;
+            label: "Structure";
+            show_label: root.show_labels;
+            active: root.active_panel == 0;
+            tooltip: "Structure & Cell Info\n\n⚛️ Inspect loaded trajectory metadata, box dimensions, and element renaming.";
+            clicked => { root.select_panel(root.active_panel == 0 ? -1 : 0); }
+        }
+
+        // 3. Build & DFT Hub (Panel 8)
+        NavRailItem {
             icon: Icons.deployed_code;
             label: "DFT Hub";
             show_label: root.show_labels;
             active: root.active_panel == 8;
-            tooltip: "DFT & Materials Studio\n\n🧪 Parametric builders, CASTEP/VASP/QE/DMol3 decks, Flowchart DAGs, and DFT results.";
+            tooltip: "DFT & Materials Studio\n\n🧪 Parametric builders, CASTEP/VASP/QE/DMol3 decks, and DFT results.";
+            clicked => { root.select_panel(root.active_panel == 8 ? -1 : 8); }
+        }
+
+        RailDivider {}
+
+        // 4. Analysis Setup (Panel 1)
+        NavRailItem {
+            icon: Icons.tune;
+            label: "Setup";
+            show_label: root.show_labels;
+            active: root.active_panel == 1;
+            dimmed: !root.file_loaded;
+            tooltip: "Analysis Setup\n\n⚙️ Domain templates, bond cutoffs, and RDF/Angle/Trajectory options.";
+            clicked => { root.select_panel(root.active_panel == 1 ? -1 : 1); }
+        }
+
+        // 5. Calculators (Panel 2)
+        NavRailItem {
+            icon: Icons.science;
+            label: "Calcs";
+            show_label: root.show_labels;
+            active: root.active_panel == 2;
+            dimmed: !root.file_loaded;
+            tooltip: "Calculators & Presets\n\n📊 Enable/disable RDF, S(Q), XRD, Rings, Dynamics, and MLIP calculators.";
+            clicked => { root.select_panel(root.active_panel == 2 ? -1 : 2); }
+        }
+
+        // 6. OVITO Modifier Pipeline (Panel 6)
+        NavRailItem {
+            icon: Icons.hub;
+            label: "Pipeline";
+            show_label: root.show_labels;
+            active: root.active_panel == 6;
+            dimmed: !root.file_loaded;
+            tooltip: "Modifier Pipeline\n\n🧩 Non-destructive OVITO-style structural modifier stack.";
+            clicked => { root.select_panel(root.active_panel == 6 ? -1 : 6); }
+        }
+
+        // 7. 2D Plot / 3D Scene Inspector (Panel 3 / 4)
+        NavRailItem {
+            icon: Icons.auto_graph;
+            label: "Plot/3D";
+            show_label: root.show_labels;
+            active: root.active_panel == 3 || root.active_panel == 4;
+            dimmed: !root.file_loaded;
+            tooltip: "Plot & 3D Scene Inspector\n\n🎨 Curve styling, axes, camera presets, volumetric overlays, and ray-tracing.";
             clicked => {
-                root.select_panel(root.active_panel == 8 ? -1 : 8);
+                if (root.active_panel == 3) {
+                    root.select_panel(4);
+                } else if (root.active_panel == 4) {
+                    root.select_panel(-1);
+                } else {
+                    root.select_panel(3);
+                }
             }
         }
 
         RailDivider {}
 
-        // Pillar 3: Analysis (RDF / S(Q) / XRD / Setup / Calculators)
-        btn_setup := NavRailItem {
-            icon: Icons.tune;
-            label: "Setup";
-            show_label: root.show_labels;
-            active: root.active_panel == 1 || root.active_panel == 2;
-            dimmed: !root.file_loaded;
-            tooltip: "Analysis Setup & Calculators\n\n⚙️ Domain templates, bond cutoffs, RDF/S(Q)/XRD/Dynamics options.";
-            clicked => {
-                root.select_panel(root.active_panel == 1 ? 2 : (root.active_panel == 2 ? -1 : 1));
-            }
-        }
-
-        // Pillar 4: Inspectors & Modifier Pipeline (2D Plot, 3D Scene, OVITO Pipeline)
-        btn_pipeline := NavRailItem {
-            icon: Icons.hub;
-            label: "Inspect";
-            show_label: root.show_labels;
-            active: root.active_panel == 6 || root.active_panel == 3 || root.active_panel == 4;
-            dimmed: !root.file_loaded;
-            tooltip: "Inspectors & Modifier Pipeline\n\n🧩 Cycle OVITO Modifier Pipeline, 3D Scene Inspector, and 2D Plot Inspector.";
-            clicked => {
-                root.select_panel(root.active_panel == 6 ? 4 : (root.active_panel == 4 ? 3 : (root.active_panel == 3 ? -1 : 6)));
-            }
-        }
-
-        // Pillar 5: RMC & Export
-        btn_rmc := NavRailItem {
+        // 8. Reverse Monte Carlo (Panel 7)
+        NavRailItem {
             icon: Icons.shuffle;
             label: "RMC";
             show_label: root.show_labels;
             active: root.active_panel == 7;
             tooltip: "Reverse Monte Carlo (RMC)\n\n🎲 Parallel Tempering inverse solver fitting g(r), S(Q), PAD, and XRD.";
-            clicked => {
-                root.select_panel(root.active_panel == 7 ? -1 : 7);
-            }
+            clicked => { root.select_panel(root.active_panel == 7 ? -1 : 7); }
         }
 
-        btn_export := NavRailItem {
+        // 9. Export (Panel 5)
+        NavRailItem {
             icon: Icons.save;
             label: "Export";
             show_label: root.show_labels;
             active: root.active_panel == 5;
             dimmed: !root.file_loaded;
             tooltip: "Export (Ctrl+S)\n\n💾 Export CSV, HDF5, Parquet, structures, and publication figures.";
-            clicked => {
-                root.select_panel(root.active_panel == 5 ? -1 : 5);
-            }
+            clicked => { root.select_panel(root.active_panel == 5 ? -1 : 5); }
         }
 
-        // Spacer to push bottom action controls
         Rectangle {
             vertical-stretch: 1;
         }
 
-        // Toggle compact vs labelled rail
         HorizontalLayout {
             alignment: center;
-
-            btn_rail_mode := NavRailItem {
+            NavRailItem {
                 icon: Icons.menu;
-                tooltip: root.show_labels ? "Compact Rail\n\nHide text labels on the navigation rail." : "Labelled Rail\n\nShow text labels under navigation icons.";
-                clicked => {
-                    root.show_labels = !root.show_labels;
-                }
+                tooltip: root.show_labels ? "Compact Rail" : "Labelled Rail";
+                clicked => { root.show_labels = !root.show_labels; }
             }
         }
 
-        // Theme Toggle
         HorizontalLayout {
             alignment: center;
-
-            btn_theme := NavRailItem {
+            NavRailItem {
                 icon: root.is_dark ? Icons.light_mode : Icons.dark_mode;
-                tooltip: "Toggle Color Scheme (Ctrl+D)\n\n🌓 Switch between Material Dark and Light themes.";
-                clicked => {
-                    root.toggle_theme();
-                }
+                tooltip: "Toggle Color Scheme";
+                clicked => { root.toggle_theme(); }
             }
         }
 
-        // Collapse / Expand Toggle
         HorizontalLayout {
             alignment: center;
-
-            btn_collapse := NavRailItem {
+            NavRailItem {
                 icon: root.active_panel >= 0 ? Icons.chevron_backward : Icons.chevron_forward;
-                tooltip: root.active_panel >= 0 ? "Collapse Side Panel\n\n◀️ Hide panel to expand workspace." : "Expand Side Panel\n\n▶️ Restore options panel.";
-                clicked => {
-                    root.toggle_collapse();
-                }
+                tooltip: root.active_panel >= 0 ? "Collapse Side Panel" : "Expand Side Panel";
+                clicked => { root.toggle_collapse(); }
             }
         }
     }

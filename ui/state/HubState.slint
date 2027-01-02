@@ -3,12 +3,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
 
-import { HubStatusState } from "../Types.slint";
-import { FlowchartNodeItem } from "../cards/hub/FlowchartCanvasCard.slint";
-import { FlowchartEdgeItem } from "../cards/workspace/FlowchartWorkspaceView.slint";
+import {
+    HubStatusState,
+    FlowchartNodeItem,
+    FlowchartEdgeItem,
+    SelectedNodeProps,
+} from "../Types.slint";
 
-/// Global state and callbacks for the Unified Materials Workbench (Project | Build | Decks | Flowchart | Results).
+/// Global state and callbacks for the Unified Single-Window Materials Studio / MedeA Workbench.
 export global HubState {
+    // 0 = Pre-Process, 1 = Post-Process, 2 = RMC
+    in-out property <int> workbench_mode: 0;
+    in-out property <bool> project_explorer_pinned: false;
+    in-out property <bool> properties_open: false;
     in-out property <int> active_tab: 0;
 
     // Folder-Based Workspace Explorer state
@@ -46,7 +53,11 @@ export global HubState {
     in-out property <string> builder_param_a: "2";
     in-out property <string> builder_param_b: "2";
     in-out property <string> builder_param_c: "2";
+    in-out property <string> builder_slab_vacuum: "12.0";
+    in-out property <string> builder_slab_layers: "4";
     in-out property <string> builder_status: "Ready";
+    in-out property <bool> builder_can_undo: false;
+    in-out property <bool> builder_can_redo: false;
 
     // Input Deck Wizard & Full-Width Deck Editor state
     in-out property <int> deck_code_index: 3;
@@ -58,8 +69,12 @@ export global HubState {
     in-out property <string> deck_cutoff_ev: "520.0";
     in-out property <string> deck_kspacing: "0.04";
     in-out property <string> deck_temp_k: "300.0";
+    in-out property <string> deck_dmol_basis: "dnp";
     in-out property <string> deck_preflight_summary: "Ready";
+    // 0 = idle, 1 = pass, 2 = warn, 3 = error
+    in-out property <int> deck_preflight_state: 0;
     in-out property <bool> deck_preflight_has_error: false;
+    in-out property <bool> deck_buffer_dirty: false;
     in-out property <string> deck_preview_text: "";
     in-out property <[string]> deck_file_names: [];
     in-out property <int> deck_active_file_index: 0;
@@ -71,23 +86,43 @@ export global HubState {
     in-out property <int> flowchart_selected_index: -1;
     in-out property <int> flowchart_scheduler_index: 0;
     in-out property <string> flowchart_status: "Drag stages, wire ports, or load a template.";
+    in-out property <SelectedNodeProps> selected_node_props: {
+        valid: false,
+        node_index: -1,
+        id: "",
+        label: "",
+        code_index: 3,
+        task_index: 0,
+        cutoff_ev: "520.0",
+        kspacing: "0.04",
+    };
 
     callback hub_new_workspace();
     callback hub_open_workspace();
+    callback hub_open_structure_item(string);
     callback hub_open_workflow_item(string);
     callback hub_open_result_item(string);
     callback hub_open_calculation();
+    callback hub_promote_result_structure();
     callback hub_analyze_symmetry();
     callback hub_run_builder();
     callback hub_quick_build(int);
     callback hub_undo_edit();
     callback hub_redo_edit();
     callback hub_preview_deck();
+    callback hub_deck_buffer_dirty();
+    callback hub_flush_deck_buffer();
+    callback hub_reset_deck_edits();
     callback hub_select_deck_file(int);
     callback hub_generate_deck();
     callback hub_flowchart_load_template(int);
     callback hub_flowchart_add_stage(int);
-    callback hub_flowchart_move_node(int, length, length);
+    callback hub_flowchart_commit_node_pos(int, length, length);
+    callback hub_flowchart_select_node(int);
+    callback hub_flowchart_update_node_props(int, SelectedNodeProps);
+    callback hub_flowchart_delete_node(int);
+    callback hub_flowchart_disconnect_edge(int);
+    callback hub_flowchart_duplicate_node(int);
     callback hub_flowchart_connect_nodes(int, int);
     callback hub_flowchart_generate();
     callback hub_flowchart_aggregate();

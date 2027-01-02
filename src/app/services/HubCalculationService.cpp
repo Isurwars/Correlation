@@ -230,6 +230,9 @@ resolveAtomicMasses(const std::optional<core::Trajectory> &trajectory, std::size
   spec.cutoff_energy_ev = request.cutoff_energy_ev;
   spec.kpoint_spacing_inv_a = request.kpoint_mp_spacing;
   spec.md_temperature_k = request.temperature_k;
+  if (!request.dmol_basis.empty()) {
+    spec.dmol.basis_set = request.dmol_basis;
+  }
   return spec;
 }
 
@@ -300,6 +303,15 @@ HubProjectSummary HubCalculationService::summarizeResult(const results::Calculat
 
 std::expected<HubProjectSummary, std::string>
 HubCalculationService::loadAndSummarize(const std::filesystem::path &path) {
+  const auto full = loadFullResult(path);
+  if (!full.has_value()) {
+    return std::unexpected(full.error());
+  }
+  return full->summary;
+}
+
+std::expected<HubLoadedResult, std::string>
+HubCalculationService::loadFullResult(const std::filesystem::path &path) {
   if (path.empty()) {
     return std::unexpected("HubCalculationService: path is empty.");
   }
@@ -310,7 +322,11 @@ HubCalculationService::loadAndSummarize(const std::filesystem::path &path) {
   if (!parsed.has_value()) {
     return std::unexpected(parsed.error());
   }
-  return summarizeResult(parsed.value());
+  auto res_ptr = std::make_shared<results::CalculationResult>(std::move(parsed.value()));
+  HubLoadedResult loaded{};
+  loaded.summary = summarizeResult(*res_ptr);
+  loaded.result = std::move(res_ptr);
+  return loaded;
 }
 
 std::expected<std::string, std::string>

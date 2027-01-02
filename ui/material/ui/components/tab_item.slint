@@ -28,12 +28,24 @@ export component TabItem inherits Rectangle {
     accessible-label: root.text;
 
     height: 100%;
-    background: root.active ? MaterialPalette.primary :
+    background: root.active ? MaterialPalette.secondary_container :
                 touch.has-hover ? MaterialPalette.surface_container_highest : transparent;
+    border-width: focus_scope.has-focus ? 2px : 0px;
+    border-color: MaterialPalette.primary;
 
     animate background {
         duration: 150ms;
         easing: ease-out;
+    }
+
+    focus_scope := FocusScope {
+        key-pressed(event) => {
+            if (event.text == " " || event.text == "\n") {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
     }
 
     property <bool> show_tooltip_pending: false;
@@ -80,7 +92,7 @@ export component TabItem inherits Rectangle {
             source: root.icon;
             width: root.compact ? MaterialStyleMetrics.size_14 : MaterialStyleMetrics.size_16;
             height: root.compact ? MaterialStyleMetrics.size_14 : MaterialStyleMetrics.size_16;
-            colorize: root.active ? MaterialPalette.on_primary :
+            colorize: root.active ? MaterialPalette.on_secondary_container :
                       touch.has-hover ? MaterialPalette.on_surface : MaterialPalette.on_surface_variant;
             y: (parent.height - self.height) / 2;
 
@@ -95,7 +107,7 @@ export component TabItem inherits Rectangle {
             style: root.compact ?
                    (root.active ? MaterialTypography.label_small_prominent : MaterialTypography.label_small) :
                    (root.active ? MaterialTypography.label_medium_prominent : MaterialTypography.label_medium);
-            color: root.active ? MaterialPalette.on_primary :
+            color: root.active ? MaterialPalette.on_secondary_container :
                    touch.has-hover ? MaterialPalette.on_surface : MaterialPalette.on_surface_variant;
             horizontal-alignment: center;
             vertical-alignment: center;

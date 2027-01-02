@@ -17,7 +17,6 @@ import {
 import { HubStatusState } from "../../Types.slint";
 import { BuilderStudioCard } from "../../cards/hub/BuilderStudioCard.slint";
 import { DeckWizardCard } from "../../cards/hub/DeckWizardCard.slint";
-import { FlowchartCanvasCard, FlowchartNodeItem } from "../../cards/hub/FlowchartCanvasCard.slint";
 import { DosCard } from "../../cards/hub/DosCard.slint";
 import { FatBandCard } from "../../cards/hub/FatBandCard.slint";
 import { EosCard } from "../../cards/hub/EosCard.slint";
@@ -58,9 +57,13 @@ export component HubPanel inherits Vertical {
     in-out property <string> builder_param_a: "2";
     in-out property <string> builder_param_b: "2";
     in-out property <string> builder_param_c: "2";
+    in-out property <string> builder_slab_vacuum: "12.0";
+    in-out property <string> builder_slab_layers: "4";
     in property <string> builder_status: "Ready";
+    in property <bool> builder_can_undo: false;
+    in property <bool> builder_can_redo: false;
 
-    // Decks Tab
+    // Deck Wizard Tab
     in-out property <int> deck_code_index: 0;
     in-out property <int> deck_preset_index: 0;
     in-out property <int> deck_xc_index: 0;
@@ -70,14 +73,9 @@ export component HubPanel inherits Vertical {
     in-out property <string> deck_cutoff_ev: "520.0";
     in-out property <string> deck_kspacing: "0.04";
     in-out property <string> deck_temp_k: "300.0";
+    in-out property <string> deck_dmol_basis: "dnp";
     in property <string> deck_preflight_summary: "Ready";
     in property <string> deck_preview_text: "";
-
-    // Flowchart Tab
-    in property <[FlowchartNodeItem]> flowchart_nodes: [];
-    in-out property <int> flowchart_selected_index: -1;
-    in-out property <int> flowchart_scheduler_index: 0;
-    in property <string> flowchart_status: "Ready";
 
     callback open_calculation();
     callback analyze_symmetry();
@@ -86,11 +84,6 @@ export component HubPanel inherits Vertical {
     callback redo_edit();
     callback preview_deck();
     callback generate_deck();
-    callback flowchart_load_template(int);
-    callback flowchart_add_stage(int);
-    callback flowchart_move_node(int, length, length);
-    callback flowchart_generate();
-    callback flowchart_aggregate();
     callback fit_eos();
     callback compute_work_function();
     callback clear_project();
@@ -121,17 +114,9 @@ export component HubPanel inherits Vertical {
         Chip {
             horizontal-stretch: 1;
             chip_height: 28px;
-            label: "Flow";
+            label: "Results";
             selected: root.active_tab == 2;
             clicked => { root.active_tab = 2; }
-        }
-
-        Chip {
-            horizontal-stretch: 1;
-            chip_height: 28px;
-            label: "Results";
-            selected: root.active_tab == 3;
-            clicked => { root.active_tab = 3; }
         }
     }
 
@@ -148,9 +133,13 @@ export component HubPanel inherits Vertical {
                 param_a <=> root.builder_param_a;
                 param_b <=> root.builder_param_b;
                 param_c <=> root.builder_param_c;
+                slab_vacuum <=> root.builder_slab_vacuum;
+                slab_layers <=> root.builder_slab_layers;
                 symmetry_summary: root.status.symmetry_summary;
                 builder_status: root.builder_status;
                 is_loading: root.status.is_loading;
+                can_undo: root.builder_can_undo;
+                can_redo: root.builder_can_redo;
 
                 analyze_symmetry => { root.analyze_symmetry(); }
                 run_builder => { root.run_builder(); }
@@ -169,6 +158,7 @@ export component HubPanel inherits Vertical {
                 deck_cutoff_ev <=> root.deck_cutoff_ev;
                 deck_kspacing <=> root.deck_kspacing;
                 deck_temp_k <=> root.deck_temp_k;
+                deck_dmol_basis <=> root.deck_dmol_basis;
                 preflight_summary: root.deck_preflight_summary;
                 preview_text: root.deck_preview_text;
                 deck_status: root.status.deck_status;
@@ -178,23 +168,8 @@ export component HubPanel inherits Vertical {
                 generate_deck => { root.generate_deck(); }
             }
 
-            // Tab 2: Flowchart
-            if root.active_tab == 2: FlowchartCanvasCard {
-                nodes: root.flowchart_nodes;
-                selected_index <=> root.flowchart_selected_index;
-                scheduler_index <=> root.flowchart_scheduler_index;
-                flowchart_status: root.flowchart_status;
-                is_loading: root.status.is_loading;
-
-                load_template(tpl) => { root.flowchart_load_template(tpl); }
-                add_stage(kind) => { root.flowchart_add_stage(kind); }
-                move_node(idx, pos_x, pos_y) => { root.flowchart_move_node(idx, pos_x, pos_y); }
-                generate_workflow => { root.flowchart_generate(); }
-                aggregate_workflow => { root.flowchart_aggregate(); }
-            }
-
-            // Tab 3: Results
-            if root.active_tab == 3: VerticalLayout {
+            // Tab 2: Results (Flowchart lives exclusively in full-width Center Flowchart tab)
+            if root.active_tab == 2: VerticalLayout {
                 spacing: MaterialStyleMetrics.spacing_8;
 
                 OutlinedCard {

@@ -5,15 +5,45 @@
 
 import {
     Chip,
-    FilledButton,
     MaterialPalette,
     MaterialStyleMetrics,
     MaterialTypography,
     MaterialText,
+    OutlinedButton,
     OutlinedCard,
     ScrollView,
+    TonalButton,
     Vertical,
 } from "../../material/material.slint";
+
+component ExplorerRow inherits Rectangle {
+    in property <string> label;
+    in property <bool> active: false;
+    callback clicked();
+
+    height: 28px;
+    border-radius: MaterialStyleMetrics.border_radius_4;
+    background: root.active
+        ? MaterialPalette.secondary_container
+        : (row_touch.has-hover ? MaterialPalette.surface_container_highest : transparent);
+
+    row_touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        MaterialText {
+            text: root.label;
+            style: MaterialTypography.body_small;
+            color: root.active ? MaterialPalette.on_secondary_container : MaterialPalette.on_surface;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+}
 
 /// Materials Studio-style Project Explorer bound to WorkspaceManager (project.json).
 export component ProjectExplorerPanel inherits Vertical {
@@ -24,10 +54,12 @@ export component ProjectExplorerPanel inherits Vertical {
     in property <[string]> results: [];
     in property <[string]> pipelines: [];
     in property <string> active_file_name: "";
+    in-out property <bool> pinned: false;
 
     callback new_workspace();
     callback open_workspace();
     callback open_structure();
+    callback open_structure_item(string);
     callback open_dft_run();
     callback open_workflow_item(string);
     callback open_result_item(string);
@@ -46,10 +78,21 @@ export component ProjectExplorerPanel inherits Vertical {
                     padding: MaterialStyleMetrics.padding_10;
                     spacing: MaterialStyleMetrics.spacing_6;
 
-                    MaterialText {
-                        text: "Project Explorer";
-                        style: MaterialTypography.title_small;
-                        color: MaterialPalette.on_surface;
+                    HorizontalLayout {
+                        alignment: space-between;
+                        MaterialText {
+                            text: "Workspace";
+                            style: MaterialTypography.title_small;
+                            color: MaterialPalette.on_surface;
+                            vertical-alignment: center;
+                        }
+                        Chip {
+                            chip_height: 24px;
+                            label: root.pinned ? "Pinned" : "Pin";
+                            selected: root.pinned;
+                            tooltip_text: "Pin Project Explorer so switching workbench modes keeps it open.";
+                            clicked => { root.pinned = !root.pinned; }
+                        }
                     }
 
                     MaterialText {
@@ -62,14 +105,16 @@ export component ProjectExplorerPanel inherits Vertical {
                     HorizontalLayout {
                         spacing: MaterialStyleMetrics.spacing_6;
 
-                        FilledButton {
+                        TonalButton {
                             text: "New";
+                            height: 32px;
                             horizontal-stretch: 1;
                             clicked => { root.new_workspace(); }
                         }
 
-                        FilledButton {
+                        OutlinedButton {
                             text: "Open";
+                            height: 32px;
                             horizontal-stretch: 1;
                             clicked => { root.open_workspace(); }
                         }
@@ -81,7 +126,7 @@ export component ProjectExplorerPanel inherits Vertical {
             OutlinedCard {
                 VerticalLayout {
                     padding: MaterialStyleMetrics.padding_10;
-                    spacing: MaterialStyleMetrics.spacing_6;
+                    spacing: MaterialStyleMetrics.spacing_4;
 
                     HorizontalLayout {
                         alignment: space-between;
@@ -102,11 +147,17 @@ export component ProjectExplorerPanel inherits Vertical {
                         text: "Active: " + root.active_file_name;
                         style: MaterialTypography.body_small;
                         color: MaterialPalette.primary;
-                        wrap: word-wrap;
+                        overflow: elide;
                     }
 
-                    for item in root.structures: MaterialText {
-                        text: "  • " + item;
+                    for item in root.structures: ExplorerRow {
+                        label: item;
+                        active: item == root.active_file_name;
+                        clicked => { root.open_structure_item(item); }
+                    }
+
+                    if root.structures.length == 0: MaterialText {
+                        text: "No structures in workspace yet.";
                         style: MaterialTypography.body_small;
                         color: MaterialPalette.on_surface_variant;
                     }
@@ -117,7 +168,7 @@ export component ProjectExplorerPanel inherits Vertical {
             OutlinedCard {
                 VerticalLayout {
                     padding: MaterialStyleMetrics.padding_10;
-                    spacing: MaterialStyleMetrics.spacing_6;
+                    spacing: MaterialStyleMetrics.spacing_4;
 
                     HorizontalLayout {
                         alignment: space-between;
@@ -134,14 +185,13 @@ export component ProjectExplorerPanel inherits Vertical {
                         }
                     }
 
-                    for wf in root.workflows: Chip {
-                        chip_height: 26px;
+                    for wf in root.workflows: ExplorerRow {
                         label: wf;
                         clicked => { root.open_workflow_item(wf); }
                     }
 
                     if root.workflows.length == 0: MaterialText {
-                        text: "No workflows yet. Open the Flowchart tab to design and export a chained DAG.";
+                        text: "No workflows yet. Open Flowchart to design a chained DAG.";
                         style: MaterialTypography.body_small;
                         color: MaterialPalette.on_surface_variant;
                         wrap: word-wrap;
@@ -153,7 +203,7 @@ export component ProjectExplorerPanel inherits Vertical {
             OutlinedCard {
                 VerticalLayout {
                     padding: MaterialStyleMetrics.padding_10;
-                    spacing: MaterialStyleMetrics.spacing_6;
+                    spacing: MaterialStyleMetrics.spacing_4;
 
                     HorizontalLayout {
                         alignment: space-between;
@@ -170,17 +220,49 @@ export component ProjectExplorerPanel inherits Vertical {
                         }
                     }
 
-                    for res in root.results: Chip {
-                        chip_height: 26px;
+                    for res in root.results: ExplorerRow {
                         label: res;
                         clicked => { root.open_result_item(res); }
                     }
 
-                    FilledButton {
-                        text: "Open Deck Editor";
-                        clicked => { root.open_deck_editor_tab(); }
+                    if root.results.length == 0: MaterialText {
+                        text: "No DFT results indexed. Click + Parse to load CASTEP/VASP/QE/DMol3 outputs.";
+                        style: MaterialTypography.body_small;
+                        color: MaterialPalette.on_surface_variant;
+                        wrap: word-wrap;
                     }
                 }
+            }
+
+            // Pipelines section
+            OutlinedCard {
+                VerticalLayout {
+                    padding: MaterialStyleMetrics.padding_10;
+                    spacing: MaterialStyleMetrics.spacing_4;
+
+                    MaterialText {
+                        text: "Pipelines (" + root.pipelines.length + ")";
+                        style: MaterialTypography.label_large;
+                        color: MaterialPalette.on_surface;
+                    }
+
+                    for pipe in root.pipelines: ExplorerRow {
+                        label: pipe;
+                        clicked => { root.open_deck_editor_tab(); }
+                    }
+
+                    if root.pipelines.length == 0: MaterialText {
+                        text: "No saved modifier pipelines.";
+                        style: MaterialTypography.body_small;
+                        color: MaterialPalette.on_surface_variant;
+                    }
+                }
+            }
+
+            TonalButton {
+                text: "Open Deck Editor";
+                height: 34px;
+                clicked => { root.open_deck_editor_tab(); }
             }
         }
     }

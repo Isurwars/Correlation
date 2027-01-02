@@ -10,7 +10,9 @@ import {
     MaterialStyleMetrics,
     MaterialTypography,
     MaterialText,
+    OutlinedButton,
     OutlinedCard,
+    TonalButton,
 } from "../../material/material.slint";
 import { ValidatedField } from "../common/ValidatedField.slint";
 
@@ -20,9 +22,13 @@ export component BuilderStudioCard inherits OutlinedCard {
     in-out property <string> param_a: "2";
     in-out property <string> param_b: "2";
     in-out property <string> param_c: "2";
+    in-out property <string> slab_vacuum: "12.0";
+    in-out property <string> slab_layers: "4";
     in property <string> symmetry_summary: "—";
     in property <string> builder_status: "Ready";
     in property <bool> is_loading: false;
+    in property <bool> can_undo: false;
+    in property <bool> can_redo: false;
 
     callback analyze_symmetry();
     callback run_builder();
@@ -71,6 +77,7 @@ export component BuilderStudioCard inherits OutlinedCard {
             label: root.builder_kind_index == 0 ? "Repeat a" : (root.builder_kind_index == 1 ? "Miller h" : "Atom Index");
             text <=> root.param_a;
             stepper: true;
+            minimum: root.builder_kind_index == 1 ? -16.0 : (root.builder_kind_index == 0 ? 1.0 : 0.0);
             maximum: 64.0;
             decimals: 0;
         }
@@ -79,6 +86,7 @@ export component BuilderStudioCard inherits OutlinedCard {
             label: root.builder_kind_index == 0 ? "Repeat b" : "Miller k";
             text <=> root.param_b;
             stepper: true;
+            minimum: root.builder_kind_index == 1 ? -16.0 : 1.0;
             maximum: 16.0;
             decimals: 0;
         }
@@ -87,7 +95,27 @@ export component BuilderStudioCard inherits OutlinedCard {
             label: root.builder_kind_index == 0 ? "Repeat c" : "Miller l";
             text <=> root.param_c;
             stepper: true;
+            minimum: root.builder_kind_index == 1 ? -16.0 : 1.0;
             maximum: 16.0;
+            decimals: 0;
+        }
+
+        if root.builder_kind_index == 1: ValidatedField {
+            label: "Vacuum (Å)";
+            text <=> root.slab_vacuum;
+            stepper: true;
+            step: 2.0;
+            minimum: 4.0;
+            maximum: 50.0;
+            decimals: 1;
+        }
+
+        if root.builder_kind_index == 1: ValidatedField {
+            label: "Slab Layers";
+            text <=> root.slab_layers;
+            stepper: true;
+            minimum: 1.0;
+            maximum: 24.0;
             decimals: 0;
         }
 
@@ -96,13 +124,15 @@ export component BuilderStudioCard inherits OutlinedCard {
 
             FilledButton {
                 text: "Apply Build";
+                height: 34px;
                 enabled: !root.is_loading;
                 horizontal-stretch: 1;
                 clicked => { root.run_builder(); }
             }
 
-            FilledButton {
+            TonalButton {
                 text: "Symmetry";
+                height: 34px;
                 enabled: !root.is_loading;
                 clicked => { root.analyze_symmetry(); }
             }
@@ -111,14 +141,18 @@ export component BuilderStudioCard inherits OutlinedCard {
         HorizontalLayout {
             spacing: MaterialStyleMetrics.spacing_6;
 
-            FilledButton {
+            OutlinedButton {
                 text: "Undo";
+                height: 30px;
+                enabled: root.can_undo;
                 horizontal-stretch: 1;
                 clicked => { root.undo_edit(); }
             }
 
-            FilledButton {
+            OutlinedButton {
                 text: "Redo";
+                height: 30px;
+                enabled: root.can_redo;
                 horizontal-stretch: 1;
                 clicked => { root.redo_edit(); }
             }

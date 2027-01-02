@@ -91,8 +91,8 @@ export component PreviewCard inherits FilledCard {
         height: 100%;
         spacing: MaterialStyleMetrics.spacing_8;
 
-        // 1. Workflow Stepper (dismissible once analysis completes)
-        if !root.stepper_dismissed: WorkflowStepper {
+        // 1. Workflow Stepper (Post-Process mode only, dismissible once analysis completes)
+        if HubState.workbench_mode == 1 && !root.stepper_dismissed: WorkflowStepper {
             file_loaded: root.file_loaded;
             analysis_running: root.analysis_running;
             analysis_done: root.analysis_done;
@@ -105,6 +105,7 @@ export component PreviewCard inherits FilledCard {
 
         // 2. Unified 44px Top Command Bar
         PreviewHeader {
+            workbench_mode: HubState.workbench_mode;
             plot_items: Plot2DState.plot_items;
             selected_plot_index <=> Plot2DState.selected_plot_index;
             active_tab <=> root.active_tab;
@@ -419,12 +420,14 @@ export component PreviewCard inherits FilledCard {
                 set_atom_scale(val) => { Structure3DState.set_atom_scale_3d(val); }
             }
 
-            // Floating 3D Quick-Build & Edit Toolbar over 3D Viewport
-            if (root.active_tab == 1 || root.active_tab == 2) && root.file_loaded: Structure3DEditToolbar {
-                x: (root.active_tab == 2 ? (parent.dual_plot_width + 6px) : 0px) + ((root.active_tab == 2 ? (parent.width - parent.dual_plot_width - 6px) : parent.width) - self.width) / 2;
-                y: 8px;
+            // Floating 3D Quick-Build & Edit Toolbar (Pre-Process mode only, bottom-center above timeline)
+            if HubState.workbench_mode == 0 && root.active_tab == 1 && root.file_loaded: Structure3DEditToolbar {
+                x: (parent.width - self.width) / 2;
+                y: parent.height - self.height - (Structure3DState.structure_3d_total_frames > 1 ? 66px : 14px);
                 file_loaded: root.file_loaded;
                 builder_status: HubState.builder_status;
+                can_undo: HubState.builder_can_undo;
+                can_redo: HubState.builder_can_redo;
                 quick_supercell => { HubState.hub_quick_build(0); }
                 quick_slab => { HubState.hub_quick_build(1); }
                 quick_vacancy => { HubState.hub_quick_build(2); }
@@ -447,13 +450,12 @@ export component PreviewCard inherits FilledCard {
                 table_rows: Plot2DState.table_rows;
             }
 
-            // Tab 4: Full-Width MedeA Flowchart Workspace
-            tab_flowchart := FlowchartWorkspaceView {
+            // Tab 4: Full-Width MedeA Flowchart Workspace (conditional mount)
+            if root.active_tab == 4: FlowchartWorkspaceView {
                 x: 0px;
                 y: 0px;
                 width: 100%;
                 height: 100%;
-                visible: root.active_tab == 4;
                 nodes: HubState.flowchart_nodes;
                 edges: HubState.flowchart_edges;
                 selected_index <=> HubState.flowchart_selected_index;
@@ -463,7 +465,10 @@ export component PreviewCard inherits FilledCard {
 
                 load_template(tpl) => { HubState.hub_flowchart_load_template(tpl); }
                 add_stage(kind) => { HubState.hub_flowchart_add_stage(kind); }
-                move_node(idx, pos_x, pos_y) => { HubState.hub_flowchart_move_node(idx, pos_x, pos_y); }
+                commit_node_pos(idx, pos_x, pos_y) => { HubState.hub_flowchart_commit_node_pos(idx, pos_x, pos_y); }
+                select_node(idx) => { HubState.hub_flowchart_select_node(idx); }
+                delete_node(idx) => { HubState.hub_flowchart_delete_node(idx); }
+                duplicate_node(idx) => { HubState.hub_flowchart_duplicate_node(idx); }
                 connect_nodes(src, dst) => { HubState.hub_flowchart_connect_nodes(src, dst); }
                 generate_workflow => { HubState.hub_flowchart_generate(); }
                 aggregate_workflow => { HubState.hub_flowchart_aggregate(); }
@@ -480,10 +485,13 @@ export component PreviewCard inherits FilledCard {
                 active_file_index <=> HubState.deck_active_file_index;
                 active_file_content <=> HubState.deck_active_file_content;
                 preflight_summary: HubState.deck_preflight_summary;
-                preflight_has_error: HubState.deck_preflight_has_error;
+                preflight_state: HubState.deck_preflight_state;
+                buffer_dirty: HubState.deck_buffer_dirty;
                 is_loading: HubState.status.is_loading;
 
                 select_file(idx) => { HubState.hub_select_deck_file(idx); }
+                mark_dirty => { HubState.hub_deck_buffer_dirty(); }
+                reset_edits => { HubState.hub_reset_deck_edits(); }
                 refresh_deck => { HubState.hub_preview_deck(); }
                 export_deck => { HubState.hub_generate_deck(); }
             }

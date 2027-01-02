@@ -11,30 +11,29 @@ import {
     MaterialTypography,
     MaterialText,
 } from "../../material/material.slint";
-import { FlowchartNodeItem } from "../hub/FlowchartCanvasCard.slint";
+import { FlowchartNodeItem, FlowchartEdgeItem } from "../../Types.slint";
 
-/// Directed Bezier edge rendered on the full-width Flowchart canvas.
-export struct FlowchartEdgeItem {
-    from_x: float,
-    from_y: float,
-    to_x: float,
-    to_y: float,
-    port: string,
-}
-
-/// Full-Width Center Tab: Interactive MedeA-Style Workflow Flowchart Editor.
+/// Full-Width Center Tab: Interactive MedeA-Style Workflow Flowchart Editor (60fps Flickable Canvas).
 export component FlowchartWorkspaceView inherits VerticalLayout {
     in property <[FlowchartNodeItem]> nodes: [];
     in property <[FlowchartEdgeItem]> edges: [];
     in-out property <int> selected_index: -1;
     in-out property <int> wiring_source_index: -1;
     in-out property <int> scheduler_index: 0;
-    in property <string> flowchart_status: "Drag nodes, wire ports, or load a template.";
+    in property <string> flowchart_status: "Drag stages, wire ports, or load a template.";
     in property <bool> is_loading: false;
+
+    // Local 60fps drag state (zero C++ round-trips while dragging!)
+    property <int> dragging_idx: -1;
+    property <length> drag_dx: 0px;
+    property <length> drag_dy: 0px;
 
     callback load_template(int);
     callback add_stage(int);
-    callback move_node(int, length, length);
+    callback commit_node_pos(int, length, length);
+    callback select_node(int);
+    callback delete_node(int);
+    callback duplicate_node(int);
     callback connect_nodes(int, int);
     callback generate_workflow();
     callback aggregate_workflow();
@@ -42,17 +41,18 @@ export component FlowchartWorkspaceView inherits VerticalLayout {
     spacing: MaterialStyleMetrics.spacing_8;
     padding: MaterialStyleMetrics.padding_8;
 
-    // Top Flowchart Command Ribbon
+    // Compact Flowchart Command Ribbon (fits cleanly at 1000px)
     Rectangle {
         height: 44px;
         background: MaterialPalette.surface_container;
         border-radius: MaterialStyleMetrics.border_radius_8;
         border-width: 1px;
         border-color: MaterialPalette.outline_variant;
+        clip: true;
 
         HorizontalLayout {
-            padding-left: MaterialStyleMetrics.padding_10;
-            padding-right: MaterialStyleMetrics.padding_10;
+            padding-left: MaterialStyleMetrics.padding_8;
+            padding-right: MaterialStyleMetrics.padding_8;
             spacing: MaterialStyleMetrics.spacing_6;
             alignment: space-between;
 
@@ -60,214 +60,321 @@ export component FlowchartWorkspaceView inherits VerticalLayout {
                 spacing: MaterialStyleMetrics.spacing_4;
                 alignment: start;
 
-                MaterialText {
-                    text: "Stages:";
-                    style: MaterialTypography.label_medium;
-                    color: MaterialPalette.on_surface_variant;
-                    vertical-alignment: center;
-                }
-
                 Chip {
                     chip_height: 28px;
-                    label: "Relax->Bands+DOS";
+                    label: "Template";
+                    enabled: !root.is_loading;
+                    tooltip_text: "Load standard Relax -> SCF -> Bands + DOS workflow template.";
                     clicked => { root.load_template(0); }
                 }
 
                 Chip {
                     chip_height: 28px;
                     label: "+ Relax";
+                    enabled: !root.is_loading;
                     clicked => { root.add_stage(1); }
                 }
 
                 Chip {
                     chip_height: 28px;
                     label: "+ SCF";
+                    enabled: !root.is_loading;
                     clicked => { root.add_stage(0); }
                 }
 
                 Chip {
                     chip_height: 28px;
                     label: "+ Bands";
+                    enabled: !root.is_loading;
                     clicked => { root.add_stage(2); }
                 }
 
                 Chip {
                     chip_height: 28px;
                     label: "+ DOS";
+                    enabled: !root.is_loading;
                     clicked => { root.add_stage(3); }
                 }
 
                 Chip {
                     chip_height: 28px;
                     label: "+ Phonon";
+                    enabled: !root.is_loading;
                     clicked => { root.add_stage(4); }
+                }
+
+                if root.selected_index >= 0: Chip {
+                    chip_height: 28px;
+                    label: "Duplicate";
+                    enabled: !root.is_loading;
+                    clicked => { root.duplicate_node(root.selected_index); }
+                }
+
+                if root.selected_index >= 0: Chip {
+                    chip_height: 28px;
+                    label: "Delete";
+                    enabled: !root.is_loading;
+                    clicked => { root.delete_node(root.selected_index); }
                 }
             }
 
             HorizontalLayout {
-                spacing: MaterialStyleMetrics.spacing_6;
+                spacing: MaterialStyleMetrics.spacing_4;
                 alignment: end;
 
                 Chip {
                     chip_height: 28px;
-                    label: "Slurm";
-                    selected: root.scheduler_index == 0;
-                    clicked => { root.scheduler_index = 0; }
+                    label: root.scheduler_index == 0 ? "Slurm" : (root.scheduler_index == 1 ? "PBS" : "SGE");
+                    selected: true;
+                    tooltip_text: "Click to cycle HPC scheduler (Slurm -> PBS -> SGE).";
+                    clicked => { root.scheduler_index = mod(root.scheduler_index + 1, 3); }
                 }
 
                 Chip {
                     chip_height: 28px;
-                    label: "PBS";
-                    selected: root.scheduler_index == 1;
-                    clicked => { root.scheduler_index = 1; }
+                    label: "Fit";
+                    tooltip_text: "Reset canvas pan to top-left origin.";
+                    clicked => {
+                        board_scroll.content-x = 0px;
+                        board_scroll.content-y = 0px;
+                    }
                 }
 
                 Chip {
                     chip_height: 28px;
-                    label: "SGE";
-                    selected: root.scheduler_index == 2;
-                    clicked => { root.scheduler_index = 2; }
+                    label: "Scan";
+                    enabled: !root.is_loading;
+                    tooltip_text: "Scan completed stage outputs in a workflow directory.";
+                    clicked => { root.aggregate_workflow(); }
                 }
 
                 FilledButton {
                     text: "Export Tree";
-                    enabled: !root.is_loading;
+                    enabled: !root.is_loading && root.nodes.length > 0;
                     clicked => { root.generate_workflow(); }
-                }
-
-                FilledButton {
-                    text: "Scan Results";
-                    enabled: !root.is_loading;
-                    clicked => { root.aggregate_workflow(); }
                 }
             }
         }
     }
 
-    // Main Interactive Full-Width Node-Graph Canvas
-    canvas := Rectangle {
+    // Main Interactive Pan/Scroll 2400x1600 Node-Graph Canvas
+    board_scroll := Flickable {
         vertical-stretch: 1;
-        background: MaterialPalette.surface_container_lowest;
-        border-radius: MaterialStyleMetrics.border_radius_8;
-        border-width: 1px;
-        border-color: MaterialPalette.outline_variant;
-        clip: true;
+        content-width: 2400px;
+        content-height: 1600px;
+        interactive: root.dragging_idx < 0;
 
-        // Directed Bezier edges rendered via Slint Path
-        for edge in root.edges: Path {
-            viewbox-width: canvas.width / 1px;
-            viewbox-height: canvas.height / 1px;
-            stroke: MaterialPalette.primary;
-            stroke-width: 2px;
-
-            MoveTo {
-                x: edge.from_x;
-                y: edge.from_y;
-            }
-
-            CubicTo {
-                control-1-x: edge.from_x + 60;
-                control-1-y: edge.from_y;
-                control-2-x: edge.to_x - 60;
-                control-2-y: edge.to_y;
-                x: edge.to_x;
-                y: edge.to_y;
-            }
-        }
-
-        // Draggable stage nodes with input/output ports
-        for node[idx] in root.nodes: Rectangle {
-            x: node.pos_x;
-            y: node.pos_y;
-            width: 172px;
-            height: 76px;
-            background: idx == root.selected_index
-                ? MaterialPalette.primary_container
-                : MaterialPalette.surface_container_high;
+        Rectangle {
+            width: 2400px;
+            height: 1600px;
+            background: MaterialPalette.surface_container_lowest;
             border-radius: MaterialStyleMetrics.border_radius_8;
-            border-width: idx == root.selected_index ? 2px : 1px;
-            border-color: idx == root.selected_index
-                ? MaterialPalette.primary
-                : MaterialPalette.outline;
+            border-width: 1px;
+            border-color: MaterialPalette.outline_variant;
 
-            TouchArea {
-                property <length> drag_start_x;
-                property <length> drag_start_y;
+            // Empty State CTA
+            if root.nodes.length == 0: VerticalLayout {
+                x: 120px;
+                y: 120px;
+                width: 340px;
+                spacing: MaterialStyleMetrics.spacing_8;
 
-                pointer-event(ev) => {
-                    if (ev.kind == PointerEventKind.down) {
-                        root.selected_index = idx;
-                        self.drag_start_x = self.mouse-x;
-                        self.drag_start_y = self.mouse-y;
-                    }
+                MaterialText {
+                    text: "Empty Workflow Canvas";
+                    style: MaterialTypography.title_medium;
+                    color: MaterialPalette.on_surface;
                 }
 
-                moved => {
-                    if (self.pressed) {
-                        root.move_node(
-                            idx,
-                            max(8px, min(node.pos_x + (self.mouse-x - self.drag_start_x), canvas.width - 180px)),
-                            max(8px, min(node.pos_y + (self.mouse-y - self.drag_start_y), canvas.height - 84px)),
-                        );
-                    }
+                MaterialText {
+                    text: "Load the Relax -> SCF -> Bands + DOS template or add stages above to build a chained DFT DAG.";
+                    style: MaterialTypography.body_small;
+                    color: MaterialPalette.on_surface_variant;
+                    wrap: word-wrap;
+                }
+
+                FilledButton {
+                    text: "Load Relax -> Bands + DOS Template";
+                    clicked => { root.load_template(0); }
                 }
             }
 
-            // Input port (left) — click to complete wire from wiring_source_index
-            Rectangle {
-                x: -6px;
-                y: 32px;
-                width: 12px;
-                height: 12px;
-                border-radius: 6px;
-                background: root.wiring_source_index >= 0 ? MaterialPalette.tertiary : MaterialPalette.outline;
+            // Directed Bezier edges rendered via fixed 2400x1600 Slint Path with 60fps live drag tracking
+            for edge in root.edges: Path {
+                property <float> fx: edge.from_x + (edge.from_idx == root.dragging_idx ? (root.drag_dx / 1px) : 0.0);
+                property <float> fy: edge.from_y + (edge.from_idx == root.dragging_idx ? (root.drag_dy / 1px) : 0.0);
+                property <float> tx: edge.to_x + (edge.to_idx == root.dragging_idx ? (root.drag_dx / 1px) : 0.0);
+                property <float> ty: edge.to_y + (edge.to_idx == root.dragging_idx ? (root.drag_dy / 1px) : 0.0);
+
+                x: 0px;
+                y: 0px;
+                width: 2400px;
+                height: 1600px;
+                viewbox-x: 0;
+                viewbox-y: 0;
+                viewbox-width: 2400;
+                viewbox-height: 1600;
+                stroke: MaterialPalette.primary;
+                stroke-width: 2px;
+
+                MoveTo {
+                    x: parent.fx;
+                    y: parent.fy;
+                }
+                CubicTo {
+                    control-1-x: parent.fx + 64;
+                    control-1-y: parent.fy;
+                    control-2-x: parent.tx - 64;
+                    control-2-y: parent.ty;
+                    x: parent.tx;
+                    y: parent.ty;
+                }
+            }
+
+            // Draggable stage nodes with 20px port hitboxes & M3 on_primary_container contrast
+            for node[idx] in root.nodes: Rectangle {
+                property <bool> is_selected: idx == root.selected_index;
+                x: node.pos_x + (idx == root.dragging_idx ? root.drag_dx : 0px);
+                y: node.pos_y + (idx == root.dragging_idx ? root.drag_dy : 0px);
+                width: 180px;
+                height: 80px;
+                background: self.is_selected
+                    ? MaterialPalette.primary_container
+                    : MaterialPalette.surface_container_high;
+                border-radius: MaterialStyleMetrics.border_radius_8;
+                border-width: self.is_selected ? 2px : 1px;
+                border-color: self.is_selected
+                    ? MaterialPalette.primary
+                    : MaterialPalette.outline;
+
+                // 4px left semantic accent bar
+                Rectangle {
+                    x: 0px;
+                    y: 0px;
+                    width: 4px;
+                    height: 100%;
+                    border-top-left-radius: MaterialStyleMetrics.border_radius_8;
+                    border-bottom-left-radius: MaterialStyleMetrics.border_radius_8;
+                    background: node.preflight_state == 3
+                        ? MaterialPalette.error
+                        : (node.preflight_state == 1 ? MaterialPalette.run : MaterialPalette.primary);
+                }
 
                 TouchArea {
+                    property <length> press_x;
+                    property <length> press_y;
+                    mouse-cursor: self.pressed ? grabbing : grab;
+
+                    pointer-event(ev) => {
+                        if (ev.kind == PointerEventKind.down) {
+                            root.selected_index = idx;
+                            root.select_node(idx);
+                            root.dragging_idx = idx;
+                            root.drag_dx = 0px;
+                            root.drag_dy = 0px;
+                            self.press_x = self.mouse-x;
+                            self.press_y = self.mouse-y;
+                        } else if (ev.kind == PointerEventKind.up || ev.kind == PointerEventKind.cancel) {
+                            if (root.dragging_idx == idx) {
+                                let final_x = max(12px, min(node.pos_x + root.drag_dx, 2200px));
+                                let final_y = max(12px, min(node.pos_y + root.drag_dy, 1500px));
+                                root.dragging_idx = -1;
+                                root.drag_dx = 0px;
+                                root.drag_dy = 0px;
+                                root.commit_node_pos(idx, final_x, final_y);
+                            }
+                        }
+                    }
+
+                    moved => {
+                        if (self.pressed && root.dragging_idx == idx) {
+                            root.drag_dx = self.mouse-x - self.press_x;
+                            root.drag_dy = self.mouse-y - self.press_y;
+                        }
+                    }
+                }
+
+                // Input port (left, 20px hitbox around 10px visual dot)
+                in_port := TouchArea {
+                    x: -10px;
+                    y: 30px;
+                    width: 20px;
+                    height: 20px;
+                    mouse-cursor: pointer;
+                    accessible-role: button;
+                    accessible-label: "Connect input port for " + node.label;
+
                     clicked => {
                         if (root.wiring_source_index >= 0 && root.wiring_source_index != idx) {
                             root.connect_nodes(root.wiring_source_index, idx);
                             root.wiring_source_index = -1;
                         }
                     }
+
+                    Rectangle {
+                        x: 5px;
+                        y: 5px;
+                        width: 10px;
+                        height: 10px;
+                        border-radius: 5px;
+                        background: in_port.has-hover || root.wiring_source_index >= 0
+                            ? MaterialPalette.tertiary
+                            : MaterialPalette.outline;
+                    }
                 }
-            }
 
-            // Output port (right) — click to start wire
-            Rectangle {
-                x: parent.width - 6px;
-                y: 32px;
-                width: 12px;
-                height: 12px;
-                border-radius: 6px;
-                background: root.wiring_source_index == idx ? MaterialPalette.primary : MaterialPalette.secondary;
+                // Output port (right, 20px hitbox around 10px visual dot)
+                out_port := TouchArea {
+                    x: parent.width - 10px;
+                    y: 30px;
+                    width: 20px;
+                    height: 20px;
+                    mouse-cursor: pointer;
+                    accessible-role: button;
+                    accessible-label: "Start dependency wire from " + node.label;
 
-                TouchArea {
                     clicked => {
                         root.wiring_source_index = (root.wiring_source_index == idx) ? -1 : idx;
                     }
-                }
-            }
 
-            VerticalLayout {
-                padding: MaterialStyleMetrics.padding_8;
-                spacing: 3px;
-
-                MaterialText {
-                    text: node.label;
-                    style: MaterialTypography.label_large;
-                    color: MaterialPalette.on_surface;
-                }
-
-                MaterialText {
-                    text: node.code + " · " + node.task;
-                    style: MaterialTypography.body_small;
-                    color: MaterialPalette.on_surface_variant;
+                    Rectangle {
+                        x: 5px;
+                        y: 5px;
+                        width: 10px;
+                        height: 10px;
+                        border-radius: 5px;
+                        background: root.wiring_source_index == idx || out_port.has-hover
+                            ? MaterialPalette.primary
+                            : MaterialPalette.secondary;
+                    }
                 }
 
-                MaterialText {
-                    text: "Status: " + node.status_tag;
-                    style: MaterialTypography.label_small;
-                    color: MaterialPalette.primary;
+                VerticalLayout {
+                    padding-left: 12px;
+                    padding-right: 10px;
+                    padding-top: 8px;
+                    padding-bottom: 8px;
+                    spacing: 3px;
+
+                    MaterialText {
+                        text: node.label;
+                        style: MaterialTypography.label_large;
+                        color: root.selected_index == idx ? MaterialPalette.on_primary_container : MaterialPalette.on_surface;
+                        overflow: elide;
+                    }
+
+                    MaterialText {
+                        text: node.code + " · " + node.task;
+                        style: MaterialTypography.body_small;
+                        color: root.selected_index == idx ? MaterialPalette.on_primary_container : MaterialPalette.on_surface_variant;
+                        overflow: elide;
+                    }
+
+                    MaterialText {
+                        text: node.status_tag;
+                        style: MaterialTypography.label_small;
+                        color: root.selected_index == idx ? MaterialPalette.on_primary_container : MaterialPalette.primary;
+                        overflow: elide;
+                    }
                 }
             }
         }
@@ -281,14 +388,16 @@ export component FlowchartWorkspaceView inherits VerticalLayout {
 
         MaterialText {
             text: root.wiring_source_index >= 0
-                ? "Wiring active: click an input port (left dot) on a target stage to connect."
+                ? "Wiring active: click a left input port to connect (Esc to cancel)."
                 : root.flowchart_status;
             style: MaterialTypography.body_small;
             color: root.wiring_source_index >= 0 ? MaterialPalette.primary : MaterialPalette.on_surface_variant;
+            overflow: elide;
+            horizontal-stretch: 1;
         }
 
         MaterialText {
-            text: root.nodes.length + " stages · " + root.edges.length + " dependencies";
+            text: root.nodes.length + " stages · " + root.edges.length + " edges";
             style: MaterialTypography.label_small;
             color: MaterialPalette.on_surface_variant;
         }

@@ -14,6 +14,7 @@
 
 #include <expected>
 #include <filesystem>
+#include <memory>
 #include <string>
 
 namespace correlation::app {
@@ -53,6 +54,15 @@ struct HubDeckRequest {
   double cutoff_energy_ev{520.0};
   double kpoint_mp_spacing{0.04};
   double temperature_k{300.0};
+  std::string dmol_basis{"dnp"};
+};
+
+/**
+ * @brief Loaded calculation result paired with its formatted Hub summary.
+ */
+struct HubLoadedResult {
+  HubProjectSummary summary;
+  std::shared_ptr<results::CalculationResult> result;
 };
 
 /**
@@ -78,6 +88,13 @@ public:
    */
   [[nodiscard]] static std::expected<HubProjectSummary, std::string>
   loadAndSummarize(const std::filesystem::path &path);
+
+  /**
+   * @brief Parses a calculation file or run directory and returns both the formatted summary
+   *        and the full CalculationResult for 2D/3D post-processing visualization.
+   */
+  [[nodiscard]] static std::expected<HubLoadedResult, std::string>
+  loadFullResult(const std::filesystem::path &path);
 
   /**
    * @brief Builds a HubProjectSummary directly from an already-parsed CalculationResult.

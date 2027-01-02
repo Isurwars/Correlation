@@ -177,6 +177,17 @@ public:
   }
 
   /**
+   * @brief Stores or updates an external histogram (e.g. DFT DOS/Bands/Phonons) independent of
+   *        MD DistributionFunctions runs so it survives MD re-runs and uses PlotController.
+   */
+  void setExternalHistogram(const std::string &name, correlation::analysis::Histogram hist);
+
+  /**
+   * @brief Clears all external histograms.
+   */
+  void clearExternalHistograms() noexcept;
+
+  /**
    * @brief Clears current results.
    */
   void clear() noexcept;
@@ -203,6 +214,7 @@ public:
 private:
   mutable std::shared_mutex df_mutex_;
   std::unique_ptr<correlation::analysis::DistributionFunctions> df_;
+  std::map<std::string, correlation::analysis::Histogram> external_histograms_;
   correlation::analysis::AnalysisSettings last_settings_{};
   correlation::analysis::BondCutoffMatrix last_bond_cutoffs_{};
   std::atomic<bool> cancel_flag_{false};

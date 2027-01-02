@@ -13,6 +13,7 @@
 
 #include "AppWindow.h"
 #include "app/core/AppController.hpp"
+#include "app/formatters/HubPlotAdapter.hpp"
 #include "app/services/AnalysisRunner.hpp"
 #include "app/services/FileIOHandler.hpp"
 #include "app/services/InputValidator.hpp"
@@ -120,6 +121,11 @@ AppController::AppController(::AppWindow &window, TrajectoryLoader &loader,
       structure_3d_controller_->setCell(updated_cell);
     }
   });
+  hub_controller_->setOnOpenStructureFile([this](const std::string &filepath) {
+    loadTrajectory(filepath);
+  });
+  hub_controller_->setOnResultLoaded(
+      [this](const results::CalculationResult &res) { handleHubResultLoaded(res); });
 
   bond_cutoff_controller_.setPlotController(plot_controller_.get());
   plot_controller_->setTrajectoryLoader(&loader_);
@@ -161,6 +167,47 @@ AppController::AppController(::AppWindow &window, TrajectoryLoader &loader,
                    .skipped_version = settings_.skipped_update_version,
                    .remind_after_epoch = settings_.update_remind_after},
       alive_);
+}
+
+void AppController::handleHubResultLoaded(const results::CalculationResult &res) {
+  int added_plots = 0;
+  if (res.dos.has_value()) {
+    if (auto hist = HubPlotAdapter::fromDosData(*res.dos, true); hist.has_value()) {
+      dispatcher_.setExternalHistogram("DFT: Electronic DOS", std::move(*hist));
+      ++added_plots;
+    }
+  }
+  if (res.phonons.has_value()) {
+    if (auto hist = HubPlotAdapter::fromPhononDos(*res.phonons); hist.has_value()) {
+      dispatcher_.setExternalHistogram("DFT: Phonon DOS", std::move(*hist));
+      ++added_plots;
+    }
+  }
+  if (res.trajectory.has_value() && !res.trajectory->getFrames().empty() &&
+      !window_.get_file_loaded()) {
+    auto traj = std::make_shared<core::Trajectory>();
+    for (const auto &frame : res.trajectory->getFrames()) {
+      traj->addFrame(frame);
+    }
+    const core::Cell &final_cell = traj->getFrames().back();
+    loader_.setTrajectory(traj);
+    window_.set_file_loaded(true);
+    window_.set_total_atoms(static_cast<int>(final_cell.atomCount()));
+    window_.set_num_frames(static_cast<int>(traj->getFrameCount()));
+    if (structure_3d_controller_ != nullptr) {
+      structure_3d_controller_->setCell(final_cell);
+    }
+  }
+  if (added_plots > 0 && plot_controller_ != nullptr) {
+    plot_controller_->populatePlotList();
+    if (window_.global<HubState>().get_workbench_mode() == 1) {
+      window_.set_preview_active_tab(0);
+      plot_controller_->requestPlotUpdate(0, true);
+    } else {
+      window_.invoke_show_toast(
+          slint::SharedString("Parsed DFT plots ready — switch to Post-Process to view"), 1);
+    }
+  }
 }
 
 void AppController::registerUpdateCallbacks() {
@@ -243,6 +290,9 @@ void AppController::saveSettings() const {
 
 void AppController::loadTrajectory(const std::string &filepath,
                                    std::function<void(bool)> on_complete) {
+  if (hub_controller_) {
+    hub_controller_->resetEditStack();
+  }
   if (file_io_handler_) {
     file_io_handler_->startLoadingTrajectory(filepath, std::move(on_complete));
   }

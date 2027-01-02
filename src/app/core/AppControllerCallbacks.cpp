@@ -233,6 +233,15 @@ buildFilteredCommands(const AppWindow &window, std::string_view query) {
   return {};
 }
 
+template <typename Fn>
+void invokeOnUiIfAlive(std::shared_ptr<std::atomic<bool>> alive, Fn &&func) {
+  slint::invoke_from_event_loop([alive = std::move(alive), call = std::forward<Fn>(func)] mutable {
+    if (alive->load(std::memory_order_acquire)) {
+      call();
+    }
+  });
+}
+
 } // namespace
 
 void AppController::registerActionCallbacks() {
@@ -276,8 +285,7 @@ void AppController::registerActionCallbacks() {
   window_.on_write_files([this] { file_io_handler_->handleWriteFiles(); });
   window_.on_export_structure([this] { file_io_handler_->handleExportStructure(); });
   window_.on_validate_inputs([this] {
-    slint::invoke_from_event_loop(
-        [this] { static_cast<void>(input_validator_->validateInputs()); });
+    invokeOnUiIfAlive(alive_, [this] { static_cast<void>(input_validator_->validateInputs()); });
   });
 
   window_.global<AnalysisPanelState>().on_toggle_calculator(
@@ -452,27 +460,28 @@ void AppController::registerPlotCallbacks() {
 
 void AppController::registerPresetAndOptionCallbacks() {
   window_.global<AnalysisPanelState>().on_load_preset([this](int index) {
-    slint::invoke_from_event_loop([this, index] {
+    invokeOnUiIfAlive(alive_, [this, index] {
       preset_controller_->handleLoadPreset(index);
       markResultsStaleIfDone();
     });
   });
   window_.global<AnalysisPanelState>().on_save_preset([this](const slint::SharedString &name) {
-    slint::invoke_from_event_loop(
-        [this, sname = std::string(name.data())] { preset_controller_->handleSavePreset(sname); });
+    invokeOnUiIfAlive(alive_, [this, sname = std::string(name.data())] {
+      preset_controller_->handleSavePreset(sname);
+    });
   });
   window_.global<AnalysisPanelState>().on_delete_preset([this](int index) {
-    slint::invoke_from_event_loop([this, index] { preset_controller_->handleDeletePreset(index); });
+    invokeOnUiIfAlive(alive_, [this, index] { preset_controller_->handleDeletePreset(index); });
   });
   window_.on_material_type_changed([this](int type) {
-    slint::invoke_from_event_loop([this, type] {
+    invokeOnUiIfAlive(alive_, [this, type] {
       preset_controller_->handleMaterialTypeChanged(type);
       markResultsStaleIfDone();
     });
   });
 
   window_.global<AnalysisPanelState>().on_apply_domain_preset([this](int preset_id) {
-    slint::invoke_from_event_loop([this, preset_id] {
+    invokeOnUiIfAlive(alive_, [this, preset_id] {
       preset_controller_->handleApplyDomainPreset(preset_id);
       bond_cutoff_controller_.evaluateSanityState();
       markResultsStaleIfDone();

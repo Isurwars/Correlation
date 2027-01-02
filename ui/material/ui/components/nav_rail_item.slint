@@ -33,16 +33,31 @@ export component NavRailItem inherits Rectangle {
     callback clicked();
 
     property <bool> has_visible_label: root.show_label && root.label != "";
-    property <color> fg_color: (!root.enabled || (root.dimmed && !root.active))
-        ? MaterialPalette.outline
-        : (root.active ? root.active_fg : root.inactive_fg);
+    property <color> fg_color: !root.enabled
+        ? MaterialPalette.on_surface_variant.with_alpha(38%)
+        : (root.dimmed && !root.active)
+            ? MaterialPalette.on_surface_variant.with_alpha(55%)
+            : (root.active ? root.active_fg : root.inactive_fg);
 
     width: root.has_visible_label ? 60px : MaterialStyleMetrics.size_40;
     height: root.has_visible_label ? 44px : MaterialStyleMetrics.size_40;
     border-radius: MaterialStyleMetrics.border_radius_8;
+    border-width: focus_scope.has-focus ? 2px : 0px;
+    border-color: MaterialPalette.primary;
     background: !root.enabled ? transparent :
                 root.active ? root.active_bg : root.inactive_bg;
     animate background { duration: MaterialAnimations.base_duration; }
+
+    focus_scope := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == "\n") {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
 
     accessible-role: button;
     accessible-label: root.label != "" ? root.label : root.tooltip;
