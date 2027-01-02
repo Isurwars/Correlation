@@ -144,9 +144,6 @@ struct PlotConfig {
   real_t y_major_step = static_cast<real_t>(0.0);
   int minor_subdivisions = 0;
 
-  // Analytical Annotations
-  bool show_peak_callouts = true;
-
   // Reference lines
   std::vector<ReferenceLine> reference_lines;
 };

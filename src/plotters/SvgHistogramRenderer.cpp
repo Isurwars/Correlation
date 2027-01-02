@@ -92,12 +92,11 @@ std::string renderHistogramAsSvg(const correlation::analysis::Histogram &hist,
     return renderNoDataPlaceholder(viewport, config);
   }
 
-  // Stage 2: Analytics, scales & peak detection
+  // Stage 2: Analytics & scales
   const bool is_vdos = hist.file_suffix == "_VDOS" || hist.file_suffix == "_VDOS_trans" ||
                        hist.title == "Vibrational Density of States" ||
                        hist.title == "Translational Density of States";
   const auto [x_scale, y_scale] = svg_detail::computeScales(hist.bins, series, config, is_vdos);
-  const std::vector<PeakCallout> peaks = svg_detail::detectPeaks(hist.bins, series, hist.x_label);
   const auto [x_label, y_label] = formatAxisLabels(hist);
   const std::string_view title = hist.title.empty() ? "Histogram" : std::string_view(hist.title);
 
@@ -112,7 +111,6 @@ std::string renderHistogramAsSvg(const correlation::analysis::Histogram &hist,
   emitter.emitAreaFills(viewport, hist.bins, series, x_scale, y_scale, config);
   emitter.emitPolylines(viewport, hist.bins, series, x_scale, y_scale, config);
   emitter.emitMarkers(viewport, hist.bins, series, x_scale, y_scale, config);
-  emitter.emitPeakCallouts(viewport, x_scale, y_scale, peaks, config);
   emitter.emitReferenceLines(viewport, x_scale, y_scale, config);
   emitter.appendRaw("  </g>\n");
 

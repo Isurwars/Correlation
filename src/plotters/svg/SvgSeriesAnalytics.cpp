@@ -370,54 +370,6 @@ public:
     };
   }
 
-  [[nodiscard]] static std::vector<PeakCallout> detectPeaks(std::span<const real_t> x_coords,
-                                                            std::span<const RenderSeries> series,
-                                                            std::string_view x_label = "") {
-    if (series.empty()) {
-      return {};
-    }
-    const auto total_it = std::ranges::find_if(series, [](const auto &item) {
-      return item.key == "Total" || item.key == "total" || item.is_accented;
-    });
-    const auto &target_series = (total_it != series.end()) ? *total_it : series.front();
-    const auto &y_values = target_series.values;
-    const std::size_t num_pts = std::min(x_coords.size(), y_values.size());
-    if (num_pts < 3) {
-      return {};
-    }
-
-    const std::span<const real_t> y_span(y_values.data(), num_pts);
-    const auto max_it = std::ranges::max_element(y_span);
-    if (max_it == y_span.end() || *max_it <= static_cast<real_t>(0.0)) {
-      return {};
-    }
-    const real_t max_val = *max_it;
-    const real_t threshold = max_val * static_cast<real_t>(0.05);
-
-    std::vector<std::pair<real_t, real_t>> candidates;
-    for (std::size_t i = 1; i < num_pts - 1; ++i) {
-      if (y_values[i] > y_values[i - 1] && y_values[i] >= y_values[i + 1] &&
-          y_values[i] > threshold) {
-        candidates.emplace_back(x_coords[i], y_values[i]);
-      }
-    }
-
-    if (candidates.empty()) {
-      const auto idx = static_cast<std::size_t>(std::distance(y_span.begin(), max_it));
-      candidates.emplace_back(x_coords[idx], max_val);
-    }
-
-    std::ranges::sort(candidates,
-                      [](const auto &lhs, const auto &rhs) { return lhs.second > rhs.second; });
-
-    return {
-        PeakCallout{
-            .label = (x_label == "r") ? "r₁" : "Peak",
-            .x = candidates[0].first,
-            .y = candidates[0].second,
-        },
-    };
-  }
   [[nodiscard]] static std::optional<NearestPointHit>
   findNearestPoint(real_t mouse_sx, real_t mouse_sy, const CanvasViewport &viewport,
                    std::span<const real_t> x_coords, std::span<const RenderSeries> series,
@@ -458,12 +410,6 @@ std::pair<detail::NiceScale, detail::NiceScale> computeScales(std::span<const re
                                                               const PlotConfig &config,
                                                               bool is_vdos) {
   return PlotAnalytics::computeScales(x_coords, series, config, is_vdos);
-}
-
-std::vector<PeakCallout> detectPeaks(std::span<const real_t> x_coords,
-                                     std::span<const RenderSeries> series,
-                                     const std::string &x_label) {
-  return PlotAnalytics::detectPeaks(x_coords, series, x_label);
 }
 
 std::optional<NearestPointHit>

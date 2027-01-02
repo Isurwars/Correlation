@@ -43,9 +43,6 @@ public:
                    const detail::NiceScale &y_scale, const PlotConfig &config);
   void emitReferenceLines(const CanvasViewport &viewport, const detail::NiceScale &x_scale,
                           const detail::NiceScale &y_scale, const PlotConfig &config);
-  void emitPeakCallouts(const CanvasViewport &viewport, const detail::NiceScale &x_scale,
-                        const detail::NiceScale &y_scale, std::span<const PeakCallout> peaks,
-                        const PlotConfig &config);
   void emitLegend(const CanvasViewport &viewport, std::span<const RenderSeries> series,
                   const PlotConfig &config);
   void emitTitlesAndLabels(const CanvasViewport &viewport, const std::string &x_label,

@@ -275,43 +275,6 @@ void SvgEmitter::emitReferenceLines(const CanvasViewport &viewport,
   }
 }
 
-void SvgEmitter::emitPeakCallouts(const CanvasViewport &viewport, const detail::NiceScale &x_scale,
-                                  const detail::NiceScale &y_scale,
-                                  std::span<const PeakCallout> peaks, const PlotConfig &config) {
-  if (!config.show_peak_callouts || peaks.empty()) {
-    return;
-  }
-  for (const auto &peak : peaks) {
-    const real_t screen_x = viewport.mapX(peak.x, x_scale);
-    const real_t screen_y = viewport.mapY(peak.y, y_scale);
-    if (!viewport.containsPixel(screen_x, screen_y)) {
-      continue;
-    }
-
-    std::format_to(std::back_inserter(buffer_),
-                   "  <polygon points=\"{:.1f},{:.1f} {:.1f},{:.1f} {:.1f},{:.1f} {:.1f},{:.1f}\" "
-                   "fill=\"#ffffff\" stroke=\"#70b0ff\" stroke-width=\"2.0\"/>\n",
-                   screen_x, screen_y - static_cast<real_t>(6.0),
-                   screen_x + static_cast<real_t>(6.0), screen_y, screen_x,
-                   screen_y + static_cast<real_t>(6.0), screen_x - static_cast<real_t>(6.0),
-                   screen_y);
-
-    const std::string text = std::format("{} {:.2f} ({:.2f})", peak.label, peak.x, peak.y);
-    const real_t badge_y =
-        std::max(viewport.py0 + static_cast<real_t>(20.0), screen_y - static_cast<real_t>(18.0));
-
-    std::format_to(std::back_inserter(buffer_),
-                   "  <line x1=\"{:.1f}\" y1=\"{:.1f}\" x2=\"{:.1f}\" y2=\"{:.1f}\" "
-                   "stroke=\"#70b0ff\" stroke-width=\"1.0\" stroke-dasharray=\"2,2\"/>\n",
-                   screen_x, screen_y - static_cast<real_t>(6.0), screen_x,
-                   badge_y + static_cast<real_t>(6.0));
-    buffer_.append(renderTextAsPath(
-        text, screen_x, badge_y, static_cast<real_t>(16.0) * config.font_scale, TextAnchor::Middle,
-        (config.theme == PlotConfig::Theme::Light) ? "#0072b2" : "#70b0ff",
-        config.use_native_text));
-  }
-}
-
 void SvgEmitter::emitLegend(const CanvasViewport &viewport, std::span<const RenderSeries> series,
                             const PlotConfig &config) {
   if (!config.show_legend || series.empty()) {

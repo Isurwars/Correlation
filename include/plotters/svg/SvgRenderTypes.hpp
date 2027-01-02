@@ -92,16 +92,6 @@ struct RenderSeries {
 };
 
 /**
- * @struct PeakCallout
- * @brief Formatted peak annotation ready for visual projection.
- */
-struct PeakCallout {
-  std::string label;
-  real_t x{0.0};
-  real_t y{0.0};
-};
-
-/**
  * @struct CanvasViewport
  * @brief Encapsulates SVG dimension bounds and coordinate projection math.
  */
@@ -169,10 +159,6 @@ struct NearestPointHit {
 [[nodiscard]] std::pair<detail::NiceScale, detail::NiceScale>
 computeScales(std::span<const real_t> x_coords, std::span<const RenderSeries> series,
               const PlotConfig &config, bool is_vdos);
-
-[[nodiscard]] std::vector<PeakCallout> detectPeaks(std::span<const real_t> x_coords,
-                                                   std::span<const RenderSeries> series,
-                                                   const std::string &x_label);
 
 [[nodiscard]] std::optional<NearestPointHit>
 findNearestPoint(real_t mouse_sx, real_t mouse_sy, const CanvasViewport &viewport,
