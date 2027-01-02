@@ -10,6 +10,7 @@
 #pragma once
 
 #include <chrono>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -41,6 +42,7 @@ struct OptionsSnapshot {
   std::string time_step;
   std::string frame_stride;
   int material_type = 0;
+  std::map<std::string, bool> active_calculators;
 
   [[nodiscard]] bool operator==(const OptionsSnapshot &) const = default;
 };

@@ -4,7 +4,6 @@
 // Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
 
 import {
-    Chip,
     FilledButton,
     MaterialPalette,
     MaterialStyleMetrics,
@@ -30,17 +29,14 @@ import {
 import {
     TrajectoryOptionsCard,
 } from "../../cards/operations/TrajectoryOptionsCard.slint";
-import {
-    MaterialTypeCard,
-} from "../../cards/operations/MaterialTypeCard.slint";
 import { BondCutoffsCard } from "../../cards/common/BondCutoffsCard.slint";
 import { RDFOptionsCard } from "../../cards/common/RDFOptionsCard.slint";
 import {
     BondAngleOptionsCard,
 } from "../../cards/common/BondAngleOptionsCard.slint";
 import {
-    DomainTemplatesCard,
-} from "../../cards/presets/DomainTemplatesCard.slint";
+    AnalysisProfileCard,
+} from "../../cards/presets/AnalysisProfileCard.slint";
 
 /// Modular Host Component for Panel 1: Main Setup (Standard Workflow)
 export component SetupPanel inherits Rectangle {
@@ -176,73 +172,6 @@ export component SetupPanel inherits Rectangle {
                     }
                 }
 
-                // 1c. Auto-Detected Domain Template Suggestion
-                if root.file_loaded && OnboardingState.preset_suggestion_id >= 0 && !OnboardingState.preset_suggestion_dismissed: Rectangle {
-                    height: suggest_col.preferred-height + 16px;
-                    border-radius: MaterialStyleMetrics.border_radius_8;
-                    background: MaterialPalette.primary_container.with_alpha(40%);
-                    border-width: 1px;
-                    border-color: MaterialPalette.primary.with_alpha(45%);
-
-                    suggest_col := VerticalLayout {
-                        padding: MaterialStyleMetrics.spacing_8;
-                        spacing: MaterialStyleMetrics.spacing_6;
-
-                        HorizontalLayout {
-                            alignment: space-between;
-                            spacing: MaterialStyleMetrics.spacing_6;
-
-                            MaterialText {
-                                horizontal-stretch: 1;
-                                text: "Looks like: " + OnboardingState.preset_suggestion_name;
-                                style: MaterialTypography.label_medium;
-                                font_weight: 600;
-                                color: MaterialPalette.on_surface;
-                                wrap: word-wrap;
-                                vertical-alignment: center;
-                            }
-
-                            dismiss_tpl_touch := TooltipTarget {
-                                width: 20px;
-                                height: 20px;
-                                mouse-cursor: pointer;
-                                accessible-role: button;
-                                accessible-label: "Dismiss template suggestion";
-                                tooltip_text: "Dismiss template suggestion";
-                                clicked => { OnboardingState.preset_suggestion_dismissed = true; }
-
-                                Rectangle {
-                                    border-radius: MaterialStyleMetrics.border_radius_full;
-                                    background: dismiss_tpl_touch.has-hover ? MaterialPalette.surface_container_highest : transparent;
-
-                                    Image {
-                                        width: 13px;
-                                        height: 13px;
-                                        x: (parent.width - self.width) / 2;
-                                        y: (parent.height - self.height) / 2;
-                                        source: Icons.close;
-                                        colorize: MaterialPalette.on_surface_variant;
-                                    }
-                                }
-                            }
-                        }
-
-                        HorizontalLayout {
-                            alignment: start;
-
-                            Chip {
-                                chip_height: MaterialStyleMetrics.size_28;
-                                corner_radius: MaterialStyleMetrics.border_radius_full;
-                                icon: Icons.auto_graph;
-                                selected: true;
-                                label: "Apply recommended template";
-                                tooltip_text: "Enable recommended calculators and bin widths for this material class.";
-                                clicked => { OnboardingState.apply_suggested_preset(); }
-                            }
-                        }
-                    }
-                }
-
                 // 2. Discoverable Analyses Summary & Customize Link
                 OutlinedCard {
                     Rectangle {
@@ -294,18 +223,21 @@ export component SetupPanel inherits Rectangle {
                     }
                 }
 
-                // 3. Material Type & Domain Templates
-                MaterialTypeCard {
+                // 3. Unified Analysis Profile (Regimes + Chemistry Templates + User Presets)
+                AnalysisProfileCard {
                     file_loaded: root.file_loaded;
-                    material_type <=> root.material_type;
-                    reset => { root.reset_material_type(); }
-                }
-
-                if AnalysisPanelState.domain_presets.length > 0: DomainTemplatesCard {
-                    file_loaded: root.file_loaded;
-                    presets: AnalysisPanelState.domain_presets;
+                    profile_items: AnalysisPanelState.profile_items;
+                    selected_profile_index <=> AnalysisPanelState.selected_profile_index;
+                    selected_profile_is_user: AnalysisPanelState.selected_profile_is_user;
+                    profile_caption: AnalysisPanelState.active_profile_caption;
                     suggested_id: OnboardingState.preset_suggestion_id;
-                    apply_preset(id) => { AnalysisPanelState.apply_domain_preset(id); }
+                    suggested_name: OnboardingState.preset_suggestion_name;
+                    suggestion_dismissed <=> OnboardingState.preset_suggestion_dismissed;
+                    select_profile(idx) => { AnalysisPanelState.select_analysis_profile(idx); }
+                    apply_suggested_preset => { OnboardingState.apply_suggested_preset(); }
+                    save_preset(name) => { AnalysisPanelState.save_preset(name); }
+                    delete_selected_profile => { AnalysisPanelState.delete_selected_profile(); }
+                    reset => { root.reset_material_type(); }
                 }
 
                 if root.file_metadata.num_frames > 1: TrajectoryOptionsCard {

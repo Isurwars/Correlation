@@ -1260,10 +1260,10 @@ TEST_F(AppControllerTests, DomainPresetsStaleFlagAndRadialCalibrationGuardIntegr
   options().active_calculators["Plane Angle Distribution"] = true;
   correlation::app::AppController controller(*window, loader(), dispatcher(), options());
 
-  // 1. Domain presets are initialized and exposed to Slint UI
-  const auto domain_presets = window->global<AnalysisPanelState>().get_domain_presets();
-  ASSERT_NE(domain_presets, nullptr);
-  EXPECT_GT(domain_presets->row_count(), 0U);
+  // 1. Unified Analysis Profiles are initialized and exposed to Slint UI (2 general + 8 chemistry)
+  const auto profile_items = window->global<AnalysisPanelState>().get_profile_items();
+  ASSERT_NE(profile_items, nullptr);
+  EXPECT_GE(profile_items->row_count(), 10U);
 
   // 2. Run analysis and verify radial plot guard tracks plot type
   EXPECT_TRUE(dispatcher().runAnalysis(loader().trajectoryMut(), options()).has_value());

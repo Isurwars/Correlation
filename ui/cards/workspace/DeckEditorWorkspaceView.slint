@@ -39,8 +39,8 @@ export component DeckEditorWorkspaceView inherits VerticalLayout {
         background: root.preflight_state == 3
             ? MaterialPalette.error_container
             : (root.preflight_state == 1
-                ? MaterialPalette.secondary_container
-                : MaterialPalette.surface_container_high);
+            ? MaterialPalette.secondary_container
+            : MaterialPalette.surface_container_high);
         border-radius: MaterialStyleMetrics.border_radius_8;
         border-width: 1px;
         border-color: root.preflight_state == 3 ? MaterialPalette.error : MaterialPalette.outline_variant;
@@ -58,10 +58,9 @@ export component DeckEditorWorkspaceView inherits VerticalLayout {
                 color: root.preflight_state == 3
                     ? MaterialPalette.on_error_container
                     : (root.preflight_state == 1
-                        ? MaterialPalette.on_secondary_container
-                        : MaterialPalette.on_surface);
+                    ? MaterialPalette.on_secondary_container
+                    : MaterialPalette.on_surface);
                 vertical-alignment: center;
-                overflow: elide;
                 horizontal-stretch: 1;
             }
 

@@ -209,8 +209,6 @@ export component FlowchartWorkspaceView inherits VerticalLayout {
                 y: 0px;
                 width: 2400px;
                 height: 1600px;
-                viewbox-x: 0;
-                viewbox-y: 0;
                 viewbox-width: 2400;
                 viewbox-height: 1600;
                 stroke: MaterialPalette.primary;
@@ -220,6 +218,7 @@ export component FlowchartWorkspaceView inherits VerticalLayout {
                     x: parent.fx;
                     y: parent.fy;
                 }
+
                 CubicTo {
                     control-1-x: parent.fx + 64;
                     control-1-y: parent.fy;
@@ -359,21 +358,18 @@ export component FlowchartWorkspaceView inherits VerticalLayout {
                         text: node.label;
                         style: MaterialTypography.label_large;
                         color: root.selected_index == idx ? MaterialPalette.on_primary_container : MaterialPalette.on_surface;
-                        overflow: elide;
                     }
 
                     MaterialText {
                         text: node.code + " · " + node.task;
                         style: MaterialTypography.body_small;
                         color: root.selected_index == idx ? MaterialPalette.on_primary_container : MaterialPalette.on_surface_variant;
-                        overflow: elide;
                     }
 
                     MaterialText {
                         text: node.status_tag;
                         style: MaterialTypography.label_small;
                         color: root.selected_index == idx ? MaterialPalette.on_primary_container : MaterialPalette.primary;
-                        overflow: elide;
                     }
                 }
             }
@@ -392,7 +388,6 @@ export component FlowchartWorkspaceView inherits VerticalLayout {
                 : root.flowchart_status;
             style: MaterialTypography.body_small;
             color: root.wiring_source_index >= 0 ? MaterialPalette.primary : MaterialPalette.on_surface_variant;
-            overflow: elide;
             horizontal-stretch: 1;
         }
 

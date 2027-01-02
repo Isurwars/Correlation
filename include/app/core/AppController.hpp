@@ -222,6 +222,11 @@ public:
    */
   [[nodiscard]] const TrajectoryLoader &getTrajectoryLoader() const noexcept { return loader_; }
 
+  /**
+   * @brief Returns mutable access to the active ProgramOptions.
+   */
+  [[nodiscard]] ProgramOptions &getOptions() noexcept { return options_; }
+
   ///@}
 
 private:

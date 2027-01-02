@@ -208,6 +208,7 @@ export component DeckWizardCard inherits OutlinedCard {
 
         if root.deck_code_index == 4: HorizontalLayout {
             spacing: MaterialStyleMetrics.spacing_4;
+
             Chip {
                 horizontal-stretch: 1;
                 chip_height: 26px;
@@ -215,6 +216,7 @@ export component DeckWizardCard inherits OutlinedCard {
                 selected: root.deck_dmol_basis == "dnd";
                 clicked => { root.deck_dmol_basis = "dnd"; }
             }
+
             Chip {
                 horizontal-stretch: 1;
                 chip_height: 26px;
@@ -222,6 +224,7 @@ export component DeckWizardCard inherits OutlinedCard {
                 selected: root.deck_dmol_basis == "dnp";
                 clicked => { root.deck_dmol_basis = "dnp"; }
             }
+
             Chip {
                 horizontal-stretch: 1;
                 chip_height: 26px;
@@ -238,7 +241,6 @@ export component DeckWizardCard inherits OutlinedCard {
             step: 50.0;
             minimum: 1.0;
             maximum: 5000.0;
-            decimals: 1;
         }
 
         if root.deck_code_index != 1: ValidatedField {

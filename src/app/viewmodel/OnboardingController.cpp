@@ -38,7 +38,8 @@ constexpr size_t MAX_UNDO_HISTORY = 50;
   return out;
 }
 
-[[nodiscard]] OptionsSnapshot captureSnapshot(const AnalysisOptions &opts) {
+[[nodiscard]] OptionsSnapshot captureSnapshot(const AnalysisOptions &opts,
+                                              const std::map<std::string, bool> &active_calcs = {}) {
   return {
       .r_max = std::string(opts.r_max.data()),
       .r_bin_width = std::string(opts.r_bin_width.data()),
@@ -56,6 +57,7 @@ constexpr size_t MAX_UNDO_HISTORY = 50;
       .time_step = std::string(opts.time_step.data()),
       .frame_stride = std::string(opts.frame_stride.data()),
       .material_type = opts.material_type,
+      .active_calculators = active_calcs,
   };
 }
 
@@ -232,7 +234,8 @@ void OnboardingController::endRun() {
 }
 
 void OnboardingController::onOptionsChanged() {
-  const OptionsSnapshot current = captureSnapshot(window_.get_analysis_options());
+  const OptionsSnapshot current =
+      captureSnapshot(window_.get_analysis_options(), controller_.getOptions().active_calculators);
   const auto &state = window_.global<OnboardingState>();
 
   if (has_last_run_ && window_.get_results_stale()) {
@@ -274,6 +277,11 @@ void OnboardingController::applySnapshotToUI(const OptionsSnapshot &snap) {
   opts.frame_stride = slint::SharedString(snap.frame_stride);
   opts.material_type = snap.material_type;
   window_.set_analysis_options(opts);
+  if (!snap.active_calculators.empty()) {
+    controller_.getOptions().active_calculators = snap.active_calculators;
+    controller_.populateCalculatorGroups();
+    controller_.updateActiveGroupFlags();
+  }
   controller_.markResultsStaleIfDone();
   if (auto *validator = controller_.getInputValidator(); validator != nullptr) {
     static_cast<void>(validator->validateInputs());

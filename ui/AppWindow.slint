@@ -29,7 +29,6 @@ import {
     ComparisonCurveData,
     FileMetadata,
     WorkflowState,
-    DomainPresetItem,
     RecentFileItem,
     CommandItem,
     CameraHudState,
@@ -77,7 +76,6 @@ export {
     ComparisonCurveData,
     FileMetadata,
     WorkflowState,
-    DomainPresetItem,
     RecentFileItem,
     CommandItem,
     CameraHudState,
@@ -270,7 +268,6 @@ export component AppWindow inherits Window {
     callback show_toast(string, int);
     show_toast(msg, kind) => { ToastState.show(msg, kind); }
     callback preview_tab_changed(int);
-    callback material_type_changed(int);
 
     // ============================================================================
     // Core Layout Logic
@@ -301,9 +298,6 @@ export component AppWindow inherits Window {
         if (root.analysis_done && !root.analysis_running) {
             root.results_stale = true;
         }
-    }
-    changed material_type => {
-        root.material_type_changed(root.material_type);
     }
     changed export_config => {
         root.validate_inputs();

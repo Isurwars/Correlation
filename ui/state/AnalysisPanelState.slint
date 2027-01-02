@@ -6,7 +6,6 @@
 import { MenuItem } from "../material/material.slint";
 import {
     CalculatorGroup,
-    DomainPresetItem,
     ExportAnalysisItem,
     ExportFormatOptions,
     PhysicsDiagnostics,
@@ -20,10 +19,11 @@ export global AnalysisPanelState {
     in-out property <bool> parquet_available: true;
     in-out property <bool> mlip_libtorch_available: false;
 
-    // Presets
-    in-out property <[MenuItem]> preset_items: [];
-    in-out property <int> selected_preset: -1;
-    in-out property <[DomainPresetItem]> domain_presets: [];
+    // Unified Analysis Profiles (general regimes + chemistry templates + user-saved presets)
+    in-out property <[MenuItem]> profile_items: [];
+    in-out property <int> selected_profile_index: 0;
+    in-out property <bool> selected_profile_is_user: false;
+    in-out property <string> active_profile_caption: "Regime: Amorphous · dr 0.02 Å";
 
     // Dynamic calculator groups & active group flags
     in-out property <[CalculatorGroup]> calculator_groups: [];
@@ -73,16 +73,14 @@ export global AnalysisPanelState {
     callback set_all_calculator_groups_expanded(bool);
     callback reset_analyses_selection();
 
-    // Callbacks - Export & Presets
+    // Callbacks - Export & Profiles
     callback toggle_export_analysis(string, bool);
     callback toggle_all_export_analyses(bool);
     callback reset_export_options();
     callback export_config_changed();
-    callback load_preset(int);
+    callback select_analysis_profile(int);
     callback save_preset(string);
-    callback delete_preset(int);
-    callback reset_presets();
-    callback apply_domain_preset(int);
+    callback delete_selected_profile();
 
     // Callbacks - Setup & Parameter Resets
     callback reset_bond_cutoffs();

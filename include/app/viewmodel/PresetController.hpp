@@ -59,18 +59,30 @@ public:
   void handleDeletePreset(int index);
 
   /**
-   * @brief Refreshes the list of available presets in the UI dropdown model.
+   * @brief Deletes the currently selected user-saved profile in the unified dropdown.
+   */
+  void handleDeleteSelectedProfile();
+
+  /**
+   * @brief Refreshes the unified Analysis Profile dropdown model (general + domain + user presets).
    */
   void refreshPresetList();
 
   /**
-   * @brief Applies default parameters when material type changes.
-   * @param[in] type Selected material type enum/index.
+   * @brief Applies a profile by its unified dropdown index.
+   * @param[in] index Unified index (0: General Amorphous, 1: General Liquid, 2..N+1: Domain
+   * templates, N+2..: User-saved presets).
+   */
+  void handleSelectProfile(int index);
+
+  /**
+   * @brief Applies default parameters when material type changes (e.g., auto-detection on load).
+   * @param[in] type Selected material type enum/index (0: Amorphous, 1: Liquid, 2: Crystalline).
    */
   void handleMaterialTypeChanged(int type);
 
   /**
-   * @brief Initializes the domain presets list in the UI.
+   * @brief Initializes the unified profile list in the UI.
    */
   void initDomainPresets();
 
@@ -81,6 +93,10 @@ public:
   void handleApplyDomainPreset(int preset_id);
 
 private:
+  void applyGeneralRegime(int material_type, int profile_index);
+  void updateProfileState(int profile_index, bool is_user, int material_type, real_t r_bin_width,
+                          bool clamped_for_cell) const;
+
   ::AppWindow &window_;
   ProgramOptions &options_;
   AppController &controller_;

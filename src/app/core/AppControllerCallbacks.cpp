@@ -448,9 +448,10 @@ void AppController::registerPlotCallbacks() {
 }
 
 void AppController::registerPresetAndOptionCallbacks() {
-  window_.global<AnalysisPanelState>().on_load_preset([this](int index) {
+  window_.global<AnalysisPanelState>().on_select_analysis_profile([this](int index) {
     invokeOnUiIfAlive(alive_, [this, index] {
-      preset_controller_->handleLoadPreset(index);
+      preset_controller_->handleSelectProfile(index);
+      bond_cutoff_controller_.evaluateSanityState();
       markResultsStaleIfDone();
     });
   });
@@ -459,22 +460,8 @@ void AppController::registerPresetAndOptionCallbacks() {
       preset_controller_->handleSavePreset(sname);
     });
   });
-  window_.global<AnalysisPanelState>().on_delete_preset([this](int index) {
-    invokeOnUiIfAlive(alive_, [this, index] { preset_controller_->handleDeletePreset(index); });
-  });
-  window_.on_material_type_changed([this](int type) {
-    invokeOnUiIfAlive(alive_, [this, type] {
-      preset_controller_->handleMaterialTypeChanged(type);
-      markResultsStaleIfDone();
-    });
-  });
-
-  window_.global<AnalysisPanelState>().on_apply_domain_preset([this](int preset_id) {
-    invokeOnUiIfAlive(alive_, [this, preset_id] {
-      preset_controller_->handleApplyDomainPreset(preset_id);
-      bond_cutoff_controller_.evaluateSanityState();
-      markResultsStaleIfDone();
-    });
+  window_.global<AnalysisPanelState>().on_delete_selected_profile([this] {
+    invokeOnUiIfAlive(alive_, [this] { preset_controller_->handleDeleteSelectedProfile(); });
   });
 
   window_.global<AnalysisPanelState>().on_fix_sanity_issue([this](int action) {
@@ -597,8 +584,6 @@ void AppController::registerPresetAndOptionCallbacks() {
     updateActiveGroupFlags();
     markResultsStaleIfDone();
   });
-  window_.global<AnalysisPanelState>().on_reset_presets(
-      [this] { window_.global<AnalysisPanelState>().set_selected_preset(-1); });
   window_.global<Plot2DState>().on_clear_comparison_curves([this] {
     const auto empty_model = std::make_shared<slint::VectorModel<ComparisonCurveData>>();
     window_.global<Plot2DState>().set_comparison_curves(empty_model);

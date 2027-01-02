@@ -519,8 +519,9 @@ void FileIOHandler::handleRenameElement(const std::string &old_symbol,
   updateBoxDiagnosticsForFrame(static_cast<size_t>(current_frame));
 
   {
+    options_.time_step = loader_.getRecommendedTimeStep();
     auto opts = window_.get_analysis_options();
-    opts.time_step = slint::SharedString(std::format("{:.2f}", loader_.getRecommendedTimeStep()));
+    opts.time_step = slint::SharedString(std::format("{:.2f}", options_.time_step));
     window_.set_analysis_options(opts);
   }
 
@@ -563,8 +564,12 @@ void FileIOHandler::onTrajectoryLoadSuccess(const std::string &filepath) {
   updateBoxDiagnostics(loader_.cell());
 
   {
+    options_.time_step = loader_.getRecommendedTimeStep();
+    options_.min_frame = 0;
+    options_.frame_stride = 1;
+    options_.max_frame = static_cast<int>(loader_.getFrameCount());
     auto opts = window_.get_analysis_options();
-    opts.time_step = slint::SharedString(std::format("{:.2f}", loader_.getRecommendedTimeStep()));
+    opts.time_step = slint::SharedString(std::format("{:.2f}", options_.time_step));
     opts.min_frame = "1";
     opts.frame_stride = "1";
     opts.max_frame = slint::SharedString(std::to_string(loader_.getFrameCount()));

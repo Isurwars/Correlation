@@ -74,7 +74,6 @@ export component WorkbenchTopBar inherits Rectangle {
             segment_height: 32px;
             y: (parent.height - self.height) / 2;
             current_index: root.workbench_mode;
-            emphasized: false;
             model: [
                 { label: "Pre-Process", enabled: true },
                 { label: "Post-Process", enabled: true },
@@ -131,23 +130,23 @@ export component WorkbenchTopBar inherits Rectangle {
                 enabled: root.workbench_mode == 0
                     ? root.file_loaded
                     : (root.workbench_mode == 1
-                        ? (root.analysis_running || (root.file_loaded && !root.has_validation_errors))
-                        : root.file_loaded);
+                    ? (root.analysis_running || (root.file_loaded && !root.has_validation_errors))
+                    : root.file_loaded);
                 text: root.workbench_mode == 0
                     ? (root.preview_active_tab == 4 ? "Export Tree" : "Export Deck")
                     : (root.workbench_mode == 1
-                        ? (root.analysis_running ? "Cancel" : (root.results_stale ? "Re-run" : "Run"))
-                        : "Open RMC");
+                    ? (root.analysis_running ? "Cancel" : (root.results_stale ? "Re-run" : "Run"))
+                    : "Open RMC");
                 background: (root.workbench_mode == 1 && root.analysis_running)
                     ? MaterialPalette.error_container
                     : ((root.workbench_mode == 1 && root.results_stale)
-                        ? MaterialPalette.warning_container
-                        : MaterialPalette.primary);
+                    ? MaterialPalette.warning_container
+                    : MaterialPalette.primary);
                 text_color: (root.workbench_mode == 1 && root.analysis_running)
                     ? MaterialPalette.on_error_container
                     : ((root.workbench_mode == 1 && root.results_stale)
-                        ? MaterialPalette.on_warning_container
-                        : MaterialPalette.on_primary);
+                    ? MaterialPalette.on_warning_container
+                    : MaterialPalette.on_primary);
                 clicked => { root.primary_cta(); }
             }
         }

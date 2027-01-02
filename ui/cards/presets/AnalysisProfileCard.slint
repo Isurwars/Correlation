@@ -1,0 +1,188 @@
+// Correlation - Liquid and Amorphous Solid Analysis Tool
+// Copyright © 2013-2026 Isaías Rodríguez (isurwars@gmail.com)
+// SPDX-License-Identifier: AGPL-3.0-only
+// Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
+
+import {
+    Chip,
+    DropDownMenu,
+    FilledButton,
+    Icons,
+    MaterialPalette,
+    MaterialStyleMetrics,
+    MaterialText,
+    MaterialTypography,
+    MenuItem,
+    TooltipTarget,
+} from "../../material/material.slint";
+import { OptionSection } from "../common/OptionSection.slint";
+import { ValidatedField } from "../common/ValidatedField.slint";
+
+/// Unified Analysis Profile selector combining general regimes, chemistry templates, and saved presets.
+export component AnalysisProfileCard inherits OptionSection {
+    title: "Analysis Profile";
+    reset_enabled: root.file_loaded;
+
+    in property <bool> file_loaded: false;
+    in property <[MenuItem]> profile_items: [];
+    in-out property <int> selected_profile_index: 0;
+    in property <bool> selected_profile_is_user: false;
+    in property <string> profile_caption: "";
+
+    // Inline auto-detected template suggestion
+    in property <int> suggested_id: -1;
+    in property <string> suggested_name: "";
+    in-out property <bool> suggestion_dismissed: false;
+
+    callback select_profile(int);
+    callback apply_suggested_preset();
+    callback save_preset(string);
+    callback delete_selected_profile();
+
+    property <bool> save_drawer_open: false;
+    property <string> save_name: "";
+
+    // Inline auto-detected suggestion chip (compact single row)
+    if root.file_loaded && root.suggested_id >= 0 && !root.suggestion_dismissed: Rectangle {
+        height: suggest_row.preferred-height + 10px;
+        border-radius: MaterialStyleMetrics.border_radius_8;
+        background: MaterialPalette.primary_container.with_alpha(40%);
+        border-width: 1px;
+        border-color: MaterialPalette.primary.with_alpha(45%);
+
+        suggest_row := VerticalLayout {
+            padding-left: 8px;
+            padding-right: 6px;
+            padding-top: 5px;
+            padding-bottom: 5px;
+            spacing: MaterialStyleMetrics.spacing_4;
+
+            HorizontalLayout {
+                alignment: space-between;
+                spacing: MaterialStyleMetrics.spacing_4;
+
+                MaterialText {
+                    horizontal-stretch: 1;
+                    text: "Suggested: " + root.suggested_name;
+                    style: MaterialTypography.label_small;
+                    font_weight: 600;
+                    color: MaterialPalette.on_surface;
+                    wrap: word-wrap;
+                    vertical-alignment: center;
+                }
+
+                dismiss_btn := TooltipTarget {
+                    width: 20px;
+                    height: 20px;
+                    mouse-cursor: pointer;
+                    accessible-role: button;
+                    accessible-label: "Dismiss profile suggestion";
+                    tooltip_text: "Dismiss suggestion";
+                    clicked => { root.suggestion_dismissed = true; }
+
+                    Rectangle {
+                        border-radius: MaterialStyleMetrics.border_radius_full;
+                        background: dismiss_btn.has-hover ? MaterialPalette.surface_container_highest : transparent;
+
+                        Image {
+                            width: 12px;
+                            height: 12px;
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            source: Icons.close;
+                            colorize: MaterialPalette.on_surface_variant;
+                        }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                alignment: start;
+
+                Chip {
+                    chip_height: MaterialStyleMetrics.size_24;
+                    corner_radius: MaterialStyleMetrics.border_radius_full;
+                    icon: Icons.auto_graph;
+                    selected: true;
+                    label: "Apply";
+                    tooltip_text: "Apply recommended calculators and bin widths for this composition.";
+                    clicked => { root.apply_suggested_preset(); }
+                }
+            }
+        }
+    }
+
+    DropDownMenu {
+        width: 100%;
+        label: "Profile";
+        enabled: root.file_loaded && root.profile_items.length > 0;
+        tooltip_text: "Select a general regime, chemistry template, or saved preset (sets both calculators and tuned defaults).";
+        items: root.profile_items;
+        current_index <=> root.selected_profile_index;
+        selected(idx) => {
+            root.select_profile(idx);
+        }
+    }
+
+    if root.profile_caption != "": MaterialText {
+        text: root.profile_caption;
+        style: MaterialTypography.label_small;
+        color: MaterialPalette.on_surface_variant;
+        wrap: word-wrap;
+    }
+
+    HorizontalLayout {
+        spacing: MaterialStyleMetrics.spacing_6;
+        alignment: start;
+
+        Chip {
+            chip_height: MaterialStyleMetrics.size_28;
+            corner_radius: MaterialStyleMetrics.border_radius_full;
+            icon: Icons.save;
+            selected: root.save_drawer_open;
+            label: root.save_drawer_open ? "Cancel" : "Save Preset";
+            tooltip_text: "Save current parameters and active calculators as a reusable profile.";
+            clicked => {
+                if (root.file_loaded) {
+                    root.save_drawer_open = !root.save_drawer_open;
+                }
+            }
+        }
+
+        if root.selected_profile_is_user: Chip {
+            chip_height: MaterialStyleMetrics.size_28;
+            corner_radius: MaterialStyleMetrics.border_radius_full;
+            icon: Icons.close;
+            label: "Delete";
+            tooltip_text: "Delete the currently selected user-saved preset.";
+            clicked => {
+                if (root.file_loaded && root.selected_profile_is_user) {
+                    root.delete_selected_profile();
+                }
+            }
+        }
+    }
+
+    if root.save_drawer_open: VerticalLayout {
+        spacing: MaterialStyleMetrics.spacing_6;
+
+        ValidatedField {
+            label: "Preset Name";
+            field_enabled: root.file_loaded;
+            text <=> root.save_name;
+            tooltip_text: "Enter a unique name for this analysis profile.";
+        }
+
+        FilledButton {
+            height: MaterialStyleMetrics.size_32;
+            text: "Save Profile";
+            icon: Icons.save;
+            enabled: root.file_loaded && root.save_name != "";
+            clicked => {
+                root.save_preset(root.save_name);
+                root.save_name = "";
+                root.save_drawer_open = false;
+            }
+        }
+    }
+}

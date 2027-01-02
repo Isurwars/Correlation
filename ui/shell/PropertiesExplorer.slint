@@ -17,7 +17,11 @@ import {
     ScrollView,
     TonalButton,
 } from "../material/material.slint";
-import { HubStatusState, SelectedNodeProps, InspectedAtomInfo } from "../Types.slint";
+import {
+    HubStatusState,
+    SelectedNodeProps,
+    InspectedAtomInfo,
+} from "../Types.slint";
 import { ValidatedField } from "../cards/common/ValidatedField.slint";
 
 /// Context-sensitive Right Properties Explorer (Materials Studio style, 280px docked).
@@ -58,12 +62,14 @@ export component PropertiesExplorer inherits Rectangle {
         // Header
         HorizontalLayout {
             alignment: space-between;
+
             MaterialText {
                 text: "Properties Explorer";
                 style: MaterialTypography.title_small;
                 color: MaterialPalette.on_surface;
                 vertical-alignment: center;
             }
+
             IconButton {
                 icon: Icons.close;
                 tooltip: "Close Properties Explorer (Ctrl+I)";
@@ -72,7 +78,6 @@ export component PropertiesExplorer inherits Rectangle {
         }
 
         ScrollView {
-            vertical-stretch: 1;
             content_height: prop_content.preferred-height;
 
             prop_content := VerticalLayout {
@@ -97,6 +102,7 @@ export component PropertiesExplorer inherits Rectangle {
 
                         HorizontalLayout {
                             spacing: 4px;
+
                             Chip {
                                 horizontal-stretch: 1;
                                 chip_height: 24px;
@@ -104,6 +110,7 @@ export component PropertiesExplorer inherits Rectangle {
                                 selected: root.selected_node.code_index == 0;
                                 clicked => { root.selected_node.code_index = 0; }
                             }
+
                             Chip {
                                 horizontal-stretch: 1;
                                 chip_height: 24px;
@@ -111,6 +118,7 @@ export component PropertiesExplorer inherits Rectangle {
                                 selected: root.selected_node.code_index == 2;
                                 clicked => { root.selected_node.code_index = 2; }
                             }
+
                             Chip {
                                 horizontal-stretch: 1;
                                 chip_height: 24px;
@@ -118,6 +126,7 @@ export component PropertiesExplorer inherits Rectangle {
                                 selected: root.selected_node.code_index == 3;
                                 clicked => { root.selected_node.code_index = 3; }
                             }
+
                             Chip {
                                 horizontal-stretch: 1;
                                 chip_height: 24px;
@@ -154,12 +163,14 @@ export component PropertiesExplorer inherits Rectangle {
 
                         HorizontalLayout {
                             spacing: MaterialStyleMetrics.spacing_6;
+
                             TonalButton {
                                 text: "Duplicate";
                                 height: 30px;
                                 horizontal-stretch: 1;
                                 clicked => { root.duplicate_node(root.selected_node.node_index); }
                             }
+
                             OutlinedButton {
                                 text: "Delete";
                                 height: 30px;
@@ -192,12 +203,14 @@ export component PropertiesExplorer inherits Rectangle {
 
                         HorizontalLayout {
                             spacing: MaterialStyleMetrics.spacing_6;
+
                             TonalButton {
                                 text: "Focus";
                                 height: 28px;
                                 horizontal-stretch: 1;
                                 clicked => { root.focus_atom(); }
                             }
+
                             OutlinedButton {
                                 text: "Clear";
                                 height: 28px;
