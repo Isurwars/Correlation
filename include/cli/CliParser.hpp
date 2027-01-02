@@ -14,6 +14,7 @@
 #pragma once
 
 #include "analysis/AnalysisTypes.hpp"
+#include "app/core/AppOptions.hpp"
 #include "cli/BuildCommand.hpp"
 #include "cli/ClosedLoopCommands.hpp"
 #include "cli/ConvertCommand.hpp"
@@ -37,14 +38,21 @@ namespace correlation::cli {
 struct CliOptions {
   std::string input_file;  ///< Input file path (e.g. trajectory or structure file).
   std::string output_base; ///< Output file base name / stem.
-  real_t r_max = static_cast<real_t>(20.0);       ///< Maximum radius for RDF calculations (Å).
-  real_t r_bin_width = static_cast<real_t>(0.02); ///< Bin width for radial distributions (Å).
-  real_t q_max = static_cast<real_t>(20.0);       ///< Maximum momentum transfer for S(Q) (Å^-1).
-  real_t q_bin_width = static_cast<real_t>(0.02); ///< Bin width for S(Q) (Å^-1).
+  real_t r_max = correlation::app::AppDefaults::R_MAX; ///< Maximum radius for RDF calculations (Å).
+  real_t r_bin_width =
+      correlation::app::AppDefaults::R_BIN_WIDTH; ///< Bin width for radial distributions (Å).
+  real_t q_max =
+      correlation::app::AppDefaults::Q_MAX; ///< Maximum momentum transfer for S(Q) (Å^-1).
+  real_t q_bin_width =
+      correlation::app::AppDefaults::Q_BIN_WIDTH; ///< Bin width for S(Q) (Å^-1).
   real_t angle_bin_width =
-      static_cast<real_t>(0.25); ///< Bin width for bond angle distributions (degrees).
+      correlation::app::AppDefaults::ANGLE_BIN_WIDTH; ///< Bin width for bond angle distributions
+                                                      ///< (degrees).
   real_t dihedral_bin_width =
-      static_cast<real_t>(0.25); ///< Bin width for dihedral distributions (degrees).
+      correlation::app::AppDefaults::ANGLE_BIN_WIDTH; ///< Bin width for dihedral distributions
+                                                      ///< (degrees).
+  bool has_r_max = false;        ///< Flag indicating if --r-max was explicitly passed.
+  bool has_r_int_max = false;    ///< Flag indicating if --r-int-max was explicitly passed.
   bool has_dihedral_bin = false; ///< Flag indicating if dihedral bin width was explicitly passed.
   int min_frame =
       0; ///< Starting frame index for trajectory processing (0-based internal, 1-based on CLI).
@@ -57,12 +65,15 @@ struct CliOptions {
   bool quiet = false;         ///< Suppress non-error console output.
   std::string disable_groups; ///< Comma-separated list of analysis groups to disable.
   real_t time_step = static_cast<real_t>(1.0);  ///< Time step between trajectory frames (fs).
-  real_t r_int_max = static_cast<real_t>(10.0); ///< Cutoff radius for integral properties (Å).
+  real_t r_int_max =
+      correlation::app::AppDefaults::R_INT_MAX; ///< Cutoff radius for integral properties (Å).
   bool sq_exact_direct = false; ///< Force full direct reciprocal-space S(Q) for large cells.
   int max_ring_size = 12;       ///< Maximum ring size for primitive ring statistics.
-  real_t smoothing_sigma = static_cast<real_t>(0.14); ///< Gaussian smoothing standard deviation.
+  real_t smoothing_sigma =
+      correlation::app::AppDefaults::SMOOTHING_SIGMA; ///< Gaussian smoothing standard deviation.
   real_t lef_cutoff =
-      static_cast<real_t>(5.0); ///< Cutoff radius for Local Entropic Fingerprint (Å).
+      correlation::app::AppDefaults::LEF_CUTOFF; ///< Cutoff radius for Local Entropic Fingerprint
+                                                 ///< (Å).
   real_t lef_sigma = static_cast<real_t>(0.2); ///< Standard deviation for LEF Gaussian kernel (Å).
   int hyper_samples = 10000; ///< Sample count for hyperuniformity number variance.
   int vacf_max_lag = -1;     ///< Maximum VACF lag frames (-1 = half trajectory).

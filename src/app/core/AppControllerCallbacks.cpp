@@ -493,7 +493,7 @@ void AppController::registerPresetAndOptionCallbacks() {
     markResultsStaleIfDone();
   });
   window_.global<AnalysisPanelState>().on_reset_rdf_options([this] {
-    OptionsResetService::resetRDF(window_);
+    OptionsResetService::resetRDF(window_, loader_.cell());
     static_cast<void>(input_validator_->validateInputs());
     markResultsStaleIfDone();
   });
@@ -503,7 +503,7 @@ void AppController::registerPresetAndOptionCallbacks() {
     markResultsStaleIfDone();
   });
   window_.global<AnalysisPanelState>().on_reset_sq_options([this] {
-    OptionsResetService::resetSQ(window_);
+    OptionsResetService::resetSQ(window_, loader_.cell());
     static_cast<void>(input_validator_->validateInputs());
     markResultsStaleIfDone();
   });

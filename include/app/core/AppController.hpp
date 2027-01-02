@@ -217,6 +217,11 @@ public:
     return pipeline_controller_.get();
   }
 
+  /**
+   * @brief Returns the TrajectoryLoader instance.
+   */
+  [[nodiscard]] const TrajectoryLoader &getTrajectoryLoader() const noexcept { return loader_; }
+
   ///@}
 
 private:

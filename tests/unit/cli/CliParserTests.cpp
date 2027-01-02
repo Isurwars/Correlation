@@ -64,7 +64,7 @@ TEST_F(CliParserTests, DefaultsWithInputFileOnly) {
   EXPECT_FALSE(opts.quiet);
   EXPECT_TRUE(opts.disable_groups.empty());
   EXPECT_THAT(opts.time_step, correlation::testing::IsRealEq(1.0));
-  EXPECT_THAT(opts.r_int_max, correlation::testing::IsRealEq(10.0));
+  EXPECT_THAT(opts.r_int_max, correlation::testing::IsRealEq(12.0));
   EXPECT_EQ(opts.max_ring_size, 12);
   EXPECT_THAT(opts.smoothing_sigma, correlation::testing::IsRealEq(static_cast<real_t>(0.14)));
   EXPECT_EQ(opts.smoothing_kernel, correlation::math::KernelType::Gaussian);
@@ -636,11 +636,14 @@ TEST_F(CliParserTests, LiquidMaterialDefaults) {
   correlation::cli::CliOptions opts;
   ASSERT_TRUE(correlation::cli::parseArgs(args.argc(), args.data(), opts));
   EXPECT_EQ(opts.material_type, 1);
+  EXPECT_THAT(opts.r_max, correlation::testing::IsRealEq(static_cast<real_t>(16.0)));
+  EXPECT_THAT(opts.r_int_max, correlation::testing::IsRealEq(static_cast<real_t>(14.0)));
   EXPECT_THAT(opts.r_bin_width, correlation::testing::IsRealEq(static_cast<real_t>(0.05)));
   EXPECT_THAT(opts.q_bin_width, correlation::testing::IsRealEq(static_cast<real_t>(0.05)));
   EXPECT_THAT(opts.angle_bin_width, correlation::testing::IsRealEq(0.5));
-  EXPECT_THAT(opts.dihedral_bin_width, correlation::testing::IsRealEq(0.5));
-  EXPECT_THAT(opts.smoothing_sigma, correlation::testing::IsRealEq(static_cast<real_t>(0.20)));
+  EXPECT_THAT(opts.dihedral_bin_width, correlation::testing::IsRealEq(1.0));
+  EXPECT_THAT(opts.smoothing_sigma, correlation::testing::IsRealEq(static_cast<real_t>(0.25)));
+  EXPECT_THAT(opts.lef_cutoff, correlation::testing::IsRealEq(static_cast<real_t>(6.0)));
 }
 
 TEST_F(CliParserTests, CrystallineMaterialDefaults) {
@@ -648,6 +651,8 @@ TEST_F(CliParserTests, CrystallineMaterialDefaults) {
   correlation::cli::CliOptions opts;
   ASSERT_TRUE(correlation::cli::parseArgs(args.argc(), args.data(), opts));
   EXPECT_EQ(opts.material_type, 2);
+  EXPECT_THAT(opts.r_max, correlation::testing::IsRealEq(static_cast<real_t>(20.0)));
+  EXPECT_THAT(opts.r_int_max, correlation::testing::IsRealEq(static_cast<real_t>(15.0)));
   EXPECT_THAT(opts.r_bin_width, correlation::testing::IsRealEq(static_cast<real_t>(0.002)));
   EXPECT_THAT(opts.q_bin_width, correlation::testing::IsRealEq(static_cast<real_t>(0.002)));
   EXPECT_THAT(opts.angle_bin_width, correlation::testing::IsRealEq(static_cast<real_t>(0.1)));

@@ -9,75 +9,72 @@
 #include "app/services/OptionsResetService.hpp"
 #include "app/core/AppOptions.hpp"
 #include "app/services/TrajectoryLoader.hpp"
+#include "core/Cell.hpp"
 
+#include <array>
 #include <format>
 #include <string>
 
 namespace correlation::app {
 
-void OptionsResetService::resetRDF(AppWindow &window) {
+namespace {
+
+[[nodiscard]] std::array<real_t, 3>
+extractPerpWidths(const correlation::core::Cell *cell) noexcept {
+  if (cell == nullptr) {
+    return {static_cast<real_t>(0.0), static_cast<real_t>(0.0), static_cast<real_t>(0.0)};
+  }
+  return cell->perpendicularWidths();
+}
+
+} // namespace
+
+void OptionsResetService::resetRDF(AppWindow &window, const correlation::core::Cell *cell) {
   auto opts = window.get_analysis_options();
-  opts.r_max = slint::SharedString(std::format("{:.2f}", AppDefaults::R_MAX));
+  const auto defaults = AppDefaults::forMaterialType(opts.material_type);
+  const auto [r_max, _] = AppDefaults::clampRadialCutoffs(defaults.r_max, defaults.r_int_max,
+                                                          opts.material_type, extractPerpWidths(cell));
+  opts.r_max = slint::SharedString(std::format("{:.2f}", r_max));
   if (opts.material_type == 2) {
-    opts.r_bin_width = slint::SharedString(std::format("{:.3f}", AppDefaults::R_BIN_WIDTH_CRYSTAL));
-  } else if (opts.material_type == 1) {
-    opts.r_bin_width = slint::SharedString(std::format("{:.2f}", AppDefaults::R_BIN_WIDTH_LIQUID));
+    opts.r_bin_width = slint::SharedString(std::format("{:.3f}", defaults.r_bin_width));
   } else {
-    opts.r_bin_width = slint::SharedString(std::format("{:.2f}", AppDefaults::R_BIN_WIDTH));
+    opts.r_bin_width = slint::SharedString(std::format("{:.2f}", defaults.r_bin_width));
   }
   window.set_analysis_options(opts);
 }
 
 void OptionsResetService::resetAngle(AppWindow &window) {
   auto opts = window.get_analysis_options();
-  if (opts.material_type == 2) {
-    opts.angle_bin_width =
-        slint::SharedString(std::format("{:.2f}", AppDefaults::ANGLE_BIN_WIDTH_CRYSTAL));
-    opts.dihedral_bin_width =
-        slint::SharedString(std::format("{:.2f}", AppDefaults::ANGLE_BIN_WIDTH_CRYSTAL));
-  } else if (opts.material_type == 1) {
-    opts.angle_bin_width =
-        slint::SharedString(std::format("{:.2f}", AppDefaults::ANGLE_BIN_WIDTH_LIQUID));
-    opts.dihedral_bin_width =
-        slint::SharedString(std::format("{:.2f}", AppDefaults::ANGLE_BIN_WIDTH_LIQUID));
-  } else {
-    opts.angle_bin_width = slint::SharedString(std::format("{:.2f}", AppDefaults::ANGLE_BIN_WIDTH));
-    opts.dihedral_bin_width =
-        slint::SharedString(std::format("{:.2f}", AppDefaults::ANGLE_BIN_WIDTH));
-  }
+  const auto defaults = AppDefaults::forMaterialType(opts.material_type);
+  opts.angle_bin_width = slint::SharedString(std::format("{:.2f}", defaults.angle_bin_width));
+  opts.dihedral_bin_width = slint::SharedString(std::format("{:.2f}", defaults.dihedral_bin_width));
   window.set_analysis_options(opts);
 }
 
-void OptionsResetService::resetSQ(AppWindow &window) {
+void OptionsResetService::resetSQ(AppWindow &window, const correlation::core::Cell *cell) {
   auto opts = window.get_analysis_options();
-  opts.q_max = slint::SharedString(std::format("{:.2f}", AppDefaults::Q_MAX));
-  opts.r_int_max = slint::SharedString(std::format("{:.2f}", AppDefaults::R_INT_MAX));
+  const auto defaults = AppDefaults::forMaterialType(opts.material_type);
+  const auto [_, r_int_max] = AppDefaults::clampRadialCutoffs(
+      defaults.r_max, defaults.r_int_max, opts.material_type, extractPerpWidths(cell));
+  opts.q_max = slint::SharedString(std::format("{:.2f}", defaults.q_max));
+  opts.r_int_max = slint::SharedString(std::format("{:.2f}", r_int_max));
   opts.sq_exact_direct = false;
   if (opts.material_type == 2) {
-    opts.q_bin_width = slint::SharedString(std::format("{:.3f}", AppDefaults::Q_BIN_WIDTH_CRYSTAL));
-  } else if (opts.material_type == 1) {
-    opts.q_bin_width = slint::SharedString(std::format("{:.2f}", AppDefaults::Q_BIN_WIDTH_LIQUID));
+    opts.q_bin_width = slint::SharedString(std::format("{:.3f}", defaults.q_bin_width));
   } else {
-    opts.q_bin_width = slint::SharedString(std::format("{:.2f}", AppDefaults::Q_BIN_WIDTH));
+    opts.q_bin_width = slint::SharedString(std::format("{:.2f}", defaults.q_bin_width));
   }
   window.set_analysis_options(opts);
 }
 
 void OptionsResetService::resetXRD(AppWindow &window) {
   auto opts = window.get_analysis_options();
+  const auto defaults = AppDefaults::forMaterialType(opts.material_type);
   opts.xrd_radiation_preset = 0;
   opts.xrd_lambda = slint::SharedString(std::format("{:.4f}", AppDefaults::XRD_LAMBDA));
   opts.xrd_theta_min = slint::SharedString(std::format("{:.1f}", AppDefaults::XRD_THETA_MIN));
   opts.xrd_theta_max = slint::SharedString(std::format("{:.1f}", AppDefaults::XRD_THETA_MAX));
-  if (opts.material_type == 2) {
-    opts.xrd_bin_width =
-        slint::SharedString(std::format("{:.2f}", AppDefaults::XRD_BIN_WIDTH_CRYSTAL));
-  } else if (opts.material_type == 1) {
-    opts.xrd_bin_width =
-        slint::SharedString(std::format("{:.2f}", AppDefaults::XRD_BIN_WIDTH_LIQUID));
-  } else {
-    opts.xrd_bin_width = slint::SharedString(std::format("{:.2f}", AppDefaults::XRD_BIN_WIDTH));
-  }
+  opts.xrd_bin_width = slint::SharedString(std::format("{:.2f}", defaults.xrd_bin_width));
   window.set_analysis_options(opts);
 }
 
@@ -89,23 +86,17 @@ void OptionsResetService::resetRings(AppWindow &window) {
 
 void OptionsResetService::resetSmoothing(AppWindow &window) {
   auto opts = window.get_analysis_options();
+  const auto defaults = AppDefaults::forMaterialType(opts.material_type);
   opts.smoothing_enabled = ProgramOptions{}.smoothing;
   opts.smoothing_kernel = static_cast<int>(AppDefaults::SMOOTHING_KERNEL);
-  if (opts.material_type == 2) {
-    opts.smoothing_sigma =
-        slint::SharedString(std::format("{:.2f}", AppDefaults::SMOOTHING_SIGMA_CRYSTAL));
-  } else if (opts.material_type == 1) {
-    opts.smoothing_sigma =
-        slint::SharedString(std::format("{:.2f}", AppDefaults::SMOOTHING_SIGMA_LIQUID));
-  } else {
-    opts.smoothing_sigma = slint::SharedString(std::format("{:.2f}", AppDefaults::SMOOTHING_SIGMA));
-  }
+  opts.smoothing_sigma = slint::SharedString(std::format("{:.2f}", defaults.smoothing_sigma));
   window.set_analysis_options(opts);
 }
 
 void OptionsResetService::resetAdvanced(AppWindow &window) {
   auto opts = window.get_analysis_options();
-  opts.lef_cutoff = slint::SharedString(std::format("{:.2f}", AppDefaults::LEF_CUTOFF));
+  const auto defaults = AppDefaults::forMaterialType(opts.material_type);
+  opts.lef_cutoff = slint::SharedString(std::format("{:.2f}", defaults.lef_cutoff));
   opts.lef_sigma = slint::SharedString(std::format("{:.2f}", AppDefaults::LEF_SIGMA));
   opts.hyper_samples = slint::SharedString(std::to_string(ProgramOptions{}.hyper_samples));
   opts.vacf_max_lag = slint::SharedString(std::to_string(AppDefaults::VACF_MAX_LAG));

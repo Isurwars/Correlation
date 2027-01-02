@@ -10,6 +10,10 @@
 
 #include "AppWindow.h"
 
+namespace correlation::core {
+class Cell;
+}
+
 namespace correlation::app {
 
 class TrajectoryLoader;
@@ -23,8 +27,9 @@ public:
   /**
    * @brief Restores default radial distribution (RDF) options in the UI.
    * @param[in,out] window Target UI window.
+   * @param[in] cell Optional active cell for adaptive r_max clamping (non-crystalline PBC).
    */
-  static void resetRDF(AppWindow &window);
+  static void resetRDF(AppWindow &window, const correlation::core::Cell *cell = nullptr);
 
   /**
    * @brief Restores default bond and dihedral angle options in the UI.
@@ -35,8 +40,9 @@ public:
   /**
    * @brief Restores default structure factor (SQ) options in the UI.
    * @param[in,out] window Target UI window.
+   * @param[in] cell Optional active cell for adaptive r_int_max clamping (non-crystalline PBC).
    */
-  static void resetSQ(AppWindow &window);
+  static void resetSQ(AppWindow &window, const correlation::core::Cell *cell = nullptr);
 
   /**
    * @brief Restores default powder XRD options in the UI.

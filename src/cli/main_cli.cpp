@@ -156,7 +156,7 @@ int main(int argc, char *argv[]) {
   opts.q_max = cli.q_max;
   opts.q_bin_width = cli.q_bin_width;
   opts.angle_bin_width = cli.angle_bin_width;
-  opts.dihedral_bin_width = cli.has_dihedral_bin ? cli.dihedral_bin_width : cli.angle_bin_width;
+  opts.dihedral_bin_width = cli.dihedral_bin_width;
   opts.min_frame = cli.min_frame;
   opts.max_frame = cli.max_frame;
   opts.smoothing = cli.smoothing;
@@ -177,6 +177,8 @@ int main(int argc, char *argv[]) {
   opts.vdos_zero_pad = static_cast<size_t>(cli.vdos_zero_pad);
   opts.smoothing_kernel = cli.smoothing_kernel;
   opts.material_type = cli.material_type;
+  opts.xrd_params.bin_width =
+      correlation::app::AppDefaults::forMaterialType(cli.material_type).xrd_bin_width;
   opts.mlip_backend = cli.mlip_backend;
   opts.mlip_model_path = cli.mlip_model_path;
   opts.mlip_device = cli.mlip_device;
@@ -221,6 +223,16 @@ int main(int argc, char *argv[]) {
       std::cerr << load_res.value() << "\n";
       std::cerr << "Frames: " << loader.getFrameCount() << "  Atoms: " << loader.getTotalAtomCount()
                 << "\n";
+    }
+
+    if (!cli.has_r_max && loader.cell() != nullptr) {
+      const auto [clamped_r_max, clamped_r_int_max] =
+          correlation::app::AppDefaults::clampRadialCutoffs(
+              opts.r_max, opts.r_int_max, opts.material_type, loader.cell()->perpendicularWidths());
+      opts.r_max = clamped_r_max;
+      if (!cli.has_r_int_max || opts.r_int_max > opts.r_max) {
+        opts.r_int_max = clamped_r_int_max;
+      }
     }
   } catch (const std::exception &e) {
     std::cerr << "Error loading file: " << e.what() << "\n";

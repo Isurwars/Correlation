@@ -55,7 +55,7 @@ void printParameterOptions() {
       << "Radial Parameters:\n"
       << "  --r-max <float>           Max radius RDF (default: 20.0)\n"
       << "  --r-bin <float>           RDF bin width (default: 0.02)\n"
-      << "  --r-int-max <float>       Max radius g(r) integration (default: 10.0)\n\n"
+      << "  --r-int-max <float>       Max radius g(r) integration (default: 12.0)\n\n"
       << "Scattering Parameters:\n"
       << "  --q-max <float>           Max q S(Q) (default: 20.0)\n"
       << "  --q-bin <float>           S(Q) bin width (default: 0.02)\n\n"
@@ -103,38 +103,32 @@ void printUsage(const char *program) {
 namespace {
 
 void applyMaterialDefaults(const CLI::App &app, CliOptions &opts) {
-  if (opts.material_type == 2) { // Crystalline
-    if (app.count("--r-bin") == 0U) {
-      opts.r_bin_width = static_cast<real_t>(0.002);
-    }
-    if (app.count("--q-bin") == 0U) {
-      opts.q_bin_width = static_cast<real_t>(0.002);
-    }
-    if (app.count("--angle-bin") == 0U) {
-      opts.angle_bin_width = static_cast<real_t>(0.1);
-    }
-    if ((app.count("--dihedral-bin") == 0U) && (app.count("--angle-bin") == 0U)) {
-      opts.dihedral_bin_width = static_cast<real_t>(0.1);
-    }
-    if (app.count("--smoothing-sigma") == 0U) {
-      opts.smoothing_sigma = static_cast<real_t>(0.01);
-    }
-  } else if (opts.material_type == 1) { // Liquid
-    if (app.count("--r-bin") == 0U) {
-      opts.r_bin_width = static_cast<real_t>(0.05);
-    }
-    if (app.count("--q-bin") == 0U) {
-      opts.q_bin_width = static_cast<real_t>(0.05);
-    }
-    if (app.count("--angle-bin") == 0U) {
-      opts.angle_bin_width = static_cast<real_t>(0.5);
-    }
-    if ((app.count("--dihedral-bin") == 0U) && (app.count("--angle-bin") == 0U)) {
-      opts.dihedral_bin_width = static_cast<real_t>(0.5);
-    }
-    if (app.count("--smoothing-sigma") == 0U) {
-      opts.smoothing_sigma = static_cast<real_t>(0.20);
-    }
+  const auto defaults = correlation::app::AppDefaults::forMaterialType(opts.material_type);
+  if (app.count("--r-max") == 0U) {
+    opts.r_max = defaults.r_max;
+  }
+  if (app.count("--r-int-max") == 0U) {
+    opts.r_int_max = std::min(defaults.r_int_max, opts.r_max);
+  }
+  if (app.count("--r-bin") == 0U) {
+    opts.r_bin_width = defaults.r_bin_width;
+  }
+  if (app.count("--q-bin") == 0U) {
+    opts.q_bin_width = defaults.q_bin_width;
+  }
+  if (app.count("--angle-bin") == 0U) {
+    opts.angle_bin_width = defaults.angle_bin_width;
+  }
+  if ((app.count("--dihedral-bin") == 0U) && (app.count("--angle-bin") == 0U)) {
+    opts.dihedral_bin_width = defaults.dihedral_bin_width;
+  } else if (app.count("--dihedral-bin") == 0U) {
+    opts.dihedral_bin_width = opts.angle_bin_width;
+  }
+  if (app.count("--smoothing-sigma") == 0U) {
+    opts.smoothing_sigma = defaults.smoothing_sigma;
+  }
+  if (app.count("--lef-cutoff") == 0U) {
+    opts.lef_cutoff = defaults.lef_cutoff;
   }
 }
 
@@ -675,7 +669,9 @@ bool parseArgs(std::span<const char *const> argv, CliOptions &opts) {
     return true;
   }
 
-  // Check if dihedral-bin was explicitly set
+  // Check which radial / angular flags were explicitly set
+  opts.has_r_max = (app.count("--r-max") != 0U);
+  opts.has_r_int_max = (app.count("--r-int-max") != 0U);
   if (app.count("--dihedral-bin") != 0U) {
     opts.has_dihedral_bin = true;
   }

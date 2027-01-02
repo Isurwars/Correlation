@@ -10,6 +10,7 @@
 #include "app/core/AppOptions.hpp"
 #include "app/services/OptionsResetService.hpp"
 #include "app/services/TrajectoryLoader.hpp"
+#include "core/Cell.hpp"
 
 #include <format>
 #include <gtest/gtest.h>
@@ -66,14 +67,42 @@ TEST_F(OptionsResetServiceTests, ResetRDFAppliesMaterialSpecificDefaults) {
   win.set_analysis_options(opts);
   OptionsResetService::resetRDF(win);
   opts = win.get_analysis_options();
-  EXPECT_EQ(opts.r_bin_width, "0.03");
+  EXPECT_EQ(opts.r_max, "16.00");
+  EXPECT_EQ(opts.r_bin_width, "0.05");
 
   // Crystal (material_type == 2)
   opts.material_type = 2;
   win.set_analysis_options(opts);
   OptionsResetService::resetRDF(win);
   opts = win.get_analysis_options();
+  EXPECT_EQ(opts.r_max, "20.00");
   EXPECT_EQ(opts.r_bin_width, "0.002");
+}
+
+TEST_F(OptionsResetServiceTests, ResetRDFAndSQAdaptivelyClampForSmallPeriodicCell) {
+  auto &win = window();
+  const correlation::core::Cell small_cell(
+      {static_cast<real_t>(12.0), static_cast<real_t>(12.0), static_cast<real_t>(12.0),
+       static_cast<real_t>(90.0), static_cast<real_t>(90.0), static_cast<real_t>(90.0)});
+
+  // Liquid: clamped to 0.5 * 12.0 = 6.00 Å
+  auto opts = win.get_analysis_options();
+  opts.material_type = 1;
+  win.set_analysis_options(opts);
+  OptionsResetService::resetRDF(win, &small_cell);
+  OptionsResetService::resetSQ(win, &small_cell);
+  opts = win.get_analysis_options();
+  EXPECT_EQ(opts.r_max, "6.00");
+  EXPECT_EQ(opts.r_int_max, "6.00");
+
+  // Crystalline: not clamped to L_min/2 (supercell replication handles long range)
+  opts.material_type = 2;
+  win.set_analysis_options(opts);
+  OptionsResetService::resetRDF(win, &small_cell);
+  OptionsResetService::resetSQ(win, &small_cell);
+  opts = win.get_analysis_options();
+  EXPECT_EQ(opts.r_max, "20.00");
+  EXPECT_EQ(opts.r_int_max, "15.00");
 }
 
 TEST_F(OptionsResetServiceTests, ResetAngleAppliesDefaults) {
@@ -107,13 +136,21 @@ TEST_F(OptionsResetServiceTests, ResetSQAppliesDefaults) {
   OptionsResetService::resetSQ(win);
   opts = win.get_analysis_options();
   EXPECT_EQ(opts.q_max, "20.00");
-  EXPECT_EQ(opts.r_int_max, "10.00");
+  EXPECT_EQ(opts.r_int_max, "12.00");
   EXPECT_EQ(opts.q_bin_width, "0.02");
+
+  opts.material_type = 1;
+  win.set_analysis_options(opts);
+  OptionsResetService::resetSQ(win);
+  opts = win.get_analysis_options();
+  EXPECT_EQ(opts.r_int_max, "14.00");
+  EXPECT_EQ(opts.q_bin_width, "0.05");
 
   opts.material_type = 2;
   win.set_analysis_options(opts);
   OptionsResetService::resetSQ(win);
   opts = win.get_analysis_options();
+  EXPECT_EQ(opts.r_int_max, "15.00");
   EXPECT_EQ(opts.q_bin_width, "0.002");
 }
 

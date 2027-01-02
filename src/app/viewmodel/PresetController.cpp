@@ -12,6 +12,9 @@
 #include "app/services/DomainPresetRegistry.hpp"
 #include "app/services/InputValidator.hpp"
 #include "app/services/PresetManager.hpp"
+#include "core/Cell.hpp"
+
+#include <array>
 #include <format>
 
 namespace correlation::app {
@@ -91,37 +94,30 @@ void PresetController::handleMaterialTypeChanged(int type) {
   auto opts = window_.get_analysis_options();
   opts.material_type = type;
 
+  const auto defaults = AppDefaults::forMaterialType(type);
+  const auto *cell = controller_.getTrajectoryLoader().cell();
+  const std::array<real_t, 3> perp_widths =
+      (cell != nullptr) ? cell->perpendicularWidths()
+                        : std::array<real_t, 3>{static_cast<real_t>(0.0), static_cast<real_t>(0.0),
+                                                static_cast<real_t>(0.0)};
+  const auto [r_max, r_int_max] =
+      AppDefaults::clampRadialCutoffs(defaults.r_max, defaults.r_int_max, type, perp_widths);
+
+  opts.r_max = slint::SharedString(std::format("{:.2f}", r_max));
+  opts.r_int_max = slint::SharedString(std::format("{:.2f}", r_int_max));
+  opts.q_max = slint::SharedString(std::format("{:.2f}", defaults.q_max));
   if (type == 2) { // Crystalline
-    opts.r_bin_width = slint::SharedString(std::format("{:.3f}", AppDefaults::R_BIN_WIDTH_CRYSTAL));
-    opts.q_bin_width = slint::SharedString(std::format("{:.3f}", AppDefaults::Q_BIN_WIDTH_CRYSTAL));
-    opts.angle_bin_width =
-        slint::SharedString(std::format("{:.2f}", AppDefaults::ANGLE_BIN_WIDTH_CRYSTAL));
-    opts.dihedral_bin_width =
-        slint::SharedString(std::format("{:.2f}", AppDefaults::ANGLE_BIN_WIDTH_CRYSTAL));
-    opts.xrd_bin_width =
-        slint::SharedString(std::format("{:.2f}", AppDefaults::XRD_BIN_WIDTH_CRYSTAL));
-    opts.smoothing_sigma =
-        slint::SharedString(std::format("{:.2f}", AppDefaults::SMOOTHING_SIGMA_CRYSTAL));
-  } else if (type == 1) { // Liquid
-    opts.r_bin_width = slint::SharedString(std::format("{:.2f}", AppDefaults::R_BIN_WIDTH_LIQUID));
-    opts.q_bin_width = slint::SharedString(std::format("{:.2f}", AppDefaults::Q_BIN_WIDTH_LIQUID));
-    opts.angle_bin_width =
-        slint::SharedString(std::format("{:.2f}", AppDefaults::ANGLE_BIN_WIDTH_LIQUID));
-    opts.dihedral_bin_width =
-        slint::SharedString(std::format("{:.2f}", AppDefaults::ANGLE_BIN_WIDTH_LIQUID));
-    opts.xrd_bin_width =
-        slint::SharedString(std::format("{:.2f}", AppDefaults::XRD_BIN_WIDTH_LIQUID));
-    opts.smoothing_sigma =
-        slint::SharedString(std::format("{:.2f}", AppDefaults::SMOOTHING_SIGMA_LIQUID));
-  } else if (type == 0) { // Amorphous (0)
-    opts.r_bin_width = slint::SharedString(std::format("{:.2f}", AppDefaults::R_BIN_WIDTH));
-    opts.q_bin_width = slint::SharedString(std::format("{:.2f}", AppDefaults::Q_BIN_WIDTH));
-    opts.angle_bin_width = slint::SharedString(std::format("{:.2f}", AppDefaults::ANGLE_BIN_WIDTH));
-    opts.dihedral_bin_width =
-        slint::SharedString(std::format("{:.2f}", AppDefaults::ANGLE_BIN_WIDTH));
-    opts.xrd_bin_width = slint::SharedString(std::format("{:.2f}", AppDefaults::XRD_BIN_WIDTH));
-    opts.smoothing_sigma = slint::SharedString(std::format("{:.2f}", AppDefaults::SMOOTHING_SIGMA));
+    opts.r_bin_width = slint::SharedString(std::format("{:.3f}", defaults.r_bin_width));
+    opts.q_bin_width = slint::SharedString(std::format("{:.3f}", defaults.q_bin_width));
+  } else {
+    opts.r_bin_width = slint::SharedString(std::format("{:.2f}", defaults.r_bin_width));
+    opts.q_bin_width = slint::SharedString(std::format("{:.2f}", defaults.q_bin_width));
   }
+  opts.angle_bin_width = slint::SharedString(std::format("{:.2f}", defaults.angle_bin_width));
+  opts.dihedral_bin_width = slint::SharedString(std::format("{:.2f}", defaults.dihedral_bin_width));
+  opts.xrd_bin_width = slint::SharedString(std::format("{:.2f}", defaults.xrd_bin_width));
+  opts.smoothing_sigma = slint::SharedString(std::format("{:.2f}", defaults.smoothing_sigma));
+  opts.lef_cutoff = slint::SharedString(std::format("{:.2f}", defaults.lef_cutoff));
 
   window_.set_analysis_options(opts);
 
@@ -149,6 +145,16 @@ void PresetController::handleApplyDomainPreset(int preset_id) {
     return;
   }
 
+  bool clamped_for_cell = false;
+  if (const auto *cell = controller_.getTrajectoryLoader().cell(); cell != nullptr) {
+    const real_t requested_r_max = options_.r_max;
+    const auto [r_max, r_int_max] = AppDefaults::clampRadialCutoffs(
+        options_.r_max, options_.r_int_max, options_.material_type, cell->perpendicularWidths());
+    options_.r_max = r_max;
+    options_.r_int_max = r_int_max;
+    clamped_for_cell = (r_max < requested_r_max);
+  }
+
   // Update UI components with the new options
   controller_.handleOptionstoUI();
   controller_.populateCalculatorGroups();
@@ -159,7 +165,10 @@ void PresetController::handleApplyDomainPreset(int preset_id) {
 
   const auto *preset = DomainPresetRegistry::getPreset(domain_id);
   if (preset != nullptr) {
-    const std::string msg = std::string("Applied template: ") + preset->name;
+    std::string msg = std::string("Applied template: ") + preset->name;
+    if (clamped_for_cell) {
+      msg += std::format(" (r_max clamped to {:.2f} Å for cell)", options_.r_max);
+    }
     window_.set_analysis_status_text(slint::SharedString(msg));
     window_.invoke_show_toast(slint::SharedString(msg), 1);
   }

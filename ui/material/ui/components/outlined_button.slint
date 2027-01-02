@@ -23,12 +23,9 @@ export component OutlinedButton {
     accessible-action-default => { base.clicked(); }
 
     Rectangle {
-        width: 100%;
-        height: 100%;
         border-radius: MaterialStyleMetrics.border_radius_8;
         border-width: 1px;
         border-color: root.enabled ? MaterialPalette.outline : MaterialPalette.outline_variant;
-        background: transparent;
     }
 
     base := BaseButton {

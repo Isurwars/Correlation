@@ -23,11 +23,15 @@ namespace correlation::app {
  * @brief Pre-packaged material domain template identifiers.
  */
 enum class DomainPresetId : std::uint8_t {
-  SilicateBorateGlasses = 0,   ///< Oxide glasses with covalent network and ring statistics.
-  AqueousMolecularLiquids = 1, ///< Hydrogen-bonded liquids, diffusion, and velocity dynamics.
-  MoltenSaltsIonicLiquids = 2, ///< Molten salts, charge alternation, and screening radii.
-  MetallicGlassesHEAs = 3,     ///< Metallic glasses, Voronoi polyhedra, and local entropy.
-  Invalid = 255,               ///< Sentinel for invalid preset identifiers.
+  SilicateBorateGlasses = 0,       ///< Oxide glasses with covalent network and ring statistics.
+  AqueousMolecularLiquids = 1,     ///< Hydrogen-bonded liquids, diffusion, and velocity dynamics.
+  MoltenSaltsIonicLiquids = 2,     ///< Molten salts, charge alternation, and screening radii.
+  MetallicGlassesHEAs = 3,         ///< Metallic glasses, Voronoi polyhedra, and local entropy.
+  LiquidMetalsSemiconductors = 4,  ///< Liquid metals/semiconductors with dynamics and entropy.
+  CrystallineSolids = 5,           ///< Crystalline solids with sharp Bragg peaks and symmetry.
+  ChalcogenideCovalentGlasses = 6, ///< Chalcogenide / phase-change covalent network glasses.
+  PolymersSoftMatter = 7,          ///< Organic polymers, hydrocarbons, and soft matter chains.
+  Invalid = 255,                   ///< Sentinel for invalid preset identifiers.
 };
 
 /**
@@ -39,17 +43,20 @@ struct DomainPresetDefinition {
   std::string name;                                          ///< Human-readable domain name.
   std::string description;                        ///< Scientific description of analysis workflow.
   std::string badge_text;                         ///< Compact category tag.
-  std::string recommended_elements;               ///< Typical element archetypes.
-  real_t r_max = static_cast<real_t>(15.0);       ///< Max radial distance in Å.
-  real_t r_bin_width = static_cast<real_t>(0.02); ///< RDF histogram bin width in Å.
-  real_t q_max = static_cast<real_t>(20.0);       ///< Max scattering momentum transfer in Å^-1.
-  real_t q_bin_width = static_cast<real_t>(0.02); ///< S(Q) histogram bin width in Å^-1.
-  real_t angle_bin_width =
-      static_cast<real_t>(0.25); ///< Angular distribution bin width in degrees.
-  size_t max_ring_size = 12;     ///< Topological ring cutoff.
-  bool smoothing = false;        ///< Whether Gaussian smoothing is enabled.
-  real_t smoothing_sigma = static_cast<real_t>(0.02); ///< Gaussian kernel sigma.
-  std::vector<std::string> enabled_calculators;       ///< Calculator IDs to enable for this domain.
+  std::string recommended_elements; ///< Typical element archetypes.
+  int material_type = 0;            ///< Material regime (0: Amorphous, 1: Liquid, 2: Crystalline).
+  real_t r_max = AppDefaults::R_MAX;                    ///< Max radial distance in Å.
+  real_t r_int_max = AppDefaults::R_INT_MAX;            ///< Max integration radius for S(Q) in Å.
+  real_t r_bin_width = AppDefaults::R_BIN_WIDTH;        ///< RDF histogram bin width in Å.
+  real_t q_max = AppDefaults::Q_MAX;                    ///< Max scattering momentum transfer in Å^-1.
+  real_t q_bin_width = AppDefaults::Q_BIN_WIDTH;        ///< S(Q) histogram bin width in Å^-1.
+  real_t angle_bin_width = AppDefaults::ANGLE_BIN_WIDTH; ///< Angular bin width in degrees.
+  real_t dihedral_bin_width = AppDefaults::ANGLE_BIN_WIDTH; ///< Dihedral bin width in degrees.
+  size_t max_ring_size = AppDefaults::MAX_RING_SIZE;        ///< Topological ring cutoff.
+  bool smoothing = true;                                    ///< Whether Gaussian smoothing is on.
+  real_t smoothing_sigma = AppDefaults::SMOOTHING_SIGMA;    ///< Gaussian kernel sigma.
+  real_t lef_cutoff = AppDefaults::LEF_CUTOFF;              ///< Local entropy cutoff in Å.
+  std::vector<std::string> enabled_calculators; ///< Calculator IDs to enable for this domain.
 };
 
 /**

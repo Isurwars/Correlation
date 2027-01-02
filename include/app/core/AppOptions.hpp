@@ -14,8 +14,11 @@
 #include "math/Smoothing.hpp"
 #include "mlip/MLIPModelFactory.hpp"
 
+#include <algorithm>
+#include <array>
 #include <map>
 #include <string>
+#include <utility>
 
 namespace correlation::app {
 
@@ -33,11 +36,30 @@ enum class SidebarPanel : int {
 };
 
 /**
+ * @brief Regime-specific default analysis parameters for a material type.
+ */
+struct MaterialRegimeDefaults {
+  real_t r_max;              ///< Max radial distance for RDF (Å).
+  real_t r_int_max;          ///< Max radius for g(r) integration (Å).
+  real_t r_bin_width;        ///< Bin width for RDF (Å).
+  real_t q_max;              ///< Max momentum transfer for S(Q) (Å^-1).
+  real_t q_bin_width;        ///< Bin width for S(Q) (Å^-1).
+  real_t angle_bin_width;    ///< Bin width for bond angle distribution (degrees).
+  real_t dihedral_bin_width; ///< Bin width for dihedral distribution (degrees).
+  real_t xrd_bin_width;      ///< Bin width for powder XRD 2-theta (degrees).
+  real_t smoothing_sigma;    ///< Gaussian smoothing standard deviation.
+  real_t lef_cutoff;         ///< Cutoff radius for local entropy fingerprint (Å).
+  real_t bond_max_factor;    ///< Maximum bond cutoff scaling factor.
+};
+
+/**
  * @brief Default values and messages for the application.
  */
 struct AppDefaults {
   static constexpr real_t R_MAX =
-      static_cast<real_t>(20.0); ///< Default max radius for RDF (Angstrom).
+      static_cast<real_t>(20.0); ///< Default max radius for RDF (Amorphous/Crystalline, Angstrom).
+  static constexpr real_t R_MAX_LIQUID =
+      static_cast<real_t>(16.0); ///< Default max radius for liquid RDF (Angstrom).
   static constexpr real_t R_BIN_WIDTH =
       static_cast<real_t>(0.02); ///< Default bin width for RDF (Angstrom).
   static constexpr real_t Q_MAX =
@@ -45,13 +67,19 @@ struct AppDefaults {
   static constexpr real_t Q_BIN_WIDTH =
       static_cast<real_t>(0.02); ///< Default bin width for S(Q) (Angstrom^-1).
   static constexpr real_t R_INT_MAX =
-      static_cast<real_t>(10.0); ///< Default max radius for integration (Angstrom).
+      static_cast<real_t>(12.0); ///< Default max radius for integration (Amorphous, Angstrom).
+  static constexpr real_t R_INT_MAX_LIQUID =
+      static_cast<real_t>(14.0); ///< Default max radius for liquid integration (Angstrom).
+  static constexpr real_t R_INT_MAX_CRYSTAL =
+      static_cast<real_t>(15.0); ///< Default max radius for crystalline integration (Angstrom).
   static constexpr real_t ANGLE_BIN_WIDTH =
       static_cast<real_t>(0.25); ///< Default bin width for ADF (Degrees).
   static constexpr real_t SMOOTHING_SIGMA =
       static_cast<real_t>(0.14); ///< Default Gaussian smoothing sigma (Amorphous).
   static constexpr real_t LEF_CUTOFF =
-      static_cast<real_t>(5.0); ///< Default cutoff for local entropy.
+      static_cast<real_t>(5.0); ///< Default cutoff for local entropy (Amorphous/Crystalline, Å).
+  static constexpr real_t LEF_CUTOFF_LIQUID =
+      static_cast<real_t>(6.0); ///< Default cutoff for liquid local entropy (Å).
   static constexpr real_t LEF_SIGMA =
       static_cast<real_t>(0.2); ///< Default Gaussian sigma for local entropy.
 
@@ -62,10 +90,11 @@ struct AppDefaults {
   static constexpr real_t SMOOTHING_SIGMA_CRYSTAL = static_cast<real_t>(0.01);
 
   // Liquid Defaults (broad/diffuse features)
-  static constexpr real_t R_BIN_WIDTH_LIQUID = static_cast<real_t>(0.03);
-  static constexpr real_t Q_BIN_WIDTH_LIQUID = static_cast<real_t>(0.03);
-  static constexpr real_t ANGLE_BIN_WIDTH_LIQUID = static_cast<real_t>(0.35);
-  static constexpr real_t SMOOTHING_SIGMA_LIQUID = static_cast<real_t>(0.20);
+  static constexpr real_t R_BIN_WIDTH_LIQUID = static_cast<real_t>(0.05);
+  static constexpr real_t Q_BIN_WIDTH_LIQUID = static_cast<real_t>(0.05);
+  static constexpr real_t ANGLE_BIN_WIDTH_LIQUID = static_cast<real_t>(0.50);
+  static constexpr real_t DIHEDRAL_BIN_WIDTH_LIQUID = static_cast<real_t>(1.0);
+  static constexpr real_t SMOOTHING_SIGMA_LIQUID = static_cast<real_t>(0.25);
 
   /** @brief Default smoothing kernel. */
   static constexpr decltype(correlation::math::KernelType::Gaussian) SMOOTHING_KERNEL =
@@ -98,7 +127,7 @@ struct AppDefaults {
   static constexpr real_t XRD_BIN_WIDTH =
       static_cast<real_t>(0.10); ///< Default 2-theta bin width in degrees (Amorphous).
   static constexpr real_t XRD_BIN_WIDTH_LIQUID =
-      static_cast<real_t>(0.15); ///< Liquid 2-theta bin width in degrees.
+      static_cast<real_t>(0.20); ///< Liquid 2-theta bin width in degrees.
   static constexpr real_t XRD_BIN_WIDTH_CRYSTAL =
       static_cast<real_t>(0.05); ///< Crystalline 2-theta bin width in degrees.
 
@@ -107,9 +136,85 @@ struct AppDefaults {
       static_cast<real_t>(0.6); ///< Default factor for minimum bond cutoff distance.
   static constexpr real_t BOND_MAX_FACTOR =
       static_cast<real_t>(1.2); ///< Default factor for maximum bond cutoff distance.
+  static constexpr real_t BOND_MAX_FACTOR_LIQUID =
+      static_cast<real_t>(1.25); ///< Liquid factor for thermally broadened bond cutoffs.
   static constexpr real_t BOND_GLOBAL_CUTOFF =
       static_cast<real_t>(3.5);               ///< Default global uniform bond cutoff in Å.
   static constexpr size_t MAX_RING_SIZE = 12; ///< Default max ring size for topology.
+
+  /**
+   * @brief Returns the canonical default parameter set for a material regime.
+   * @param[in] material_type 0: Amorphous, 1: Liquid, 2: Crystalline.
+   * @return MaterialRegimeDefaults for the requested regime.
+   */
+  [[nodiscard]] static constexpr MaterialRegimeDefaults forMaterialType(int material_type) noexcept {
+    if (material_type == 2) {
+      return MaterialRegimeDefaults{
+          .r_max = R_MAX,
+          .r_int_max = R_INT_MAX_CRYSTAL,
+          .r_bin_width = R_BIN_WIDTH_CRYSTAL,
+          .q_max = Q_MAX,
+          .q_bin_width = Q_BIN_WIDTH_CRYSTAL,
+          .angle_bin_width = ANGLE_BIN_WIDTH_CRYSTAL,
+          .dihedral_bin_width = ANGLE_BIN_WIDTH_CRYSTAL,
+          .xrd_bin_width = XRD_BIN_WIDTH_CRYSTAL,
+          .smoothing_sigma = SMOOTHING_SIGMA_CRYSTAL,
+          .lef_cutoff = LEF_CUTOFF,
+          .bond_max_factor = BOND_MAX_FACTOR,
+      };
+    }
+    if (material_type == 1) {
+      return MaterialRegimeDefaults{
+          .r_max = R_MAX_LIQUID,
+          .r_int_max = R_INT_MAX_LIQUID,
+          .r_bin_width = R_BIN_WIDTH_LIQUID,
+          .q_max = Q_MAX,
+          .q_bin_width = Q_BIN_WIDTH_LIQUID,
+          .angle_bin_width = ANGLE_BIN_WIDTH_LIQUID,
+          .dihedral_bin_width = DIHEDRAL_BIN_WIDTH_LIQUID,
+          .xrd_bin_width = XRD_BIN_WIDTH_LIQUID,
+          .smoothing_sigma = SMOOTHING_SIGMA_LIQUID,
+          .lef_cutoff = LEF_CUTOFF_LIQUID,
+          .bond_max_factor = BOND_MAX_FACTOR_LIQUID,
+      };
+    }
+    return MaterialRegimeDefaults{
+        .r_max = R_MAX,
+        .r_int_max = R_INT_MAX,
+        .r_bin_width = R_BIN_WIDTH,
+        .q_max = Q_MAX,
+        .q_bin_width = Q_BIN_WIDTH,
+        .angle_bin_width = ANGLE_BIN_WIDTH,
+        .dihedral_bin_width = ANGLE_BIN_WIDTH,
+        .xrd_bin_width = XRD_BIN_WIDTH,
+        .smoothing_sigma = SMOOTHING_SIGMA,
+        .lef_cutoff = LEF_CUTOFF,
+        .bond_max_factor = BOND_MAX_FACTOR,
+    };
+  }
+
+  /**
+   * @brief Clamps r_max to 0.5 * min(perpendicularWidths) for non-crystalline periodic cells, and
+   * ensures r_int_max <= r_max.
+   * @param[in] desired_r_max Target radial cutoff (Å).
+   * @param[in] desired_r_int_max Target integration cutoff (Å).
+   * @param[in] material_type 0: Amorphous, 1: Liquid, 2: Crystalline.
+   * @param[in] perp_widths Cell perpendicular widths {w_a, w_b, w_c} in Å (non-positive skips).
+   * @return Clamped {r_max, r_int_max} pair.
+   */
+  [[nodiscard]] static constexpr std::pair<real_t, real_t>
+  clampRadialCutoffs(real_t desired_r_max, real_t desired_r_int_max, int material_type,
+                     const std::array<real_t, 3> &perp_widths) noexcept {
+    real_t r_max = desired_r_max;
+    if (material_type != 2) {
+      const real_t h_min = std::min({perp_widths[0], perp_widths[1], perp_widths[2]});
+      if (h_min > static_cast<real_t>(0.0)) {
+        r_max = std::min(r_max, h_min * static_cast<real_t>(0.5));
+      }
+    }
+    const real_t r_int_max = std::min(desired_r_int_max, r_max);
+    return {r_max, r_int_max};
+  }
 
   // --- Status Messages ---
   static constexpr const char *MSG_RUNNING_ANALYSIS =
