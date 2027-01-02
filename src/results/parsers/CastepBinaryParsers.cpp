@@ -280,7 +280,7 @@ std::expected<void, std::string> CastepPdosBinParser::parseInto(const std::files
   pdos.orbital_angular_momentum = am_channels;
   pdos.orbital_magnetic_quantum.assign(n_orbs_u, 0);
   for (std::size_t idx = 0U; idx < n_orbs_u; ++idx) {
-    pdos.orbital_atom_index[idx] = std::max(0, ion_indices[idx] - 1);
+    pdos.orbital_atom_index[idx] = (ion_indices[idx] > 0) ? (ion_indices[idx] - 1) : 0;
   }
   const auto total_weights =
       checkedWeightCount(static_cast<std::size_t>(num_spins), static_cast<std::size_t>(num_kpts),

@@ -212,12 +212,22 @@ void populateBands(const VasprunParseState &state, CalculationResult &target) {
   if (state.eig_tree.empty() || state.eig_tree.front().empty()) {
     return;
   }
-  const int nspins = static_cast<int>(state.eig_tree.size());
-  const int nkpts = static_cast<int>(state.eig_tree.front().size());
-  const int nbands = static_cast<int>(state.eig_tree.front().front().size());
-  if (nkpts <= 0 || nbands <= 0) {
+  constexpr size_t MAX_SPINS = 4U;
+  constexpr size_t MAX_BAND_ENTRIES = 16ULL * 1024ULL * 1024ULL;
+  if (state.eig_tree.size() > MAX_SPINS) {
     return;
   }
+  const size_t nspins_u = state.eig_tree.size();
+  const size_t nkpts_u = state.eig_tree.front().size();
+  const size_t nbands_u = state.eig_tree.front().front().size();
+  if (nkpts_u == 0U || nbands_u == 0U || nkpts_u > MAX_BAND_ENTRIES ||
+      nbands_u > MAX_BAND_ENTRIES / nkpts_u ||
+      nspins_u > MAX_BAND_ENTRIES / (nkpts_u * nbands_u)) {
+    return;
+  }
+  const int nspins = static_cast<int>(nspins_u);
+  const int nkpts = static_cast<int>(nkpts_u);
+  const int nbands = static_cast<int>(nbands_u);
 
   ElectronicBands bands;
   bands.num_spins = nspins;

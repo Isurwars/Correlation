@@ -84,7 +84,16 @@ def from_ase(atoms: Any) -> Any:
     is_periodic = any(getattr(atoms, "pbc", [])) and has_positive_lengths
 
     if is_periodic:
-        cell = correlation.Cell(cellpar)
+        if hasattr(atoms.cell, "array"):
+            vec_arr = np.asarray(atoms.cell.array, dtype=np.float64)
+            if vec_arr.shape == (3, 3):
+                cell = correlation.Cell(
+                    vec_arr[0].tolist(), vec_arr[1].tolist(), vec_arr[2].tolist()
+                )
+            else:
+                cell = correlation.Cell(cellpar)
+        else:
+            cell = correlation.Cell(cellpar)
     else:
         cell = correlation.Cell()
 

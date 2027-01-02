@@ -44,17 +44,6 @@ struct RenderPipelineSnapshot {
   bool quad_view_enabled{false};            ///< True to render 2x2 Quad multi-viewport layout.
   render3d::RgbaColor background_color{.r = 25, .g = 25, .b = 31, .a = 255};
   render3d::LightingPreset lighting_preset{render3d::LightingPreset::Studio};
-
-  // GPU Halo Highlight configuration
-  bool gpu_halos_enabled{false};
-  PhaseDescriptor phase_descriptor{PhaseDescriptor::Q6Bar};
-  float phase_min_threshold{0.46F};
-  float phase_max_threshold{0.58F};
-  float phase_halo_ratio{2.70F};
-  float phase_halo_intensity{0.85F};
-  std::array<float, 4> phase_halo_color{1.0F, 0.84F, 0.0F, 1.0F};
-  bool phase_dim_non_matching{false};
-  bool phase_hide_non_matching{false};
 };
 
 /**

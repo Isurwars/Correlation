@@ -663,6 +663,7 @@ void init_analysis(py::module_ &mod) {
           [](Trajectory &trajectory, const TrajectoryAnalyzer &analyzer, size_t start_frame,
              const AnalysisSettings &settings,
              std::function<void(float, const std::string &)> progress_callback) {
+            const py::gil_scoped_release release;
             return DistributionFunctions::computeMean(trajectory, analyzer, start_frame, settings,
                                                       std::move(progress_callback));
           },

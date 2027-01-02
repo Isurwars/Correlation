@@ -26,9 +26,9 @@
 
 ### 2.1 Core Domain Models
 - **`correlation::core::Cell`**: Atom container, periodic boundary conditions, volume, minimum-image conventions, bulk loading (`addAtom`, `reserveAtoms`).
-- **`correlation::core::Atom`**: Position, velocity (storing force vectors in MLIP trajectories), chemical symbol, mass, covalent radius.
+- **`correlation::core::Atom`**: Compact value type holding Cartesian position, `AtomID`, and interned `ElementPool` index (velocities are stored lazily in `Cell::velocities_`).
 - **`correlation::core::Trajectory`**: Frame indexing, lazy memory-mapped file offsets, time steps.
-- **`correlation::core::MappedFile`**: POSIX `mmap` RAII abstraction for zero-copy file parsing.
+- **`correlation::core::MappedFile`**: Cross-platform (POSIX `mmap` / Win32 `CreateFileMapping`) RAII abstraction for zero-copy file parsing.
 - **`correlation::math::Vector3<real_t>` & `correlation::math::Matrix3<real_t>`**: Geometry primitives.
 - **`real_t` Type Alias**: Configurable precision float alias (`float` in single-precision, `double` in standard).
 

@@ -33,7 +33,7 @@ if correlation is None or not hasattr(correlation, "Cell"):
         )
     else:
         print("Skipping smoke tests: correlation/matcorr C++ extension module not found.")
-        sys.exit(0)
+        sys.exit(1 if os.environ.get("CORRELATION_REQUIRE_DATA") == "1" else 0)
 
 
 # Force UTF-8 stdout on Windows (cp1252 can't encode box-drawing chars)

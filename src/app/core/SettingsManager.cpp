@@ -164,35 +164,74 @@ AppSettings SettingsManager::load() {
   return settings;
 }
 
+[[nodiscard]] std::string escapeJsonString(std::string_view input) {
+  std::string out;
+  out.reserve(input.size() + 8U);
+  for (const unsigned char chr : input) {
+    if (chr == '"') {
+      out += "\\\"";
+    } else if (chr == '\\') {
+      out += "\\\\";
+    } else if (chr == '\n') {
+      out += "\\n";
+    } else if (chr == '\r') {
+      out += "\\r";
+    } else if (chr == '\t') {
+      out += "\\t";
+    } else if (chr >= 0x20U) {
+      out.push_back(static_cast<char>(chr));
+    }
+  }
+  return out;
+}
+
 bool SettingsManager::save(const AppSettings &settings) {
   try {
     const auto file_path = settingsFilePath();
     std::filesystem::create_directories(file_path.parent_path());
+    auto tmp_path = file_path;
+    tmp_path += ".tmp";
 
-    std::ofstream out(file_path);
-    if (!out.is_open()) {
-      return false;
-    }
+    {
+      std::ofstream out(tmp_path, std::ios::binary | std::ios::trunc);
+      if (!out.is_open()) {
+        return false;
+      }
 
-    out << "{\n";
-    out << "  \"window_width\": " << settings.window_width << ",\n";
-    out << "  \"window_height\": " << settings.window_height << ",\n";
-    out << "  \"left_col_width\": " << settings.left_col_width << ",\n";
-    out << "  \"middle_col_width\": " << settings.middle_col_width << ",\n";
-    out << "  \"dual_split_ratio\": " << settings.dual_split_ratio << ",\n";
-    out << "  \"dark_theme\": " << (settings.dark_theme ? "true" : "false") << ",\n";
-    out << "  \"check_for_updates\": " << (settings.check_for_updates ? "true" : "false") << ",\n";
-    out << R"(  "skipped_update_version": ")" << settings.skipped_update_version << "\",\n";
-    out << "  \"update_remind_after\": " << settings.update_remind_after << ",\n";
-    out << "  \"recent_files\": [";
-    for (size_t i = 0; i < settings.recent_files.size(); ++i) {
-      out << "\"" << settings.recent_files[i] << "\"";
-      if (i + 1 < settings.recent_files.size()) {
-        out << ", ";
+      out << "{\n";
+      out << "  \"window_width\": " << settings.window_width << ",\n";
+      out << "  \"window_height\": " << settings.window_height << ",\n";
+      out << "  \"left_col_width\": " << settings.left_col_width << ",\n";
+      out << "  \"middle_col_width\": " << settings.middle_col_width << ",\n";
+      out << "  \"dual_split_ratio\": " << settings.dual_split_ratio << ",\n";
+      out << "  \"dark_theme\": " << (settings.dark_theme ? "true" : "false") << ",\n";
+      out << "  \"check_for_updates\": " << (settings.check_for_updates ? "true" : "false")
+          << ",\n";
+      out << R"(  "skipped_update_version": ")"
+          << escapeJsonString(settings.skipped_update_version) << "\",\n";
+      out << "  \"update_remind_after\": " << settings.update_remind_after << ",\n";
+      out << "  \"recent_files\": [";
+      for (size_t i = 0; i < settings.recent_files.size(); ++i) {
+        out << "\"" << escapeJsonString(settings.recent_files[i]) << "\"";
+        if (i + 1 < settings.recent_files.size()) {
+          out << ", ";
+        }
+      }
+      out << "]\n";
+      out << "}\n";
+      out.flush();
+      if (!out.good()) {
+        return false;
       }
     }
-    out << "]\n";
-    out << "}\n";
+
+    std::error_code rename_ec;
+    std::filesystem::rename(tmp_path, file_path, rename_ec);
+    if (rename_ec) {
+      std::error_code rm_ec;
+      std::filesystem::remove(tmp_path, rm_ec);
+      return false;
+    }
     return true;
   } catch (const std::exception &e) {
     std::cerr << "Failed to save settings.json: " << e.what() << "\n";

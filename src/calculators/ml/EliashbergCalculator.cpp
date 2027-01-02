@@ -643,7 +643,19 @@ EliashbergResult EliashbergCalculator::calculate(const core::Trajectory &traj,
     return result;
   }
 
-  const double unit_to_mev = (vdos_vib.x_unit == "meV") ? 1.0 : K_THZ_TO_MEV;
+  double unit_to_mev = K_THZ_TO_MEV;
+  if (vdos_vib.x_unit == "meV") {
+    unit_to_mev = 1.0;
+  } else if (vdos_vib.x_unit.empty() || vdos_vib.x_unit == "THz") {
+    unit_to_mev = K_THZ_TO_MEV;
+  } else if (vdos_vib.x_unit == "cm^-1" || vdos_vib.x_unit == "cm⁻¹") {
+    unit_to_mev = 0.1239841984;
+  } else if (vdos_vib.x_unit == "eV") {
+    unit_to_mev = 1000.0;
+  } else {
+    throw std::invalid_argument("EliashbergCalculator: unsupported VDOS frequency unit '" +
+                                vdos_vib.x_unit + "'.");
+  }
   const size_t n_pts = vdos_vib.bins.size();
   std::vector<double> omega_mev_d(n_pts);
   std::vector<real_t> omega_mev_r(n_pts);

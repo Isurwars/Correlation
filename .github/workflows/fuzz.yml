@@ -39,9 +39,11 @@ jobs:
 
       - name: Configure CMake
         run: |
-          cmake -B build-fuzz -S . -DCMAKE_BUILD_TYPE=Release -G Ninja \
+          cmake -B build-fuzz -S . -DCMAKE_BUILD_TYPE=RelWithDebInfo -G Ninja \
             -DCMAKE_C_COMPILER=clang-18 \
             -DCMAKE_CXX_COMPILER=clang++-18 \
+            -DCMAKE_C_FLAGS="-fsanitize=fuzzer-no-link,address,undefined -fno-omit-frame-pointer" \
+            -DCMAKE_CXX_FLAGS="-fsanitize=fuzzer-no-link,address,undefined -fno-omit-frame-pointer" \
             -DBUILD_FUZZ_TESTS=ON \
             -DBUILD_TESTING=OFF \
             -DBUILD_GUI=OFF \

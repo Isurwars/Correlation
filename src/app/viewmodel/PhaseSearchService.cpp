@@ -32,7 +32,10 @@ PhaseSearchService::PhaseSearchService(CellProvider cell_provider,
 }
 
 PhaseSearchService::~PhaseSearchService() {
-  stop_phase_worker_.store(true);
+  {
+    const std::scoped_lock lock(phase_mutex_);
+    stop_phase_worker_.store(true);
+  }
   phase_cv_.notify_all();
   if (phase_worker_.joinable()) {
     phase_worker_.join();
@@ -342,7 +345,10 @@ PhasePrebakeStatus PhaseSearchService::prebakeStatus() const {
 }
 
 void PhaseSearchService::requestCalculation(std::size_t frame_index) {
-  requested_phase_frame_.store(static_cast<int64_t>(frame_index));
+  {
+    const std::scoped_lock lock(phase_mutex_);
+    requested_phase_frame_.store(static_cast<int64_t>(frame_index));
+  }
   phase_cv_.notify_one();
 }
 

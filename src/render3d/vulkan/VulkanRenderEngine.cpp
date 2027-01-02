@@ -33,7 +33,6 @@ void VulkanRenderEngine::cleanup() noexcept {
       render_fence_ = VK_NULL_HANDLE;
     }
     render_command_buffer_ = VK_NULL_HANDLE;
-    compute_service_.reset();
     buffer_manager_.reset();
     pipeline_manager_.reset();
     target_.reset();
@@ -75,13 +74,6 @@ bool VulkanRenderEngine::initialize(const ViewportDimensions &dimensions) {
   buffer_manager_ = std::make_unique<vulkan::VulkanBufferManager>();
   if (!buffer_manager_->initialize(device_->device(), device_->physicalDevice(),
                                    pipeline_manager_->descriptorSetLayout())) {
-    cleanup();
-    return false;
-  }
-
-  compute_service_ = std::make_unique<vulkan::VulkanComputeService>();
-  if (!compute_service_->initialize(device_->device(), device_->physicalDevice(),
-                                    device_->graphicsQueue(), device_->queueFamilyIndex())) {
     cleanup();
     return false;
   }
@@ -149,22 +141,6 @@ void VulkanRenderEngine::setCamera(const Camera3D &camera) { camera_ = camera; }
 void VulkanRenderEngine::setFeatureVisibility(bool render_bonds, bool render_wireframe) {
   render_bonds_ = render_bonds;
   render_wireframe_ = render_wireframe;
-}
-
-void VulkanRenderEngine::setGpuHaloConfig(const GpuHaloConfig &config) {
-#ifdef CORRELATION_USE_VULKAN
-  gpu_halos_enabled_ = config.enabled;
-  halo_settings_.descriptor = config.descriptor;
-  halo_settings_.min_threshold = config.min_threshold;
-  halo_settings_.max_threshold = config.max_threshold;
-  halo_settings_.halo_radius_ratio = config.halo_radius_ratio;
-  halo_settings_.halo_intensity = config.halo_intensity;
-  halo_settings_.halo_color = config.halo_color;
-  halo_settings_.dim_non_matching = config.dim_non_matching;
-  halo_settings_.hide_non_matching = config.hide_non_matching;
-#else
-  (void)config;
-#endif
 }
 
 void VulkanRenderEngine::setRenderStyle(const RenderStyleConfig &style) { render_style_ = style; }

@@ -26,11 +26,11 @@ export component SanityBadge inherits Rectangle {
 
     callback fix_clicked(int);
 
-    // Color definitions based on severity: 0: Success, 1: Warning, 2: Error
+    // Color definitions based on severity: 0: Success, 1: Warning, 2: Error (M3 container pairs >= 4.5:1)
     property <color> badge_bg:
-        state.severity == 0 ? MaterialPalette.success.with-alpha(0.12) :
-        state.severity == 1 ? MaterialPalette.warning.with-alpha(0.15) :
-        MaterialPalette.error.with-alpha(0.15);
+        state.severity == 0 ? MaterialPalette.success_container :
+        state.severity == 1 ? MaterialPalette.warning_container :
+        MaterialPalette.error_container;
 
     property <color> badge_border:
         state.severity == 0 ? MaterialPalette.success :
@@ -38,9 +38,9 @@ export component SanityBadge inherits Rectangle {
         MaterialPalette.error;
 
     property <color> badge_text:
-        state.severity == 0 ? MaterialPalette.success :
-        state.severity == 1 ? MaterialPalette.warning :
-        MaterialPalette.error;
+        state.severity == 0 ? MaterialPalette.on_success_container :
+        state.severity == 1 ? MaterialPalette.on_warning_container :
+        MaterialPalette.on_error_container;
 
     property <image> badge_icon:
         state.severity == 0 ? Icons.check :

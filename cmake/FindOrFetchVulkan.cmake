@@ -45,7 +45,7 @@ if(CORRELATION_ENABLE_VULKAN AND BUILD_GUI AND NOT (BUILD_WASM OR EMSCRIPTEN))
     if(TARGET Vulkan::Headers)
       target_link_libraries(Vulkan::Vulkan INTERFACE Vulkan::Headers)
     elseif(Vulkan_INCLUDE_DIRS)
-      target_include_directories(Vulkan::Vulkan INTERFACE ${Vulkan_INCLUDE_DIRS})
+      target_include_directories(Vulkan::Vulkan SYSTEM INTERFACE ${Vulkan_INCLUDE_DIRS})
     endif()
 
     if(Vulkan_LOADER_LIB)

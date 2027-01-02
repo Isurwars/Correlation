@@ -91,8 +91,10 @@ parseDimsLine(std::string_view line) {
   const auto nx_val = utils::parseInt<std::size_t>(tokens[0]);
   const auto ny_val = utils::parseInt<std::size_t>(tokens[1]);
   const auto nz_val = utils::parseInt<std::size_t>(tokens[2]);
-  if (!nx_val || !ny_val || !nz_val || *nx_val == 0U || *ny_val == 0U || *nz_val == 0U) {
-    return std::unexpected("DmolGrdReader: non-positive grid dimensions.");
+  constexpr std::size_t MAX_GRID_DIM = 16384U;
+  if (!nx_val || !ny_val || !nz_val || *nx_val == 0U || *ny_val == 0U || *nz_val == 0U ||
+      *nx_val >= MAX_GRID_DIM || *ny_val >= MAX_GRID_DIM || *nz_val >= MAX_GRID_DIM) {
+    return std::unexpected("DmolGrdReader: invalid or out-of-range grid dimensions.");
   }
   return std::array<std::size_t, 3>{*nx_val + 1U, *ny_val + 1U, *nz_val + 1U};
 }
@@ -130,6 +132,11 @@ std::expected<void, std::string> DmolGrdReader::parseInto(const std::filesystem:
     return std::unexpected(dims.error());
   }
 
+  constexpr std::size_t MAX_VOXELS = 256ULL * 1024ULL * 1024ULL;
+  if (dims->at(0) > MAX_VOXELS || dims->at(1) > MAX_VOXELS / dims->at(0) ||
+      dims->at(2) > MAX_VOXELS / (dims->at(0) * dims->at(1))) {
+    return std::unexpected("DmolGrdReader: grid voxel count exceeds safety limit.");
+  }
   const std::size_t total = dims->at(0) * dims->at(1) * dims->at(2);
   std::vector<double> fortran_vals;
   fortran_vals.reserve(total);

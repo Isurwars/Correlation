@@ -62,15 +62,27 @@ namespace {
   std::ostringstream out;
   out << "#!/usr/bin/env bash\nset -euo pipefail\n";
   if (hpc_spec.scheduler == decks::HpcScheduler::Slurm) {
-    out << std::format("#SBATCH --job-name={}\n", node.id)
-        << std::format("#SBATCH --partition={}\n", hpc_spec.partition)
-        << std::format("#SBATCH --nodes={}\n", hpc_spec.nodes)
-        << std::format("#SBATCH --ntasks-per-node={}\n", hpc_spec.ntasks_per_node)
-        << std::format("#SBATCH --time={}\n", hpc_spec.walltime);
+    out << std::format("#SBATCH --job-name={}\n", node.id);
+    if (!hpc_spec.partition.empty()) {
+      out << std::format("#SBATCH --partition={}\n", hpc_spec.partition);
+    }
+    if (!hpc_spec.account.empty()) {
+      out << std::format("#SBATCH --account={}\n", hpc_spec.account);
+    }
+    out << std::format("#SBATCH --nodes={}\n", hpc_spec.nodes)
+        << std::format("#SBATCH --ntasks-per-node={}\n", hpc_spec.ntasks_per_node);
+    if (hpc_spec.cpus_per_task > 0) {
+      out << std::format("#SBATCH --cpus-per-task={}\n", hpc_spec.cpus_per_task);
+    }
+    if (hpc_spec.memory_gb > 0) {
+      out << std::format("#SBATCH --mem={}G\n", hpc_spec.memory_gb);
+    }
+    out << std::format("#SBATCH --time={}\n", hpc_spec.walltime);
   } else if (hpc_spec.scheduler == decks::HpcScheduler::PBS) {
     out << std::format("#PBS -N {}\n", node.id)
         << std::format("#PBS -l select={}:ncpus={}\n", hpc_spec.nodes, hpc_spec.ntasks_per_node)
-        << std::format("#PBS -l walltime={}\n", hpc_spec.walltime);
+        << std::format("#PBS -l walltime={}\n", hpc_spec.walltime)
+        << "cd \"${PBS_O_WORKDIR:-.}\"\n";
   } else {
     out << std::format("#$ -N {}\n#$ -cwd\n#$ -l h_rt={}\n", node.id, hpc_spec.walltime);
   }
@@ -140,8 +152,10 @@ WorkflowGenerator::generateToDirectory(const core::Cell &cell, const WorkflowDag
       dep_vars.push_back(sanitizeVarName(up_id));
     }
     const std::string var_name = sanitizeVarName(node_id);
+    // Assign JOB_<id> in the parent shell via pushd/popd so downstream stages can read it under
+    // set -euo pipefail (a subshell `(cd ... && VAR=...)` discards VAR on exit).
     master << std::format(
-        "(cd {} && {})\n", stage_dir_name,
+        "pushd \"{}\" >/dev/null && {} && popd >/dev/null\n", stage_dir_name,
         formatChainedSubmitCommand(hpc_spec.scheduler, var_name, "run.sh", dep_vars));
     result.stage_dirs.push_back(stage_dir_name);
   }

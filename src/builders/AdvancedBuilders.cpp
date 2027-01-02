@@ -174,29 +174,28 @@ AdsorptionBuilder::placeAdsorbate(const core::Cell &slab, const core::Cell &adso
 
   if ((spec.site == AdsorptionSiteKind::Bridge || spec.site == AdsorptionSiteKind::Hollow) &&
       top_indices.size() >= 2U) {
-    std::vector<std::pair<double, std::size_t>> dists;
+    std::vector<std::tuple<double, double, double>> neighbor_deltas;
     for (const std::size_t idx : top_indices) {
       if (idx == anchor_idx) {
         continue;
       }
-      const auto &pos = slab.atoms()[idx].position();
-      const double dx_val = static_cast<double>(pos.x()) - target_x;
-      const double dy_val = static_cast<double>(pos.y()) - target_y;
-      dists.emplace_back((dx_val * dx_val) + (dy_val * dy_val), idx);
+      const auto disp = slab.minimumImage(slab.atoms()[idx].position() - anchor);
+      const auto dx_val = static_cast<double>(disp.x());
+      const auto dy_val = static_cast<double>(disp.y());
+      neighbor_deltas.emplace_back((dx_val * dx_val) + (dy_val * dy_val), dx_val, dy_val);
     }
-    std::ranges::sort(dists);
+    std::ranges::sort(neighbor_deltas);
     const std::size_t neighbors =
-        (spec.site == AdsorptionSiteKind::Hollow && dists.size() >= 2U) ? 2U : 1U;
-    double sum_x = target_x;
-    double sum_y = target_y;
+        (spec.site == AdsorptionSiteKind::Hollow && neighbor_deltas.size() >= 2U) ? 2U : 1U;
+    double sum_dx = 0.0;
+    double sum_dy = 0.0;
     for (std::size_t idx = 0U; idx < neighbors; ++idx) {
-      const auto &pos = slab.atoms()[dists[idx].second].position();
-      sum_x += static_cast<double>(pos.x());
-      sum_y += static_cast<double>(pos.y());
+      sum_dx += std::get<1>(neighbor_deltas[idx]);
+      sum_dy += std::get<2>(neighbor_deltas[idx]);
     }
     const auto denom = static_cast<double>(neighbors + 1U);
-    target_x = sum_x / denom;
-    target_y = sum_y / denom;
+    target_x += sum_dx / denom;
+    target_y += sum_dy / denom;
   }
 
   const auto [ads_zmin, ads_zmax] = zRange(adsorbate);

@@ -16,7 +16,6 @@
 #include <vector>
 
 #ifdef CORRELATION_USE_VULKAN
-#include "render3d/vulkan/compute/VulkanComputeService.hpp"
 #include <vulkan/vulkan.h>
 #endif
 
@@ -48,7 +47,6 @@ public:
   void setScene(std::shared_ptr<const Scene3D> scene) override;
   void setCamera(const Camera3D &camera) override;
   void setFeatureVisibility(bool render_bonds, bool render_wireframe) override;
-  void setGpuHaloConfig(const GpuHaloConfig &config) override;
   void setRenderStyle(const RenderStyleConfig &style) override;
   [[nodiscard]] std::span<const uint8_t> renderFrame() override;
   [[nodiscard]] ViewportDimensions dimensions() const noexcept override;
@@ -84,9 +82,6 @@ private:
   std::unique_ptr<vulkan::VulkanOffscreenTarget> target_;
   std::unique_ptr<vulkan::VulkanPipelineManager> pipeline_manager_;
   std::unique_ptr<vulkan::VulkanBufferManager> buffer_manager_;
-  std::unique_ptr<vulkan::VulkanComputeService> compute_service_;
-  vulkan::GpuHaloSettings halo_settings_{};
-  bool gpu_halos_enabled_{false};
   VkCommandBuffer render_command_buffer_{VK_NULL_HANDLE};
   VkFence render_fence_{VK_NULL_HANDLE};
 #endif

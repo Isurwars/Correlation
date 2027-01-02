@@ -2,7 +2,7 @@
 
 **Project:** `Correlation`  
 **Standard:** Modern C++23, Intel oneAPI TBB, OpenMP SIMD  
-**Document Revision:** 1.0.0 (Correlation v4.0.0)
+**Document Revision:** 1.1.0 (Correlation v5.2.1)
 
 ---
 
@@ -43,7 +43,7 @@ Nested parallel regions (e.g., launching OpenMP worker teams inside TBB worker t
 
 ### 2.1 Runtime Active Levels Guard
 
-To strictly prevent nested thread pools from spawning multiplicative thread hierarchies, [`CorrelationEngine.cpp`](file:///home/isurwars/Projects/Correlation/src/analysis/CorrelationEngine.cpp) enforces active level restrictions at execution entry points:
+To strictly prevent nested thread pools from spawning multiplicative thread hierarchies, [`CorrelationEngine.cpp`](../src/analysis/CorrelationEngine.cpp) enforces active level restrictions at execution entry points:
 
 ```cpp
 #if defined(_OPENMP)
@@ -88,5 +88,5 @@ System administrators and high-performance computing (HPC) users should configur
 
 All parallel algorithms and multi-threaded calculators must satisfy the following invariants before deployment:
 - **Zero Data Races:** Validated using Clang ThreadSanitizer (`-fsanitize=thread`).
-- **Deterministic Output:** Results across multiple thread counts must remain bit-exact or numerically identical within floating-point tolerance (`functional/analysis/ThreadDeterminismTests.cpp`).
+- **Deterministic Output:** Results across multiple thread counts must remain bit-exact or numerically identical within floating-point tolerance (`tests/functional/analysis/ThreadDeterminismTests.cpp`).
 - **Cognitive Complexity:** Functions coordinating parallel tasks must remain strictly $\le 25$ (`readability-function-cognitive-complexity`).

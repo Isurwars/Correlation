@@ -287,8 +287,8 @@ export component FlowchartWorkspaceView inherits VerticalLayout {
 
                     moved => {
                         if (self.pressed && root.dragging_idx == idx) {
-                            root.drag_dx = self.mouse-x - self.press_x;
-                            root.drag_dy = self.mouse-y - self.press_y;
+                            root.drag_dx += self.mouse-x - self.press_x;
+                            root.drag_dy += self.mouse-y - self.press_y;
                         }
                     }
                 }

@@ -8,6 +8,7 @@ dynamic = ["version"]
 description = "Materials Correlation: high-performance structural analysis for liquids, amorphous solids, and nanostructures"
 readme = "README.md"
 license = "AGPL-3.0-only"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
 authors = [{name = "Isaías Rodríguez", email = "isurwars@gmail.com"}]
 classifiers = [
@@ -15,7 +16,6 @@ classifiers = [
     "Intended Audience :: Science/Research",
     "Programming Language :: C++",
     "Programming Language :: Python :: 3",
-    "License :: OSI Approved :: GNU Affero General Public License v3",
     "Topic :: Scientific/Engineering",
     "Topic :: Scientific/Engineering :: Chemistry",
     "Topic :: Scientific/Engineering :: Physics",

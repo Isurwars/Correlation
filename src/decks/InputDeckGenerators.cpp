@@ -71,15 +71,20 @@ namespace {
 
   if (spec.preset == CastepPreset::BandStructure && kpath != nullptr && !kpath->segments.empty()) {
     oss << "\n%BLOCK BS_KPOINT_PATH\n" << std::setprecision(6);
-    for (const auto &seg : kpath->segments) {
+    for (std::size_t idx = 0U; idx < kpath->segments.size(); ++idx) {
+      const auto &seg = kpath->segments[idx];
       oss << "  " << std::setw(10) << seg.start.coords[0] << "  " << std::setw(10)
           << seg.start.coords[1] << "  " << std::setw(10) << seg.start.coords[2] << "  ! "
           << seg.start.label << "\n";
+      const bool is_last = (idx + 1U == kpath->segments.size());
+      const bool is_discontinuous =
+          !is_last && (seg.end.label != kpath->segments[idx + 1U].start.label);
+      if (is_last || is_discontinuous) {
+        oss << "  " << std::setw(10) << seg.end.coords[0] << "  " << std::setw(10)
+            << seg.end.coords[1] << "  " << std::setw(10) << seg.end.coords[2] << "  ! "
+            << seg.end.label << "\n";
+      }
     }
-    const auto &last_end = kpath->segments.back().end;
-    oss << "  " << std::setw(10) << last_end.coords[0] << "  " << std::setw(10)
-        << last_end.coords[1] << "  " << std::setw(10) << last_end.coords[2] << "  ! "
-        << last_end.label << "\n";
     oss << "%ENDBLOCK BS_KPOINT_PATH\n";
     oss << "BS_KPOINT_PATH_SPACING : 0.02\n";
   } else if (spec.preset == CastepPreset::Dos) {

@@ -723,8 +723,12 @@ void recordPartialSample(PartialWelfordState &pstate, const std::vector<real_t> 
     pstate.frame_samples.push_back(std::move(sample));
     return;
   }
-  // Deterministic reservoir replacement keeps peak RAM bounded for very long trajectories.
-  const size_t slot = (frame_ordinal * 2654435761ULL) % frame_ordinal;
+  // Deterministic reservoir replacement (splitmix64) keeps peak RAM bounded for long trajectories.
+  std::uint64_t mix = static_cast<std::uint64_t>(frame_ordinal) + 0x9e3779b97f4a7c15ULL;
+  mix = (mix ^ (mix >> 30U)) * 0xbf58476d1ce4e5b9ULL;
+  mix = (mix ^ (mix >> 27U)) * 0x94d049bb133111ebULL;
+  mix = mix ^ (mix >> 31U);
+  const size_t slot = static_cast<size_t>(mix % static_cast<std::uint64_t>(frame_ordinal));
   if (slot < MAX_QUANTILE_FRAMES) {
     pstate.frame_samples[slot] = std::move(sample);
   }

@@ -34,8 +34,8 @@ bool hasGpuDevice() {
 }
 
 template <typename T> struct CromerMannCoeffs {
-  std::array<T, 4> a{};
-  std::array<T, 4> b{};
+  std::array<T, 5> a{};
+  std::array<T, 5> b{};
   T c{};
 };
 
@@ -61,7 +61,8 @@ CORRELATION_DEVICE T evalFormFactor(const CromerMannCoeffs<T> &coeffs, T q_val) 
   return coeffs.c + (coeffs.a[0] * std::exp(-coeffs.b[0] * s_sq)) +
          (coeffs.a[1] * std::exp(-coeffs.b[1] * s_sq)) +
          (coeffs.a[2] * std::exp(-coeffs.b[2] * s_sq)) +
-         (coeffs.a[3] * std::exp(-coeffs.b[3] * s_sq));
+         (coeffs.a[3] * std::exp(-coeffs.b[3] * s_sq)) +
+         (coeffs.a[4] * std::exp(-coeffs.b[4] * s_sq));
 }
 
 template <typename T>
@@ -148,7 +149,9 @@ std::vector<CromerMannCoeffs<T>> buildElementCoeffs(const correlation::core::Cel
     coeffs[i].b[2] = static_cast<T>(form_factors[5]);
     coeffs[i].a[3] = static_cast<T>(form_factors[6]);
     coeffs[i].b[3] = static_cast<T>(form_factors[7]);
-    coeffs[i].c = static_cast<T>(form_factors[8]);
+    coeffs[i].a[4] = static_cast<T>(form_factors[8]);
+    coeffs[i].b[4] = static_cast<T>(form_factors[9]);
+    coeffs[i].c = static_cast<T>(form_factors[10]);
   }
   return coeffs;
 }

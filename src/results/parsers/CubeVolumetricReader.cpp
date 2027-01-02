@@ -15,6 +15,7 @@
 #include <array>
 #include <cctype>
 #include <cmath>
+#include <limits>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -40,7 +41,9 @@ struct CubeAxis {
   const auto vec_x = detail::parseDouble(toks[1]);
   const auto vec_y = detail::parseDouble(toks[2]);
   const auto vec_z = detail::parseDouble(toks[3]);
-  if (!n_signed || *n_signed == 0 || !vec_x || !vec_y || !vec_z) {
+  constexpr int MAX_CUBE_DIM = 16384;
+  if (!n_signed || *n_signed == 0 || *n_signed == std::numeric_limits<int>::min() ||
+      std::abs(*n_signed) > MAX_CUBE_DIM || !vec_x || !vec_y || !vec_z) {
     return std::unexpected("CubeVolumetricReader: invalid axis parameters.");
   }
   const double scale = (*n_signed > 0) ? K_BOHR_TO_ANGSTROM : 1.0;
@@ -133,7 +136,9 @@ std::expected<void, std::string> CubeVolumetricReader::parseInto(const std::file
     const auto orig_x = detail::parseDouble(toks[1]);
     const auto orig_y = detail::parseDouble(toks[2]);
     const auto orig_z = detail::parseDouble(toks[3]);
-    if (!natoms_signed || !orig_x || !orig_y || !orig_z) {
+    constexpr int MAX_CUBE_ATOMS = 10'000'000;
+    if (!natoms_signed || *natoms_signed == std::numeric_limits<int>::min() ||
+        std::abs(*natoms_signed) > MAX_CUBE_ATOMS || !orig_x || !orig_y || !orig_z) {
       return std::unexpected("CubeVolumetricReader: invalid NATOMS/origin values.");
     }
     const bool has_mo_header = (*natoms_signed < 0);
@@ -167,6 +172,11 @@ std::expected<void, std::string> CubeVolumetricReader::parseInto(const std::file
       return std::unexpected("CubeVolumetricReader: missing MO header line.");
     }
 
+    constexpr size_t MAX_VOXELS = 256ULL * 1024ULL * 1024ULL;
+    if (axes[0].count > MAX_VOXELS || axes[1].count > MAX_VOXELS / axes[0].count ||
+        axes[2].count > MAX_VOXELS / (axes[0].count * axes[1].count)) {
+      return std::unexpected("CubeVolumetricReader: 3D grid dimensions exceed safety limit.");
+    }
     const size_t total = axes[0].count * axes[1].count * axes[2].count;
     auto vals_res = parseCubeValues(scanner, total);
     if (!vals_res) {

@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <charconv>
 #include <fstream>
 #include <sstream>
 #include <string>
@@ -105,8 +106,14 @@ using correlation::utils::splitWhitespace;
 
   if (isAllIntegers(tokens)) {
     for (size_t idx = 0U; idx < tokens.size(); ++idx) {
+      size_t parsed_count = 0U;
+      const auto [ptr, ec] =
+          std::from_chars(tokens[idx].data(), tokens[idx].data() + tokens[idx].size(), parsed_count);
+      if (ec != std::errc{} || ptr != tokens[idx].data() + tokens[idx].size()) {
+        return std::unexpected("VaspVolumetricReader: invalid atom count.");
+      }
       species.push_back("X" + std::to_string(idx + 1U));
-      counts.push_back(static_cast<size_t>(std::stoul(tokens[idx])));
+      counts.push_back(parsed_count);
     }
   } else {
     species = tokens;
@@ -115,7 +122,12 @@ using correlation::utils::splitWhitespace;
       return std::unexpected("VaspVolumetricReader: missing atom counts line.");
     }
     for (const auto &tok : splitWhitespace(counts_line)) {
-      counts.push_back(static_cast<size_t>(std::stoul(tok)));
+      size_t parsed_count = 0U;
+      const auto [ptr, ec] = std::from_chars(tok.data(), tok.data() + tok.size(), parsed_count);
+      if (ec != std::errc{} || ptr != tok.data() + tok.size()) {
+        return std::unexpected("VaspVolumetricReader: invalid atom count.");
+      }
+      counts.push_back(parsed_count);
     }
   }
 
@@ -177,14 +189,24 @@ std::expected<void, std::string> VaspVolumetricReader::parseInto(const std::file
   while (std::getline(ifs, line)) {
     const auto toks = splitWhitespace(line);
     if (toks.size() >= 3U && isAllIntegers({toks[0], toks[1], toks[2]})) {
-      grid_nx = static_cast<size_t>(std::stoul(toks[0]));
-      grid_ny = static_cast<size_t>(std::stoul(toks[1]));
-      grid_nz = static_cast<size_t>(std::stoul(toks[2]));
+      const auto parse_dim = [](const std::string &tok, size_t &out_dim) -> bool {
+        const auto [ptr, ec] = std::from_chars(tok.data(), tok.data() + tok.size(), out_dim);
+        return ec == std::errc{} && ptr == tok.data() + tok.size();
+      };
+      if (!parse_dim(toks[0], grid_nx) || !parse_dim(toks[1], grid_ny) ||
+          !parse_dim(toks[2], grid_nz)) {
+        return std::unexpected("VaspVolumetricReader: grid dimensions overflow size_t.");
+      }
       break;
     }
   }
+  constexpr size_t MAX_VOXELS = 256ULL * 1024ULL * 1024ULL;
   if (grid_nx == 0U || grid_ny == 0U || grid_nz == 0U) {
     return std::unexpected("VaspVolumetricReader: failed to read 3D grid dimensions.");
+  }
+  if (grid_nx > MAX_VOXELS || grid_ny > MAX_VOXELS / grid_nx ||
+      grid_nz > MAX_VOXELS / (grid_nx * grid_ny)) {
+    return std::unexpected("VaspVolumetricReader: 3D grid dimensions exceed safety limit.");
   }
 
   const size_t total = grid_nx * grid_ny * grid_nz;

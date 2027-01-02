@@ -186,8 +186,29 @@ std::array<double, 3> MutableCell::minImageVector(std::array<double, 3> pos_a,
   frac.x() -= std::round(frac.x());
   frac.y() -= std::round(frac.y());
   frac.z() -= std::round(frac.z());
-  const math::Vector3<double> cart = lattice_ * frac;
-  return {cart.x(), cart.y(), cart.z()};
+  math::Vector3<double> best = lattice_ * frac;
+  double best_sq = math::dot(best, best);
+  const auto &v_a = lattice_[0];
+  const auto &v_b = lattice_[1];
+  const auto &v_c = lattice_[2];
+  for (int sx = -1; sx <= 1; ++sx) {
+    for (int sy = -1; sy <= 1; ++sy) {
+      for (int sz = -1; sz <= 1; ++sz) {
+        if (sx == 0 && sy == 0 && sz == 0) {
+          continue;
+        }
+        const math::Vector3<double> cand = best + (static_cast<double>(sx) * v_a) +
+                                           (static_cast<double>(sy) * v_b) +
+                                           (static_cast<double>(sz) * v_c);
+        const double cand_sq = math::dot(cand, cand);
+        if (cand_sq < best_sq) {
+          best_sq = cand_sq;
+          best = cand;
+        }
+      }
+    }
+  }
+  return {best.x(), best.y(), best.z()};
 }
 
 double MutableCell::minImageDistanceSq(std::array<double, 3> pos_a,

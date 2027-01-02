@@ -283,9 +283,6 @@ if(CORRELATION_HAS_VULKAN)
         render3d/vulkan/VulkanPipelineManager.cpp
         render3d/vulkan/VulkanGeometryPipelines.cpp
         render3d/vulkan/VulkanMeshPipelines.cpp
-        render3d/vulkan/VulkanComputePipelineManager.cpp
-        render3d/vulkan/compute/VulkanComputeService.cpp
-        render3d/vulkan/compute/VulkanComputeDispatch.cpp
         render3d/vulkan/VulkanBufferManager.cpp
         render3d/vulkan/VulkanRenderEngine.cpp
     )

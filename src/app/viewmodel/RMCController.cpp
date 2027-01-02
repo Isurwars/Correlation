@@ -747,10 +747,10 @@ void RMCController::handleStart() {
       }
       if (!ui_update_pending_.exchange(true, std::memory_order_acq_rel)) {
         slint::invoke_from_event_loop([this, alive_token] {
-          ui_update_pending_.store(false, std::memory_order_release);
           if (!alive_token->load(std::memory_order_acquire)) {
             return;
           }
+          ui_update_pending_.store(false, std::memory_order_release);
           std::shared_ptr<const inverse::RMCSnapshot> latest;
           {
             const std::scoped_lock lock(state_mutex_);

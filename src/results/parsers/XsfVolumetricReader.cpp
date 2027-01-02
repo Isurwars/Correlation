@@ -117,6 +117,11 @@ parseDatagrid3DBlock(std::istream &input, std::string grid_name) {
     return std::unexpected("XsfVolumetricReader: malformed datagrid spanning vectors.");
   }
 
+  constexpr std::size_t MAX_VOXELS = 256ULL * 1024ULL * 1024ULL;
+  if (*dim_x > MAX_VOXELS || *dim_y > MAX_VOXELS / (*dim_x) ||
+      *dim_z > MAX_VOXELS / ((*dim_x) * (*dim_y))) {
+    return std::unexpected("XsfVolumetricReader: 3D grid dimensions exceed safety limit.");
+  }
   const std::size_t total = (*dim_x) * (*dim_y) * (*dim_z);
   std::vector<double> fortran_vals;
   fortran_vals.reserve(total);

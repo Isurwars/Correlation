@@ -219,6 +219,33 @@ struct SplitSpectra {
   std::map<std::string, std::vector<double>> trans_partials;
 };
 
+void scaleSplitSpectraByCombinedArea(const std::vector<double> &freqs_mev, SplitSpectra &split) {
+  std::vector<double> combined_total(split.vib_total.size(), 0.0);
+  for (size_t i = 0; i < split.vib_total.size(); ++i) {
+    combined_total[i] = split.vib_total[i] + split.trans_total[i];
+  }
+  const double total_area = computeTrapezoidalArea(freqs_mev, combined_total);
+  if (total_area <= 1e-12) {
+    return;
+  }
+  const double inv_area = 1.0 / total_area;
+  const auto scale_vec = [inv_area](std::vector<double> &vec) {
+    for (double &val : vec) {
+      val *= inv_area;
+    }
+  };
+  scale_vec(split.vib_total);
+  scale_vec(split.trans_total);
+  for (auto &[sym, vec] : split.vib_partials) {
+    (void)sym;
+    scale_vec(vec);
+  }
+  for (auto &[sym, vec] : split.trans_partials) {
+    (void)sym;
+    scale_vec(vec);
+  }
+}
+
 [[nodiscard]] SplitSpectra decomposeSpectra(const FullRawSpectra &raw,
                                             const correlation::analysis::Histogram &vacf_hist,
                                             const correlation::core::Cell *cell,
@@ -262,8 +289,8 @@ struct SplitSpectra {
     for (size_t i = 0; i < raw.freqs_thz.size(); ++i) {
       freqs_mev[i] = raw.freqs_thz[i] * static_cast<double>(correlation::math::THZ_TO_MEV);
     }
-    normalizeVdosSpectra(freqs_mev, split.vib_total, split.vib_partials);
-    normalizeVdosSpectra(freqs_mev, split.trans_total, split.trans_partials);
+    // Preserve 2PT partition sum rule: int g_vib dE = 1 - f, int g_trans dE = f.
+    scaleSplitSpectraByCombinedArea(freqs_mev, split);
   }
   return split;
 }

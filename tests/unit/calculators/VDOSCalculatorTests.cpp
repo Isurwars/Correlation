@@ -102,9 +102,12 @@ void verifyTwoPhaseSpectra(const correlation::calculators::VDOSDecomposition &de
   EXPECT_GT(g_trans[0], static_cast<real_t>(0.0));
   EXPECT_GE(g_trans[0], g_trans[1]);
 
-  // Both spectra are independently area-normalized to 1 over [0, ν_Nyquist]
-  EXPECT_NEAR(computeTrapezoidalArea(decomposed.vibrational.bins, g_vib), 1.0, 1e-3);
-  EXPECT_NEAR(computeTrapezoidalArea(decomposed.translational.bins, g_trans), 1.0, 1e-3);
+  // 2PT partition sum rule: vibrational + translational combined area integrates to 1
+  const double area_vib = computeTrapezoidalArea(decomposed.vibrational.bins, g_vib);
+  const double area_trans = computeTrapezoidalArea(decomposed.translational.bins, g_trans);
+  EXPECT_GT(area_vib, 0.0);
+  EXPECT_GT(area_trans, 0.0);
+  EXPECT_NEAR(area_vib + area_trans, 1.0, 1e-3);
 }
 
 void verifyAuxiliaryBinUnits(const Histogram &norm_1x, const Histogram &norm_3x, size_t idx) {
@@ -624,10 +627,15 @@ TEST(VDOSCalculatorTests, MultiElementTwoPhaseTranslationalAreaFollowsMassWeight
                                                 decomposed.translational.partials.at("Bi"));
   const double area_li = computeTrapezoidalArea(decomposed.translational.bins,
                                                 decomposed.translational.partials.at("Li"));
+  const double area_trans_total = area_bi + area_li;
+  const double area_vib_total = computeTrapezoidalArea(decomposed.vibrational.bins,
+                                                       decomposed.vibrational.partials.at("Total"));
+  // 2PT sum rule: vib + trans == 1.0, and translational species fractions follow atomic mass weights
+  ASSERT_GT(area_trans_total, 0.0);
+  EXPECT_NEAR(area_vib_total + area_trans_total, 1.0, 1e-2);
   // m_Bi ≈ 208.98, m_Li ≈ 6.94 -> w_Bi ≈ 0.9679, w_Li ≈ 0.0321
-  EXPECT_NEAR(area_bi, 208.98 / (208.98 + 6.94), 0.015);
-  EXPECT_NEAR(area_li, 6.94 / (208.98 + 6.94), 0.015);
-  EXPECT_NEAR(area_bi + area_li, 1.0, 1e-2);
+  EXPECT_NEAR(area_bi / area_trans_total, 208.98 / (208.98 + 6.94), 0.015);
+  EXPECT_NEAR(area_li / area_trans_total, 6.94 / (208.98 + 6.94), 0.015);
 }
 
 } // namespace

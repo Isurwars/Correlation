@@ -53,21 +53,22 @@ static std::unique_ptr<Trajectory> readFromBuffer(const std::string &data,
 }
 
 // ---------------------------------------------------------------------------
-// Helper: extract histogram bins as a JS Float64Array.
+// Helper: extract histogram bins as an owned JS Float64Array copy (safe across WASM memory growth).
 // ---------------------------------------------------------------------------
 static val getBinsJS(const Histogram &h) {
-  return val(typed_memory_view(h.bins.size(), h.bins.data()));
+  return val::global("Float64Array").new_(val(typed_memory_view(h.bins.size(), h.bins.data())));
 }
 
 // ---------------------------------------------------------------------------
-// Helper: extract a partial as a JS Float64Array.
+// Helper: extract a partial as an owned JS Float64Array copy.
 // ---------------------------------------------------------------------------
 static val getPartialJS(const Histogram &h, const std::string &key) {
   auto it = h.partials.find(key);
   if (it == h.partials.end()) {
     return val::null();
   }
-  return val(typed_memory_view(it->second.size(), it->second.data()));
+  return val::global("Float64Array")
+      .new_(val(typed_memory_view(it->second.size(), it->second.data())));
 }
 
 // ---------------------------------------------------------------------------

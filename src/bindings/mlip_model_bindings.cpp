@@ -59,6 +59,9 @@ vector3ListToNumpy(std::span<const correlation::math::Vector3<real_t>> vecs) {
 
 void numpyToVector3List(const py::array_t<real_t> &arr,
                         std::vector<correlation::math::Vector3<real_t>> &out) {
+  if (arr.ndim() != 2 || arr.shape(1) != 3) {
+    throw std::invalid_argument("Expected a 2D NumPy array of shape (N, 3).");
+  }
   const auto buf = arr.unchecked<2>();
   const auto count = static_cast<size_t>(buf.shape(0));
   out.resize(count);
@@ -111,6 +114,9 @@ void setLdosNumpy(MLIPOutput &out, const py::array_t<real_t> &arr) {
 }
 
 void setStressNumpy(MLIPOutput &out, const py::array_t<real_t> &arr) {
+  if (arr.ndim() != 2 || arr.shape(0) != 3 || arr.shape(1) != 3) {
+    throw std::invalid_argument("Expected a 2D NumPy stress tensor of shape (3, 3).");
+  }
   const auto buf = arr.unchecked<2>();
   for (size_t row = 0; row < 3; ++row) {
     for (size_t col = 0; col < 3; ++col) {
@@ -207,6 +213,10 @@ void bindSpinChargeCalculators(const py::module_ &mod) {
           "calculate",
           [](const correlation::core::Cell &cell, const py::array_t<real_t> &magmoms_arr,
              real_t r_max, real_t r_bin_width) {
+            if (magmoms_arr.ndim() != 2 || magmoms_arr.shape(1) != 3) {
+              throw std::invalid_argument(
+                  "SpinCorrelationCalculator.calculate: magmoms must have shape (N, 3).");
+            }
             const auto buf = magmoms_arr.unchecked<2>();
             const auto count = static_cast<size_t>(buf.shape(0));
             std::vector<correlation::math::Vector3<real_t>> vecs(count);

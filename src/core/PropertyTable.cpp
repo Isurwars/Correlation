@@ -363,7 +363,7 @@ const PropertyColumn &PropertyTable::at(std::string_view name) const {
   throw std::out_of_range("PropertyTable column not found: " + std::string(name));
 }
 
-bool PropertyTable::remove(std::string_view name) noexcept {
+bool PropertyTable::remove(std::string_view name) {
   const auto iter = name_index_.find(name);
   if (iter == name_index_.end()) {
     return false;

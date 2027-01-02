@@ -107,6 +107,9 @@ private:
                    lattice_vectors.at(0).at(2) *
                        (lattice_vectors.at(1).at(0) * lattice_vectors.at(2).at(1) -
                         lattice_vectors.at(1).at(1) * lattice_vectors.at(2).at(0)));
+      if (!std::isfinite(current_volume) || current_volume <= static_cast<real_t>(1e-12)) {
+        throw std::runtime_error("POSCAR: degenerate zero-volume lattice for negative scaling factor.");
+      }
       real_t const scale = std::cbrt(target_volume / current_volume);
       for (auto &row : lattice_vectors) {
         for (real_t &val : row) {

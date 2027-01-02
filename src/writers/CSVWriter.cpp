@@ -152,12 +152,21 @@ void writeHeader(std::ostream &file, const correlation::analysis::Histogram &his
 void writeDataRows(std::ostream &file, const std::vector<correlation::real_t> &bins,
                    const std::vector<ColumnDef> &cols) {
   const size_t num_rows = bins.size();
+  for (const auto &col : cols) {
+    if (col.data == nullptr || col.data->size() != num_rows) {
+      throw std::runtime_error("CSVWriter: column length mismatch against histogram bin count.");
+    }
+  }
   for (size_t i = 0; i < num_rows; ++i) {
     file << std::fixed << std::setprecision(5) << bins[i];
     for (const auto &col : cols) {
       file << "," << (*col.data)[i];
     }
     file << '\n';
+  }
+  file.flush();
+  if (!file) {
+    throw std::runtime_error("CSVWriter: stream write error while writing CSV rows.");
   }
 }
 

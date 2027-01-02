@@ -66,6 +66,14 @@ std::expected<void, std::string> ZipArchiveWriter::open(const std::filesystem::p
   return {};
 }
 
+[[nodiscard]] bool isSafeZipEntryName(std::string_view entry_name) noexcept {
+  if (entry_name.empty() || entry_name.front() == '/' || entry_name.front() == '\\' ||
+      entry_name.contains('\0') || entry_name.contains('\\') || entry_name.contains("..")) {
+    return false;
+  }
+  return true;
+}
+
 std::expected<void, std::string>
 ZipArchiveWriter::addFileFromMemory(std::string_view entry_name, std::span<const std::byte> data) {
   if (!impl_ || !impl_->is_open) {
@@ -73,6 +81,9 @@ ZipArchiveWriter::addFileFromMemory(std::string_view entry_name, std::span<const
   }
   if (impl_->is_finalized) {
     return std::unexpected("Zip archive is already finalized");
+  }
+  if (!isSafeZipEntryName(entry_name)) {
+    return std::unexpected(std::format("Unsafe zip entry name rejected: '{}'", entry_name));
   }
 
   const std::string name(entry_name);
@@ -101,6 +112,9 @@ ZipArchiveWriter::addFileFromDisk(std::string_view entry_name,
   }
   if (impl_->is_finalized) {
     return std::unexpected("Zip archive is already finalized");
+  }
+  if (!isSafeZipEntryName(entry_name)) {
+    return std::unexpected(std::format("Unsafe zip entry name rejected: '{}'", entry_name));
   }
   if (!std::filesystem::exists(source_path)) {
     return std::unexpected(std::format("Source file does not exist: {}", source_path.string()));

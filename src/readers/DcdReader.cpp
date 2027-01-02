@@ -25,9 +25,22 @@ namespace {
 
 const bool DCD_REGISTERED = ReaderFactory::registerTypeSafe<DcdReader>("DcdReader");
 
-[[nodiscard]] bool readFortranRecord(std::ifstream &input, std::vector<char> &payload) {
+constexpr std::size_t MAX_DCD_RECORD_BYTES = 256ULL * 1024ULL * 1024ULL;
+constexpr std::uint32_t MAX_DCD_ATOMS = 10'000'000U;
+
+[[nodiscard]] bool readFortranRecord(std::ifstream &input, std::vector<char> &payload,
+                                     std::uint64_t file_size) {
   std::uint32_t rec_len = 0U;
   if (!input.read(reinterpret_cast<char *>(&rec_len), sizeof(rec_len))) {
+    return false;
+  }
+  const auto cur_pos = input.tellg();
+  if (cur_pos < 0 || static_cast<std::uint64_t>(cur_pos) > file_size) {
+    return false;
+  }
+  const std::uint64_t remaining = file_size - static_cast<std::uint64_t>(cur_pos);
+  if (static_cast<std::size_t>(rec_len) > MAX_DCD_RECORD_BYTES ||
+      static_cast<std::uint64_t>(rec_len) + sizeof(std::uint32_t) > remaining) {
     return false;
   }
   payload.resize(rec_len);
@@ -80,27 +93,28 @@ template <typename T> [[nodiscard]] T readLe(const char *ptr) noexcept {
   return cell;
 }
 
-[[nodiscard]] bool readNextDcdFrame(std::ifstream &input, bool has_extra_block,
-                                    std::size_t coord_bytes, std::vector<char> &rec,
-                                    std::vector<float> &coord_x, std::vector<float> &coord_y,
-                                    std::vector<float> &coord_z, std::array<double, 6> &unit_cell) {
+[[nodiscard]] bool readNextDcdFrame(std::ifstream &input, std::uint64_t file_size,
+                                    bool has_extra_block, std::size_t coord_bytes,
+                                    std::vector<char> &rec, std::vector<float> &coord_x,
+                                    std::vector<float> &coord_y, std::vector<float> &coord_z,
+                                    std::array<double, 6> &unit_cell) {
   if (has_extra_block) {
-    if (!readFortranRecord(input, rec) || rec.size() < 48U) {
+    if (!readFortranRecord(input, rec, file_size) || rec.size() < 48U) {
       return false;
     }
     for (std::size_t k_idx = 0U; k_idx < 6U; ++k_idx) {
       unit_cell.at(k_idx) = readLe<double>(rec.data() + (k_idx * sizeof(double)));
     }
   }
-  if (!readFortranRecord(input, rec) || rec.size() != coord_bytes) {
+  if (!readFortranRecord(input, rec, file_size) || rec.size() != coord_bytes) {
     return false;
   }
   std::memcpy(coord_x.data(), rec.data(), coord_bytes);
-  if (!readFortranRecord(input, rec) || rec.size() != coord_bytes) {
+  if (!readFortranRecord(input, rec, file_size) || rec.size() != coord_bytes) {
     return false;
   }
   std::memcpy(coord_y.data(), rec.data(), coord_bytes);
-  if (!readFortranRecord(input, rec) || rec.size() != coord_bytes) {
+  if (!readFortranRecord(input, rec, file_size) || rec.size() != coord_bytes) {
     return false;
   }
   std::memcpy(coord_z.data(), rec.data(), coord_bytes);
@@ -111,13 +125,19 @@ template <typename T> [[nodiscard]] T readLe(const char *ptr) noexcept {
 
 core::Trajectory DcdReader::readTrajectory(const std::string &filename,
                                            ProgressCallback progress_callback) {
-  std::ifstream input(filename, std::ios::binary);
+  std::ifstream input(filename, std::ios::binary | std::ios::ate);
   if (!input) {
     throw std::runtime_error("Failed to open DCD trajectory file: " + filename);
   }
+  const auto end_pos = input.tellg();
+  if (end_pos < 0) {
+    throw std::runtime_error("Failed to determine DCD file size: " + filename);
+  }
+  const auto file_size = static_cast<std::uint64_t>(end_pos);
+  input.seekg(0, std::ios::beg);
 
   std::vector<char> rec;
-  if (!readFortranRecord(input, rec) || rec.size() < 84U ||
+  if (!readFortranRecord(input, rec, file_size) || rec.size() < 84U ||
       std::memcmp(rec.data(), "CORD", 4U) != 0) {
     throw std::runtime_error("Invalid DCD header (missing CORD magic): " + filename);
   }
@@ -125,13 +145,17 @@ core::Trajectory DcdReader::readTrajectory(const std::string &filename,
   const auto n_frames_hdr = readLe<std::uint32_t>(rec.data() + 4U);
   const auto has_extra_block = readLe<std::uint32_t>(rec.data() + 44U) != 0U;
 
-  if (!readFortranRecord(input, rec)) {
+  if (!readFortranRecord(input, rec, file_size)) {
     throw std::runtime_error("Truncated DCD title record: " + filename);
   }
-  if (!readFortranRecord(input, rec) || rec.size() < 4U) {
+  if (!readFortranRecord(input, rec, file_size) || rec.size() < 4U) {
     throw std::runtime_error("Truncated DCD natoms record: " + filename);
   }
   const auto n_atoms = readLe<std::uint32_t>(rec.data());
+  if (n_atoms > MAX_DCD_ATOMS ||
+      static_cast<std::uint64_t>(n_atoms) * sizeof(float) > MAX_DCD_RECORD_BYTES) {
+    throw std::runtime_error("DCD atom count exceeds safety limit: " + filename);
+  }
   const std::size_t coord_bytes = static_cast<std::size_t>(n_atoms) * sizeof(float);
 
   core::Trajectory traj;
@@ -142,8 +166,8 @@ core::Trajectory DcdReader::readTrajectory(const std::string &filename,
   std::size_t frame_idx = 0U;
   while (input.peek() != std::char_traits<char>::eof()) {
     std::array<double, 6> unit_cell{10.0, 90.0, 10.0, 90.0, 90.0, 10.0};
-    if (!readNextDcdFrame(input, has_extra_block, coord_bytes, rec, coord_x, coord_y, coord_z,
-                          unit_cell)) {
+    if (!readNextDcdFrame(input, file_size, has_extra_block, coord_bytes, rec, coord_x, coord_y,
+                          coord_z, unit_cell)) {
       break;
     }
     traj.addFrame(buildCellFromDcdFrame(coord_x, coord_y, coord_z, unit_cell, has_extra_block));

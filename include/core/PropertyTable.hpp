@@ -335,7 +335,7 @@ public:
    * @param[in] name Column name to remove.
    * @return True if the column existed and was removed.
    */
-  bool remove(std::string_view name) noexcept;
+  bool remove(std::string_view name);
 
   /**
    * @brief Removes all columns from the table.

@@ -65,6 +65,33 @@ void writePbsHeader(std::ostringstream &oss, std::size_t count, const HpcJobSpec
   }
 }
 
+void writeSgeHeader(std::ostringstream &oss, std::size_t n_tasks, const HpcJobSpec &spec) {
+  oss << "#$ -N " << spec.job_name << "\n#$ -cwd\n#$ -l h_rt=" << spec.walltime << "\n";
+  if (spec.use_job_array && n_tasks > 1U) {
+    oss << "#$ -t 1-" << n_tasks << "\n";
+  }
+}
+
+void writeSchedulerHeader(std::ostringstream &oss, std::size_t n_tasks, const HpcJobSpec &spec) {
+  if (spec.scheduler == HpcScheduler::Slurm) {
+    writeSlurmHeader(oss, n_tasks, spec);
+  } else if (spec.scheduler == HpcScheduler::PBS) {
+    writePbsHeader(oss, n_tasks, spec);
+  } else {
+    writeSgeHeader(oss, n_tasks, spec);
+  }
+}
+
+void writeTaskIdxAssignment(std::ostringstream &oss, HpcScheduler scheduler) {
+  if (scheduler == HpcScheduler::SGE) {
+    oss << "TASK_IDX=$(( ${SGE_TASK_ID:-1} - 1 ))\n";
+    return;
+  }
+  const char *idx_var =
+      (scheduler == HpcScheduler::Slurm) ? "SLURM_ARRAY_TASK_ID" : "PBS_ARRAY_INDEX";
+  oss << "TASK_IDX=\"${" << idx_var << ":-0}\"\n";
+}
+
 } // namespace
 
 std::expected<std::string, std::string>
@@ -91,11 +118,7 @@ HpcJobBatcher::generateScript(const std::vector<std::string> &subdirs, const Hpc
   std::ostringstream oss;
   oss.imbue(std::locale::classic());
   oss << "#!/usr/bin/env bash\n";
-  if (spec.scheduler == HpcScheduler::Slurm) {
-    writeSlurmHeader(oss, subdirs.size(), spec);
-  } else {
-    writePbsHeader(oss, subdirs.size(), spec);
-  }
+  writeSchedulerHeader(oss, subdirs.size(), spec);
   oss << "\nset -euo pipefail\n";
   if (spec.scheduler == HpcScheduler::PBS) {
     oss << "cd \"${PBS_O_WORKDIR:-.}\"\n";
@@ -110,9 +133,7 @@ HpcJobBatcher::generateScript(const std::vector<std::string> &subdirs, const Hpc
   oss << ")\n\n";
 
   if (spec.use_job_array && subdirs.size() > 1U) {
-    const char *idx_var =
-        (spec.scheduler == HpcScheduler::Slurm) ? "SLURM_ARRAY_TASK_ID" : "PBS_ARRAY_INDEX";
-    oss << "TASK_IDX=\"${" << idx_var << ":-0}\"\n";
+    writeTaskIdxAssignment(oss, spec.scheduler);
     oss << "TARGET_DIR=\"${DIRS[$TASK_IDX]}\"\n";
     oss << "echo \"[Correlation] Running task ${TASK_IDX} in ${TARGET_DIR}\"\n";
     oss << "(cd \"${TARGET_DIR}\" && " << spec.run_command << ")\n";

@@ -8,7 +8,9 @@
 
 #include "calculators/phonon/PhononThermodynamics.hpp"
 
+#include <algorithm>
 #include <cmath>
+#include <numbers>
 #include <numeric>
 
 namespace correlation::calculators::phonon {
@@ -16,29 +18,31 @@ namespace correlation::calculators::phonon {
 namespace {
 
 // CODATA 2018 exact constants
-constexpr double kCm1ToEv = 1.2398419843320026e-4;
-constexpr double kBoltzmannEvPerK = 8.617333262145179e-5;
-constexpr double kEvPerKToJPerMolK = 96485.332123310018;
+constexpr double K_CM1_TO_EV = 1.2398419843320026e-4;
+constexpr double K_BOLTZMANN_EV_PER_K = 8.617333262145179e-5;
+constexpr double K_EV_PER_K_TO_J_PER_MOL_K = 96485.332123310018;
 
-void accumulateModeAtTemp(double hw_ev, double weight, double temp_k, ThermoPoint &pt) noexcept {
-  pt.free_energy_ev += 0.5 * weight * hw_ev;
+void accumulateModeAtTemp(double hw_ev, double weight, double temp_k, ThermoPoint &point) noexcept {
+  point.free_energy_ev += 0.5 * weight * hw_ev;
   if (temp_k <= 1e-9) {
     return;
   }
 
-  const double x = hw_ev / (kBoltzmannEvPerK * temp_k);
-  if (x > 700.0) {
+  const double ratio = hw_ev / (K_BOLTZMANN_EV_PER_K * temp_k);
+  if (ratio > 700.0) {
     // Exponentially negligible thermal excitation at ultra-low T.
     return;
   }
-  const double exp_neg_x = std::exp(-x);
-  const double one_minus_e = 1.0 - exp_neg_x;
-  const double log_term = std::log1p(-exp_neg_x);
+  const double exp_neg_x = std::exp(-ratio);
+  const double one_minus_e = -std::expm1(-ratio);
+  const double log_term =
+      (ratio < std::numbers::ln2) ? std::log(one_minus_e) : std::log1p(-exp_neg_x);
 
-  pt.free_energy_ev += weight * kBoltzmannEvPerK * temp_k * log_term;
-  pt.entropy_ev_per_k += weight * kBoltzmannEvPerK * ((x * exp_neg_x / one_minus_e) - log_term);
-  pt.heat_capacity_ev_per_k +=
-      weight * kBoltzmannEvPerK * (x * x * exp_neg_x / (one_minus_e * one_minus_e));
+  point.free_energy_ev += weight * K_BOLTZMANN_EV_PER_K * temp_k * log_term;
+  point.entropy_ev_per_k +=
+      weight * K_BOLTZMANN_EV_PER_K * ((ratio * exp_neg_x / one_minus_e) - log_term);
+  point.heat_capacity_ev_per_k +=
+      weight * K_BOLTZMANN_EV_PER_K * (ratio * ratio * exp_neg_x / (one_minus_e * one_minus_e));
 }
 
 } // namespace
@@ -60,38 +64,39 @@ PhononThermodynamics::calculate(const results::PhononData &phonons,
     const double wsum =
         std::accumulate(phonons.qpoint_weights.begin(), phonons.qpoint_weights.end(), 0.0);
     if (wsum > 0.0) {
-      for (size_t q = 0; q < n_q; ++q) {
-        weights[q] = phonons.qpoint_weights[q] / wsum;
+      for (size_t q_idx = 0; q_idx < n_q; ++q_idx) {
+        weights[q_idx] = phonons.qpoint_weights[q_idx] / wsum;
       }
     }
   }
 
   PhononThermoResult result;
   result.points.resize(temperatures_k.size());
-  for (size_t t = 0; t < temperatures_k.size(); ++t) {
-    if (temperatures_k[t] < 0.0) {
+  for (size_t t_idx = 0; t_idx < temperatures_k.size(); ++t_idx) {
+    if (temperatures_k[t_idx] < 0.0) {
       return std::unexpected("PhononThermodynamics: temperature must be >= 0 K.");
     }
-    result.points[t].temperature_k = temperatures_k[t];
+    result.points[t_idx].temperature_k = temperatures_k[t_idx];
   }
 
-  for (size_t q = 0; q < n_q; ++q) {
-    const double wq = weights[q];
-    for (const auto &mode : phonons.modes_by_qpoint[q]) {
-      if (mode.frequency_cm1 <= freq_cutoff_cm1) {
+  const double effective_cutoff = std::max(0.0, freq_cutoff_cm1);
+  for (size_t q_idx = 0; q_idx < n_q; ++q_idx) {
+    const double q_weight = weights[q_idx];
+    for (const auto &mode : phonons.modes_by_qpoint[q_idx]) {
+      if (!std::isfinite(mode.frequency_cm1) || mode.frequency_cm1 <= effective_cutoff) {
         ++result.skipped_modes;
         continue;
       }
-      const double hw_ev = mode.frequency_cm1 * kCm1ToEv;
-      result.zero_point_energy_ev += 0.5 * wq * hw_ev;
-      for (auto &pt : result.points) {
-        accumulateModeAtTemp(hw_ev, wq, pt.temperature_k, pt);
+      const double hw_ev = mode.frequency_cm1 * K_CM1_TO_EV;
+      result.zero_point_energy_ev += 0.5 * q_weight * hw_ev;
+      for (auto &point : result.points) {
+        accumulateModeAtTemp(hw_ev, q_weight, point.temperature_k, point);
       }
     }
   }
 
-  for (auto &pt : result.points) {
-    pt.heat_capacity_j_per_mol_k = pt.heat_capacity_ev_per_k * kEvPerKToJPerMolK;
+  for (auto &point : result.points) {
+    point.heat_capacity_j_per_mol_k = point.heat_capacity_ev_per_k * K_EV_PER_K_TO_J_PER_MOL_K;
   }
 
   return result;

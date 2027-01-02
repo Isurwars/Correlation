@@ -143,9 +143,10 @@ void bindFrozenPhonon(const py::module_ &mod) {
       mod, "FrozenPhononCalculator",
       "Finite-displacement harmonic frozen-phonon calculator (DOS, dispersion, thermodynamics).")
       .def(py::init<>())
-      .def(py::init<const MLIPInterface *>(), py::arg("model") = nullptr)
-      .def("set_model", &FrozenPhononCalculator::setModel, py::arg("model"))
-      .def("get_model", &FrozenPhononCalculator::getModel)
+      .def(py::init<const MLIPInterface *>(), py::arg("model") = nullptr, py::keep_alive<1, 2>())
+      .def("set_model", &FrozenPhononCalculator::setModel, py::arg("model"), py::keep_alive<1, 2>())
+      .def("get_model", &FrozenPhononCalculator::getModel,
+           py::return_value_policy::reference_internal)
       .def_static("build_supercell", &FrozenPhononCalculator::buildSupercell, py::arg("prim"),
                   py::arg("dims"))
       .def_static(

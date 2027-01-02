@@ -116,6 +116,24 @@ std::expected<VibrationalSpectrumResult, std::string> InfraredRamanCalculator::c
     return std::unexpected("InfraredRamanCalculator: PhononData contains no Gamma-point modes.");
   }
   const auto born = prepareBornCharges(dielectric.born_charges, options.enforce_acoustic_sum_rule);
+  if (!born.empty()) {
+    if (atomic_masses_da.size() != born.size()) {
+      return std::unexpected(
+          "InfraredRamanCalculator: atomic_masses_da size must match Born charge tensor count.");
+    }
+    for (const double mass : atomic_masses_da) {
+      if (!std::isfinite(mass) || mass <= 0.0) {
+        return std::unexpected(
+            "InfraredRamanCalculator: all atomic masses must be finite and > 0.");
+      }
+    }
+    for (const auto &mode : gamma_modes) {
+      if (!mode.eigenvectors.empty() && mode.eigenvectors.size() != born.size()) {
+        return std::unexpected(
+            "InfraredRamanCalculator: phonon eigenvector size must match Born charge tensor count.");
+      }
+    }
+  }
 
   VibrationalSpectrumResult out{};
   out.frequencies_cm1.resize(options.num_points);

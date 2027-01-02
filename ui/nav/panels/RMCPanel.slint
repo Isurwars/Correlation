@@ -267,9 +267,6 @@ export component RMCPanel inherits Rectangle {
                         check_state_bool: root.use_smoothed_targets;
                         checked_state_changed(checked) => {
                             root.use_smoothed_targets = checked;
-                            if (root.analysis_done && root.status.has_targets) {
-                                root.use_active_analysis();
-                            }
                         }
                     }
 

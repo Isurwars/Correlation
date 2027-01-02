@@ -10,6 +10,7 @@
 #include "core/kspace/KPathGenerator.hpp"
 #include "decks/DftPreflightValidator.hpp"
 #include "decks/PpMetadataRegistry.hpp"
+#include "physics/AtomicNumbers.hpp"
 #include "physics/PhysicalData.hpp"
 
 #include <algorithm>
@@ -232,15 +233,29 @@ void writeKpointsCard(std::ostream &out, const core::Cell &cell, const DftTaskSp
   if (force_band_path) {
     const auto kpath = core::kspace::KPathGenerator::generate(cell, 20);
     if (kpath.has_value() && !kpath->segments.empty()) {
-      out << "\nK_POINTS {crystal_b}\n";
-      out << std::format("  {}\n", kpath->segments.size() + 1);
-      for (const auto &seg : kpath->segments) {
-        out << std::format("  {:10.6f} {:10.6f} {:10.6f} 20 ! {}\n", seg.start.coords[0],
-                           seg.start.coords[1], seg.start.coords[2], seg.start.label);
+      struct QeKpt {
+        std::array<double, 3> coords;
+        int weight;
+        std::string label;
+      };
+      std::vector<QeKpt> kpts;
+      for (std::size_t idx = 0U; idx < kpath->segments.size(); ++idx) {
+        const auto &seg = kpath->segments[idx];
+        kpts.push_back(QeKpt{.coords = seg.start.coords, .weight = 20, .label = seg.start.label});
+        const bool is_last = (idx + 1U == kpath->segments.size());
+        const bool is_discontinuous =
+            !is_last && (seg.end.label != kpath->segments[idx + 1U].start.label);
+        if (is_last || is_discontinuous) {
+          kpts.push_back(
+              QeKpt{.coords = seg.end.coords, .weight = is_last ? 1 : 0, .label = seg.end.label});
+        }
       }
-      const auto &last = kpath->segments.back().end;
-      out << std::format("  {:10.6f} {:10.6f} {:10.6f}  1 ! {}\n", last.coords[0], last.coords[1],
-                         last.coords[2], last.label);
+      out << "\nK_POINTS {crystal_b}\n";
+      out << std::format("  {}\n", kpts.size());
+      for (const auto &kpt : kpts) {
+        out << std::format("  {:10.6f} {:10.6f} {:10.6f} {:2d} ! {}\n", kpt.coords[0],
+                           kpt.coords[1], kpt.coords[2], kpt.weight, kpt.label);
+      }
       return;
     }
   }
@@ -266,6 +281,32 @@ void writeKpointsCard(std::ostream &out, const core::Cell &cell, const DftTaskSp
   }
 }
 
+[[nodiscard]] int inferPrincipalQuantumNumber(std::string_view species, int angular_l) noexcept {
+  const int z_num = physics::atomicNumberFromSymbol(species);
+  if (angular_l == 1) {
+    if (z_num <= 10) {
+      return 2;
+    }
+    if (z_num <= 18) {
+      return 3;
+    }
+    if (z_num <= 36) {
+      return 4;
+    }
+    return (z_num <= 54) ? 5 : 6;
+  }
+  if (angular_l == 2) {
+    if (z_num <= 36) {
+      return 3;
+    }
+    return (z_num <= 54) ? 4 : 5;
+  }
+  if (angular_l == 3) {
+    return (z_num <= 86) ? 4 : 5;
+  }
+  return 1;
+}
+
 void writeHubbardCard(std::ostream &out, const DftTaskSpec &spec) {
   if (spec.hubbard_u.empty()) {
     return;
@@ -273,7 +314,9 @@ void writeHubbardCard(std::ostream &out, const DftTaskSpec &spec) {
   out << "\nHUBBARD {ortho-atomic}\n";
   for (const auto &hub : spec.hubbard_u) {
     const char shell = angularShellLabel(hub.angular_momentum_l);
-    out << std::format("  U {}-3{} {:.3f}\n", hub.species, shell, hub.u_ev);
+    const int n_qn = inferPrincipalQuantumNumber(hub.species, hub.angular_momentum_l);
+    const double u_eff = std::max(0.0, hub.u_ev - hub.j_ev);
+    out << std::format("  U {}-{}{} {:.3f}\n", hub.species, n_qn, shell, u_eff);
   }
 }
 

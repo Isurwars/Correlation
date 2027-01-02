@@ -38,7 +38,10 @@ namespace {
 }
 
 [[nodiscard]] bool isSafeItemName(std::string_view name) noexcept {
-  if (name.empty()) {
+  if (name.empty() || name == "." || name == ".." || name.contains("..")) {
+    return false;
+  }
+  if (name.front() == '.' || name.back() == '.') {
     return false;
   }
   return std::ranges::all_of(name, [](unsigned char chr) {
@@ -263,14 +266,29 @@ WorkspaceManager::create(const std::filesystem::path &root_dir, std::string proj
 
 std::expected<WorkspaceManifest, std::string>
 WorkspaceManager::open(const std::filesystem::path &root_dir) {
+  constexpr std::uintmax_t MAX_MANIFEST_BYTES = 4ULL * 1024ULL * 1024ULL;
   const auto manifest_path = root_dir / MANIFEST_FILENAME;
-  std::ifstream input(manifest_path);
+  std::error_code err_code;
+  const auto sym_status = std::filesystem::symlink_status(manifest_path, err_code);
+  if (err_code || std::filesystem::is_symlink(sym_status) ||
+      !std::filesystem::is_regular_file(sym_status)) {
+    return std::unexpected("WorkspaceManager::open: manifest must be a regular non-symlink file: " +
+                           manifest_path.string());
+  }
+  const auto file_bytes = std::filesystem::file_size(manifest_path, err_code);
+  if (err_code || file_bytes > MAX_MANIFEST_BYTES) {
+    return std::unexpected("WorkspaceManager::open: manifest size exceeds 4 MiB safety limit: " +
+                           manifest_path.string());
+  }
+  std::ifstream input(manifest_path, std::ios::binary);
   if (!input.is_open()) {
     return std::unexpected("WorkspaceManager::open: failed to open " + manifest_path.string());
   }
-  std::ostringstream buf;
-  buf << input.rdbuf();
-  return parseManifestJson(buf.str());
+  std::string content(static_cast<std::size_t>(file_bytes), '\0');
+  if (file_bytes > 0U && !input.read(content.data(), static_cast<std::streamsize>(file_bytes))) {
+    return std::unexpected("WorkspaceManager::open: failed reading " + manifest_path.string());
+  }
+  return parseManifestJson(content);
 }
 
 std::expected<void, std::string>

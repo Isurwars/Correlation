@@ -367,7 +367,7 @@ void bindCell(const py::module_ &mod) {
           [](Cell &cell, const std::string &symbol, const std::array<real_t, 3> &pos) -> Atom & {
             return cell.addAtom(symbol, correlation::math::Vector3<real_t>(pos));
           },
-          py::arg("symbol"), py::arg("position"), py::return_value_policy::reference,
+          py::arg("symbol"), py::arg("position"), py::return_value_policy::reference_internal,
           "Add an atom with given symbol and Cartesian position to the cell.")
       .def("get_volume", &Cell::volume, "Get unit cell volume in cubic Angstroms.")
       .def_property_readonly("volume", &Cell::volume, "Unit cell volume in cubic Angstroms.")

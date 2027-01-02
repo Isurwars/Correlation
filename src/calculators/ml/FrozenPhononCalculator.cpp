@@ -900,6 +900,18 @@ captureDisplacements(const SupercellMapping &mapping, const correlation::mlip::M
     }
   }
 
+  // Explicitly enforce Hermiticity D(q) = 0.5 * (D(q) + D(q)^dagger) so non-conservative MLIP
+  // direct-force heads cannot produce triangle-dependent eigenvalues.
+  for (size_t row = 0; row < dim; ++row) {
+    dyn_c[(row * dim) + row] = std::complex<double>(dyn_c[(row * dim) + row].real(), 0.0);
+    for (size_t col = row + 1; col < dim; ++col) {
+      const std::complex<double> avg =
+          0.5 * (dyn_c[(row * dim) + col] + std::conj(dyn_c[(col * dim) + row]));
+      dyn_c[(row * dim) + col] = avg;
+      dyn_c[(col * dim) + row] = std::conj(avg);
+    }
+  }
+
   const auto eig = correlation::math::solveComplexHermitian(dyn_c, dim, compute_vectors);
   PhononModeSet result;
   result.q_fractional = q_frac;

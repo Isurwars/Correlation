@@ -335,7 +335,6 @@ private:
 
   PlotViewportNavigator viewport_navigator_;
   PlotMarkerManager marker_manager_;
-  PlotRenderPipeline pipeline_;
   PlotExportManager export_manager_;
 
   std::vector<std::string> available_plot_keys_;
@@ -368,6 +367,8 @@ private:
   std::vector<TaggedPeakData> tagged_peaks_;
   int next_peak_id_{1};
   const TrajectoryLoader *trajectory_loader_{nullptr};
+  // Declared last so background worker stops before any referenced state is destroyed.
+  PlotRenderPipeline pipeline_;
 
   /**
    * @brief Synchronizes active zoom viewport limits to metric plot settings and UI.

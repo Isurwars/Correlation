@@ -161,8 +161,14 @@ std::expected<void, std::string> CastepDensityReader::parseInto(const std::files
     if (clean == "END header") {
       in_header = false;
       header_done = true;
+      constexpr size_t MAX_VOXELS = 256ULL * 1024ULL * 1024ULL;
       if (hdr.dims[0] == 0 || hdr.dims[1] == 0 || hdr.dims[2] == 0) {
         return std::unexpected("CastepDensityReader: missing FFT grid dimensions in " +
+                               path.string());
+      }
+      if (hdr.dims[0] > MAX_VOXELS || hdr.dims[1] > MAX_VOXELS / hdr.dims[0] ||
+          hdr.dims[2] > MAX_VOXELS / (hdr.dims[0] * hdr.dims[1])) {
+        return std::unexpected("CastepDensityReader: FFT grid dimensions exceed safety limit in " +
                                path.string());
       }
       primary.assign(hdr.dims[0] * hdr.dims[1] * hdr.dims[2], 0.0);

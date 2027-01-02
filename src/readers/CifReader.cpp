@@ -418,6 +418,11 @@ bool isDuplicateAtom(const correlation::math::Vector3<real_t> &pos1,
 std::vector<AsymmetricAtom>
 generateSymmetryAtoms(const std::vector<AsymmetricAtom> &asymmetric_atoms,
                       std::vector<SymmetryOp> &symmetry_ops) {
+  constexpr size_t MAX_SYMMETRY_OPS = 192U;
+  constexpr size_t MAX_EXPANDED_ATOMS = 200'000U;
+  if (symmetry_ops.size() > MAX_SYMMETRY_OPS) {
+    throw std::runtime_error("CIF Error: symmetry operation count exceeds crystallographic limit (192).");
+  }
   if (symmetry_ops.empty()) { // If no symmetry specified, 'x,y,z' is implicit
     symmetry_ops.push_back(parseSymmetryString("x,y,z"));
   }
@@ -428,6 +433,10 @@ generateSymmetryAtoms(const std::vector<AsymmetricAtom> &asymmetric_atoms,
   for (const auto &atom : asymmetric_atoms) {
     for (const auto &sym_op : symmetry_ops) {
       correlation::math::Vector3<real_t> frac_pos = sym_op.apply(atom.frac_pos);
+      if (!std::isfinite(frac_pos.x()) || !std::isfinite(frac_pos.y()) ||
+          !std::isfinite(frac_pos.z())) {
+        throw std::runtime_error("CIF Error: non-finite symmetry-expanded coordinate.");
+      }
 
       // Normalize fractional coordinates to be within [0-epsilon, 1-epsilon)
       const auto normalize_coord = [](real_t val) -> real_t {
@@ -451,6 +460,9 @@ generateSymmetryAtoms(const std::vector<AsymmetricAtom> &asymmetric_atoms,
         }
       }
       if (!exists) {
+        if (final_atoms.size() >= MAX_EXPANDED_ATOMS) {
+          throw std::runtime_error("CIF Error: symmetry-expanded atom count exceeds safety limit.");
+        }
         final_atoms.push_back({
             .symbol = atom.symbol,
             .frac_pos = frac_pos,

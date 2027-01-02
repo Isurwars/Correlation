@@ -69,18 +69,17 @@ Cell::Cell(const math::Vector3<real_t> &vec_a, const math::Vector3<real_t> &vec_
 Cell::Cell(const std::array<real_t, 6> &params) { setLatticeParameters(params); }
 
 void Cell::setLatticeParameters(const std::array<real_t, 6> &params) {
-  lattice_parameters_ = params;
   const real_t len_a = params[0];
   const real_t len_b = params[1];
   const real_t len_c = params[2];
 
-  if (std::isnan(len_a) || std::isnan(len_b) || std::isnan(len_c) || len_a <= 0 || len_b <= 0 ||
-      len_c <= 0) {
+  if (!std::isfinite(len_a) || !std::isfinite(len_b) || !std::isfinite(len_c) || len_a <= 0 ||
+      len_b <= 0 || len_c <= 0) {
     throw std::invalid_argument("Lattice parameters a, b, c must be positive.");
   }
 
-  if (std::isnan(params[3]) || std::isnan(params[4]) || std::isnan(params[5]) || params[3] <= 0 ||
-      params[3] >= 180 || params[4] <= 0 || params[4] >= 180 || params[5] <= 0 ||
+  if (!std::isfinite(params[3]) || !std::isfinite(params[4]) || !std::isfinite(params[5]) ||
+      params[3] <= 0 || params[3] >= 180 || params[4] <= 0 || params[4] >= 180 || params[5] <= 0 ||
       params[5] >= 180) {
     throw std::invalid_argument("Lattice angles must be between 0 and 180 degrees.");
   }
@@ -89,24 +88,33 @@ void Cell::setLatticeParameters(const std::array<real_t, 6> &params) {
   const real_t cos_b = cosDegrees(params[4]);
   const real_t cos_g = cosDegrees(params[5]);
   const real_t sin_g = sinDegrees(params[5]);
+  const double discriminant = 1.0 - (static_cast<double>(cos_a) * static_cast<double>(cos_a)) -
+                              (static_cast<double>(cos_b) * static_cast<double>(cos_b)) -
+                              (static_cast<double>(cos_g) * static_cast<double>(cos_g)) +
+                              (2.0 * static_cast<double>(cos_a) * static_cast<double>(cos_b) *
+                               static_cast<double>(cos_g));
+  if (!std::isfinite(discriminant) || discriminant <= 0.0) {
+    throw std::logic_error("Lattice angles yield non-positive cell volume.");
+  }
 
   math::Vector3<real_t> const v_a = {len_a, 0.0, 0.0};
   math::Vector3<real_t> const v_b = {len_b * cos_g, len_b * sin_g, 0.0};
   math::Vector3<real_t> v_c = {len_c * cos_b, len_c * (cos_a - cos_b * cos_g) / sin_g, 0.0};
-  const auto volume = static_cast<real_t>(len_a * len_b * len_c *
-                                          std::sqrt(1.0 - (cos_a * cos_a) - (cos_b * cos_b) -
-                                                    (cos_g * cos_g) + 2.0 * cos_a * cos_b * cos_g));
+  const auto volume = static_cast<real_t>(len_a * len_b * len_c * std::sqrt(discriminant));
   v_c.z() = volume / (len_a * len_b * sin_g);
   updateLattice(math::Matrix3<real_t>(v_a, v_b, v_c));
+  lattice_parameters_ = params;
 }
 
 void Cell::updateLattice(const math::Matrix3<real_t> &new_lattice) {
-  lattice_vectors_ = new_lattice;
-  volume_ = math::determinant(lattice_vectors_);
-  if (std::isnan(volume_) || volume_ <= 1e-9) {
+  const real_t new_volume = math::determinant(new_lattice);
+  if (!std::isfinite(new_volume) || new_volume <= 1e-9) {
     throw std::logic_error("Cell volume must be positive and finite.");
   }
-  inverse_lattice_vectors_ = math::invert(lattice_vectors_);
+  const math::Matrix3<real_t> new_inverse = math::invert(new_lattice);
+  lattice_vectors_ = new_lattice;
+  volume_ = new_volume;
+  inverse_lattice_vectors_ = new_inverse;
   updateLatticeParametersFromVectors();
 }
 
@@ -243,8 +251,41 @@ math::Vector3<real_t> Cell::minimumImage(const math::Vector3<real_t> &distance) 
   frac_dist.y() -= std::round(frac_dist.y());
   frac_dist.z() -= std::round(frac_dist.z());
 
-  // Convert back to Cartesian coordinates
-  return lattice_vectors_ * frac_dist;
+  math::Vector3<real_t> best = lattice_vectors_ * frac_dist;
+  if (!std::isfinite(best.x()) || !std::isfinite(best.y()) || !std::isfinite(best.z())) {
+    return best;
+  }
+
+  // Fast-path for orthogonal cells where Wigner-Seitz cell equals [-0.5, 0.5)^3
+  const auto &v_a = lattice_vectors_[0];
+  const auto &v_b = lattice_vectors_[1];
+  const auto &v_c = lattice_vectors_[2];
+  constexpr auto ORTHO_TOL = static_cast<real_t>(1e-9);
+  if (std::abs(math::dot(v_a, v_b)) <= ORTHO_TOL && std::abs(math::dot(v_a, v_c)) <= ORTHO_TOL &&
+      std::abs(math::dot(v_b, v_c)) <= ORTHO_TOL) {
+    return best;
+  }
+
+  // For non-orthogonal (hexagonal/triclinic) cells, check the 27 neighboring periodic images
+  real_t best_sq = math::dot(best, best);
+  for (int sx = -1; sx <= 1; ++sx) {
+    for (int sy = -1; sy <= 1; ++sy) {
+      for (int sz = -1; sz <= 1; ++sz) {
+        if (sx == 0 && sy == 0 && sz == 0) {
+          continue;
+        }
+        const math::Vector3<real_t> cand =
+            best + (static_cast<real_t>(sx) * v_a) + (static_cast<real_t>(sy) * v_b) +
+            (static_cast<real_t>(sz) * v_c);
+        const real_t cand_sq = math::dot(cand, cand);
+        if (cand_sq < best_sq) {
+          best_sq = cand_sq;
+          best = cand;
+        }
+      }
+    }
+  }
+  return best;
 }
 
 void Cell::wrapPositions() {

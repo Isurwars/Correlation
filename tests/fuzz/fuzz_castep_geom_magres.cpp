@@ -6,37 +6,31 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+#include "fuzz_utils.hpp"
 #include "results/parsers/CastepGeomParser.hpp"
 #include "results/parsers/CastepMagresParser.hpp"
 #include "results/parsers/CubeVolumetricReader.hpp"
 
 #include <cstdint>
-#include <filesystem>
-#include <fstream>
 #include <string>
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
-  if (size < 2U) {
+  constexpr size_t MAX_FUZZ_BYTES = 1024U * 1024U;
+  if (size < 2U || size > MAX_FUZZ_BYTES) {
     return 0;
   }
   const uint8_t selector = data[0] % 3U;
-  const auto tmp = std::filesystem::temp_directory_path() / "corr_fuzz_geom_magres.tmp";
-  {
-    std::ofstream ofs(tmp, std::ios::binary);
-    ofs.write(reinterpret_cast<const char *>(data + 1U), static_cast<std::streamsize>(size - 1U));
-  }
+  const FuzzFile tmp(data + 1U, size - 1U, ".castep");
 
   correlation::results::CalculationResult result;
   std::expected<void, std::string> status;
   if (selector == 0U) {
-    status = correlation::results::parsers::CastepGeomParser{}.parseInto(tmp, result);
+    status = correlation::results::parsers::CastepGeomParser{}.parseInto(tmp.path(), result);
   } else if (selector == 1U) {
-    status = correlation::results::parsers::CastepMagresParser{}.parseInto(tmp, result);
+    status = correlation::results::parsers::CastepMagresParser{}.parseInto(tmp.path(), result);
   } else {
-    status = correlation::results::parsers::CubeVolumetricReader{}.parseInto(tmp, result);
+    status = correlation::results::parsers::CubeVolumetricReader{}.parseInto(tmp.path(), result);
   }
-  std::error_code err_code;
-  std::filesystem::remove(tmp, err_code);
   static volatile bool sink = false;
   sink = status.has_value();
   return 0;

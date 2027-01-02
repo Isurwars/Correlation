@@ -21,6 +21,7 @@ def _find_cli_binary() -> Path | None:
     if env_bin and Path(env_bin).is_file():
         return Path(env_bin)
     for candidate in (
+        _repo_root() / "build" / "src" / "correlation-cli",
         _repo_root() / "build" / "src" / "app" / "correlation",
         _repo_root() / "build" / "correlation",
     ):

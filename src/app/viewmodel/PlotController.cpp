@@ -34,12 +34,18 @@ using plot_detail::safeParse;
 PlotController::PlotController(::AppWindow &window, AnalysisDispatcher &dispatcher,
                                const ProgramOptions &options)
     : window_(window), dispatcher_(dispatcher), options_(options),
-      pipeline_([this](const slint::Image &img) {
+      pipeline_([this, alive = alive_](const slint::Image &img) {
+        if (!alive->load(std::memory_order_acquire)) {
+          return;
+        }
         window_.global<Plot2DState>().set_preview_plot(img);
         updateTaggedPeakPixels();
       }) {}
 
-PlotController::~PlotController() { alive_->store(false, std::memory_order_release); }
+PlotController::~PlotController() {
+  alive_->store(false, std::memory_order_release);
+  pipeline_.stop();
+}
 
 void PlotController::handlePlotResized(PlotSize size) {
   if (std::abs(size.width - last_plot_width_) < 4.0F &&

@@ -180,8 +180,10 @@ bool VulkanDevice::createLogicalDevice() {
       .pQueuePriorities = &queue_priority,
   };
 
+  VkPhysicalDeviceFeatures supported_features{};
+  vkGetPhysicalDeviceFeatures(physical_device_, &supported_features);
   VkPhysicalDeviceFeatures device_features{};
-  device_features.fillModeNonSolid = VK_TRUE;
+  device_features.fillModeNonSolid = supported_features.fillModeNonSolid;
 
   const VkDeviceCreateInfo create_info{
       .sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,

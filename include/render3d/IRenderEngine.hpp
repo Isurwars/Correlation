@@ -8,7 +8,6 @@
 
 #pragma once
 
-#include "app/viewmodel/PhaseSearchTypes.hpp"
 #include "render3d/Camera3D.hpp"
 #include "render3d/Scene3D.hpp"
 #include <cstdint>
@@ -26,22 +25,6 @@ namespace correlation::render3d {
 struct ViewportDimensions {
   uint32_t width{800};  ///< Horizontal pixel resolution.
   uint32_t height{600}; ///< Vertical pixel resolution.
-};
-
-/**
- * @struct GpuHaloConfig
- * @brief Configuration parameters for GPU-driven halo visualization.
- */
-struct GpuHaloConfig {
-  bool enabled{false};
-  app::PhaseDescriptor descriptor{app::PhaseDescriptor::Q6Bar};
-  float min_threshold{0.0F};
-  float max_threshold{1.0F};
-  float halo_radius_ratio{2.70F};
-  float halo_intensity{0.85F};
-  std::array<float, 4> halo_color{1.0F, 0.84F, 0.0F, 1.0F};
-  bool dim_non_matching{false};
-  bool hide_non_matching{false};
 };
 
 /**
@@ -104,12 +87,6 @@ public:
    * @param render_wireframe True to render unit cell wireframe lines.
    */
   virtual void setFeatureVisibility(bool /*render_bonds*/, bool /*render_wireframe*/) {}
-
-  /**
-   * @brief Configures GPU-driven halo and phase search computation.
-   * @param config Halo configuration descriptor and threshold state.
-   */
-  virtual void setGpuHaloConfig(const GpuHaloConfig & /*config*/) {}
 
   /**
    * @brief Configures visual shading parameters (depth cueing, background color).

@@ -500,9 +500,16 @@ correlation::analysis::Histogram XRDCalculator::calculate(
             intensity_q.add(species_concs[s_idx] * form_factor * form_factor);
           }
 
-          // Precompute sinqr once per theta step (angle bin)
+          // Precompute sin(Q*r) * optional Lorch window once per theta step (matching FFT path)
+          const real_t r_max_val = r_bins.empty() ? static_cast<real_t>(0.0) : r_bins.back();
           for (size_t j = 0; j < r_count; ++j) {
-            sinqr[j] = std::sin(q_value * r_bins[j]);
+            real_t lorch = static_cast<real_t>(1.0);
+            if (use_lorch_modification && r_max_val > static_cast<real_t>(1e-12) &&
+                r_bins[j] > static_cast<real_t>(1e-12)) {
+              const real_t arg = static_cast<real_t>(correlation::math::PI) * r_bins[j] / r_max_val;
+              lorch = std::sin(arg) / arg;
+            }
+            sinqr[j] = std::sin(q_value * r_bins[j]) * lorch;
           }
 
           const real_t rho_prefactor = correlation::math::FOUR_PI * total_rho / q_value;
@@ -528,10 +535,10 @@ real_t XRDCalculator::getAtomicFormFactor(const std::string &symbol, real_t q_va
   const auto &coeffs = correlation::physics::getAtomicFormFactors(symbol);
   const auto s_value = (q_value / correlation::math::FOUR_PI);
   const real_t s_squared = s_value * s_value;
-  auto form_factor = static_cast<real_t>(coeffs.at(8));
-  for (size_t i = 0; i < 4; ++i) {
+  auto form_factor = static_cast<real_t>(coeffs.at(10));
+  for (size_t i = 0; i < 5; ++i) {
     form_factor +=
-        static_cast<real_t>(coeffs.at(2 * i) * std::exp(-coeffs.at(2 * i + 1) * s_squared));
+        static_cast<real_t>(coeffs.at(2 * i) * std::exp(-coeffs.at((2 * i) + 1) * s_squared));
   }
   return form_factor;
 }

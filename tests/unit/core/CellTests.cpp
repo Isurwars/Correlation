@@ -250,6 +250,30 @@ TEST_F(CellTests, TriclinicCellMinimumImage) {
   EXPECT_NEAR(zero_image.z(), 0.0, 1e-9);
 }
 
+TEST_F(CellTests, HexagonalMinimumImageMatchesWignerSeitz) {
+  // Gamma = 60 deg hexagonal cell: a=(10,0,0), b=(5, 5*sqrt(3), 0), c=(0,0,10)
+  // Naive std::round on f=(0.45, 0.45, 0) gives |r|=7.794 A, while shift -a gives 5.074 A.
+  const Cell cell({10.0, 10.0, 10.0, 90.0, 90.0, 60.0});
+  const auto &lv = cell.latticeVectors();
+  const math::Vector3<real_t> disp =
+      (static_cast<real_t>(0.45) * lv[0]) + (static_cast<real_t>(0.45) * lv[1]);
+  const auto img = cell.minimumImage(disp);
+  const real_t expected_len = std::sqrt(static_cast<real_t>((3.25 * 3.25) + (3.897114317 * 3.897114317)));
+  EXPECT_NEAR(math::norm(img), expected_len, static_cast<real_t>(1e-3));
+}
+
+TEST_F(CellTests, SetLatticeParametersStrongExceptionSafety) {
+  Cell cell({10.0, 10.0, 10.0, 90.0, 90.0, 90.0});
+  // Impossible angle triple (130+130+130 > 360 -> negative discriminant) must throw without mutating
+  EXPECT_THROW(cell.setLatticeParameters({10.0, 10.0, 10.0, 130.0, 130.0, 130.0}), std::logic_error);
+  EXPECT_NEAR(cell.volume(), 1000.0, static_cast<real_t>(1e-4));
+  EXPECT_NEAR(cell.latticeParameters()[3], 90.0, static_cast<real_t>(1e-4));
+  // Infinite lattice parameter rejected
+  EXPECT_THROW(
+      cell.setLatticeParameters({std::numeric_limits<real_t>::infinity(), 10.0, 10.0, 90.0, 90.0, 90.0}),
+      std::invalid_argument);
+}
+
 TEST_F(CellTests, ExtremelySmallCell) {
   // Very small cell — should not cause underflow or precision issues
   // Note: Cell::updateLattice rejects volume <= 1e-9, so 0.01^3 = 1e-6 is valid

@@ -11,7 +11,7 @@ INPUT                  = @PROJECT_SOURCE_DIR@/include \
 EXCLUDE                 = @PROJECT_SOURCE_DIR@/include/external
 EXCLUDE_PATTERNS        = */external/*
 EXCLUDE_SYMBOLS         = registered
-FILE_PATTERNS          = *.hpp *.cpp *.md
+FILE_PATTERNS          = *.hpp *.h *.cpp *.cu *.md
 RECURSIVE              = YES
 USE_MDFILE_AS_MAINPAGE = @PROJECT_SOURCE_DIR@/README.md
 INCLUDE_PATH           = @PROJECT_SOURCE_DIR@/include \
@@ -42,6 +42,10 @@ MACRO_EXPANSION        = YES
 EXPAND_ONLY_PREDEF     = YES
 PREDEFINED             = "CORRELATION_RESTRICT=" \
                          "CORRELATION_ALIGN(x)=" \
+                         "CORRELATION_HOST=" \
+                         "CORRELATION_DEVICE=" \
+                         "CORRELATION_HOST_DEVICE=" \
+                         "CORRELATION_GLOBAL=" \
                          "CORRELATION_SIMD_AVX2" \
                          "CORRELATION_SIMD_WIDTH=4"
 
