@@ -230,7 +230,6 @@ export component SidePanelHost inherits Vertical {
             axis_settings <=> Plot2DState.axis_settings;
             export_config <=> root.export_config;
             active_color_picker_id <=> Plot2DState.active_color_picker_id;
-            tagged_peaks: Plot2DState.tagged_peaks;
             physics_diagnostics: AnalysisPanelState.physics_diagnostics;
             comparison_curves: Plot2DState.comparison_curves;
             pinned_runs_count: Plot2DState.pinned_runs_count;
@@ -251,9 +250,6 @@ export component SidePanelHost inherits Vertical {
                 }
                 root.active_panel = -1;
             }
-            remove_tagged_peak(id) => { Plot2DState.remove_tagged_peak(id); }
-            clear_tagged_peaks => { Plot2DState.clear_tagged_peaks(); }
-            export_tagged_peaks => { Plot2DState.export_tagged_peaks(); }
             pin_run => { Plot2DState.pin_run(); }
             import_comparison_file => { Plot2DState.import_comparison_file(); }
             remove_comparison_curve(id) => { Plot2DState.remove_comparison_curve(id); }

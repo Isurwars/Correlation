@@ -172,7 +172,6 @@ export component PreviewCard inherits FilledCard {
                             markers_count: Plot2DState.markers_count;
                             plot_sidebar_collapsed: root.plot_sidebar_collapsed;
                             can_calibrate_cutoffs: Plot2DState.is_radial_plot_active && Plot2DState.calibration_pairs.length > 0;
-                            tagged_peaks <=> Plot2DState.tagged_peaks;
                             calibration_pairs: Plot2DState.calibration_pairs;
                             active_calibration_pair_index <=> Plot2DState.active_calibration_pair_index;
                             active_tool <=> root.active_tool;
@@ -189,9 +188,6 @@ export component PreviewCard inherits FilledCard {
                             reset_zoom => { Plot2DState.reset_zoom(); }
                             add_marker_at(mx, my, x_only) => { Plot2DState.add_marker_at(mx, my, x_only); }
                             clear_markers => { Plot2DState.clear_markers(); }
-                            tag_peak_at(mx, my) => { Plot2DState.tag_peak_at(mx, my); }
-                            tag_peak_range(x1, x2) => { Plot2DState.tag_peak_range(x1, x2); }
-                            remove_tagged_peak(id) => { Plot2DState.remove_tagged_peak(id); }
                             select_calibration_pair(idx) => { Plot2DState.select_calibration_pair(idx); }
                             auto_detect_cutoff(idx) => { Plot2DState.auto_detect_cutoff(idx); }
                             reset_calibration_pair(idx) => { Plot2DState.reset_calibration_pair(idx); }

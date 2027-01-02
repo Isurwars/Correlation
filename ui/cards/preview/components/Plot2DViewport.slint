@@ -11,7 +11,7 @@ import {
     MaterialTypography,
     TooltipTarget,
 } from "../../../material/material.slint";
-import { CalibrationPair, RecentFileItem, TaggedPeakRecord } from "../../../Types.slint";
+import { CalibrationPair, RecentFileItem } from "../../../Types.slint";
 import { HeroEmptyState } from "HeroEmptyState.slint";
 import { PlotReticleOverlay } from "PlotReticleOverlay.slint";
 import { CutoffCalibrationOverlay } from "CutoffCalibrationOverlay.slint";
@@ -35,7 +35,6 @@ export component Plot2DViewport inherits Rectangle {
     in property <int> markers_count: 0;
     in property <bool> plot_sidebar_collapsed: false;
     in property <bool> can_calibrate_cutoffs: false;
-    in-out property <[TaggedPeakRecord]> tagged_peaks: [];
     in property <[CalibrationPair]> calibration_pairs: [];
     in-out property <int> active_calibration_pair_index: 0;
 
@@ -69,9 +68,6 @@ export component Plot2DViewport inherits Rectangle {
     callback reset_zoom();
     callback add_marker_at(float, float, bool);
     callback clear_markers();
-    callback tag_peak_at(float, float);
-    callback tag_peak_range(float, float);
-    callback remove_tagged_peak(int);
     callback select_calibration_pair(int);
     callback auto_detect_cutoff(int);
     callback reset_calibration_pair(int);
@@ -123,7 +119,7 @@ export component Plot2DViewport inherits Rectangle {
         mouse-cursor: root.is_panning ? grabbing : (root.active_tool != 0 ? crosshair : default);
 
         double-clicked => {
-            root.tag_peak_at(self.mouse-x / 1px, self.mouse-y / 1px);
+            root.reset_zoom();
         }
 
         scroll-event(event) => {
@@ -149,7 +145,7 @@ export component Plot2DViewport inherits Rectangle {
                         root.add_marker_at(self.mouse-x / 1px, self.mouse-y / 1px, true);
                     } else if (root.active_tool == 3) {
                         root.add_marker_at(self.mouse-x / 1px, self.mouse-y / 1px, false);
-                    } else if (root.active_tool == 1 || root.active_tool == 6) {
+                    } else if (root.active_tool == 1) {
                         root.drag_start_x = self.mouse-x;
                         root.drag_start_y = self.mouse-y;
                         root.drag_current_x = self.mouse-x;
@@ -165,16 +161,7 @@ export component Plot2DViewport inherits Rectangle {
                 }
                 if (root.is_selecting) {
                     root.is_selecting = false;
-                    if (root.active_tool == 6) {
-                        let drag_dist = Math.abs(root.drag_current_x - root.drag_start_x);
-                        if (drag_dist > 6px) {
-                            root.tag_peak_range(root.drag_start_x / 1px, root.drag_current_x / 1px);
-                        } else {
-                            root.tag_peak_at(self.mouse-x / 1px, self.mouse-y / 1px);
-                        }
-                    } else {
-                        root.zoom_to_rect(root.drag_start_x / 1px, root.drag_start_y / 1px, root.drag_current_x / 1px, root.drag_current_y / 1px);
-                    }
+                    root.zoom_to_rect(root.drag_start_x / 1px, root.drag_start_y / 1px, root.drag_current_x / 1px, root.drag_current_y / 1px);
                 }
             } else if (event.kind == PointerEventKind.cancel) {
                 root.is_selecting = false;
@@ -245,8 +232,6 @@ export component Plot2DViewport inherits Rectangle {
         drag_start_y: root.drag_start_y;
         drag_current_x: root.drag_current_x;
         drag_current_y: root.drag_current_y;
-        tagged_peaks: root.tagged_peaks;
-        remove_peak(id) => { root.remove_tagged_peak(id); }
     }
 
     calibration_overlay := CutoffCalibrationOverlay {

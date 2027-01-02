@@ -1068,38 +1068,6 @@ TEST_F(AppControllerTests, PlotCopyToClipboardSetsPayloadAndStatus) {
             std::string::npos);
 }
 
-TEST_F(AppControllerTests, PlotPeakTaggingAndCoordinationNumberIntegration) {
-  auto window = AppWindow::create();
-
-  const std::string sample_file = resolveExamplePath("examples/a-PdSi/a-PdSi.car");
-  ASSERT_FALSE(sample_file.empty());
-  ASSERT_TRUE(loader().loadFile(sample_file).has_value());
-
-  options().active_calculators["g(r), J(r), G(r)"] = true;
-  correlation::app::AppController controller(*window, loader(), dispatcher(), options());
-  EXPECT_TRUE(dispatcher().runAnalysis(loader().trajectoryMut(), options()).has_value());
-
-  auto *plot_ctrl = controller.getPlotController();
-  ASSERT_NE(plot_ctrl, nullptr);
-  plot_ctrl->populatePlotList();
-  window->global<Plot2DState>().set_selected_plot_index(0);
-  plot_ctrl->requestPlotUpdate(0, true);
-
-  // Simulate range tagging across the first coordination shell
-  window->global<Plot2DState>().invoke_tag_peak_range(120.0F, 240.0F);
-
-  const auto peaks_model = window->global<Plot2DState>().get_tagged_peaks();
-  ASSERT_EQ(peaks_model->row_count(), 1U);
-  const auto peak_item = getRow(peaks_model, 0);
-  EXPECT_FALSE(std::string(peak_item.r_peak).empty());
-  EXPECT_FALSE(std::string(peak_item.coordination_num).empty());
-  EXPECT_GE(peak_item.screen_r_peak, 0.0F);
-
-  // Clear peaks
-  window->global<Plot2DState>().invoke_clear_tagged_peaks();
-  EXPECT_EQ(window->global<Plot2DState>().get_tagged_peaks()->row_count(), 0U);
-}
-
 TEST_F(AppControllerTests, CurveFilterAndInvertSelectionIntegration) {
   auto window = AppWindow::create();
 

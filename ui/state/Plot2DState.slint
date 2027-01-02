@@ -10,7 +10,6 @@ import {
     CurveToggleItem,
     PlotAxisSettings,
     TableRow,
-    TaggedPeakRecord,
 } from "../Types.slint";
 
 /// Global state and callbacks for 2D distribution plots, curve styling, markers, calibration, and data table.
@@ -27,7 +26,6 @@ export global Plot2DState {
     in-out property <string> hover_coord_text: "";
     in-out property <bool> has_active_zoom: false;
     in-out property <int> markers_count: 0;
-    in-out property <[TaggedPeakRecord]> tagged_peaks: [];
     in-out property <[CalibrationPair]> calibration_pairs: [];
     in-out property <int> active_calibration_pair_index: 0;
 
@@ -80,9 +78,4 @@ export global Plot2DState {
     callback auto_detect_cutoff(int);
     callback reset_calibration_pair(int);
     callback drag_cutoff_handle(int, bool, length);
-    callback tag_peak_at(float, float);
-    callback tag_peak_range(float, float);
-    callback remove_tagged_peak(int);
-    callback clear_tagged_peaks();
-    callback export_tagged_peaks();
 }

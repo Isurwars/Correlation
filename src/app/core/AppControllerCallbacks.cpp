@@ -417,17 +417,6 @@ void AppController::registerPlotCallbacks() {
   window_.global<Plot2DState>().on_clear_markers(
       [this] { plot_controller_->handleClearMarkers(); });
 
-  window_.global<Plot2DState>().on_tag_peak_at(
-      [this](float peak_x, float peak_y) { plot_controller_->handleTagPeakAt(peak_x, peak_y); });
-  window_.global<Plot2DState>().on_tag_peak_range(
-      [this](float x_start, float x_end) { plot_controller_->handleTagPeakRange(x_start, x_end); });
-  window_.global<Plot2DState>().on_remove_tagged_peak(
-      [this](int idx) { plot_controller_->handleRemoveTaggedPeak(idx); });
-  window_.global<Plot2DState>().on_clear_tagged_peaks(
-      [this] { plot_controller_->handleClearTaggedPeaks(); });
-  window_.global<Plot2DState>().on_export_tagged_peaks(
-      [this] { plot_controller_->handleExportTaggedPeaks(); });
-
   window_.global<Plot2DState>().on_apply_axis_settings(
       [this] { plot_controller_->handleApplyAxisSettings(); });
   window_.global<Plot2DState>().on_reset_axis_settings(

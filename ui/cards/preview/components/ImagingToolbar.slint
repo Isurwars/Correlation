@@ -152,20 +152,6 @@ export component ImagingToolbar inherits Rectangle {
             clicked => { root.active_tool = (root.active_tool == 5 ? 0 : 5); }
         }
 
-        Chip {
-            chip_height: MaterialStyleMetrics.size_30;
-            corner_radius: MaterialStyleMetrics.border_radius_full;
-            outlined: false;
-            y: (parent.height - self.height) / 2;
-            icon: Icons.analytics;
-            selected: root.active_tool == 6;
-            active_bg: MaterialPalette.tertiary;
-            active_fg: MaterialPalette.on_tertiary;
-            accessible_name: "Peak and Coordination Number Inspector";
-            tooltip_text: "Peak & CN Inspector\n\nClick peak to auto-detect shell & CN, or drag to integrate a custom range.";
-            clicked => { root.active_tool = (root.active_tool == 6 ? 0 : 6); }
-        }
-
         ToolbarDivider {}
 
         Chip {
@@ -178,7 +164,7 @@ export component ImagingToolbar inherits Rectangle {
             active_bg: MaterialPalette.secondary;
             active_fg: MaterialPalette.on_secondary;
             accessible_name: "Plot Settings and Styling";
-            tooltip_text: "Plot Inspector & Styling\n\nToggle right-hand Curves, Style & Axes, and Tagged Peaks panel.";
+            tooltip_text: "Plot Inspector & Styling\n\nToggle right-hand Curves and Style & Axes panel.";
             clicked => { root.toggle_settings(); }
         }
 

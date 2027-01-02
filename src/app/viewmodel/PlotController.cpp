@@ -39,7 +39,6 @@ PlotController::PlotController(::AppWindow &window, AnalysisDispatcher &dispatch
           return;
         }
         window_.global<Plot2DState>().set_preview_plot(img);
-        updateTaggedPeakPixels();
       }) {}
 
 PlotController::~PlotController() {
@@ -359,8 +358,6 @@ void PlotController::resetPlotState() noexcept {
   series_manager_.reset();
   viewport_navigator_.resetZoom();
   marker_manager_.clearMarkers();
-  tagged_peaks_.clear();
-  next_peak_id_ = 1;
   last_table_key_.clear();
   last_table_frame_ = std::numeric_limits<std::size_t>::max();
   last_table_tab_ = -1;
@@ -373,7 +370,6 @@ void PlotController::resetPlotState() noexcept {
     window_.global<Plot2DState>().set_has_active_zoom(false);
     window_.global<Plot2DState>().set_markers_count(0);
     window_.global<Plot2DState>().set_hover_coord_text("");
-    updateTaggedPeakPixels();
     const int current_idx = window_.global<Plot2DState>().get_selected_plot_index();
     if (current_idx >= 0) {
       requestPlotUpdate(current_idx, true);

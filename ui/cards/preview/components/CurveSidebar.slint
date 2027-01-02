@@ -13,21 +13,18 @@ import {
     CurveToggleItem,
     ComparisonCurveData,
     PlotAxisSettings,
-    TaggedPeakRecord,
     ExportConfig,
     PhysicsDiagnostics,
 } from "../../../Types.slint";
 import { CurveListTab } from "curve_sidebar/CurveListTab.slint";
 import { PlotStyleAxesTab } from "curve_sidebar/PlotStyleAxesTab.slint";
-import { TaggedPeaksTab } from "curve_sidebar/TaggedPeaksTab.slint";
 
 export component CurveSidebar inherits Rectangle {
     in property <[CurveToggleItem]> curve_toggle_items: [];
     in-out property <PlotAxisSettings> axis_settings;
     in-out property <ExportConfig> export_config;
-    in-out property <int> active_tab: 0; // 0: Curves, 1: Style & Axes, 2: Peaks
+    in-out property <int> active_tab: 0; // 0: Curves, 1: Style & Axes
     in-out property <int> active_color_picker_id: -1;
-    in property <[TaggedPeakRecord]> tagged_peaks: [];
     in property <PhysicsDiagnostics> physics_diagnostics: {
         deborah_level: -1,
         hyper_level: -1,
@@ -48,9 +45,6 @@ export component CurveSidebar inherits Rectangle {
     callback reset_axis_settings();
     callback reset_export_settings();
     callback toggle_collapse();
-    callback remove_tagged_peak(int);
-    callback clear_tagged_peaks();
-    callback export_tagged_peaks();
     callback pin_run();
     callback import_comparison_file();
     callback remove_comparison_curve(int);
@@ -111,19 +105,6 @@ export component CurveSidebar inherits Rectangle {
                     active: root.active_tab == 1;
                     clicked => { root.active_tab = 1; }
                 }
-
-                Rectangle {
-                    width: 1px;
-                    background: MaterialPalette.outline_variant;
-                }
-
-                TabItem {
-                    horizontal-stretch: 1;
-                    compact: true;
-                    text: "Peaks (" + root.tagged_peaks.length + ")";
-                    active: root.active_tab == 2;
-                    clicked => { root.active_tab = 2; }
-                }
             }
         }
 
@@ -157,14 +138,6 @@ export component CurveSidebar inherits Rectangle {
             apply_axis_settings => { root.apply_axis_settings(); }
             reset_axis_settings => { root.reset_axis_settings(); }
             reset_export_settings => { root.reset_export_settings(); }
-        }
-
-        if root.active_tab == 2: TaggedPeaksTab {
-            vertical-stretch: 1;
-            tagged_peaks: root.tagged_peaks;
-            remove_tagged_peak(id) => { root.remove_tagged_peak(id); }
-            clear_tagged_peaks => { root.clear_tagged_peaks(); }
-            export_tagged_peaks => { root.export_tagged_peaks(); }
         }
     }
 }
