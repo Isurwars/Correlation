@@ -381,7 +381,10 @@ export component RMCPanel inherits Rectangle {
             }
 
             // 4. Starting Box & Geometric Constraints Card
-            OutlinedCard {
+            rmc_box_card := OutlinedCard {
+                property <bool> two_col: root.width >= 260px;
+                property <length> col_gap: MaterialStyleMetrics.spacing_6;
+
                 Vertical {
                     padding: MaterialStyleMetrics.spacing_8;
                     spacing: MaterialStyleMetrics.spacing_6;
@@ -400,75 +403,117 @@ export component RMCPanel inherits Rectangle {
                         tooltip_text: "Comma-separated element counts for packing a random initial box (e.g. Pd:80, Si:20).";
                     }
 
-                    ValidatedField {
-                        label: "Number Density (at/Å³)";
-                        text <=> root.pack_density;
-                        field_enabled: !root.status.running;
-                        stepper: true;
-                        step: 0.005;
-                        minimum: 0.001;
-                        maximum: 0.5;
-                        decimals: 3;
-                        tooltip_text: "Target atomic number density ρ₀ (atoms per Å³) used to size the cubic simulation box.";
+                    Rectangle {
+                        height: rmc_box_card.two_col
+                            ? max(rmc_dens.preferred-height, rmc_rmin.preferred-height)
+                            : rmc_dens.preferred-height + rmc_rmin.preferred-height + rmc_box_card.col_gap;
+
+                        rmc_dens := ValidatedField {
+                            x: 0px;
+                            y: 0px;
+                            width: rmc_box_card.two_col ? (parent.width - rmc_box_card.col_gap) / 2 : parent.width;
+                            height: self.preferred-height;
+                            label: "Density (at/Å³)";
+                            text <=> root.pack_density;
+                            field_enabled: !root.status.running;
+                            stepper: true;
+                            step: 0.005;
+                            minimum: 0.001;
+                            maximum: 0.5;
+                            decimals: 3;
+                            tooltip_text: "Target atomic number density ρ₀ (atoms per Å³) used to size the cubic simulation box.";
+                        }
+
+                        rmc_rmin := ValidatedField {
+                            x: rmc_box_card.two_col ? (parent.width + rmc_box_card.col_gap) / 2 : 0px;
+                            y: rmc_box_card.two_col ? 0px : rmc_dens.preferred-height + rmc_box_card.col_gap;
+                            width: rmc_box_card.two_col ? (parent.width - rmc_box_card.col_gap) / 2 : parent.width;
+                            height: self.preferred-height;
+                            label: "Min r_min (Å)";
+                            text <=> root.r_min;
+                            field_enabled: !root.status.running;
+                            stepper: true;
+                            step: 0.1;
+                            minimum: 0.5;
+                            maximum: 10.0;
+                            decimals: 2;
+                            tooltip_text: "Hard-sphere closest-approach distance rejecting unphysical atomic overlaps during Monte Carlo moves.";
+                        }
                     }
 
-                    ValidatedField {
-                        label: "Min Distance r_min (Å)";
-                        text <=> root.r_min;
-                        field_enabled: !root.status.running;
-                        stepper: true;
-                        step: 0.1;
-                        minimum: 0.5;
-                        maximum: 10.0;
-                        decimals: 2;
-                        tooltip_text: "Hard-sphere closest-approach distance rejecting unphysical atomic overlaps during Monte Carlo moves.";
+                    Rectangle {
+                        height: rmc_box_card.two_col
+                            ? max(rmc_bcut.preferred-height, rmc_rmax.preferred-height)
+                            : rmc_bcut.preferred-height + rmc_rmax.preferred-height + rmc_box_card.col_gap;
+
+                        rmc_bcut := ValidatedField {
+                            x: 0px;
+                            y: 0px;
+                            width: rmc_box_card.two_col ? (parent.width - rmc_box_card.col_gap) / 2 : parent.width;
+                            height: self.preferred-height;
+                            label: "Bond Cutoff (Å)";
+                            text <=> root.bond_cutoff;
+                            field_enabled: !root.status.running;
+                            stepper: true;
+                            step: 0.1;
+                            minimum: 1.0;
+                            maximum: 10.0;
+                            decimals: 2;
+                            tooltip_text: "Maximum neighbor distance used to compute PAD(θ) and coordination penalties.";
+                        }
+
+                        rmc_rmax := ValidatedField {
+                            x: rmc_box_card.two_col ? (parent.width + rmc_box_card.col_gap) / 2 : 0px;
+                            y: rmc_box_card.two_col ? 0px : rmc_bcut.preferred-height + rmc_box_card.col_gap;
+                            width: rmc_box_card.two_col ? (parent.width - rmc_box_card.col_gap) / 2 : parent.width;
+                            height: self.preferred-height;
+                            label: "PDF Max r (Å)";
+                            text <=> root.r_max;
+                            field_enabled: !root.status.running;
+                            stepper: true;
+                            step: 0.5;
+                            minimum: 2.0;
+                            maximum: 50.0;
+                            tooltip_text: "Maximum pair distance for RMC g(r) evaluation (should be ≤ L/2).";
+                        }
                     }
 
-                    ValidatedField {
-                        label: "Bond Cutoff (Å)";
-                        text <=> root.bond_cutoff;
-                        field_enabled: !root.status.running;
-                        stepper: true;
-                        step: 0.1;
-                        minimum: 1.0;
-                        maximum: 10.0;
-                        decimals: 2;
-                        tooltip_text: "Maximum neighbor distance used to compute PAD(θ) and coordination penalties.";
-                    }
+                    Rectangle {
+                        height: rmc_box_card.two_col
+                            ? max(rmc_dr.preferred-height, rmc_dth.preferred-height)
+                            : rmc_dr.preferred-height + rmc_dth.preferred-height + rmc_box_card.col_gap;
 
-                    ValidatedField {
-                        label: "PDF Max r (Å)";
-                        text <=> root.r_max;
-                        field_enabled: !root.status.running;
-                        stepper: true;
-                        step: 0.5;
-                        minimum: 2.0;
-                        maximum: 50.0;
-                        tooltip_text: "Maximum pair distance for RMC g(r) evaluation (should be ≤ L/2).";
-                    }
+                        rmc_dr := ValidatedField {
+                            x: 0px;
+                            y: 0px;
+                            width: rmc_box_card.two_col ? (parent.width - rmc_box_card.col_gap) / 2 : parent.width;
+                            height: self.preferred-height;
+                            label: "Bin Δr (Å)";
+                            text <=> root.r_bin_width;
+                            field_enabled: !root.status.running;
+                            stepper: true;
+                            step: 0.02;
+                            minimum: 0.01;
+                            maximum: 1.0;
+                            decimals: 2;
+                            tooltip_text: "Histogram bin width Δr for g(r) fitting.";
+                        }
 
-                    ValidatedField {
-                        label: "Radial Bin Δr (Å)";
-                        text <=> root.r_bin_width;
-                        field_enabled: !root.status.running;
-                        stepper: true;
-                        step: 0.02;
-                        minimum: 0.01;
-                        maximum: 1.0;
-                        decimals: 2;
-                        tooltip_text: "Histogram bin width Δr for g(r) fitting.";
-                    }
-
-                    ValidatedField {
-                        label: "Angle Bin Δθ (deg)";
-                        text <=> root.angle_bin_width;
-                        field_enabled: !root.status.running;
-                        stepper: true;
-                        step: 0.5;
-                        minimum: 0.25;
-                        maximum: 15.0;
-                        decimals: 2;
-                        tooltip_text: "Histogram bin width Δθ in degrees for PAD(θ) fitting.";
+                        rmc_dth := ValidatedField {
+                            x: rmc_box_card.two_col ? (parent.width + rmc_box_card.col_gap) / 2 : 0px;
+                            y: rmc_box_card.two_col ? 0px : rmc_dr.preferred-height + rmc_box_card.col_gap;
+                            width: rmc_box_card.two_col ? (parent.width - rmc_box_card.col_gap) / 2 : parent.width;
+                            height: self.preferred-height;
+                            label: "Angle Δθ (°)";
+                            text <=> root.angle_bin_width;
+                            field_enabled: !root.status.running;
+                            stepper: true;
+                            step: 0.5;
+                            minimum: 0.25;
+                            maximum: 15.0;
+                            decimals: 2;
+                            tooltip_text: "Histogram bin width Δθ in degrees for PAD(θ) fitting.";
+                        }
                     }
 
                     ResponsiveTwoButtons {

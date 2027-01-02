@@ -41,18 +41,17 @@ struct BlockingError {
     int panel;
   };
   constexpr int PANEL_SETUP = 1;
-  constexpr int PANEL_ANALYSES = 2;
   constexpr int PANEL_PLOT2D = 3;
   const std::array<FieldEntry, 26> fields{{
       {.label = "R max", .message = &errs.r_max_error, .panel = PANEL_SETUP},
       {.label = "R bin width", .message = &errs.r_bin_error, .panel = PANEL_SETUP},
-      {.label = "Q max", .message = &errs.q_max_error, .panel = PANEL_ANALYSES},
-      {.label = "Q bin width", .message = &errs.q_bin_error, .panel = PANEL_ANALYSES},
-      {.label = "Integration R max", .message = &errs.r_int_max_error, .panel = PANEL_ANALYSES},
+      {.label = "Q max", .message = &errs.q_max_error, .panel = PANEL_SETUP},
+      {.label = "Q bin width", .message = &errs.q_bin_error, .panel = PANEL_SETUP},
+      {.label = "Integration R max", .message = &errs.r_int_max_error, .panel = PANEL_SETUP},
       {.label = "Angle bin width", .message = &errs.angle_bin_error, .panel = PANEL_SETUP},
       {.label = "Dihedral bin width", .message = &errs.dihedral_bin_error, .panel = PANEL_SETUP},
-      {.label = "Max ring size", .message = &errs.max_ring_error, .panel = PANEL_ANALYSES},
-      {.label = "Smoothing sigma", .message = &errs.smoothing_sigma_error, .panel = PANEL_ANALYSES},
+      {.label = "Max ring size", .message = &errs.max_ring_error, .panel = PANEL_SETUP},
+      {.label = "Smoothing sigma", .message = &errs.smoothing_sigma_error, .panel = PANEL_SETUP},
       {.label = "Min frame", .message = &errs.min_frame_error, .panel = PANEL_SETUP},
       {.label = "Max frame", .message = &errs.max_frame_error, .panel = PANEL_SETUP},
       {.label = "Time step", .message = &errs.time_step_error, .panel = PANEL_SETUP},
@@ -66,18 +65,18 @@ struct BlockingError {
       {.label = "Export marker size",
        .message = &errs.export_marker_size_error,
        .panel = PANEL_PLOT2D},
-      {.label = "LEF cutoff", .message = &errs.lef_cutoff_error, .panel = PANEL_ANALYSES},
-      {.label = "LEF sigma", .message = &errs.lef_sigma_error, .panel = PANEL_ANALYSES},
+      {.label = "LEF cutoff", .message = &errs.lef_cutoff_error, .panel = PANEL_SETUP},
+      {.label = "LEF sigma", .message = &errs.lef_sigma_error, .panel = PANEL_SETUP},
       {.label = "Hyperuniformity samples",
        .message = &errs.hyper_samples_error,
-       .panel = PANEL_ANALYSES},
-      {.label = "VACF max lag", .message = &errs.vacf_max_lag_error, .panel = PANEL_ANALYSES},
-      {.label = "VDOS zero padding", .message = &errs.vdos_zero_pad_error, .panel = PANEL_ANALYSES},
-      {.label = "XRD wavelength", .message = &errs.xrd_lambda_error, .panel = PANEL_ANALYSES},
-      {.label = "XRD θ min", .message = &errs.xrd_theta_min_error, .panel = PANEL_ANALYSES},
-      {.label = "XRD θ max", .message = &errs.xrd_theta_max_error, .panel = PANEL_ANALYSES},
-      {.label = "XRD bin width", .message = &errs.xrd_bin_width_error, .panel = PANEL_ANALYSES},
-      {.label = "MLIP cutoff", .message = &errs.mlip_cutoff_error, .panel = PANEL_ANALYSES},
+       .panel = PANEL_SETUP},
+      {.label = "VACF max lag", .message = &errs.vacf_max_lag_error, .panel = PANEL_SETUP},
+      {.label = "VDOS zero padding", .message = &errs.vdos_zero_pad_error, .panel = PANEL_SETUP},
+      {.label = "XRD wavelength", .message = &errs.xrd_lambda_error, .panel = PANEL_SETUP},
+      {.label = "XRD θ min", .message = &errs.xrd_theta_min_error, .panel = PANEL_SETUP},
+      {.label = "XRD θ max", .message = &errs.xrd_theta_max_error, .panel = PANEL_SETUP},
+      {.label = "XRD bin width", .message = &errs.xrd_bin_width_error, .panel = PANEL_SETUP},
+      {.label = "MLIP cutoff", .message = &errs.mlip_cutoff_error, .panel = PANEL_SETUP},
   }};
   for (const auto &entry : fields) {
     if (!entry.message->empty()) {

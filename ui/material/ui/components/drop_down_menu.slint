@@ -16,6 +16,7 @@ import { ScrollView } from "std-widgets.slint";
 export component DropDownMenu {
     in property <string> label <=> text_field.label;
     in property <bool> enabled <=> text_field.enabled;
+    in property <bool> dense: false;
     in property <image> leading_icon <=> text_field.leading_icon;
     in property <[MenuItem]> items;
     in_out property <int> current_index: -1;
@@ -30,8 +31,8 @@ export component DropDownMenu {
 
     min_width: text_field.min_width - MaterialStyleMetrics.size_40;
     preferred_width: text_field.preferred_width - MaterialStyleMetrics.size_38;
-    min_height: MaterialStyleMetrics.size_40;
-    preferred_height: MaterialStyleMetrics.size_40;
+    min_height: root.dense ? 30px : MaterialStyleMetrics.size_40;
+    preferred_height: root.dense ? 30px : MaterialStyleMetrics.size_40;
     forward_focus: text_field;
     accessible-role: combobox;
     accessible_enabled: root.enabled;
@@ -44,6 +45,7 @@ export component DropDownMenu {
     text_field := TextField {
         width: 100%;
         height: 100%;
+        dense: root.dense;
         text: root.text;
         trailing_icon: Icons.arrow_drop_down;
         read_only: true;
@@ -109,6 +111,7 @@ export component DropDownMenu {
 
             inner_text_field := TextField {
                 width: root.width;
+                dense: root.dense;
                 leading_icon: root.leading_icon;
                 trailing_icon: Icons.arrow_drop_up;
                 text: root.text;

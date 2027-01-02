@@ -13,13 +13,14 @@ import { TooltipState } from "tooltip_state.slint";
 
 export component ExpandableHeader inherits TouchArea {
     in property <string> text;
+    in property <string> summary_text: "";
     in-out property <bool> expanded: false;
     in property <bool> show_reset: false;
     in property <bool> reset_enabled: true;
     in property <string> header_tooltip: "";
     in property <string> reset_tooltip: "Reset this section's parameters to their default values.";
     callback reset();
-    height: 36px;
+    height: 28px;
 
     property <bool> header_pending: false;
     property <bool> reset_pending: false;
@@ -60,32 +61,44 @@ export component ExpandableHeader inherits TouchArea {
         alignment: space-between;
 
         HorizontalLayout {
+            horizontal-stretch: 1;
             spacing: MaterialStyleMetrics.spacing_4;
 
             VerticalLayout {
                 alignment: center;
+
                 Icon {
                     colorize: MaterialPalette.on_surface_variant;
-                    height: 24px;
-                    width: 24px;
+                    height: 18px;
+                    width: 18px;
                     source: root.expanded ? Icons.arrow_drop_down : Icons.arrow_right;
                 }
             }
 
             MaterialText {
                 text: root.text;
-                style: MaterialTypography.title_small;
+                style: MaterialTypography.label_medium_prominent;
                 vertical-alignment: center;
                 color: MaterialPalette.on_surface_variant;
+            }
+
+            if !root.expanded && root.summary_text != "": MaterialText {
+                horizontal-stretch: 1;
+                text: "· " + root.summary_text;
+                style: MaterialTypography.label_small;
+                color: MaterialPalette.outline;
+                vertical-alignment: center;
             }
         }
 
         if root.show_reset: VerticalLayout {
             alignment: center;
+
             reset_touch := TouchArea {
-                width: reset_text.preferred-width + 12px;
+                width: 22px;
                 height: 22px;
                 enabled: root.reset_enabled;
+                mouse-cursor: root.reset_enabled ? pointer : default;
                 accessible-role: button;
                 accessible-label: "Reset Defaults";
 
@@ -121,20 +134,17 @@ export component ExpandableHeader inherits TouchArea {
                 }
 
                 Rectangle {
-                    background: reset_touch.has-hover ? MaterialPalette.surface_container_highest : MaterialPalette.surface_container_low;
+                    background: reset_touch.has-hover ? MaterialPalette.surface_container_highest : transparent;
                     border-radius: 4px;
-                    border-width: 1px;
-                    border-color: MaterialPalette.outline_variant.with_alpha(50%);
                     animate background { duration: 150ms; }
 
-                    reset_text := MaterialText {
-                        text: "Reset Defaults";
-                        style: MaterialTypography.label_small;
-                        font_size: 10px;
-                        font_weight: MaterialTypography.medium;
-                        color: root.reset_enabled ? MaterialPalette.primary : MaterialPalette.outline;
-                        horizontal-alignment: center;
-                        vertical-alignment: center;
+                    Icon {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        width: 15px;
+                        height: 15px;
+                        source: Icons.restart_alt;
+                        colorize: root.reset_enabled ? MaterialPalette.primary : MaterialPalette.outline;
                     }
                 }
 

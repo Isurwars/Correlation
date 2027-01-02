@@ -10,7 +10,8 @@ import { OptionSection } from "OptionSection.slint";
 import { ValidatedField } from "ValidatedField.slint";
 
 export component RDFOptionsCard inherits OptionSection {
-    title: "Radial Options";
+    title: "Radial";
+    summary_text: root.r_max + " Å · Δr " + root.r_bin_width;
     reset_enabled: root.file_loaded;
 
     in property <bool> file_loaded;
@@ -19,37 +20,67 @@ export component RDFOptionsCard inherits OptionSection {
     in property <string> r_max_error: "";
     in property <string> r_bin_error: "";
 
-    ValidatedField {
-        field_enabled: root.file_loaded;
-        label: "RDF Max r (Å)";
-        text <=> root.r_max;
-        error: root.r_max_error;
-        stepper: true;
-        minimum: 1.0;
-        maximum: 100.0;
-        tooltip_text: "Maximum radius for RDF calculations g(r), J(r), G(r).\n\n📏 Recommended: 20 Å (half the simulation box length).\n\n🔬 Physics: Should be ≤ L/2 to avoid self-correlation artifacts from periodic boundary conditions. For liquids, g(r) converges to 1.0 well before this limit.";
+    property <length> col_gap: MaterialStyleMetrics.spacing_6;
+
+    Rectangle {
+        height: root.two_col
+            ? max(rmax_field.preferred-height, rbin_field.preferred-height)
+            : rmax_field.preferred-height + rbin_field.preferred-height + root.col_gap;
+
+        rmax_field := ValidatedField {
+            x: 0px;
+            y: 0px;
+            width: root.two_col ? (parent.width - root.col_gap) / 2 : parent.width;
+            height: self.preferred-height;
+            field_enabled: root.file_loaded;
+            label: "Max r (Å)";
+            text <=> root.r_max;
+            error: root.r_max_error;
+            stepper: true;
+            minimum: 1.0;
+            maximum: 100.0;
+            tooltip_text: "Maximum radius for RDF calculations g(r), J(r), G(r).\n\n📏 Recommended: ≤ L/2 for amorphous/liquid PBC boxes.\n\n🔬 Physics: Avoids self-correlation artifacts from periodic boundary conditions.";
+        }
+
+        rbin_field := ValidatedField {
+            x: root.two_col ? (parent.width + root.col_gap) / 2 : 0px;
+            y: root.two_col ? 0px : rmax_field.preferred-height + root.col_gap;
+            width: root.two_col ? (parent.width - root.col_gap) / 2 : parent.width;
+            height: self.preferred-height;
+            field_enabled: root.file_loaded;
+            label: "Bin Δr (Å)";
+            text <=> root.r_bin_width;
+            error: root.r_bin_error;
+            stepper: true;
+            step: 0.01;
+            minimum: 0.005;
+            maximum: 1.0;
+            decimals: 3;
+            tooltip_text: "Bin width for the RDF histograms g(r), J(r), G(r).\n\n📏 Typical: 0.02 Å (Amorphous), 0.05 Å (Liquid), 0.002 Å (Crystalline).";
+        }
     }
 
-    if root.file_loaded && OnboardingState.box_half_min_text != "": HorizontalLayout {
+    if root.file_loaded && (OnboardingState.box_half_min_text != "" || OnboardingState.rdf_bins_text != ""): HorizontalLayout {
         alignment: space-between;
         spacing: MaterialStyleMetrics.spacing_6;
 
         MaterialText {
             horizontal-stretch: 1;
             text: OnboardingState.r_max_exceeds_pbc
-                ? "⚠ > L/2 (" + OnboardingState.box_half_min_text + ") — L/2 recommended"
-                : "PBC limit L/2 = " + OnboardingState.box_half_min_text;
+                ? "⚠ > L/2 (" + OnboardingState.box_half_min_text + ")"
+                : (OnboardingState.box_half_min_text != ""
+                ? "L/2 = " + OnboardingState.box_half_min_text + (OnboardingState.rdf_bins_text != "" ? " · " + OnboardingState.rdf_bins_text : "")
+                : OnboardingState.rdf_bins_text);
             style: MaterialTypography.label_small;
             color: OnboardingState.r_max_exceeds_pbc
                 ? MaterialPalette.warning
                 : MaterialPalette.on_surface_variant;
             vertical-alignment: center;
-            wrap: word-wrap;
         }
 
-        Rectangle {
-            width: l2_lbl.preferred-width + 12px;
-            height: 20px;
+        if OnboardingState.box_half_min_text != "": Rectangle {
+            width: l2_lbl.preferred-width + 10px;
+            height: 18px;
             y: (parent.height - self.height) / 2;
             border-radius: MaterialStyleMetrics.border_radius_4;
             background: OnboardingState.r_max_exceeds_pbc
@@ -60,7 +91,7 @@ export component RDFOptionsCard inherits OptionSection {
                 mouse-cursor: pointer;
                 accessible-role: button;
                 accessible-label: "Set RDF Max r to half the minimum box length";
-                tooltip_text: "Suggestion: set RDF Max r to L/2 (" + OnboardingState.box_half_min_text + ") to avoid periodic boundary self-correlation artifacts (non-blocking warning).";
+                tooltip_text: "Set RDF Max r to L/2 (" + OnboardingState.box_half_min_text + ") to avoid PBC self-correlation artifacts.";
                 clicked => { OnboardingState.apply_half_box_rmax(); }
 
                 l2_lbl := MaterialText {
@@ -75,24 +106,5 @@ export component RDFOptionsCard inherits OptionSection {
                 }
             }
         }
-    }
-
-    ValidatedField {
-        field_enabled: root.file_loaded;
-        label: "RDF Bin Width (Å)";
-        text <=> root.r_bin_width;
-        error: root.r_bin_error;
-        stepper: true;
-        step: 0.01;
-        minimum: 0.005;
-        maximum: 1.0;
-        decimals: 3;
-        tooltip_text: "Bin width for the RDF histograms g(r), J(r), G(r).\n\n📏 Recommended: 0.02 Å.\n\n🔬 Physics: Smaller bins resolve finer features in the pair distribution but increase noise for small systems. 0.02 Å balances resolution and statistical quality for most simulations (>500 atoms).";
-    }
-
-    if root.file_loaded && OnboardingState.rdf_bins_text != "": MaterialText {
-        text: OnboardingState.rdf_bins_text;
-        style: MaterialTypography.label_small;
-        color: MaterialPalette.on_surface_variant;
     }
 }

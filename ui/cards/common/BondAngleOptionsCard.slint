@@ -1,5 +1,6 @@
 import {
     MaterialPalette,
+    MaterialStyleMetrics,
     MaterialText,
     MaterialTypography,
 } from "../../material/material.slint";
@@ -8,7 +9,8 @@ import { OptionSection } from "OptionSection.slint";
 import { ValidatedField } from "ValidatedField.slint";
 
 export component BondAngleOptionsCard inherits OptionSection {
-    title: "Angular Options";
+    title: "Angular";
+    summary_text: "Δθ " + root.angle_bin_width + "° · Δφ " + root.dihedral_bin_width + "°";
     reset_enabled: root.file_loaded;
 
     in property <bool> file_loaded;
@@ -17,28 +19,44 @@ export component BondAngleOptionsCard inherits OptionSection {
     in property <string> angle_bin_error: "";
     in property <string> dihedral_bin_error: "";
 
-    ValidatedField {
-        field_enabled: root.file_loaded;
-        label: "PAD Bin Width (°)";
-        text <=> root.angle_bin_width;
-        error: root.angle_bin_error;
-        stepper: true;
-        step: 0.5;
-        minimum: 0.1;
-        maximum: 30.0;
-        tooltip_text: "Bin width for the Plane-Angle Distribution (PAD).\n\n📏 Recommended: 1.0°.\n\n🔬 Physics: The PAD measures plane angles between triplets of atoms (e.g., O–Si–O ≈ 109.5° in tetrahedral coordination). 1° resolves distinct coordination geometries while maintaining good statistics. Finer bins (0.5°) help for crystalline systems with sharp angular peaks.";
-    }
+    property <length> col_gap: MaterialStyleMetrics.spacing_6;
 
-    ValidatedField {
-        field_enabled: root.file_loaded;
-        label: "DAD Bin Width (°)";
-        text <=> root.dihedral_bin_width;
-        error: root.dihedral_bin_error;
-        stepper: true;
-        step: 0.5;
-        minimum: 0.1;
-        maximum: 30.0;
-        tooltip_text: "Bin width for the Dihedral-Angle Distribution (DAD).\n\n📏 Recommended: 1.0°.\n\n🔬 Physics: Dihedral angles measure torsion across four-atom chains (A–B–C–D). They reveal rotational conformations and ring puckering. 1° is sufficient for most amorphous systems; use finer bins for molecular crystals with distinct torsional states.";
+    Rectangle {
+        height: root.two_col
+            ? max(pad_field.preferred-height, dad_field.preferred-height)
+            : pad_field.preferred-height + dad_field.preferred-height + root.col_gap;
+
+        pad_field := ValidatedField {
+            x: 0px;
+            y: 0px;
+            width: root.two_col ? (parent.width - root.col_gap) / 2 : parent.width;
+            height: self.preferred-height;
+            field_enabled: root.file_loaded;
+            label: "PAD Δθ (°)";
+            text <=> root.angle_bin_width;
+            error: root.angle_bin_error;
+            stepper: true;
+            step: 0.5;
+            minimum: 0.1;
+            maximum: 30.0;
+            tooltip_text: "Bin width for the Plane-Angle Distribution (PAD).\n\n🔬 Measures plane angles between atom triplets (e.g., O–Si–O ≈ 109.5°).";
+        }
+
+        dad_field := ValidatedField {
+            x: root.two_col ? (parent.width + root.col_gap) / 2 : 0px;
+            y: root.two_col ? 0px : pad_field.preferred-height + root.col_gap;
+            width: root.two_col ? (parent.width - root.col_gap) / 2 : parent.width;
+            height: self.preferred-height;
+            field_enabled: root.file_loaded;
+            label: "DAD Δφ (°)";
+            text <=> root.dihedral_bin_width;
+            error: root.dihedral_bin_error;
+            stepper: true;
+            step: 0.5;
+            minimum: 0.1;
+            maximum: 30.0;
+            tooltip_text: "Bin width for the Dihedral-Angle Distribution (DAD).\n\n🔬 Measures torsion angles across four-atom chains (A–B–C–D).";
+        }
     }
 
     if root.file_loaded && OnboardingState.angle_bins_text != "": MaterialText {

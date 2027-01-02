@@ -14,6 +14,7 @@ import {
 /// Collapsible OutlinedCard section with an ExpandableHeader and animated body.
 export component OptionSection inherits OutlinedCard {
     in property <string> title;
+    in property <string> summary_text: "";
     in-out property <bool> expanded: true;
     in property <bool> show_reset: true;
     in property <bool> reset_enabled: true;
@@ -21,12 +22,15 @@ export component OptionSection inherits OutlinedCard {
     in property <string> reset_tooltip: "Reset this section's parameters to their default values.";
     callback reset();
 
+    in property <bool> two_col: true;
+
     Vertical {
-        padding: MaterialStyleMetrics.spacing_8;
-        spacing: MaterialStyleMetrics.spacing_8;
+        padding: MaterialStyleMetrics.spacing_6;
+        spacing: root.expanded ? MaterialStyleMetrics.spacing_6 : 0px;
 
         ExpandableHeader {
             text: root.title;
+            summary_text: root.summary_text;
             expanded <=> root.expanded;
             show_reset: root.show_reset;
             reset_enabled: root.reset_enabled;
@@ -40,7 +44,7 @@ export component OptionSection inherits OutlinedCard {
             visible: self.height > 0px;
             opacity: root.expanded ? 1.0 : 0.0;
             padding: 0;
-            spacing: MaterialStyleMetrics.spacing_8;
+            spacing: MaterialStyleMetrics.spacing_6;
             animate height, opacity {
                 duration: MaterialAnimations.base_duration;
                 easing: ease-in-out;

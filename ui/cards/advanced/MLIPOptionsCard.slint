@@ -3,12 +3,20 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
 
-import { DropDownMenu } from "../../material/material.slint";
+import {
+    DropDownMenu,
+    MaterialPalette,
+    MaterialStyleMetrics,
+    MaterialText,
+    MaterialTypography,
+} from "../../material/material.slint";
 import { OptionSection } from "../common/OptionSection.slint";
 import { ValidatedField } from "../common/ValidatedField.slint";
 
 export component MLIPOptionsCard inherits OptionSection {
-    title: "MLIP Engine Options";
+    title: "MLIP Engine";
+    expanded: false;
+    summary_text: root.mlip_device + " · Rc " + root.mlip_cutoff + " Å";
     reset_enabled: root.file_loaded;
 
     in property <bool> file_loaded;
@@ -19,48 +27,75 @@ export component MLIPOptionsCard inherits OptionSection {
     in-out property <string> mlip_cutoff;
     in property <string> mlip_cutoff_error: "";
 
-    DropDownMenu {
-        enabled: root.file_loaded;
-        width: 100%;
-        label: "MLIP Backend";
-        tooltip_text: "Inference backend used for MLIP, TDOS, Eliashberg α²F(ω), and Frozen Phonon calculators.\n\n🔬 Auto: Detects ORB-v3 (.bin / CORRORB3 magic), MACE (.model), or TorchGNN (.pt) from the model file.\n\n🔬 ORB-v3: Zero-dependency native C++23 engine.\n\n🔬 MACE / TorchGNN: Require LibTorch (-DCORRELATION_ENABLE_LIBTORCH=ON).";
-        items: [
-            { text: "Auto (Detect)", enabled: true },
-            { text: "ORB-v3 (Native C++)", enabled: true },
-            {
-                text: root.libtorch_available ? "MACE (LibTorch)" : "MACE (LibTorch — Unavailable)",
-                enabled: root.libtorch_available,
-            },
-            {
-                text: root.libtorch_available ? "TorchGNN (LibTorch)" : "TorchGNN (LibTorch — Unavailable)",
-                enabled: root.libtorch_available,
-            },
-        ];
-        current-index <=> root.mlip_backend;
+    property <length> col_gap: MaterialStyleMetrics.spacing_6;
+
+    VerticalLayout {
+        spacing: 2px;
+
+        MaterialText {
+            text: "MLIP Backend";
+            style: MaterialTypography.label_small;
+            color: MaterialPalette.on_surface_variant;
+        }
+
+        DropDownMenu {
+            enabled: root.file_loaded;
+            dense: true;
+            width: 100%;
+            label: "";
+            tooltip_text: "Inference backend for MLIP, TDOS, Eliashberg α²F(ω), and Frozen Phonon calculators.";
+            items: [
+                { text: "Auto (Detect)", enabled: true },
+                { text: "ORB-v3 (Native C++)", enabled: true },
+                {
+                    text: root.libtorch_available ? "MACE (LibTorch)" : "MACE (LibTorch — Unavailable)",
+                    enabled: root.libtorch_available,
+                },
+                {
+                    text: root.libtorch_available ? "TorchGNN (LibTorch)" : "TorchGNN (LibTorch — Unavailable)",
+                    enabled: root.libtorch_available,
+                },
+            ];
+            current-index <=> root.mlip_backend;
+        }
     }
 
     ValidatedField {
         field_enabled: root.file_loaded;
         label: "Model Weight Path";
         text <=> root.mlip_model_path;
-        tooltip_text: "Optional path to an MLIP model file (.bin, .model, or .pt).\n\n📏 Leave empty to auto-discover the default ORB-v3 weights (joint_ldos.bin).";
+        tooltip_text: "Optional path to an MLIP model file (.bin, .model, or .pt).";
     }
 
-    ValidatedField {
-        field_enabled: root.file_loaded;
-        label: "Compute Device";
-        text <=> root.mlip_device;
-        tooltip_text: "Target execution device for LibTorch backends (e.g., cpu, cuda, cuda:0).\n\n📏 Recommended: cpu (or cuda when GPU LibTorch is enabled).";
-    }
+    Rectangle {
+        height: root.two_col
+            ? max(dev_field.preferred-height, cut_field.preferred-height)
+            : dev_field.preferred-height + cut_field.preferred-height + root.col_gap;
 
-    ValidatedField {
-        field_enabled: root.file_loaded;
-        label: "Neighbor Cutoff (Å)";
-        text <=> root.mlip_cutoff;
-        error: root.mlip_cutoff_error;
-        stepper: true;
-        step: 0.5;
-        maximum: 20.0;
-        tooltip_text: "Radial neighbor cutoff override in Angstroms for TorchScript MLIP graphs.\n\n📏 Set to 0.0 to use the model's default cutoff (5.0 Å for MACE/TorchGNN, header r_max for ORB-v3).";
+        dev_field := ValidatedField {
+            x: 0px;
+            y: 0px;
+            width: root.two_col ? (parent.width - root.col_gap) / 2 : parent.width;
+            height: self.preferred-height;
+            field_enabled: root.file_loaded;
+            label: "Device";
+            text <=> root.mlip_device;
+            tooltip_text: "Target compute device (cpu, cuda, cuda:0).";
+        }
+
+        cut_field := ValidatedField {
+            x: root.two_col ? (parent.width + root.col_gap) / 2 : 0px;
+            y: root.two_col ? 0px : dev_field.preferred-height + root.col_gap;
+            width: root.two_col ? (parent.width - root.col_gap) / 2 : parent.width;
+            height: self.preferred-height;
+            field_enabled: root.file_loaded;
+            label: "Cutoff (Å)";
+            text <=> root.mlip_cutoff;
+            error: root.mlip_cutoff_error;
+            stepper: true;
+            step: 0.5;
+            maximum: 20.0;
+            tooltip_text: "Radial neighbor cutoff override in Å (0.0 = model default).";
+        }
     }
 }

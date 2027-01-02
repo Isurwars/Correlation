@@ -1,9 +1,17 @@
-import { DropDownMenu } from "../../material/material.slint";
+import {
+    DropDownMenu,
+    MaterialPalette,
+    MaterialStyleMetrics,
+    MaterialText,
+    MaterialTypography,
+} from "../../material/material.slint";
 import { OptionSection } from "../common/OptionSection.slint";
 import { ValidatedField } from "../common/ValidatedField.slint";
 
 export component XRDOptionsCard inherits OptionSection {
-    title: "XRD Options";
+    title: "XRD";
+    expanded: false;
+    summary_text: root.theta_min + "–" + root.theta_max + "° · Δ2θ " + root.bin_width + "°";
     reset_enabled: root.file_loaded;
 
     in property <bool> file_loaded;
@@ -21,26 +29,39 @@ export component XRDOptionsCard inherits OptionSection {
 
     callback radiation_preset_changed(int);
 
-    DropDownMenu {
-        enabled: root.file_loaded;
-        width: 100%;
-        label: "Radiation Source";
-        tooltip_text: "X-ray tube target anode radiation preset.\n\n🔬 Cu-Kα: 1.5406 Å (Standard lab diffractometer).\n🔬 Mo-Kα: 0.7107 Å (Hard X-rays, higher penetration).\n🔬 Co-Kα: 1.7890 Å (Ideal for Fe-rich samples).\n🔬 Cr-Kα: 2.2897 Å (Large d-spacing & surface diffraction).";
-        items: [
-            { text: "Cu-Kα (1.5406 Å)", enabled: true },
-            { text: "Mo-Kα (0.7107 Å)", enabled: true },
-            { text: "Co-Kα (1.7890 Å)", enabled: true },
-            { text: "Cr-Kα (2.2897 Å)", enabled: true },
-            { text: "Custom Wavelength", enabled: true }
-        ];
-        current-index <=> root.radiation_preset;
-        selected(idx) => {
-            root.radiation_preset_changed(idx);
+    property <length> col_gap: MaterialStyleMetrics.spacing_6;
+
+    VerticalLayout {
+        spacing: 2px;
+
+        MaterialText {
+            text: "Radiation Source";
+            style: MaterialTypography.label_small;
+            color: MaterialPalette.on_surface_variant;
+        }
+
+        DropDownMenu {
+            enabled: root.file_loaded;
+            dense: true;
+            width: 100%;
+            label: "";
+            tooltip_text: "X-ray tube target anode radiation preset (Cu/Mo/Co/Cr-Kα or Custom λ).";
+            items: [
+                { text: "Cu-Kα (1.5406 Å)", enabled: true },
+                { text: "Mo-Kα (0.7107 Å)", enabled: true },
+                { text: "Co-Kα (1.7890 Å)", enabled: true },
+                { text: "Cr-Kα (2.2897 Å)", enabled: true },
+                { text: "Custom Wavelength", enabled: true }
+            ];
+            current-index <=> root.radiation_preset;
+            selected(idx) => {
+                root.radiation_preset_changed(idx);
+            }
         }
     }
 
-    ValidatedField {
-        field_enabled: root.file_loaded && root.radiation_preset == 4;
+    if root.radiation_preset == 4: ValidatedField {
+        field_enabled: root.file_loaded;
         label: "Wavelength λ (Å)";
         text <=> root.lambda;
         error: root.lambda_error;
@@ -49,28 +70,42 @@ export component XRDOptionsCard inherits OptionSection {
         minimum: 0.1;
         maximum: 10.0;
         decimals: 4;
-        tooltip_text: "X-ray incident radiation wavelength (λ) in Ångströms.\n\n📏 Default: 1.5406 Å (Cu-Kα1 weighted doublet).\n\n🔬 Physics: Directly sets reciprocal-to-angular Bragg mapping Q = 4π sin(θ) / λ.";
+        tooltip_text: "Custom X-ray incident radiation wavelength (λ) in Ångströms.";
     }
 
-    ValidatedField {
-        field_enabled: root.file_loaded;
-        label: "Min 2θ (°)";
-        text <=> root.theta_min;
-        error: root.theta_min_error;
-        stepper: true;
-        maximum: 179.0;
-        tooltip_text: "Minimum scattering angle (2θ) in degrees.\n\n📏 Default: 10.0°.\n\n🔬 Physics: Defines the low-angle boundary of the powder diffraction pattern.";
-    }
+    Rectangle {
+        height: root.two_col
+            ? max(tmin_field.preferred-height, tmax_field.preferred-height)
+            : tmin_field.preferred-height + tmax_field.preferred-height + root.col_gap;
 
-    ValidatedField {
-        field_enabled: root.file_loaded;
-        label: "Max 2θ (°)";
-        text <=> root.theta_max;
-        error: root.theta_max_error;
-        stepper: true;
-        minimum: 1.0;
-        maximum: 180.0;
-        tooltip_text: "Maximum scattering angle (2θ) in degrees.\n\n📏 Default: 140.0°.\n\n🔬 Physics: Upper 2θ boundary. Must not exceed 180°.";
+        tmin_field := ValidatedField {
+            x: 0px;
+            y: 0px;
+            width: root.two_col ? (parent.width - root.col_gap) / 2 : parent.width;
+            height: self.preferred-height;
+            field_enabled: root.file_loaded;
+            label: "Min 2θ (°)";
+            text <=> root.theta_min;
+            error: root.theta_min_error;
+            stepper: true;
+            maximum: 179.0;
+            tooltip_text: "Minimum scattering angle (2θ) in degrees.";
+        }
+
+        tmax_field := ValidatedField {
+            x: root.two_col ? (parent.width + root.col_gap) / 2 : 0px;
+            y: root.two_col ? 0px : tmin_field.preferred-height + root.col_gap;
+            width: root.two_col ? (parent.width - root.col_gap) / 2 : parent.width;
+            height: self.preferred-height;
+            field_enabled: root.file_loaded;
+            label: "Max 2θ (°)";
+            text <=> root.theta_max;
+            error: root.theta_max_error;
+            stepper: true;
+            minimum: 1.0;
+            maximum: 180.0;
+            tooltip_text: "Maximum scattering angle (2θ) in degrees.";
+        }
     }
 
     ValidatedField {
@@ -83,6 +118,6 @@ export component XRDOptionsCard inherits OptionSection {
         minimum: 0.005;
         maximum: 5.0;
         decimals: 3;
-        tooltip_text: "Angular step resolution (Δ2θ) in degrees.\n\n📏 Default: 0.05°.\n\n🔬 Physics: Bin width for the powder diffraction histogram. Finer steps resolve split peaks in high-symmetry crystals.";
+        tooltip_text: "Angular step resolution (Δ2θ) in degrees.";
     }
 }

@@ -4,6 +4,7 @@
 // Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
 
 import { MaterialStyleMetrics } from "../styling/material_style_metrics.slint";
+import { MaterialTypography } from "../styling/material_typography.slint";
 import { CheckBox, CheckState } from "check_box.slint";
 import { MaterialText } from "material_text.slint";
 import { TooltipState } from "tooltip_state.slint";
@@ -66,6 +67,7 @@ export component CheckBoxRow inherits TouchArea {
 
         MaterialText {
             text: root.text;
+            style: MaterialTypography.body_medium;
             vertical-alignment: center;
             horizontal-stretch: 1;
         }

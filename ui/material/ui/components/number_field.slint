@@ -95,17 +95,21 @@ export component NumberField {
         spacing: MaterialStyleMetrics.spacing_4;
 
         background_layer := Rectangle {
-            border-top-left-radius: MaterialStyleMetrics.border_radius_2;
-            border-top-right-radius: MaterialStyleMetrics.border_radius_2;
-            background: MaterialPalette.surface_container_highest;
-            min-height: root.dense ? MaterialStyleMetrics.size_28 : MaterialStyleMetrics.size_40;
+            border-top-left-radius: root.dense ? MaterialStyleMetrics.border_radius_6 : MaterialStyleMetrics.border_radius_2;
+            border-top-right-radius: root.dense ? MaterialStyleMetrics.border_radius_6 : MaterialStyleMetrics.border_radius_2;
+            border-bottom-left-radius: root.dense ? MaterialStyleMetrics.border_radius_6 : 0px;
+            border-bottom-right-radius: root.dense ? MaterialStyleMetrics.border_radius_6 : 0px;
+            border-width: root.dense ? (input.has-focus || root.has_error ? 1.5px : 1px) : 0px;
+            border-color: root.has_error ? MaterialPalette.error : (input.has-focus ? MaterialPalette.primary : MaterialPalette.outline_variant);
+            background: root.dense ? MaterialPalette.surface_container_low : MaterialPalette.surface_container_highest;
+            min-height: root.dense ? 30px : MaterialStyleMetrics.size_40;
             clip: true;
 
             HorizontalLayout {
                 // Full-width editable input area + optional unit suffix
                 HorizontalLayout {
                     horizontal-stretch: 1;
-                    padding-left: root.dense ? MaterialStyleMetrics.padding_6 : MaterialStyleMetrics.padding_8;
+                    padding-left: MaterialStyleMetrics.padding_8;
                     padding-right: MaterialStyleMetrics.padding_4;
                     padding-top: MaterialStyleMetrics.padding_2;
                     padding-bottom: self.padding-top;
@@ -120,8 +124,8 @@ export component NumberField {
                         input := TextInput {
                             x: min(0px, max(parent.width - self.width - self.text-cursor-width, root.computed_x));
                             width: max(parent.width - self.text-cursor-width, self.preferred-width);
-                            font-size: root.dense ? MaterialTypography.body_small.font_size : MaterialTypography.body_large.font_size;
-                            font-weight: root.dense ? MaterialTypography.regular : MaterialTypography.label_large_prominent.font_weight;
+                            font-size: root.dense ? MaterialTypography.body_medium.font_size : MaterialTypography.body_large.font_size;
+                            font-weight: root.dense ? MaterialTypography.medium : MaterialTypography.label_large_prominent.font_weight;
                             text-cursor-width: MaterialStyleMetrics.size_3;
                             vertical-alignment: root.dense ? center : bottom;
                             color: MaterialPalette.on_surface;
@@ -165,7 +169,7 @@ export component NumberField {
 
                         if (root.dense || root.label == "") && root.text == "" && !input.has-focus && root.placeholder_text != "": MaterialText {
                             text: root.placeholder_text;
-                            style: root.dense ? MaterialTypography.body_small : MaterialTypography.body_large;
+                            style: root.dense ? MaterialTypography.body_medium : MaterialTypography.body_large;
                             color: MaterialPalette.on_surface_variant.with_alpha(60%);
                             vertical-alignment: center;
                         }
@@ -207,7 +211,7 @@ export component NumberField {
 
                 // Right-side stacked (+) / (−) mini-buttons
                 VerticalLayout {
-                    width: root.dense ? 20px : 24px;
+                    width: root.dense ? 22px : 24px;
                     horizontal-stretch: 0;
 
                     inc_touch := TouchArea {
@@ -219,7 +223,7 @@ export component NumberField {
                         clicked => { root.step_by(root.step); }
 
                         Rectangle {
-                            border-top-right-radius: MaterialStyleMetrics.border_radius_2;
+                            border-top-right-radius: root.dense ? MaterialStyleMetrics.border_radius_6 : MaterialStyleMetrics.border_radius_2;
                             background: inc_touch.pressed
                                 ? MaterialPalette.on_surface.with_alpha(14%)
                                 : (inc_touch.has-hover ? MaterialPalette.on_surface.with_alpha(8%) : transparent);
@@ -227,7 +231,7 @@ export component NumberField {
 
                             MaterialText {
                                 text: "+";
-                                font-size: root.dense ? 11px : 13px;
+                                font-size: root.dense ? 12px : 13px;
                                 font-weight: 600;
                                 color: root.can_increment ? MaterialPalette.on_surface_variant : MaterialPalette.outline;
                                 horizontal-alignment: center;
@@ -250,6 +254,7 @@ export component NumberField {
                         clicked => { root.step_by(-root.step); }
 
                         Rectangle {
+                            border-bottom-right-radius: root.dense ? MaterialStyleMetrics.border_radius_6 : 0px;
                             background: dec_touch.pressed
                                 ? MaterialPalette.on_surface.with_alpha(14%)
                                 : (dec_touch.has-hover ? MaterialPalette.on_surface.with_alpha(8%) : transparent);
@@ -257,7 +262,7 @@ export component NumberField {
 
                             MaterialText {
                                 text: "−";
-                                font-size: root.dense ? 11px : 13px;
+                                font-size: root.dense ? 12px : 13px;
                                 font-weight: 600;
                                 color: root.can_decrement ? MaterialPalette.on_surface_variant : MaterialPalette.outline;
                                 horizontal-alignment: center;
@@ -273,7 +278,7 @@ export component NumberField {
                 y: parent.height - self.height;
                 height: MaterialStyleMetrics.size_1;
                 background: root.highlight;
-                visible: root.width > 1px;
+                visible: !root.dense && root.width > 1px;
 
                 animate height {
                     duration: MaterialAnimations.standard_fast_duration;

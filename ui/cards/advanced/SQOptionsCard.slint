@@ -1,9 +1,11 @@
-import { CheckBoxRow } from "../../material/material.slint";
+import { CheckBoxRow, MaterialStyleMetrics } from "../../material/material.slint";
 import { OptionSection } from "../common/OptionSection.slint";
 import { ValidatedField } from "../common/ValidatedField.slint";
 
 export component SQOptionsCard inherits OptionSection {
-    title: "S(Q) Options";
+    title: "S(Q)";
+    expanded: false;
+    summary_text: "Q≤" + root.q_max + " · ΔQ " + root.q_bin_width;
     reset_enabled: root.file_loaded;
 
     in property <bool> file_loaded;
@@ -15,46 +17,62 @@ export component SQOptionsCard inherits OptionSection {
     in property <string> q_bin_error: "";
     in property <string> r_int_max_error: "";
 
-    ValidatedField {
-        field_enabled: root.file_loaded;
-        label: "Max Q (Å⁻¹)";
-        text <=> root.q_max;
-        error: root.q_max_error;
-        stepper: true;
-        minimum: 1.0;
-        maximum: 100.0;
-        tooltip_text: "Maximum scattering vector Q for the Structure Factor S(Q).\n\n📏 Recommended: 20.0 Å⁻¹.\n\n🔬 Physics: Higher Q probes shorter real-space distances (Q ≈ 2π/r). Q_max = 20 Å⁻¹ resolves features down to ~0.3 Å. For X-ray comparison, match the experimental 2θ range.";
+    property <length> col_gap: MaterialStyleMetrics.spacing_6;
+
+    Rectangle {
+        height: root.two_col
+            ? max(qmax_field.preferred-height, qbin_field.preferred-height)
+            : qmax_field.preferred-height + qbin_field.preferred-height + root.col_gap;
+
+        qmax_field := ValidatedField {
+            x: 0px;
+            y: 0px;
+            width: root.two_col ? (parent.width - root.col_gap) / 2 : parent.width;
+            height: self.preferred-height;
+            field_enabled: root.file_loaded;
+            label: "Max Q (Å⁻¹)";
+            text <=> root.q_max;
+            error: root.q_max_error;
+            stepper: true;
+            minimum: 1.0;
+            maximum: 100.0;
+            tooltip_text: "Maximum scattering vector Q for the Structure Factor S(Q).";
+        }
+
+        qbin_field := ValidatedField {
+            x: root.two_col ? (parent.width + root.col_gap) / 2 : 0px;
+            y: root.two_col ? 0px : qmax_field.preferred-height + root.col_gap;
+            width: root.two_col ? (parent.width - root.col_gap) / 2 : parent.width;
+            height: self.preferred-height;
+            field_enabled: root.file_loaded;
+            label: "Bin ΔQ (Å⁻¹)";
+            text <=> root.q_bin_width;
+            error: root.q_bin_error;
+            stepper: true;
+            step: 0.01;
+            minimum: 0.005;
+            maximum: 1.0;
+            decimals: 3;
+            tooltip_text: "Bin width for the S(Q) histogram.";
+        }
     }
 
     ValidatedField {
         field_enabled: root.file_loaded;
-        label: "Q Bin Width (Å⁻¹)";
-        text <=> root.q_bin_width;
-        error: root.q_bin_error;
-        stepper: true;
-        step: 0.01;
-        minimum: 0.005;
-        maximum: 1.0;
-        decimals: 3;
-        tooltip_text: "Bin width for the S(Q) histogram.\n\n📏 Recommended: 0.02 Å⁻¹.\n\n🔬 Physics: Related to r_max by the Nyquist criterion — finer Q bins require larger real-space integration radii. Too coarse bins smear sharp diffraction peaks.";
-    }
-
-    ValidatedField {
-        field_enabled: root.file_loaded;
-        label: "Fourier Cutoff (Å)";
+        label: "Fourier Cutoff r_int (Å)";
         text <=> root.r_int_max;
         error: root.r_int_max_error;
         stepper: true;
         minimum: 1.0;
         maximum: 100.0;
-        tooltip_text: "Upper integration limit for the Fourier transform of g(r) → S(Q).\n\n📏 Recommended: 10.0 Å.\n\n🔬 Physics: This is the real-space cutoff for the sine transform. Too short truncates long-range correlations (causing ripples in S(Q)). Too long amplifies noise from the g(r) tail.";
+        tooltip_text: "Upper integration limit for the Fourier transform of g(r) → S(Q).";
     }
 
     CheckBoxRow {
         enabled: root.file_loaded;
         check_state_bool: root.sq_exact_direct;
         text: "Full Reciprocal S(Q) (≥1000 atoms)";
-        tooltip_text: "Force exact full reciprocal-space S(Q) summation for large cells (≥1000 atoms).\n\n⚡ Off (Default): Small cells (<1000 atoms) always use exact full S(Q); large cells use exact direct S(Q) at low Q and stratified Fibonacci q-shell sampling (512 directions/bin) at high Q.\n\n🔬 On: Evaluates all reciprocal lattice vectors up to Q_max (slower and higher RAM on large boxes).";
+        tooltip_text: "Force exact full reciprocal-space S(Q) summation for large cells (≥1000 atoms).";
         checked_state_changed(s) => {
             root.sq_exact_direct = s;
         }

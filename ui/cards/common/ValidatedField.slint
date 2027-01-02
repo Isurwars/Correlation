@@ -3,7 +3,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Full license: https://github.com/Isurwars/Correlation/blob/main/LICENSE
 
-import { NumberField, TextField, TooltipState } from "../../material/material.slint";
+import {
+    MaterialPalette,
+    MaterialText,
+    MaterialTypography,
+    NumberField,
+    TextField,
+    TooltipState,
+} from "../../material/material.slint";
 
 /// Full-width TextField (or NumberField when stepper is true) wrapped in a TouchArea for tooltip hover coordinates.
 export component ValidatedField inherits TouchArea {
@@ -12,6 +19,7 @@ export component ValidatedField inherits TouchArea {
     in property <string> error: "";
     in property <bool> field_enabled: true;
     in property <string> tooltip_text: "";
+    in property <bool> dense: true;
     in property <bool> stepper: false;
     in property <float> step: 1.0;
     in property <float> minimum: 0.0;
@@ -39,10 +47,19 @@ export component ValidatedField inherits TouchArea {
     preferred-height: content.preferred-height;
 
     content := VerticalLayout {
+        spacing: root.dense ? 2px : 0px;
+
+        if root.dense && root.label != "": MaterialText {
+            text: root.label;
+            style: MaterialTypography.label_small;
+            color: root.error != "" ? MaterialPalette.error : MaterialPalette.on_surface_variant;
+        }
+
         if !root.stepper: TextField {
             enabled: root.field_enabled;
+            dense: root.dense;
             width: 100%;
-            label: root.label;
+            label: root.dense ? "" : root.label;
             text <=> root.text;
             has_error: root.error != "";
             supporting_text: root.error;
@@ -50,8 +67,9 @@ export component ValidatedField inherits TouchArea {
 
         if root.stepper: NumberField {
             enabled: root.field_enabled;
+            dense: root.dense;
             width: 100%;
-            label: root.label;
+            label: root.dense ? "" : root.label;
             text <=> root.text;
             has_error: root.error != "";
             supporting_text: root.error;

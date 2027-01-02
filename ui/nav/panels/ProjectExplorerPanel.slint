@@ -35,12 +35,12 @@ component ExplorerRow inherits Rectangle {
     HorizontalLayout {
         padding-left: 8px;
         padding-right: 8px;
+
         MaterialText {
             text: root.label;
             style: MaterialTypography.body_small;
             color: root.active ? MaterialPalette.on_secondary_container : MaterialPalette.on_surface;
             vertical-alignment: center;
-            overflow: elide;
         }
     }
 }
@@ -80,12 +80,14 @@ export component ProjectExplorerPanel inherits Vertical {
 
                     HorizontalLayout {
                         alignment: space-between;
+
                         MaterialText {
                             text: "Workspace";
                             style: MaterialTypography.title_small;
                             color: MaterialPalette.on_surface;
                             vertical-alignment: center;
                         }
+
                         Chip {
                             chip_height: 24px;
                             label: root.pinned ? "Pinned" : "Pin";
@@ -130,12 +132,14 @@ export component ProjectExplorerPanel inherits Vertical {
 
                     HorizontalLayout {
                         alignment: space-between;
+
                         MaterialText {
                             text: "Structures (" + root.structures.length + ")";
                             style: MaterialTypography.label_large;
                             color: MaterialPalette.on_surface;
                             vertical-alignment: center;
                         }
+
                         Chip {
                             chip_height: 24px;
                             label: "+ Load";
@@ -147,7 +151,6 @@ export component ProjectExplorerPanel inherits Vertical {
                         text: "Active: " + root.active_file_name;
                         style: MaterialTypography.body_small;
                         color: MaterialPalette.primary;
-                        overflow: elide;
                     }
 
                     for item in root.structures: ExplorerRow {
@@ -172,12 +175,14 @@ export component ProjectExplorerPanel inherits Vertical {
 
                     HorizontalLayout {
                         alignment: space-between;
+
                         MaterialText {
                             text: "Workflows (" + root.workflows.length + ")";
                             style: MaterialTypography.label_large;
                             color: MaterialPalette.on_surface;
                             vertical-alignment: center;
                         }
+
                         Chip {
                             chip_height: 24px;
                             label: "Flowchart";
@@ -207,12 +212,14 @@ export component ProjectExplorerPanel inherits Vertical {
 
                     HorizontalLayout {
                         alignment: space-between;
+
                         MaterialText {
                             text: "DFT Results (" + root.results.length + ")";
                             style: MaterialTypography.label_large;
                             color: MaterialPalette.on_surface;
                             vertical-alignment: center;
                         }
+
                         Chip {
                             chip_height: 24px;
                             label: "+ Parse";
