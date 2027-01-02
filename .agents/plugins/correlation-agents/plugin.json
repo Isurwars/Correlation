@@ -1,11 +1,11 @@
 {
   "name": "correlation-agents",
   "displayName": "Correlation Specialized Agents",
-  "description": "Domain-specialized subagents for Correlation: C++23 scientific computing, numerical physics auditing, SIMD/cache profiling, sanitizer & test triage, scientific test authoring, parser fuzz security, CI/release packaging, Vulkan 3D, Slint MVVM & M3 UI/UX design/layout/bridge/QoL, pybind11/MLIP, CMake, and adversarial code review.",
-  "version": "1.1.0",
+  "description": "Domain-specialized subagents and red-teamed councils for Correlation: C++23 scientific computing, DFT 4-code workflows, scientific skepticism, architecture devil's advocate, API/schema design, numerical physics auditing, SIMD/cache profiling, sanitizer & test triage, scientific test authoring, parser fuzz security, CI/release packaging, Vulkan 3D, Slint MVVM & M3 UI/UX design/layout/bridge/QoL, pybind11/MLIP, CMake, and adversarial code review.",
+  "version": "1.3.0",
   "suggestedPrompts": [
-    "Audit our calculator physics and numerical stability with numerical-physics-auditor",
-    "Run ctest and clang-tidy via sanitizer-triage-analyst and summarize failures",
-    "Review my staged changes using adversarial-code-reviewer"
+    "Convene the Scientific & DFT Validation Council on our recent calculator/deck changes",
+    "Convene the Architecture & Integration Council to review this implementation plan",
+    "Convene the UI/UX & 3D Workbench Council on our Slint and ViewModel changes"
   ]
 }

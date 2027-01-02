@@ -1,0 +1,135 @@
+{
+  "version": 1,
+  "multi_module_threshold": 3,
+  "councils": {
+    "architecture-integration": {
+      "title": "Architecture & Integration Council",
+      "purpose": "Reviews multi-module plans, public C++23 header contracts, CMake dependency boundaries, and documentation sync.",
+      "antagonist": "architecture-devils-advocate",
+      "members": [
+        "api-schema-architect",
+        "architecture-devils-advocate",
+        "adversarial-code-reviewer",
+        "cmake-build-doctor",
+        "docs-doxygen-sync"
+      ],
+      "path_prefixes": [
+        "CMakeLists.txt",
+        "CMakePresets.json",
+        "cmake/",
+        "include/core/",
+        "include/app/core/"
+      ],
+      "trigger_on_multi_module": true,
+      "trigger_on_plan": true
+    },
+    "scientific-dft": {
+      "title": "Scientific & DFT Validation Council",
+      "purpose": "Audits physics sum rules, IEEE-754 stability, 4-code DFT decks/workflows, crystal builders, SIMD/cache hot loops, and scientific test coverage.",
+      "antagonist": "scientific-skeptic",
+      "members": [
+        "numerical-physics-auditor",
+        "dft-workflow-specialist",
+        "scientific-skeptic",
+        "test-author-scientific",
+        "cpp-perf-simd-profiler"
+      ],
+      "path_prefixes": [
+        "include/calculators/",
+        "src/calculators/",
+        "include/analysis/",
+        "src/analysis/",
+        "include/decks/",
+        "src/decks/",
+        "include/builders/",
+        "src/builders/",
+        "include/workflows/",
+        "src/workflows/",
+        "include/mlip/",
+        "src/mlip/",
+        "include/physics/",
+        "src/physics/"
+      ],
+      "trigger_on_multi_module": false,
+      "trigger_on_plan": false
+    },
+    "ui-ux-3d": {
+      "title": "UI/UX & 3D Workbench Council",
+      "purpose": "Audits Slint M3 hierarchy, layout sizing/binding loops, C++23 UI-thread safety, desktop QoL, and Vulkan 3D rendering.",
+      "antagonist": "ux-qol-critic",
+      "members": [
+        "slint-m3-designer",
+        "slint-layout-doctor",
+        "slint-cpp-bridge",
+        "ux-qol-critic"
+      ],
+      "conditional_members": {
+        "vulkan-shader-engineer": [
+          "include/render3d/",
+          "src/render3d/",
+          "shaders/"
+        ]
+      },
+      "path_prefixes": [
+        "ui/",
+        "include/app/viewmodel/",
+        "src/app/viewmodel/",
+        "include/app/core/",
+        "src/app/core/",
+        "include/render3d/",
+        "src/render3d/",
+        "shaders/"
+      ],
+      "trigger_on_multi_module": false,
+      "trigger_on_plan": false
+    },
+    "parser-security": {
+      "title": "Parser Security & Data Integrity Council",
+      "purpose": "Audits untrusted file readers, writers, workspace/workflow deserializers, sanitizer safety, and malformed-input regression suites.",
+      "antagonist": "parser-fuzz-security",
+      "members": [
+        "parser-fuzz-security",
+        "sanitizer-triage-analyst",
+        "test-author-scientific",
+        "adversarial-code-reviewer"
+      ],
+      "path_prefixes": [
+        "include/readers/",
+        "src/readers/",
+        "include/writers/",
+        "src/writers/",
+        "include/results/",
+        "src/results/",
+        "include/workspace/",
+        "src/workspace/"
+      ],
+      "trigger_on_multi_module": false,
+      "trigger_on_plan": false
+    },
+    "release-commit": {
+      "title": "Release & Commit Gate Council",
+      "purpose": "Audits pre-commit diffs, CI/packaging compliance, sanitizer/test triage, and Python bindings parity before committing or tagging.",
+      "antagonist": "adversarial-code-reviewer",
+      "members": [
+        "adversarial-code-reviewer",
+        "sanitizer-triage-analyst",
+        "ci-release-packager"
+      ],
+      "conditional_members": {
+        "pybind-mlip-bridge": [
+          "src/bindings/",
+          "python/",
+          "pyproject.toml"
+        ]
+      },
+      "path_prefixes": [
+        ".github/",
+        "pyproject.toml",
+        "src/bindings/",
+        "python/"
+      ],
+      "trigger_on_multi_module": false,
+      "trigger_on_plan": false
+    }
+  }
+}

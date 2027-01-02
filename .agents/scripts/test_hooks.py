@@ -8,13 +8,17 @@ import unittest
 from pathlib import Path
 
 from hook_runner import (
+    WORKSPACE_ROOT,
+    _fingerprint,
     audit_cmake_file,
     audit_cpp_file,
     audit_slint_file,
+    check_commit_council_gate,
     estimate_cognitive_complexity,
     evaluate_command_safety,
     handle_pre_tool_use,
     parse_porcelain_z,
+    resolve_triggered_councils,
 )
 
 
@@ -237,6 +241,97 @@ class TestCodeQualityAudits(unittest.TestCase):
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0][1], "legitimate_func")
         self.assertEqual(results[0][2], 1)
+
+
+class TestCouncilTriggers(unittest.TestCase):
+    """Council path routing and pre-commit gate enforcement."""
+
+    def test_docs_only_skips_councils(self) -> None:
+        councils = resolve_triggered_councils(
+            [WORKSPACE_ROOT / "README.md", WORKSPACE_ROOT / "CHANGELOG.md"]
+        )
+        self.assertEqual(councils, {})
+
+    def test_domain_routing_and_conditional_members(self) -> None:
+        ui_only = resolve_triggered_councils([WORKSPACE_ROOT / "ui/AppWindow.slint"])
+        self.assertIn("ui-ux-3d", ui_only)
+        self.assertNotIn("vulkan-shader-engineer", ui_only["ui-ux-3d"])
+
+        ui_vulkan = resolve_triggered_councils([WORKSPACE_ROOT / "shaders/atoms.frag"])
+        self.assertIn("ui-ux-3d", ui_vulkan)
+        self.assertIn("vulkan-shader-engineer", ui_vulkan["ui-ux-3d"])
+
+        dft = resolve_triggered_councils([WORKSPACE_ROOT / "src/decks/QeDeckGenerator.cpp"])
+        self.assertIn("scientific-dft", dft)
+        self.assertIn("dft-workflow-specialist", dft["scientific-dft"])
+        self.assertIn("scientific-skeptic", dft["scientific-dft"])
+
+        parser = resolve_triggered_councils(
+            [WORKSPACE_ROOT / "src/results/parsers/QeOutputParser.cpp"]
+        )
+        self.assertIn("parser-security", parser)
+
+        bindings = resolve_triggered_councils(
+            [WORKSPACE_ROOT / "src/bindings/dft_workflows_bindings.cpp"]
+        )
+        self.assertIn("release-commit", bindings)
+        self.assertIn("pybind-mlip-bridge", bindings["release-commit"])
+
+    def test_multi_module_triggers_architecture_council(self) -> None:
+        councils = resolve_triggered_councils(
+            [
+                WORKSPACE_ROOT / "src/decks/QeDeckGenerator.cpp",
+                WORKSPACE_ROOT / "src/readers/CarReader.cpp",
+                WORKSPACE_ROOT / "ui/AppWindow.slint",
+            ]
+        )
+        self.assertIn("architecture-integration", councils)
+        self.assertIn("api-schema-architect", councils["architecture-integration"])
+        self.assertIn("architecture-devils-advocate", councils["architecture-integration"])
+
+    def test_commit_council_gate_blocks_until_signed_off(self) -> None:
+        tmp = _write_temp(".cpp", "int ok() { return 0; }\n")
+        try:
+            # Map a synthetic path under src/decks/ using existing file for fingerprint
+            deck_path = WORKSPACE_ROOT / "src/decks/QeDeckGenerator.cpp"
+            files = [deck_path]
+            ok, reason = check_commit_council_gate('git commit -m "feat(decks): test"', files, {})
+            self.assertFalse(ok)
+            self.assertIn("scientific-dft", reason)
+
+            # Matching fingerprint sign-off allows commit
+            signed_state = {
+                "councilSignOff": {
+                    "fingerprint": _fingerprint(files),
+                    "councils": ["scientific-dft"],
+                }
+            }
+            ok_signed, _ = check_commit_council_gate(
+                'git commit -m "feat(decks): test"', files, signed_state
+            )
+            self.assertTrue(ok_signed)
+
+            # Stale fingerprint denies commit
+            stale_state = {
+                "councilSignOff": {
+                    "fingerprint": "stale-hash",
+                    "councils": ["scientific-dft"],
+                }
+            }
+            ok_stale, _ = check_commit_council_gate(
+                'git commit -m "feat(decks): test"', files, stale_state
+            )
+            self.assertFalse(ok_stale)
+
+            # Explicit --no-verify or --dry-run bypasses gate
+            ok_noverify, _ = check_commit_council_gate(
+                'git commit --no-verify -m "wip"', files, {}
+            )
+            self.assertTrue(ok_noverify)
+            ok_dry, _ = check_commit_council_gate("git commit --dry-run", files, {})
+            self.assertTrue(ok_dry)
+        finally:
+            tmp.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

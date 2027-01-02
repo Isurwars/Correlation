@@ -25,6 +25,9 @@ from typing import Any
 
 WORKSPACE_ROOT = Path(__file__).resolve().parent.parent.parent
 STATE_FILE = WORKSPACE_ROOT / ".agents" / ".hook_state.json"
+COUNCILS_FILE = WORKSPACE_ROOT / ".agents" / "councils.json"
+DOCS_ONLY_EXTENSIONS = {".md", ".rst", ".txt"}
+DOCS_ONLY_NAMES = {"license", "changelog.md", "readme.md"}
 
 COGNITIVE_COMPLEXITY_THRESHOLD = 25
 MAX_ALERT_LINES = 10
@@ -541,57 +544,240 @@ def audit_workspace(modified: list[Path] | None = None) -> list[str]:
     return violations
 
 
+def load_council_registry(registry_path: Path | None = None) -> dict[str, Any]:
+    """Loads `.agents/councils.json`; returns an empty structure if unavailable."""
+    target = COUNCILS_FILE if registry_path is None else registry_path
+    try:
+        return json.loads(target.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"multi_module_threshold": 3, "councils": {}}
+
+
+def _to_rel_posix(path: Path) -> str:
+    try:
+        rel = path.resolve().relative_to(WORKSPACE_ROOT.resolve())
+        return rel.as_posix()
+    except ValueError:
+        return path.as_posix().lstrip("./")
+
+
+def _is_docs_only(rel_posix: str) -> bool:
+    lower = rel_posix.lower()
+    name = Path(lower).name
+    if name in DOCS_ONLY_NAMES or Path(lower).suffix in DOCS_ONLY_EXTENSIONS:
+        return True
+    return lower.startswith(".agents/.hook_state.json")
+
+
+def _module_bucket(rel_posix: str) -> str:
+    parts = rel_posix.split("/")
+    if len(parts) >= 2 and parts[0] in ("src", "include"):
+        return f"{parts[0]}/{parts[1]}"
+    return parts[0] if parts else ""
+
+
+def resolve_triggered_councils(
+    paths: list[Path], registry: dict[str, Any] | None = None
+) -> dict[str, list[str]]:
+    """Maps modified paths to required councils and their resolved member lists."""
+    reg = load_council_registry() if registry is None else registry
+    councils_cfg: dict[str, Any] = reg.get("councils", {})
+    threshold = int(reg.get("multi_module_threshold", 3))
+
+    rel_paths = [rel for rel in (_to_rel_posix(p) for p in paths) if not _is_docs_only(rel)]
+    if not rel_paths:
+        return {}
+
+    modules = {_module_bucket(rel) for rel in rel_paths if _module_bucket(rel)}
+    triggered: dict[str, list[str]] = {}
+
+    for cid, cfg in councils_cfg.items():
+        prefixes: list[str] = cfg.get("path_prefixes", [])
+        matched = any(
+            rel == pref or rel.startswith(pref) for rel in rel_paths for pref in prefixes
+        )
+        if not matched and cfg.get("trigger_on_multi_module") and len(modules) >= threshold:
+            matched = True
+        if not matched:
+            continue
+        members = list(cfg.get("members", []))
+        for cond_member, cond_prefixes in cfg.get("conditional_members", {}).items():
+            if any(
+                rel == pref or rel.startswith(pref)
+                for rel in rel_paths
+                for pref in cond_prefixes
+            ):
+                if cond_member not in members:
+                    members.append(cond_member)
+        triggered[cid] = members
+    return dict(sorted(triggered.items()))
+
+
+def _is_git_commit_command(command_line: str) -> bool:
+    """Returns True if command_line invokes `git commit` without `--no-verify` or `--dry-run`."""
+    if not command_line or not command_line.strip():
+        return False
+    for sub in _split_subcommands(_tokenize_command(command_line)):
+        tokens = _strip_wrappers(sub)
+        if not tokens:
+            continue
+        if os.path.basename(tokens[0]) != "git":
+            continue
+        args = tokens[1:]
+        # Skip global git flags like `-C dir`
+        idx = 0
+        while idx < len(args) and args[idx].startswith("-"):
+            idx += 2 if args[idx] in ("-C", "-c", "--git-dir", "--work-tree") else 1
+        if idx < len(args) and args[idx] == "commit":
+            commit_args = args[idx + 1 :]
+            if "--no-verify" in commit_args or "-n" in commit_args or "--dry-run" in commit_args:
+                return False
+            return True
+    return False
+
+
+def _council_digest(councils: dict[str, list[str]]) -> str:
+    return hashlib.sha1(json.dumps(councils, sort_keys=True).encode()).hexdigest()
+
+
+def check_commit_council_gate(
+    command_line: str,
+    modified: list[Path] | None = None,
+    state: dict[str, Any] | None = None,
+    registry: dict[str, Any] | None = None,
+) -> tuple[bool, str]:
+    """Checks whether `git commit` has recorded sign-off for all triggered councils."""
+    if not _is_git_commit_command(command_line):
+        return True, ""
+    files = get_modified_files() if modified is None else modified
+    required = resolve_triggered_councils(files, registry=registry)
+    if not required:
+        return True, ""
+    current_fp = _fingerprint(files)
+    cur_state = _load_state() if state is None else state
+    signoff = cur_state.get("councilSignOff", {})
+    signed_councils = (
+        set(signoff.get("councils", [])) if signoff.get("fingerprint") == current_fp else set()
+    )
+    missing = {cid: members for cid, members in required.items() if cid not in signed_councils}
+    if not missing:
+        return True, ""
+    summary = "; ".join(f"{cid} ({', '.join(members)})" for cid, members in missing.items())
+    return (
+        False,
+        f"Pending council sign-off before git commit: {summary}. "
+        "Convene required council(s) via parallel invoke_subagent, resolve P0/P1 findings, "
+        "then run `python3 .agents/scripts/hook_runner.py record_council_signoff all` "
+        "(or pass `--no-verify` if the user explicitly requested skipping).",
+    )
+
+
+def record_council_signoff(
+    council_ids: list[str],
+    modified: list[Path] | None = None,
+    registry: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Records ephemeral council sign-off for the current modified-file fingerprint."""
+    files = get_modified_files() if modified is None else modified
+    required = resolve_triggered_councils(files, registry=registry)
+    current_fp = _fingerprint(files)
+    state = _load_state()
+    prev = state.get("councilSignOff", {})
+    signed: set[str] = (
+        set(prev.get("councils", [])) if prev.get("fingerprint") == current_fp else set()
+    )
+    if not council_ids or "all" in council_ids:
+        signed.update(required.keys())
+    else:
+        signed.update(council_ids)
+    state["councilSignOff"] = {"fingerprint": current_fp, "councils": sorted(signed)}
+    _save_state(state)
+    return state["councilSignOff"]
+
+
 # --------------------------------------------------------------------------------------
 # Hook handlers
 # --------------------------------------------------------------------------------------
 
 
 def handle_pre_tool_use(payload: dict[str, Any]) -> dict[str, Any]:
-    """Denies destructive shell commands before execution."""
+    """Denies destructive shell commands and enforces council sign-off before git commit."""
     tool_call = payload.get("toolCall", {})
     if tool_call.get("name", "") == "run_command":
-        safe, reason = evaluate_command_safety(tool_call.get("args", {}).get("CommandLine", ""))
+        cmd_line = tool_call.get("args", {}).get("CommandLine", "")
+        safe, reason = evaluate_command_safety(cmd_line)
         if not safe:
             return {"decision": "deny", "reason": f"[SAFETY INTERCEPTOR] {reason}"}
+        ok_council, council_reason = check_commit_council_gate(cmd_line)
+        if not ok_council:
+            return {"decision": "deny", "reason": f"[COUNCIL GATE] {council_reason}"}
     return {"decision": "allow"}
 
 
 def handle_post_tool_use(payload: dict[str, Any]) -> dict[str, Any]:
-    """Re-audits only when the set/mtimes of modified files changed (cheap no-op otherwise)."""
-    modified = [p for p in get_modified_files() if _is_auditable(p)]
-    fingerprint = _fingerprint(modified)
+    """Re-audits and updates triggered councils only when modified files changed."""
+    all_modified = get_modified_files()
+    auditable = [p for p in all_modified if _is_auditable(p)]
+    fingerprint = _fingerprint(auditable)
+    council_fp = _fingerprint(all_modified)
     state = _load_state()
-    if state.get("fingerprint") == fingerprint:
-        return {}
-    state.update(
-        {
-            "fingerprint": fingerprint,
-            "violations": audit_workspace(modified),
-            "stepIdx": payload.get("stepIdx", 0),
-        }
-    )
-    _save_state(state)
+    changed = False
+    if state.get("fingerprint") != fingerprint:
+        state["fingerprint"] = fingerprint
+        state["violations"] = audit_workspace(auditable)
+        changed = True
+    if state.get("councilFingerprint") != council_fp:
+        state["councilFingerprint"] = council_fp
+        state["councils"] = resolve_triggered_councils(all_modified)
+        changed = True
+    if changed:
+        state["stepIdx"] = payload.get("stepIdx", 0)
+        _save_state(state)
     return {}
 
 
 def handle_pre_invocation(_payload: dict[str, Any]) -> dict[str, Any]:
-    """Injects an alert only when the violation set differs from the last one reported."""
+    """Injects ephemeral alerts when quality violations or triggered councils change."""
     state = _load_state()
+    inject_steps: list[dict[str, str]] = []
+    dirty_state = False
+
     violations = state.get("violations", [])
     digest = _digest(violations)
-    if not violations or state.get("notifiedDigest") == digest:
-        return {}
-    state["notifiedDigest"] = digest
-    _save_state(state)
-    lines = "\n".join(f"- {v}" for v in violations[:MAX_ALERT_LINES])
-    extra = len(violations) - MAX_ALERT_LINES
-    if extra > 0:
-        lines += f"\n- ... {extra} more"
-    return {
-        "injectSteps": [
+    if violations and state.get("notifiedDigest") != digest:
+        state["notifiedDigest"] = digest
+        dirty_state = True
+        lines = "\n".join(f"- {v}" for v in violations[:MAX_ALERT_LINES])
+        extra = len(violations) - MAX_ALERT_LINES
+        if extra > 0:
+            lines += f"\n- ... {extra} more"
+        inject_steps.append(
             {"ephemeralMessage": f"[HOOK AUDIT ALERT] Quality gate findings:\n{lines}"}
-        ]
-    }
+        )
+
+    councils: dict[str, list[str]] = state.get("councils", {})
+    c_digest = _council_digest(councils)
+    if councils and state.get("notifiedCouncilDigest") != c_digest:
+        state["notifiedCouncilDigest"] = c_digest
+        dirty_state = True
+        c_lines = "\n".join(
+            f"- **{cid}**: {', '.join(members)}" for cid, members in councils.items()
+        )
+        inject_steps.append(
+            {
+                "ephemeralMessage": (
+                    "[COUNCIL TRIGGER] Advisory — modified files match council(s):\n"
+                    f"{c_lines}\n"
+                    "Convene via parallel `invoke_subagent` before plan approval or `git commit`, "
+                    "then record sign-off: `python3 .agents/scripts/hook_runner.py "
+                    "record_council_signoff all`"
+                )
+            }
+        )
+
+    if dirty_state:
+        _save_state(state)
+    return {"injectSteps": inject_steps} if inject_steps else {}
 
 
 def handle_session_start(_payload: dict[str, Any]) -> dict[str, Any]:
@@ -636,6 +822,11 @@ HANDLERS = {
 
 def main() -> None:
     mode = sys.argv[1] if len(sys.argv) > 1 else "pre_tool_use"
+    if mode == "record_council_signoff":
+        result = record_council_signoff(sys.argv[2:])
+        sys.stdout.write(json.dumps(result))
+        sys.stdout.flush()
+        return
     try:
         raw_input = sys.stdin.read()
         payload = json.loads(raw_input) if raw_input.strip() else {}

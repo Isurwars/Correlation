@@ -11,6 +11,7 @@
 | Codebase discovery (graph first) | [caveman-navigation](file:///home/isurwars/Projects/Correlation/.agents/rules/caveman-navigation.md) | always |
 | Output density, telemetry formats | [communication-density](file:///home/isurwars/Projects/Correlation/.agents/rules/communication-density.md) | always |
 | Clarify before implementing (1-by-1) | [interrogation-first](file:///home/isurwars/Projects/Correlation/.agents/rules/interrogation-first.md) | always |
+| Multi-agent councils & auto-triggers | [council-governance](file:///home/isurwars/Projects/Correlation/.agents/rules/council-governance.md) | always |
 | Commits, branches | [git-workflow](file:///home/isurwars/Projects/Correlation/.agents/rules/git-workflow.md) | always |
 | C++ style, complexity ≤ 25, no `NOLINT`, MSVC portability | [code-style-guide](file:///home/isurwars/Projects/Correlation/.agents/rules/code-style-guide.md) | C++ globs |
 | SOLID architecture | [solid-principles](file:///home/isurwars/Projects/Correlation/.agents/rules/solid-principles.md) | model decision |
